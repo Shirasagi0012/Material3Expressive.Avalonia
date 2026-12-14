@@ -67,6 +67,8 @@ public class TypographyTests
             Assert.Equal(22, panel.FindControl<TextBlock>("Derived")!.FontSize);
             Assert.Equal(25, panel.FindControl<TextBlock>("Resource")!.FontSize);
             Assert.Equal(31, panel.FindControl<TextBlock>("Resource")!.LineHeight);
+            Assert.Equal(new LineHeightStyle { TopRatio = .25f, Trim = LineHeightTrim.FirstLineTop },
+                panel.FindControl<MaterialTextBlock>("Lead")!.LineStyle);
             var colored = panel.FindControl<TextBlock>("Colored")!;
             Assert.Equal(25, colored.FontSize);
             panel.Resources["Custom"] = new TextStyle { FontSize = 28 };

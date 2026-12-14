@@ -13,6 +13,7 @@ public sealed record TextStyle
     public double? LetterSpacing { get; init; }
     /// <summary>Null is unspecified; NaN explicitly selects automatic line height.</summary>
     public double? LineHeight { get; init; }
+    public LineHeightStyle? LineHeightStyle { get; init; }
     public TextAlignment? TextAlignment { get; init; }
     public IBrush? Foreground { get; init; }
     public FontFeatureCollection? FontFeatures { get; init; }
@@ -29,6 +30,7 @@ public sealed record TextStyle
         FontStretch = overrides.FontStretch ?? FontStretch,
         LetterSpacing = overrides.LetterSpacing ?? LetterSpacing,
         LineHeight = overrides.LineHeight ?? LineHeight,
+        LineHeightStyle = overrides.LineHeightStyle ?? LineHeightStyle,
         TextAlignment = overrides.TextAlignment ?? TextAlignment,
         Foreground = overrides.Foreground ?? Foreground,
         FontFeatures = overrides.FontFeatures ?? FontFeatures,

@@ -174,10 +174,32 @@ BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（�
 这不是 Compose AlignmentLine 的全布局树实现，不自动搜索任意面板中的文字，也不改变 Badge 的尺寸判断。
 已有原生文字与原生 BaselineOffset 调用无需迁移。共享契约见 [DECISIONS §24](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
+### 行距策略（本轮授权）
+
+`MaterialTextBlock`、状态输入框和安全输入框可用 `LineHeightStyle` 指定行距。
+`TopRatio` 表示额外行距分配到上方的比例，范围 0 到 1，默认 -1 表示按字体比例分配。
+`Trim` 可以是 `None`、`FirstLineTop`、`LastLineBottom` 或 `Both`。
+`LineHeightStyle.Default` 采用比例分配并裁剪两端，`LineHeightStyle.Material` 居中且保留两端。
+
+```xml
+<UserControl.Resources>
+  <m3:LineHeightStyle x:Key="Lead" TopRatio="0.25" Trim="FirstLineTop" />
+</UserControl.Resources>
+
+<m3:MaterialTextBlock Text="Title"
+    m3:MaterialText.Style="{m3:TextStyle LineHeight=30, LineHeightStyle={StaticResource Lead}}" />
+```
+
+也可调用 `MaterialText.SetLineHeightStyle(scope, policy)`，按原生属性优先级继承。
+清除本地值用 `scope.ClearValue(MaterialText.LineHeightStyleProperty)`。
+草稿中的单个段落还可以单独指定[自己的策略](../../Components/TextField/README.md#段落样式本轮授权)。
+未指定时继续按角色或独立行高选默认值。原生 TextBlock 和 TextBox 的排版仍由 Avalonia 负责。
+移除上述新字段和调用即可回退，保存含自定义段落的草稿时请保留原始快照。
+
 ### 文字样式边界
 
 本层提供 TextStyle 的选择、合并、角色查找和 Avalonia 属性投影，不替换 Avalonia 文本排版器。
-Compose 的 LineHeightStyle 对齐/首尾裁剪、PlatformTextStyle、字体合成、阴影及文本变换等未实现；
+固定 Skiko 的行高计算读取比例与裁剪，不区分 LineHeightStyle.Mode。PlatformTextStyle、字体合成、阴影及文本变换仍未提供聚合入口。
 TextWrapping、TextTrimming、MaxLines 继续使用控件自身 API。Rich text 的段内样式仍使用 Avalonia Inline。
 现有 MaterialLabelPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
 

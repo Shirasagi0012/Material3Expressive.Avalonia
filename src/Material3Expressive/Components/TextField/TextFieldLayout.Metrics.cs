@@ -12,9 +12,10 @@ internal sealed partial class TextFieldLayout
 {
     private static double? SingleLineViewportHeight(TextPresenter presenter)
     {
-        if (presenter is SecureTextPresenter { TrimsLineHeight: true })
-            return presenter.TextLayout.TextLines[0].Height;
-        _ = presenter.TextLayout;
+        var scale = (float)LayoutHelper.GetLayoutScale(presenter);
+        var lines = presenter.TextLayout.TextLines;
+        if (lines is [EditorTextLine { MeasuredLine: { } box }, ..])
+            return box.LineEdges(scale).Bottom;
         var empty = presenter is SecureTextPresenter editor ? editor.IsDisplayEmpty
             : string.IsNullOrEmpty(presenter.Text) && string.IsNullOrEmpty(presenter.PreeditText);
         var face = new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch);
@@ -22,9 +23,9 @@ internal sealed partial class TextFieldLayout
         {
             // ParagraphImpl's single-run fast path excludes whitespace, fallback and line breaks.
             // Leave decorated/mixed runs to the native editor rather than measuring them as one face.
-            if (presenter.TextLayout.TextLines.Count != 1) return null;
+            if (lines.Count != 1) return null;
             ShapedTextRun? shaped = null;
-            foreach (var run in presenter.TextLayout.TextLines[0].TextRuns)
+            foreach (var run in lines[0].TextRuns)
             {
                 if (run is not ShapedTextRun glyphs) continue;
                 if (shaped is not null || glyphs.ShapedBuffer.GlyphTypeface != face.GlyphTypeface ||
@@ -35,29 +36,8 @@ internal sealed partial class TextFieldLayout
             }
             if (shaped is null) return null;
         }
-        var metrics = SkiaTypefaceMetrics.For(face.GlyphTypeface);
-        if (metrics.Ascent == 0) return null;
-        var scale = LayoutHelper.GetLayoutScale(presenter);
-        var size = (float)(presenter.FontSize * scale);
-        var lineHeight = (float)(presenter.LineHeight * scale);
-        var ascent = (float)metrics.Ascent * size;
-        var descent = (float)metrics.Descent * size;
-        var leading = (float)metrics.Leading * size;
-        var intrinsic = ascent + descent + leading;
-        var rounded = MathF.Floor(intrinsic + .5f);
-        var hasHeight = lineHeight > 0 && float.IsFinite(lineHeight);
-        if (empty)
-        {
-            var baseline = ascent + (hasHeight && lineHeight > size ? (lineHeight - rounded) / 2 : 0);
-            return MathF.Floor(baseline + descent + (hasHeight ? (lineHeight - size) / 2 : 0)) / scale;
-        }
-        // SkParagraph combines the rounded reference line with the unrounded shaped run.
-        // getLineMetrics reports the shaped descent, but derives its baseline from the combined line.
-        var target = hasHeight ? lineHeight / size * size : intrinsic;
-        var runExtra = (target - intrinsic + leading) / 2;
-        var combinedExtra = hasHeight && lineHeight > size ? Math.Max((target - rounded) / 2, runExtra) : 0;
-        var paragraphHeight = MathF.Floor(ascent + descent + Math.Max(leading, 0) + 2 * combinedExtra + .5f);
-        var lineBaseline = paragraphHeight - (descent + combinedExtra);
-        return MathF.Floor(lineBaseline + (descent + runExtra)) / scale;
+        var measured = ParagraphLine.Measure(lines, face, presenter.FontSize, presenter.LineHeight,
+            LineHeightStyle.Material, scale, empty);
+        return measured?[0].LineEdges(scale).Bottom;
     }
 }

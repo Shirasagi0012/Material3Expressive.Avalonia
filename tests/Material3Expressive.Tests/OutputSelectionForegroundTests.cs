@@ -16,6 +16,10 @@ public class OutputSelectionForegroundTests
             FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
             FontSize = 40,
             Foreground = Brushes.Black,
+            // EditorTextLine now paints the caret and selection background in the same Draw call.
+            // Isolate foreground coverage. TextFieldEditingPaintTests checks both overlays separately.
+            SelectionBrush = Brushes.Transparent,
+            CaretBrush = Brushes.Transparent,
             SelectionForegroundBrush = Brushes.Gold,
             EditingState = new("e\u0301")
         };

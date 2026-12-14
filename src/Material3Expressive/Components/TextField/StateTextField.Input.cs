@@ -26,14 +26,11 @@ public partial class StateTextField
 
     private void InsertUserText(string? input, bool allowMerge = true)
     {
-        // SingleLineCodepointTransformation affects presentation only. Keep CR/LF in
-        // the editing buffer while retaining the native editor's DEL screening.
-        var text = LineLimits.IsSingleLine ? input?.Replace("\u007f", "") : MaterialTextField.SanitizeInputText(this, input);
-        if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
-        text = MaterialTextField.LimitInputLength(text, EditingState.Text.Length - (end - start), MaxLength);
-        if (text.Length != 0) ReplaceAsUser(start, end, text, allowMerge);
+        var retained = EditingState.Text.Length - (end - start);
+        if (MaterialTextField.TryPrepareInput(this, input, retained, false, out var text))
+            ReplaceAsUser(start, end, text, allowMerge);
     }
 
     private void ReplaceAsUser(int start, int end, string text, bool allowMerge = false)
@@ -55,18 +52,20 @@ public partial class StateTextField
         catch { ApplyValue(EditingState.Text, EditingState.Selection, correctNativeEdit: true); throw; }
     }
 
-    private void CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
+    private bool CommitUserEdit(TextFieldBuffer buffer, bool correctNativeEdit = false, bool allowMerge = true)
     {
         using var edit = Edits.Begin();
         try { InputTransformation?.TransformInput(buffer); }
         finally { buffer.FinishStyles(); }
-        if (!edit.IsCurrent) return;
+        if (!edit.IsCurrent) return false;
         var text = buffer.ToString();
         var changed = EditingState.Text != text;
         ApplyValue(text, buffer.Selection, true, correctNativeEdit);
-        if (!edit.IsCurrent) return;
+        if (!edit.IsCurrent) return false;
         if (changed) MaterialTextField.SnapshotUndoRedo(this, true);
-        if (edit.IsCurrent) EditingState.Commit(buffer, allowMerge);
+        if (!edit.IsCurrent) return false;
+        EditingState.Commit(buffer, allowMerge);
+        return true;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -115,6 +114,15 @@ public partial class StateTextField
     static StateTextField()
     {
         NewLineProperty.OverrideDefaultValue<StateTextField>("\n");
+        // SecureTextField shares this property via AddOwner.
+        InputTransformationProperty.Changed.AddClassHandler<TextBox>((owner, e) =>
+            owner.SetValue(TextFieldThemeDefaults.MaxTextLengthProperty, e.GetNewValue<TextFieldInputTransformation?>()?.MaxTextLength));
+        AutomationProperties.HelpTextProperty.Changed.AddClassHandler<StateTextField>(TextFieldThemeDefaults.PublishHelpChange);
+        foreach (var route in new[] { DragDrop.DragEnterEvent, DragDrop.DragOverEvent, DragDrop.DragLeaveEvent, DragDrop.DropEvent })
+            route.AddClassHandler<StateTextField>((field, e) =>
+            {
+                if (field.AcceptTextDrops) field.OnTextDrag(e);
+            });
         var observer = new ClipboardObserver();
         PastingFromClipboardEvent.RouteFinished.Subscribe(observer);
         CuttingToClipboardEvent.RouteFinished.Subscribe(observer);
@@ -134,6 +142,12 @@ public partial class StateTextField
     private async void HandleClipboard(RoutedEventArgs e)
     {
         var copy = e.RoutedEvent == CopyingToClipboardEvent;
+        var pasting = e.RoutedEvent == PastingFromClipboardEvent;
+        if (!pasting && IsProtectedInput)
+        {
+            e.Handled = true;
+            return;
+        }
         if (copy && OutputTransformation is null) return;
         e.Handled = true;
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
@@ -142,18 +156,13 @@ public partial class StateTextField
         var state = EditingState;
         var range = state.Selection;
         var text = state.Text;
-        var pasting = e.RoutedEvent == PastingFromClipboardEvent;
         var start = Math.Min(range.Start, range.End);
         var end = Math.Max(range.Start, range.End);
         string? paste = null;
         try
         {
             if (pasting) paste = await clipboard.TryGetTextAsync();
-            else
-            {
-                if (OutputTransformation is not null && PasswordChar != default) return;
-                await clipboard.SetTextAsync(GetClipboardText(text, range));
-            }
+            else await clipboard.SetTextAsync(GetClipboardText(text, range));
         }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException or UnauthorizedAccessException or COMException)
         {
@@ -170,7 +179,7 @@ public partial class StateTextField
         if (OutputTransformation is not null)
         {
             var output = FormatOutput(text, range);
-            if (output.Styles.Count == 0)
+            if (!output.HasStyles)
             {
                 text = output.Text;
                 range = new(DisplayOffset(output.Map, range.Start), DisplayOffset(output.Map, range.End));
@@ -181,44 +190,59 @@ public partial class StateTextField
 
     protected override AutomationPeer OnCreateAutomationPeer() => new StateFieldPeer(this);
 
-    protected class StateFieldPeer : TextBoxAutomationPeer, IValueProvider
+    // TextBoxAutomationPeer.Value and SetValue are non-virtual. Both the
+    // concrete peer and its provider must use the same disclosure and edit policy.
+    protected class StateFieldPeer : ControlAutomationPeer, IValueProvider
     {
         private readonly StateTextField owner;
         private string? _lastValue;
+        private bool _wasProtected;
         public StateFieldPeer(StateTextField owner) : base(owner)
         {
             this.owner = owner;
-            _lastValue = ReportedValue;
+            _lastValue = Value;
+            _wasProtected = owner.IsProtectedInput;
+            owner.PropertyChanged += OwnerPropertyChanged;
         }
-        private string? ReportedValue
+        public new StateTextField Owner => owner;
+        public bool IsReadOnly => owner.IsReadOnly;
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Edit;
+        protected override string? GetPlaceholderTextCore() => owner.PlaceholderText;
+        public string? Value
         {
             get
             {
-                if (owner.PasswordChar != default || owner.OutputTransformation is null) return Value;
+                if (owner.IsSensitiveInput) return string.Empty;
+                if (owner.PasswordChar != default)
+                    return owner.Text is { } text ? new string(owner.PasswordChar, text.Length) : null;
+                if (owner.OutputTransformation is null) return owner.Text;
                 var source = owner.Text ?? string.Empty;
                 var output = owner.FormatOutput(source, new(owner.SelectionStart, owner.SelectionEnd));
-                return output.Styles.Count == 0 ? output.Text : source;
+                return !output.HasStyles ? output.Text : source;
             }
         }
-        string? IValueProvider.Value => ReportedValue;
-        protected override void OwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        protected virtual void OwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property != TextProperty && e.Property != OutputTransformationProperty && e.Property != PasswordCharProperty &&
-                e.Property != RevealPasswordProperty && e.Property != SelectionStartProperty && e.Property != SelectionEndProperty) return;
+            if (e.Property != TextProperty && e.Property != OutputTransformationProperty && !IsProtectionProperty(e.Property) &&
+                e.Property != SelectionStartProperty && e.Property != SelectionEndProperty) return;
             RefreshValue();
         }
         internal void RefreshValue()
         {
-            var next = ReportedValue;
+            var next = Value;
+            // Entering protected mode also revokes the previous cleartext in
+            // a property change notification, even for a preexisting peer.
+            var previous = owner.IsProtectedInput && !_wasProtected ? string.Empty : _lastValue;
+            _wasProtected = owner.IsProtectedInput;
             if (_lastValue == next) return;
-            var previous = _lastValue;
             _lastValue = next;
             RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, previous, next);
         }
-        void IValueProvider.SetValue(string? value)
+        public void SetValue(string? value)
         {
-            if (!owner.IsReadOnly && owner.IsEffectivelyEnabled)
-                owner.ReplaceAsUser(0, owner.EditingState.Text.Length, value ?? string.Empty);
+            if (!owner.IsReadOnly && owner.IsEffectivelyEnabled &&
+                MaterialTextField.TryPrepareInput(owner, value, 0, true, out var replacement))
+                owner.ReplaceAsUser(0, owner.EditingState.Text.Length, replacement);
         }
     }
 }

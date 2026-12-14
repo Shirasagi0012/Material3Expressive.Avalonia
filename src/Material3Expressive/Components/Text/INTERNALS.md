@@ -13,11 +13,41 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 ## 3. 已确认决定与已知差异
 
-`MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎，完整 `AnnotatedString` 和 Compose 的逐字符 `TextLayoutResult` 读数仍有缺口。
+`MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎。`AnnotatedString` 的样式、对象和链接由原生内联表示。字符、选区和光标的查询见下文。
 
 ### 文字渲染（本轮授权）
 
 固定 Core 的 `SkikoText.nonAndroid.kt` 在桌面分支都选择 `FontSmoothing.AntiAlias`，`SkikoParagraphBuilder.nonAndroid.kt` 转换为灰度抗锯齿。原生默认值在 Windows raster 上会改变字形边缘。之前按钮自动标签、日期标题、月份与星期、时间分隔符和滚动数字分别设置，直接使用文字控件时还会遗漏。现在 `MaterialTextBlock` 构造时一次设置，调用方之后的设置可覆盖它。原生 TextBox 仍由编辑器决定。回退时应恢复原来调用方上的设置。旧入口的日期标题、表盘拖动和滚动数字 16 张对照图逐字节一致。
+
+### 行距比例与裁剪（本轮授权）
+
+[ParagraphLine](../../Foundation/Typography/ParagraphLine.cs) 统一普通文字、草稿段落与编辑器单行视口的计算。
+固定 Core 的 `SkikoParagraphBuilder` 给未塑形的默认字体、实际塑形段和空行的公开度量分别用
+取整自然高度、未取整高度和字号分配行距。布局合并前两者，行边界查询仍按塑形段求值。
+当行高不大于字号时 `HeightMode.DISABLE_ALL` 保护两端的文字，但 `SkikoParagraph`
+报告的行边缘仍只应用指定的裁剪。例见 `material-text-lines.style.small`。
+固定桌面实现不读 `LineHeightStyle.mode`，保留实际使用的 `topRatio` 与 `trim`。
+最小行数按两仓的 `MinLinesConstrainer` 以一行加多份两行与一行的差值计算。
+1 倍 Roboto、16/24、居中且裁两边时一行 19、两行 44，三行下限为 69，三行文字本身为 68。
+[定向测试](../../../../tests/Material3Expressive.Tests/LineHeightStyleTests.cs)同时覆盖内容高度、行框和同值行高下的策略切换。
+
+### Windows 灰度边缘（本轮授权）
+
+为区分排版和后端差异，先绕过 Compose 与 Avalonia，分别在固定 Skiko 0.152.0-alpha02
+和 SkiaSharp 4.154.0 的 CPU 画布上直接绘制仓内 Roboto-Regular.ttf 的黑色 A。
+字号 64 px，原点 (16,64)，96×96 的带透明通道的位图，背景 #E6E0E9，灰度抗锯齿，允许亚像素定位。
+统计红色通道小于 230 的像素数及这些像素的 `230 - R` 之和。
+
+| Hinting | Skiko | SkiaSharp |
+| --- | --- | --- |
+| Slight、Normal、Full | 678 个，134467 | 678 个，132508 |
+| None | 670 个，131625 | 670 个，129325 |
+
+两种 LinearMetrics 取值均复现。再检查 `state-text-field.dynamic.paragraphs.filled`
+的 initial 样本，物理像素 [224,265) × [440,520) 中的 A 分别等于第一行两组读数。
+因此保留后端的原生灰度。在控件中额外加粗或二次混色会改变其他底色、字号及不同平台的字形。
+保留所有比较门限和长行的差异结果。只在升级后端或能独立配置灰度覆盖率时重跑此对照。
+本结论不适用于换行、字形位置、字体不同、彩色字形或命中偏差。
 
 ### 字符串内容的默认标签（本轮授权）
 
@@ -64,14 +94,22 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 
 ## 最终布局通知
 
-`Text.kt` 和 `TextAnnotatedStringNode.kt` 在最终测量完成时通知布局。`MaterialTextBlock` 以布局对象与最终尺寸去重，候选试排不会触发 `TextLayoutChanged`。同一约束与策略可复用最终字号；文本、约束或策略变化时重新选择。同步回调提供控件拥有的原生布局及可在后续测量后读取的独立度量。字符索引、字形和命中测试遵循 Avalonia 的布局语义。
+`Text.kt` 和 `TextAnnotatedStringNode.kt` 在最终测量完成时通知布局。`MaterialTextBlock` 以布局对象与最终尺寸去重，候选试排不会触发 `TextLayoutChanged`。同一约束与策略可复用最终字号；文本、约束或策略变化时重新选择。同步回调提供控件拥有的原生布局及可在后续测量后读取的独立度量。原生 `Layout` 保留 Avalonia 的布局语义。
+
+### 字符、选区和链接的范围（本轮授权）
+
+固定两仓 `TextLayoutResult.kt` 的查询契约一致。桌面细节按 Core 的 `SkikoParagraph.nonAndroid.kt` 核对。[MaterialTextLayoutEventArgs](MaterialTextLayoutEventArgs.cs) 在最终测量中读取同一组段落度量，补上原生 TextBlock 在 Arrange 才设置的居中、起止和右对齐。原有接口只能取原生行，使用者还要手动把纵坐标转换到裁剪过行距的段落。现在实际行框按物理像素向下取整，文字框按字体段取升降部，选区和光标按行读取。链接沿用整行热区和外部居中偏移，统一截掉合成省略号与不可见行。
+
+`GlyphCluster` 按逻辑顺序记录双向塑形后的坐标。`GraphemeBounds` 只在实际查询的行上展开字素。连字内按 UTF-8 字节数分别计算两侧缩进，如 16 DIP Roboto 的 `office`，首个 f 右界为 13.677083015，第 2 个 f 左界为 13.677083969。组合字符和代理对内部的选区只取完整字素，查询字符框则前探到下一个完整字素，找不到时退回最后一个。空格右边界按固定 Core 的处理取前词或空区间。Avalonia 的 Unicode 词边界与 ICU 词典分词仍可能不同。内联控件占用 U+FFFC 的一个位置。密码投影仅可用实际显示的字形和投影索引。
+
+`text-layout-callback.dynamic.geometry*` 的换行、居中、显式行高、RTL、双向混排、组合字符及连字共 28 个样本。重复捕获稳定，布局读数全部相同。彩色 emoji 的编辑和空闲两帧有原生后端的像素差异，仍保留原门槛。回退可恢复 `TextLinkHost` 中的原生范围换算，应用改回在回调中直接读 `Layout`。
 
 ## 内联链接
 
 固定 AndroidX 与 Core 的 Material3 `Text.kt`、Foundation `TextLinkScope.kt` 在两端分别相同。
 前者只为未提供样式的链接填入 primary 与下划线；后者使用最终可见文本范围的路径裁剪每个独立焦点目标，同一链接可跨多行。按压无涟漪。默认 URL 走平台服务，自定义点击回调接管激活。
 
-`TextLink` 是原生 Span。TextBlock 安排嵌入控件时会清空自身可视子项，因此 `TextLinkHost` 将链接目标放在段落同级。宿主按 UTF-16 索引读 `TextLayout.HitTestTextRange`，裁剪并转换每段坐标。每个可见链接对应独立的键盘与自动化目标；换宽、换行和同尺寸文本替换时更新。省略、显式换行、空范围、RTL 与内边距均以最终排版为准。
+`TextLink` 是原生 Span。TextBlock 安排嵌入控件时会清空自身可视子项，因此 `TextLinkHost` 将链接目标放在段落同级。宿主按 UTF-16 索引读 `GetLinkBounds`，裁剪并转换每段坐标。每个可见链接对应独立的键盘与自动化目标；换宽、换行和同尺寸文本替换时更新。省略、显式换行、空范围、RTL 与内边距均以最终排版为准。
 
 默认下划线和颜色通过 MaterialTheme 作用于 Span。显式 ControlTheme 可按 focus、pointerover、pressed 顺序覆盖各自的属性。自动化以 Hyperlink 类型提供 Invoke，名称来自完整链接文字。URL 启动委托给 TopLevel.Launcher；实际操作系统应用启动与真实读屏器未做端到端验证。
 

@@ -15,13 +15,18 @@ public static partial class MaterialTextField
 
     // Native MaxLength accepts a prefix, unlike the all-or-nothing input filter.
     // Never turn a complete supplementary character into a lone high surrogate.
-    internal static string LimitInputLength(string input, int retainedLength, int maxLength)
+    internal static bool TryPrepareInput(TextBox owner, string? input, int retainedLength, bool allowEmpty, out string text)
     {
-        if (maxLength <= 0) return input;
-        var count = Math.Max(0, maxLength - retainedLength);
-        if (count >= input.Length) return input;
-        if (count > 0 && char.IsSurrogatePair(input, count - 1)) count--;
-        return input[..count];
+        // SingleLineCodepointTransformation keeps CR/LF in the editing state.
+        text = (owner is StateTextField { LineLimits.IsSingleLine: true }
+            ? input?.Replace("\u007f", "") : SanitizeInputText(owner, input)) ?? string.Empty;
+        if (owner.MaxLength > 0 && text.Length > owner.MaxLength - retainedLength)
+        {
+            var count = Math.Max(0, owner.MaxLength - retainedLength);
+            if (count > 0 && char.IsSurrogatePair(text, count - 1)) count--;
+            text = text[..count];
+        }
+        return text.Length > 0 || allowEmpty && string.IsNullOrEmpty(input);
     }
 
     // Avalonia 12.1.5. Assigning Text directly marks an external replacement
@@ -31,5 +36,5 @@ public static partial class MaterialTextField
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SnapshotUndoRedo")]
     internal static extern void SnapshotUndoRedo(TextBox owner, bool ignoreChangeCount);
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SanitizeInputText")]
-    internal static extern string? SanitizeInputText(TextBox owner, string? value);
+    private static extern string? SanitizeInputText(TextBox owner, string? value);
 }

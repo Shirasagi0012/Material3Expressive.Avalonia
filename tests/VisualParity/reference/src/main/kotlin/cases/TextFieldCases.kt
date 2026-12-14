@@ -20,7 +20,7 @@ import kotlinx.serialization.Serializable
 data class TextFieldConfig(val outlined:Boolean=false, val position:String="Inside", val minimized:Boolean=false,
     val label:Boolean=true, val slots:Boolean=false, val enabled:Boolean=true, val error:Boolean=false, val dark:Boolean=false,
     val rtl:Boolean=false, val alignment:String="Start", val width:Double?=null, val height:Double?=null,
-    val labelWidth:Double=40.0, val labelHeight:Double=12.0, val action:String="none",val exposed:Boolean=false,val shape:String="none",val scopeLabel:Boolean=false,val robotoText:String?=null)
+    val labelWidth:Double=40.0, val labelHeight:Double=12.0, val action:String="none",val exposed:Boolean=false,val shape:String="none",val scopeLabel:Boolean=false,val robotoText:String?=null,val cjkLabel:Boolean=false)
 
 @ParitySuite("text-field")
 class TextFieldCases {
@@ -60,7 +60,7 @@ class TextFieldCases {
     suspend fun autoBlur(writer:CaptureWriter) {
         val config=writer.readConfig<TextFieldConfig>()
         ComposeHost(writer,400,200).use { host ->
-            val scene=FieldScene(config)
+            val scene=FieldScene(config,font=config.robotoText?.let { CaseDefaults.font(writer) })
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure(),image=false))
             val frameGrid = FrameGrid(host)
@@ -107,7 +107,8 @@ class TextFieldCases {
         @Composable fun Content() {
             focusManager=LocalFocusManager.current
             val type=MaterialTheme.typography.let { base ->
-                if(font==null) base else base.copy(bodyLarge=base.bodyLarge.copy(fontFamily=font))
+                if(font==null) base else if(config.cjkLabel) Typography(fontFamily=font)
+                else base.copy(bodyLarge=base.bodyLarge.copy(fontFamily=font))
             }
             MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive(),typography=type) {
                 CompositionLocalProvider(LocalLayoutDirection provides if(config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -121,13 +122,16 @@ class TextFieldCases {
                             "Above" -> TextFieldLabelPosition.Above(align)
                             else -> TextFieldLabelPosition.Inside(config.minimized,align,align)
                         }
-                        val label:(@Composable TextFieldLabelScope.()->Unit)?=if(config.label) ({ progress=labelMinimizedProgress; Slot("label",config.labelWidth,config.labelHeight,progress) }) else null
+                        val label:(@Composable TextFieldLabelScope.()->Unit)?=if(config.label) ({
+                            progress=labelMinimizedProgress
+                            if(config.cjkLabel) Text("姓名") else Slot("label",config.labelWidth,config.labelHeight,progress)
+                        }) else null
                         val leading:(@Composable ()->Unit)?=if(config.slots) ({ Slot("leading",24.0,24.0) }) else null
                         val trailing:(@Composable ()->Unit)?=if(config.slots) ({ Slot("trailing",24.0,24.0) }) else null
-                        val supporting:(@Composable ()->Unit)?=if(config.slots) ({ Slot("supporting",60.0,12.0) }) else null
+                        val supporting:(@Composable ()->Unit)?=if(config.cjkLabel) ({ Text("辅助文字") }) else if(config.slots) ({ Slot("supporting",60.0,12.0) }) else null
                         val prefix:(@Composable ()->Unit)?=if(config.slots) ({ Slot("prefix",16.0,12.0) }) else null
                         val suffix:(@Composable ()->Unit)?=if(config.slots) ({ Slot("suffix",20.0,12.0) }) else null
-                        val placeholder:(@Composable ()->Unit)?=if(config.slots) ({ Slot("placeholder",48.0,16.0) }) else null
+                        val placeholder:(@Composable ()->Unit)?=if(config.cjkLabel) ({ Text("Placeholder") }) else if(config.slots) ({ Slot("placeholder",48.0,16.0) }) else null
                         val state=rememberTextFieldState(config.robotoText.orEmpty())
                         val legacyLabel:(@Composable ()->Unit)?=if(config.label) ({ Slot("label",config.labelWidth,config.labelHeight) })else null
                         val colors=if(config.exposed) {

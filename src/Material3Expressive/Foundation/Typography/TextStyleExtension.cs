@@ -20,6 +20,7 @@ public sealed class TextStyleExtension : MarkupExtension
     public object? FontStretch { get; set; }
     public object? LetterSpacing { get; set; }
     public object? LineHeight { get; set; }
+    public object? LineHeightStyle { get; set; }
     public object? TextAlignment { get; set; }
     public object? Foreground { get; set; }
     public object? FontFeatures { get; set; }
@@ -32,7 +33,8 @@ public sealed class TextStyleExtension : MarkupExtension
             (nameof(FontFamily), FontFamily), (nameof(FontSize), FontSize),
             (nameof(FontWeight), FontWeight), (nameof(FontStyle), FontStyle),
             (nameof(FontStretch), FontStretch), (nameof(LetterSpacing), LetterSpacing),
-            (nameof(LineHeight), LineHeight), (nameof(TextAlignment), TextAlignment),
+            (nameof(LineHeight), LineHeight), (nameof(LineHeightStyle), LineHeightStyle),
+            (nameof(TextAlignment), TextAlignment),
             (nameof(Foreground), Foreground), (nameof(FontFeatures), FontFeatures),
         }.Where(field => field.Value is not null).ToArray();
 
@@ -69,6 +71,7 @@ public sealed class TextStyleExtension : MarkupExtension
                     nameof(FontStretch) => result with { FontStretch = Read<FontStretch>(value) },
                     nameof(LetterSpacing) => result with { LetterSpacing = Read<double>(value) },
                     nameof(LineHeight) => result with { LineHeight = Read<double>(value) },
+                    nameof(LineHeightStyle) => result with { LineHeightStyle = Read<LineHeightStyle>(value) },
                     nameof(TextAlignment) => result with { TextAlignment = Read<TextAlignment>(value) },
                     nameof(Foreground) => result with
                     {

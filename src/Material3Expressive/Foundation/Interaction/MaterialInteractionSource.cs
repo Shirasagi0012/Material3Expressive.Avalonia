@@ -30,6 +30,8 @@ public abstract class MaterialInteractionEvent
     public sealed class Unfocus(Focus focus) : MaterialInteractionEvent { public Focus Start { get; } = focus; }
     public sealed class HoverEnter : MaterialInteractionEvent;
     public sealed class HoverExit(HoverEnter enter) : MaterialInteractionEvent { public HoverEnter Start { get; } = enter; }
+    public sealed class DragAndDropEnter : MaterialInteractionEvent;
+    public sealed class DragAndDropExit(DragAndDropEnter enter) : MaterialInteractionEvent { public DragAndDropEnter Start { get; } = enter; }
     public sealed class DragStart : MaterialInteractionEvent;
     public sealed class DragStop(DragStart start) : MaterialInteractionEvent { public DragStart Start { get; } = start; }
     public sealed class DragCancel(DragStart start) : MaterialInteractionEvent { public DragStart Start { get; } = start; }

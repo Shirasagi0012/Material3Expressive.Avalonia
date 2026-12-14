@@ -79,11 +79,22 @@ Catalog 首页可编辑示例文案，比较短文本与自动换行时的占位
 ```csharp
 caption.TextLayoutChanged += (_, result) =>
 {
-    details.Text = $"{result.LineCount} 行，末行基线 {result.LastBaseline:F1} DIP";
+    var last = result.LineCount - 1;
+    if (last < 0) return;
+    var end = result.GetLineEnd(last, visibleEnd: true);
+    var cursor = result.GetCursorRect(end);
+    details.Text = $"{result.LineCount} 行，行尾横坐标 {cursor.X:F1} DIP";
 };
 ```
 
-`Size` 为扣除 Padding 的受约束尺寸，基线相对于文本区域顶部。行数、尺寸、基线和末行省略标志可以保存；需要查询原生行、字符位置或命中测试时，在回调内使用 `result.Layout`。
+`Size` 扣除 Padding，坐标以段落左上角为原点，不含外部居中偏移。行号从零开始，字符偏移按 UTF-16 计数，嵌入控件占一个位置。行数、尺寸、基线、溢出和省略标志可以保存。**在回调内查询**，将需要的数值或矩形复制出来。下次布局可能释放原生字形。
+
+本轮授权新增下列查询。已有 `result.Layout` 仍给出 Avalonia 的原生行和字形。原来手动校正行高和居中偏移的调用方可以去掉对应换算，改用这些方法。
+
+- `GetLineBounds(i)` 和 `GetLineBaseline(i)` 返回显示行框和基线。`GetLineStart(i)`、`GetLineEnd(i)` 不把硬换行算入本行内容。传入 `visibleEnd: true` 也去掉行尾空格和折叠处不可见的文字。
+- `GetBoundingBox(offset)` 接受小于 `TextLength` 的字符偏移。`GetCursorRect(offset)` 和 `GetWordBoundary(offset)` 也接受文末偏移。`GetBidiRunDirection(offset)` 和 `GetHorizontalPosition(offset, usePrimaryDirection)` 可区分方向切换处的光标位置。
+- `GetRangeBounds(start, end)` 返回左闭右开范围内完整字素的矩形，换行和双向文字可能返回多块。`GetOffsetForPosition(point)`、`GetLineForVerticalPosition(y)` 和 `GetLineForOffset(offset)` 用于反查。
+- `DidOverflowHeight` 包含受最大行数限制而隐藏的文字。`HasVisualOverflow` 同时考虑宽度和高度。
 
 ## 在段落中使用链接
 

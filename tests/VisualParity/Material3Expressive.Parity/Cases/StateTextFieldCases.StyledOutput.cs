@@ -18,6 +18,9 @@ public sealed partial class StateTextFieldCases
 {
     public static IEnumerable<CaseData<StyledOutputConfig>> StyledOutputs()
     {
+        foreach (var cluster in new[] { "navigation", "navigation-prefix" })
+            yield return new($"dynamic.cluster-{cluster}", "Arrow, pointer and deletion stops inside a ligature", new("filled", cluster));
+        yield return new("dynamic.cluster-selection", "Directed selections over ligatures and incomplete graphemes, with and without output", new("filled", "selection"));
         foreach (var kind in new[] { "filled", "outlined", "search" })
         {
             yield return new("styled-output." + kind, "Styled booking code, directed selection, overlapping styles and Unicode", new(kind));
@@ -53,7 +56,8 @@ public sealed partial class StateTextFieldCases
         editor.FontWeight = FontWeight.Normal;
         editor.Foreground = Brushes.Black;
         editor.LineHeight = 24;
-        editor.LetterSpacing = .5;
+        var navigation = c.Cluster is "navigation" or "navigation-prefix";
+        editor.LetterSpacing = navigation || c.Cluster == "selection" ? 0 : .5;
         editor.CaretBrush = Brushes.Transparent;
         var red = Color.Parse("#B52438");
         var blue = Color.Parse("#12638B");
@@ -90,6 +94,8 @@ public sealed partial class StateTextFieldCases
                 Measurement.Numeric("lineWidth", line.WidthIncludingTrailingWhitespace, "dip", definition: "text.advance-width"),
                 Measurement.Numeric("baseline", line.Baseline, "dip", definition: "text.first-baseline")
             ];
+            if (navigation)
+                fields.Add(Measurement.Numeric("caretX", presenter.CursorRectangle.X, "dip", definition: "text.caret-left"));
             // Preserve isolated surrogate values even when a JSON encoder replaces them.
             if (c.Cluster is not null)
                 fields.Add(Measurement.Text("codeUnits", string.Join(" ", state.Text.Select(ch => $"{(int)ch:x4}")), "text", "editor.utf16-units"));
@@ -103,6 +109,37 @@ public sealed partial class StateTextFieldCases
             writer.Submit(host.Snapshot(id, id, [new ProbePoint("field", "editor", null, fields.ToArray())]));
         }
 
+        if (navigation)
+        {
+            CaptureClusterNavigation(host, editor, c.Cluster == "navigation-prefix", (id, time) => Sample(id, time));
+            return;
+        }
+
+        if (c.Cluster == "selection")
+        {
+            Sample("initial", 0);
+            host.AdvanceTo(16000);
+            editor.Focus();
+            host.Frame(16000);
+            var time = 16000L;
+            foreach (var mode in new[] { "plain", "formatted", "mouse" })
+            {
+                if (mode == "formatted") editor.OutputTransformation = b => b.Insert(0, "$");
+                if (mode == "mouse") host.Input("move", new Point(100, 72));
+                foreach (var (id, text, start, end) in new[]
+                {
+                    ("first", "office", 1, 2), ("middle", "office", 3, 2), ("whole", "office", 1, 4),
+                    ("base", "Ae\u0301B", 1, 2), ("mark", "Ae\u0301B", 3, 2), ("combined", "Ae\u0301B", 1, 3)
+                })
+                {
+                    time += 16000;
+                    host.AdvanceTo(time);
+                    state.Edit(b => { b.Replace(0, b.Length, text); b.Selection = new(start, end); });
+                    Sample(mode == "plain" ? id : $"{mode}-{id}", time);
+                }
+            }
+            return;
+        }
         if (c.Cluster is not null)
         {
             var original = c.Cluster == "marks" ? "Ae\u0301\u0308B" : "A😀B";

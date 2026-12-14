@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -13,7 +14,8 @@ namespace Material3Expressive.Parity;
 public sealed record TextFieldConfig(bool Outlined = false, string Position = "Inside", bool Minimized = false,
     bool Label = true, bool Slots = false, bool Enabled = true, bool Error = false, bool Dark = false,
     bool Rtl = false, string Alignment = "Start", double? Width = null, double? Height = null,
-    double LabelWidth = 40, double LabelHeight = 12, string Action = "none", bool Exposed = false, string Shape = "none", bool ScopeLabel = false, string? RobotoText = null);
+    double LabelWidth = 40, double LabelHeight = 12, string Action = "none", bool Exposed = false, string Shape = "none", bool ScopeLabel = false, string? RobotoText = null,
+    bool CjkLabel = false);
 
 [ParitySuite("text-field")]
 public sealed class TextFieldCases
@@ -55,10 +57,14 @@ public sealed class TextFieldCases
     public static IEnumerable<CaseData<TextFieldConfig>> AutoBlurConfigurations()
     {
         foreach (var outline in new[] { false, true })
-        foreach (var slots in new[] { false, true })
-        foreach (var action in new[] { "blur", "refocus" })
-            yield return Data($"dynamic.auto-{action}.{outline}.{slots}",
-                new(outline, outline ? "Cutout" : "Inside", Slots: slots, Action: action));
+        {
+            yield return Data($"dynamic.auto-blur.cjk.{outline}",
+                new(outline, outline ? "Cutout" : "Inside", Action: "blur", RobotoText: "", CjkLabel: true));
+            foreach (var slots in new[] { false, true })
+            foreach (var action in new[] { "blur", "refocus" })
+                yield return Data($"dynamic.auto-{action}.{outline}.{slots}",
+                    new(outline, outline ? "Cutout" : "Inside", Slots: slots, Action: action));
+        }
     }
 
     [ParityScenario("auto-blur", Data = nameof(AutoBlurConfigurations))]
@@ -161,7 +167,13 @@ public sealed class TextFieldCases
                 };
                 slots.Add(name, rectangle); return rectangle;
             }
-            if (config.Label) MaterialTextField.SetLabel(Box, Slot("label", config.LabelWidth, config.LabelHeight));
+            if (config.CjkLabel)
+            {
+                MaterialTextField.SetLabel(Box, "姓名");
+                MaterialTextField.SetSupportingText(Box, "辅助文字");
+                Box.PlaceholderText = "Placeholder";
+            }
+            else if (config.Label) MaterialTextField.SetLabel(Box, Slot("label", config.LabelWidth, config.LabelHeight));
             if (config.Slots)
             {
                 Box.InnerLeftContent = Slot("leading", 24, 24); Box.InnerRightContent = Slot("trailing", 24, 24);
@@ -183,7 +195,8 @@ public sealed class TextFieldCases
                 result.Add(new(name, name, "field", AvaloniaMeasurements.Geometry(slot, host.Window).Where(m => m.Name is "box" or "size").ToArray()));
             if (config.Label)
             {
-                var value = MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
+                var value = config.CjkLabel ? Box.FindDescendantOfType<TextFieldLayout>()!.LabelProgress
+                    : MaterialTextField.GetLabelMinimizedProgress(slots["label"]);
                 result.Add(new("motion", "motion", "field", [Measurement.Numeric("labelProgress", value, "ratio", category: "motion", definition: "text-field.label-minimized-progress")]));
             }
             return result.ToArray();

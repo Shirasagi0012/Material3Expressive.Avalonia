@@ -1,7 +1,6 @@
 // SpanStyle, TrackedRange and ExpandPolicy at the fixed Foundation baseline. Apache-2.0.
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Avalonia.Input.TextInput;
 using Avalonia.Media;
 
 namespace Material3Expressive.Components;
@@ -35,59 +34,21 @@ public enum TextFieldStyleExpansion { InsideOnly, AtStart, AtEnd, AtBoth }
 
 /// <summary>One style on a nonempty half-open UTF-16 range in a committed draft.</summary>
 public readonly record struct TextFieldStyleRange(TextFieldSpanStyle Style, int Start, int End,
-    TextFieldStyleExpansion Expansion = TextFieldStyleExpansion.AtEnd)
+    TextFieldStyleExpansion Expansion = TextFieldStyleExpansion.AtEnd);
+
+/// <summary>A character style belonging to one editing callback.</summary>
+public sealed class TrackedTextFieldStyle : TrackedTextFieldRange
 {
-    internal bool Intersects(TextSelection query, int length)
-    {
-        var left = Math.Clamp(Math.Min(query.Start, query.End), 0, length);
-        var right = Math.Clamp(Math.Max(query.Start, query.End), 0, length);
-        return left < End && (left == right ? Start <= left : Start < right);
-    }
-}
+    private TextFieldSpanStyle _style;
 
-/// <summary>A live span belonging to a single editing callback. After removal or completion it is inert.</summary>
-public sealed class TrackedTextFieldStyle
-{
-    private TextFieldBuffer? _buffer;
-    internal TextFieldStyleRange Value;
+    internal TrackedTextFieldStyle(TextFieldBuffer buffer, TextFieldStyleRange value)
+        : base(buffer, value.Start, value.End, value.Expansion) => _style = value.Style;
 
-    internal TrackedTextFieldStyle(TextFieldBuffer buffer, TextFieldStyleRange value) =>
-        (_buffer, Value) = (buffer, value);
-
-    internal void Invalidate() => _buffer = null;
-    public bool IsValid => _buffer is not null;
-
-    public TextSelection Range
-    {
-        get => IsValid ? new(Value.Start, Value.End) : default;
-        set
-        {
-            if (_buffer is null) return;
-            if (value.Start < 0 || value.End > _buffer.Length || value.Start >= value.End)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            Value = Value with { Start = value.Start, End = value.End };
-        }
-    }
+    internal TextFieldStyleRange Value => new(_style, Start, End, Policy);
 
     public TextFieldSpanStyle Style
     {
-        get => IsValid ? Value.Style : new();
-        set
-        {
-            if (!IsValid) return;
-            ArgumentNullException.ThrowIfNull(value);
-            Value = Value with { Style = value };
-        }
-    }
-
-    public TextFieldStyleExpansion Expansion
-    {
-        get => IsValid ? Value.Expansion : TextFieldStyleExpansion.InsideOnly;
-        set
-        {
-            if (!IsValid) return;
-            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
-            Value = Value with { Expansion = value };
-        }
+        get => IsValid ? _style : new();
+        set { if (IsValid) _style = value ?? throw new ArgumentNullException(nameof(value)); }
     }
 }

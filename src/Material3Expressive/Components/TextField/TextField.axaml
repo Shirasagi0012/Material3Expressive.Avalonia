@@ -13,6 +13,8 @@
           <Binding Path="(DataValidationErrors.HasErrors)" RelativeSource="{RelativeSource Self}" />
           <Binding Path="(m3:MaterialTextField.ErrorMessage)" RelativeSource="{RelativeSource Self}" />
           <Binding Path="(m3:MaterialTextField.SupportingText)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="(m3:TextFieldThemeDefaults.MaxTextLength)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="MaxLength" RelativeSource="{RelativeSource Self}" />
         </MultiBinding>
       </Setter>
       <Setter Property="ClipToBounds" Value="False" />
@@ -65,9 +67,9 @@
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
             <m3:TextFieldIconPresenter Name="Trailing" MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}" m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSize}}"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-            <ContentPresenter Name="Prefix" Content="{TemplateBinding m3:MaterialTextField.Prefix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PrefixTemplate}"
+            <m3:MaterialLabelPresenter Name="Prefix" Content="{TemplateBinding m3:MaterialTextField.Prefix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PrefixTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap" />
-            <ContentPresenter Name="Suffix" Content="{TemplateBinding m3:MaterialTextField.Suffix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SuffixTemplate}"
+            <m3:MaterialLabelPresenter Name="Suffix" Content="{TemplateBinding m3:MaterialTextField.Suffix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SuffixTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap" />
             <Border Name="Editor" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}">
               <ScrollViewer Name="PART_ScrollViewer"
@@ -87,10 +89,10 @@
                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
               </ScrollViewer>
             </Border>
-            <ContentPresenter Name="Placeholder" Content="{TemplateBinding PlaceholderText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PlaceholderTemplate}"
+            <m3:MaterialLabelPresenter Name="Placeholder" Content="{TemplateBinding PlaceholderText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PlaceholderTemplate}"
                               Foreground="{TemplateBinding PlaceholderForeground}" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap"
                               IsHitTestVisible="False" />
-            <ContentPresenter Name="Supporting" Content="{TemplateBinding m3:MaterialTextField.SupportingText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SupportingTextTemplate}"
+            <m3:MaterialLabelPresenter Name="Supporting" Content="{TemplateBinding m3:MaterialTextField.SupportingText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SupportingTextTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.SupportingMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap"
                               m3:MaterialText.Style="{m3:Typography BodySmall}" />
             <m3:TextFieldLabelPresenter Name="Label" Content="{TemplateBinding m3:MaterialTextField.Label}" ContentTemplate="{TemplateBinding m3:MaterialTextField.LabelTemplate}"

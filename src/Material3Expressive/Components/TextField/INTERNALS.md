@@ -107,7 +107,7 @@ MaterialText.Style 消费 LargeTextStyle / SmallTextStyle。它们复用同一�
 保持共享投影优先级，清除覆盖后立即恢复当前进度对应值。完整 BodyLarge/BodySmall 的默认
 16→12 字号、24→16 行高等插值不变，坐标过冲与尺寸进度限制也不变。
 
-FontFamily、FontStyle（包括 Italic）和 TextAlignment 按固定上游的离散插值规则，
+FontFamily、FontStyle（包括 Italic）、FontFeatures、LineHeightStyle 和 TextAlignment 按固定上游的离散插值规则，
 在进度小于 0.5 时使用展开端，否则使用浮起端，确保动画到达两个完整的有效端点；依据分别为
 [SpanStyle.lerp](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/SpanStyle.kt#L732-L757)和
 [ParagraphStyle.lerp](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/ParagraphStyle.kt#L435-L439)。
@@ -165,9 +165,33 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 回归入口为 `EmptyBlurKeepsAutoHeightWhileLabelPositionOvershoots` 和
 `BlurRefocusPreservesContentDrivenSizeAndTypographyBounds`。
 
+### 编辑行的物理宽度（本轮授权）
+
+此前委托原生编辑器换行，以保证 IME、指针和选区共用一份 TextLayout。Avalonia 12.1.5 的
+TextPresenter.ArrangeOverride 在约束宽度变化时向上取整到 DIP。4 倍缩放下，
+119.75 DIP 的 RTL 编辑区因此把文字和光标排到了 120 DIP。
+SecureTextPresenter 仅在最终宽度为非整 DIP 且不同于当前段落约束时，先用原生 MeasureOverride
+为最终宽度创建同一份段落。原生 ArrangeOverride 复用其布局，额外的 Arrange 通知不再重建段落。
+版本升级如已按物理宽度排版，可删除该重写并复跑 FractionalEditorWidth 和 date-input-layout.dynamic.rtl。
+该处理也适用于使用 Material 主题的普通 TextBox 和密码输入框。
+
+### 字符串槽与回退字体（本轮授权）
+
+原先依赖原生 ContentPresenter 自动创建 TextBlock，便于复用应用模板，却让同一个 BodySmall
+在日期标签和错误提示中比固定 Core 高绘一个物理像素。通过现有 MaterialLabelPresenter
+为五个文本槽选择回退模板。显式模板、祖先数据模板、控件及编辑器本身沿用原有路径。
+需要回退时可在单槽内传原生 TextBlock，无须移除整个主题。
+
+TextFieldImpl.kt 的 calculateHeight 在 Inside 聚焦端取最小化行高与实际标签高度的较大者。
+锁定的 Skiko 使用 Roboto 12、行高 16、居中且不裁剪时，本机 1 倍下 `姓名` 高 17，`Name` 高 16。
+在 `text-field.dynamic.auto-blur.cjk.false` 的 4 倍实测中，聚焦高度 78、稳定失焦高度 77.75 DIP，
+两端一致。Cutout 两端均为 85.75。两例的 928–1008 ms 各有四帧仅在参考端因过冲增高。
+旧断言假定所有字体在聚焦端都恰好为 16，现分别检查字体增量和每一帧的后续控件坐标。
+固定字号拉丁文字、全部过冲帧及 Cutout 仍要求高度恒定。
+
 ## 尚未实现与未经验证
 
-**尚未实现**　段落级排版和任意 Compose 标注没有一对一的 Avalonia 映射。项目字符样式的保存范围见下文。软键盘和辅助技术按 Avalonia 可用的平台接口接入，桌面单行键盘动作见下文。
+可保存的字符和段落样式见下文。固定 Foundation 的任意标注入口 `addAnnotation` 是内部接口，当前没有公开对应物。软键盘和辅助技术按 Avalonia 可用的平台接口接入，桌面单行键盘动作见下文。
 
 **已观察到但未消除的差异**
 
@@ -243,7 +267,7 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 固定 Core 的 `SkikoParagraph` 区分带角色的 `TextStyle.copy` 与独立 `TextStyle`。后者采用 Proportional 和 Trim.Both。此前 `TextPresenter` 无论角色如何都保留完整行高。普通文本和编辑器现在共用 [ParagraphLine](../../Foundation/Typography/ParagraphLine.cs)，从实际塑形段计算首末行、绘制基线和查询基线。
 
-使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行高度。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
+使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行下边缘。显式 LineHeightStyle 优先于角色选择，草稿段落可覆盖。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
 
 Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行。仅改绘制会使光标、IME、拖选和求交错位。[EditorTextLine](EditorTextLine.cs) 在布局发布前同步段落 Height、Baseline、TextLine 和 TextBounds。私有嵌套类型无法用 by-ref UnsafeAccessorType 返回，缓存字段信息只用来取得该引用。升级 Avalonia 时重验 `StandaloneStyleTrimsTheLayoutSelectionAndCaretTogether`、`TextFieldEditingPaintTests` 与双端 `state-text-field.dynamic.styled-draft.*`。验证覆盖 Windows 的 .NET 10 JIT，裁剪及 NativeAOT 需另验。
 
@@ -263,9 +287,29 @@ Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行
 
 ### 输入转换与原生编辑路径
 
-固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。本轮授权修正原生截断的代理对边界。Avalonia 12.1.5 的 `TextBox.HandleTextInput` 用 UTF-16 数量移除末尾，原先两种状态编辑器在过滤前也这样做。限长 2，选中 aZ 的 Z 后键入 😀，三条路径都写入了孤立的高代理项。`MaterialTextField.LimitInputLength` 仍接受能装下的前缀，只有截断点落在完整代理对内部时才退一个单元。普通状态框、密码框的键入和粘贴共用此边界。普通 TextBox 的主题不拦截原生输入。回归见 `TextFieldLengthTests`。
+固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。本轮授权修正原生截断的代理对边界。Avalonia 12.1.5 的 `TextBox.HandleTextInput` 用 UTF-16 数量移除末尾，原先两种状态编辑器在过滤前也这样做。限长 2，选中 aZ 的 Z 后键入 😀，三条路径都写入了孤立的高代理项。`MaterialTextField.TryPrepareInput` 仍接受能装下的前缀，只有截断点落在完整代理对内部时才退一个单元。普通状态框、密码框的键入、粘贴和自动化替换共用此边界。原先普通状态框对自动化替换直接构造提案，限长 1 也能写入两个单元。现在整段替换按保留长度 0 处理，明确请求空值才可清空原文。普通 TextBox 的主题不拦截原生输入。回归见 `TextFieldLengthTests`。
 
-文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。拖放文本、辅助技术朗读最大长度尚未完成对照。
+文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。
+
+### 最大长度语义（本轮授权）
+
+固定两仓 `InputTransformation.kt` 的 `MaxLengthFilter.applySemantics` 写入整数长度。组合时先执行第一条，再执行第二条，保留最后声明的值。语义不会反过来修改过滤行为。
+固定 Avalonia 12.1.5 的 TextBoxAutomationPeer 提供可编辑值和帮助内容，没有对应的整数长度通道。
+由共用的 InputTransformation 属性向主题发布数值。默认帮助在字符串辅助内容或错误之后加上长度提示，保留应用设置的优先级。原生 MaxLength 同时启用时，帮助提示使用较小值。
+[本地措辞](TextFieldAutomation.json) 属于 Avalonia 接入，缺少该语言时按 MaterialTranslations 回退到英语，不参加 Core 材料字符串同步。
+普通状态、搜索和安全框共用默认帮助及属性变更通知。旧版宿主可自行设置 AutomationProperties.HelpText。
+`state-text-field.dynamic.{filled,outlined}.filter.roboto` 的 28 个双端样本含上限 4、移除后未设置（探针用 -1 表示）。
+[本地检查](../../../../tests/Material3Expressive.Tests/TextFieldLimitSemanticsTests.cs) 覆盖叠加顺序、0、校验、覆盖、移除和 Value 隔离。真实屏幕阅读器的播报仍待设备验证。
+
+### 纯文本拖入（本轮授权）
+
+固定 AndroidX 的 `TextFieldDecoratorModifier.kt` 配合 Android 平台节点接收文本，移动时选择光标，放下时先结束拖入交互再提交用户输入。
+固定 Core 的 `TextFieldDragAndDropNode.skiko.kt` 中 `shouldStartDragAndDrop` 和 `onDrop` 都返回 false。
+[接收端](StateTextField.Drop.cs) 默认保留桌面行为。启用后仅接收声明支持 Copy 和 DataFormat.Text 的输入，沿用 Avalonia 命中、输出偏移、用户过滤、撤销与会话版本。
+没有移动事件时也按最终坐标定位，定位被拒绝时保留原有选区。未接入附件、文件、富文本及向外拖出。
+`DragAndDropEnter` 与 `DragAndDropExit` 独立于按下拖动和鼠标悬停，退出引用原令牌。回退可关闭入口并保留宿主的原生接收器。
+[原始事件回归](../../../../tests/Material3Expressive.Tests/TextFieldDropTests.cs) 经无头窗口的命中树和 DragDropDevice。
+第三方程序的系统拖入仍需在对应桌面环境用非敏感样例复验。
 
 本轮授权统一普通框与密码框的状态同步。原先普通框在过滤后重新取得 `EditingState`，`TextChanging` 中的嵌套应用也会过早恢复写回。换源或原状态被应用更新时，针对旧值的提案可能写进最新草稿，甚至覆盖反向选区。[TextFieldEditSession](TextFieldEditSession.cs) 跟踪嵌套和修订号。应用更新优先，直到最外层原生编辑退出才同步最终值，过期的过滤结果、输入和剪贴板读取都不写回。两种编辑器仍分别管理输入策略及其与原生撤销的关系。回归见 `TextFieldStateSwitchTests`。回退时避免在同步编辑回调里换源，先结束编辑或换用新编辑器。
 
@@ -304,6 +348,32 @@ TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManag
 [事务与快照测试](../../../../tests/Material3Expressive.Tests/TextFieldDraftStyleTests.cs)
 和 `state-text-field.dynamic.styled-draft.{filled,outlined}` 分开核对草稿区间、呈现属性及真实图像。
 回退可移除草稿样式入口并保留原始快照供后续读取，旧输出转换仍独立生效。
+
+### 段落边界与布局（本轮授权）
+
+过去只向 Avalonia 的单个 `TextLayout` 传字符区间。固定 Foundation 的
+`TextFieldLayoutStateCache` 还将段落传给 `AnnotatedString`。对同一份
+`ABCDEF` 标记 [2,4) 时，两款桌面输入框均排出三行，首尾没有插入换行符。
+草稿、输入过滤器和输出格式化复用 [同一组句柄](TrackedTextFieldRange.cs) 与快照。
+使用独立方法名，保留原来 `AddStyle(new() { … }, start, end)` 的类型推断。
+
+[段落布局](TextFieldParagraphLayout.cs)按起点、外层到内层、相同范围的添加顺序叠加属性。
+应用于显示的边界避开代理对内部。固定 Core 不允许部分交叉，实测给 [2,4) 和 [0,6)
+套样式，在 4 插入 X 使内段延至 5，再给输出 [4,7) 设 RTL，固定桌面会在
+`TextFieldLayoutStateCache.kt:311` 以 `Paragraph overlap not allowed` 终止布局。
+这是普通输入可触发的状态。本轮保留所有区间，按所有端点分片，重叠属性由起点更晚的区间覆盖。
+删除该插入或撤销时使用原始区间。回退时先去掉输出样式和调用方，再撤销段落适配。
+
+Avalonia 12.1.5 的 `TextLayout` 是 sealed，只有一组段落属性。
+第一段由原生布局构造，后续用 `TextFormatter` 按显示文本的绝对偏移塑形。
+空行、两端对齐、缓存指标和行数组接入固定版本内部入口，升级时复验
+[段落测试](../../../../tests/Material3Expressive.Tests/TextFieldParagraphTests.cs)。
+[行度量](../../Foundation/Typography/ParagraphLine.cs)区分绘制的取整上升部和查询的基线。
+SkParagraph 在尾随 LF 后复制前一行，只有两行时末行也沿用首行裁剪过的上升部计算高度。
+`LeadTail\n` 的后段设为 28 DIP，4 倍 Roboto 的末行基线为 55.5 DIP。
+固定桌面把最后一个 LF 同时计入倒数两行。原生编辑器必须区分换行前后的文字位置，
+保留 [4,8) 和 [9,9)，相应双端读数差异仍见 `state-text-field.dynamic.paragraphs.*`。
+两端对齐只拉伸自动折行。任意字体后端与 NativeAOT 未经验证。
 
 ### 状态字段的行数与换行显示
 
@@ -356,6 +426,18 @@ Avalonia 的 `FormattedTextSource` 会把区段长度向上取整到整个字素
 对 `Ae\u0301B` 中单独的组合锐音设置纯色前景时，固定桌面 Core 仍可把 e 和锐音塑形为同一个 é。它重复使用已塑形字形的编号、偏移和 advance，将字形交给覆盖该区间的笔刷。簇内的分界取决于已覆盖的 UTF-8 字节数占整簇的比例，因此锐音会同时给底字的一部分着色。RTL 从簇的右端计算。字形边缘保留字体抗锯齿，前景区段之间使用硬矩形裁剪。参见固定 SkParagraph 的 [Run.cpp](https://github.com/JetBrains/skia/blob/2ca5fe6a8170e2f55f519d9de083be4dccc06e70/modules/skparagraph/src/Run.cpp#L297-L315) 和 [TextLine.cpp](https://github.com/JetBrains/skia/blob/2ca5fe6a8170e2f55f519d9de083be4dccc06e70/modules/skparagraph/src/TextLine.cpp#L349-L399)。
 
 三个输入入口在既有的 `OutputTextLine.Draw` 内绘制颜色片段。指针、光标和编辑操作继续读取原生文本行。半透明或全透明的片段直接取代相应区域的前景，每个像素只混合一次。应用显式提供选区前景时，覆盖范围沿用呈现器的原生字形。应用只选中组成 é 的 e 时，整个 é 仍使用该选区前景。只选重音时仍可见输出转换指定的前景。
+
+### 选区背景与输入方式（本轮授权）
+
+固定两仓 `TextFieldCoreModifier.kt` 都用 `getPathForRange(min, max)` 绘制背景。原生 `HitTestTextRange` 把 `office` 中单个 f 扩大到整个 ffi，并且只选择重音时也覆盖整个字素。现在先用当前 `OutputTextLine` 的映射和亲和方向投影，再在底层显示行读取 [GraphemeBounds](../../Foundation/Typography/GraphemeBounds.cs)。普通和格式化输入共用连字边缘和完整字素规则。安全输入只读显示投影，遮挡时由字形索引决定边界。选区范围由 `SecureTextPresenter.SelectionBounds` 算出，由当前布局首行保存。选区端点变化使原生布局失效，画刷变化复用矩形。回退可恢复在绘制时读取原生范围。显式选区前景沿用上段原生规则，测试在独立背景和光标画刷下比较每个前景像素。
+
+固定 Core 的 `BasicTextField.kt` 按 `outputTransformation` 重建 `transformedState` 和 `TextFieldSelectionState`。新的 `isDirectTouchInteraction` 默认开启，已聚焦的编辑器没有再次经过 `applyCurrentInputMode`，鼠标移动前可能绘制 Skiko 手柄。本轮选择保留 [Avalonia 原生触摸手柄](../Primitives/INTERNALS.md#触摸文本选区手柄)。更换格式化器不伪造触摸，不抢占鼠标命中和已有捕获。`state-text-field.dynamic.cluster-selection` 同时保留换绑和收到鼠标移动后的对照。
+
+### 连字内的编辑边界（本轮授权）
+
+旧实现把原生塑形字簇直接当作编辑停靠点，避免重塑文字并保留原生双向、删除和换行处理。但固定 Foundation 的 `TextPreparedSelection.kt` 按字素移动。Roboto 16、字距 0 的 `office`，光标在 1 按右键后 Core 为 2，原生为 4。点第二个 f 的左半部再 Delete 会误删整个 ffi，得到 `oce`。普通编辑和带前缀输出同样复现。
+
+[EditorTextLine](EditorTextLine.cs) 只在同一字簇跨越多个完整字素时补充停靠点，字形与宽度不变。指针、方向、前删和定位读取同一组显示坐标。[OutputTextLine](OutputTextLine.cs) 在该结果上转换前缀、插入和替换的偏移。原生退格仍细化到已有删除边界。遮挡投影永远不拿原文分析连字。回退需同时恢复两层的停靠点处理，注意会重新引入误删。`state-text-field.dynamic.cluster-navigation` 及 `-prefix` 逐帧对照光标与删除，`TextFieldLigatureTests` 另验撤销、重做、可见密码与中间行。
 
 Avalonia 12.1.5 的窗口合成器会把普通矩形裁剪记录为开启抗锯齿的圆角矩形。这里在局部绘制命令中回放原生字形及装饰，由即时绘图上下文施加矩形裁剪。竖向裁剪考虑了字体的升部、降部与指定行高，例如设置较小行高时，只有位于裁剪盒内的墨迹会参与局部着色。使用字体回退的完整单行读取实际塑形字体的 Skia 度量。这样，即使字体的彩色图层高于 Avalonia 文本行报告的升部，切换前景仍保留图层边缘及其原有透明度。多行或混合排版中，无法确定参考裁剪范围的片段沿用原生绘制。同一字形段使用相对渐变等应用笔刷时也沿用原生绘制，保留笔刷的坐标。
 

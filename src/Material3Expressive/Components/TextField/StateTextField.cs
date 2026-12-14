@@ -73,7 +73,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         if (sender == EditingState)
         {
             Edits.StateChanged();
-            if (e.PropertyName == nameof(TextFieldState.TextStyles)) RefreshStyles();
+            if (e.PropertyName is nameof(TextFieldState.TextStyles) or nameof(TextFieldState.ParagraphStyles)) RefreshStyles();
         }
         else if (sender == EditingState.UndoState) UpdateHistoryAvailability();
     }
@@ -102,9 +102,28 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         SetCurrentValue(SelectionEndProperty, selection.End);
     }
 
+    private bool IsSensitiveInput => GetValue(TextInputOptions.IsSensitiveProperty) ||
+        GetValue(TextInputOptions.ContentTypeProperty) is TextInputContentType.Password or TextInputContentType.Pin;
+    private bool IsProtectedInput => PasswordChar != default || IsSensitiveInput;
+
+    private static bool IsProtectionProperty(AvaloniaProperty property) =>
+        property == PasswordCharProperty || property == TextInputOptions.IsSensitiveProperty ||
+        property == TextInputOptions.ContentTypeProperty;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         using (Edits.Begin()) base.OnPropertyChanged(change);
+        if (IsProtectionProperty(change.Property))
+        {
+            var requery = _inputClient is not null && IsFocused;
+            EndInputClient();
+            if (requery)
+                RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+        }
+        if (change.Property == AcceptTextDropsProperty) UpdateDropTarget();
+        if (_drop is not null && (change.Property == TextFieldThemeDefaults.EffectiveInteractionSourceProperty ||
+            change.Property == OutputTransformationProperty || change.Property == InputTransformationProperty ||
+            change.Property == LineLimitsProperty || !CanReceiveDrop)) EndDrop();
         if (change.Property == LineLimitsProperty) ApplyLineLimits();
         if (change.Property == OutputTransformationProperty) InvalidateOutput();
         if (change.Property == TextProperty && OutputTransformation is not null) _anchorAtEnd = _cursorAtEnd = false;

@@ -56,6 +56,19 @@ public partial class TextFieldDemo : Window
             buffer.AddStyle(new() { FontWeight = FontWeight.Bold }, start, end);
         });
     }
+    private void CenterDraft(object? sender, RoutedEventArgs e)
+    {
+        StateEditor.EditingState.Edit(buffer =>
+        {
+            if (!buffer.HasSelection) return;
+            var selection = buffer.Selection;
+            var start = System.Math.Min(selection.Start, selection.End);
+            var end = System.Math.Max(selection.Start, selection.End);
+            if (buffer.GetParagraphStyles(selection).Any(p => p.Range.Start == start && p.Range.End == end &&
+                p.Style.Alignment == TextAlignment.Center)) return;
+            buffer.AddParagraphStyle(new() { Alignment = TextAlignment.Center }, start, end);
+        });
+    }
     private void SaveDraft(object? sender, RoutedEventArgs e)
     {
         _savedDraft = StateEditor.EditingState.Save();

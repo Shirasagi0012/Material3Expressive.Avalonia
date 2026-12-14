@@ -24,8 +24,8 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     // A field keeps its role's line-height policy when local font values change.
     // A standalone TextStyle has no projected role and trims the outer leading.
-    internal bool TrimsLineHeight => DrawsEditingVisuals && LineHeight > 0 && double.IsFinite(LineHeight)
-        && !double.IsFinite(GetValue(MaterialText.ProjectedLineHeightProperty));
+    internal LineHeightStyle? LineStyle => MaterialText.GetLineHeightStyle(this) ??
+        (double.IsFinite(GetValue(MaterialText.ProjectedLineHeightProperty)) ? null : LineHeightStyle.Default);
     internal bool IsDisplayEmpty => TemplatedParent is StateTextField { HasFormattedOutput: true }
         && (PasswordChar == default || RevealPassword) ? _displayedText.Length == 0
         : string.IsNullOrEmpty(Text) && string.IsNullOrEmpty(PreeditText);
@@ -41,7 +41,8 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         if (change.Property == PreeditTextProperty && TemplatedParent is IPasswordProjection owner)
             owner.PreeditChanged(PreeditText);
         base.OnPropertyChanged(change);
-        if (change.Property == MaterialText.ProjectedLineHeightProperty) RefreshDisplay();
+        if (change.Property == MaterialText.ProjectedLineHeightProperty || change.Property == MaterialText.LineHeightStyleProperty)
+            RefreshDisplay();
         if (change.Property == TemplatedParentProperty || change.Property == EditorSelectionBrushProperty ||
             change.Property == EditorCaretBrushProperty)
         {
@@ -70,15 +71,29 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         base.ArrangeCore(finalRect);
     }
 
+    protected override Avalonia.Size ArrangeOverride(Avalonia.Size finalSize)
+    {
+        // Avalonia 12.1.5 rounds a changed paragraph constraint up to a whole
+        // DIP during arrange. At fractional DIP widths that moves right-aligned
+        // text and the IME caret past the same physical edge. Reuse the native
+        // measurement path to set the exact constraint before it compares widths.
+        var width = finalSize.Width;
+        if (width > 0 && width != Math.Ceiling(width) && TextLayout.MaxWidth != width)
+            base.MeasureOverride(new Avalonia.Size(width, double.PositiveInfinity));
+        return base.ArrangeOverride(finalSize);
+    }
+
     protected override TextLayout CreateTextLayout()
     {
-        var layout = LayoutEditorText();
-        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this);
+        var layout = LayoutEditorText(out var displayText, out var paragraphs);
+        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this, displayText, paragraphs);
         return layout;
     }
 
-    private TextLayout LayoutEditorText()
+    private TextLayout LayoutEditorText(out string? displayText, out TextFieldParagraphLayout? paragraphLayout)
     {
+        displayText = null;
+        paragraphLayout = null;
         var owner = TemplatedParent as IPasswordProjection;
         var outputField = TemplatedParent as StateTextField;
         if (outputField?.HasFormattedOutput != true || PasswordChar != default && !RevealPassword) outputField = null;
@@ -95,16 +110,25 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             && ((Text?.IndexOfAny(['\r', '\n']) ?? -1) >= 0 || (PreeditText?.IndexOfAny(['\r', '\n']) ?? -1) >= 0);
         var projectBreaks = hasLineBreaks && _projectSingleLine;
         var limitToFirstLine = hasLineBreaks && TemplatedParent is StateTextField { LineLimits.IsSingleLine: true };
-        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine) return base.CreateTextLayout();
+        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine)
+        {
+            if (DrawsEditingVisuals && (PasswordChar == default || RevealPassword))
+            {
+                displayText = Text ?? string.Empty;
+                if (!string.IsNullOrEmpty(PreeditText)) displayText = displayText.Insert(CaretIndex, PreeditText);
+            }
+            return base.CreateTextLayout();
+        }
         using var native = base.CreateTextLayout();
         var source = Text ?? string.Empty;
         if (!string.IsNullOrEmpty(PreeditText)) source = source.Insert(CaretIndex, PreeditText);
         var text = source;
         OutputOffsetMapping? outputMap = null;
         IReadOnlyList<TextFieldStyleRange> styles = [];
+        IReadOnlyList<TextFieldParagraphRange> paragraphs = [];
         if (outputField is not null)
         {
-            (text, outputMap, styles) = outputField.FormatOutput(source,
+            (text, outputMap, styles, paragraphs) = outputField.FormatOutput(source,
                 new(Math.Clamp(SelectionStart, 0, source.Length), Math.Clamp(SelectionEnd, 0, source.Length)));
             hasLineBreaks = text.IndexOfAny(['\r', '\n']) >= 0;
             projectBreaks = hasLineBreaks && _projectSingleLine;
@@ -123,6 +147,10 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         }
         else if (owner is not null)
             (text, passwordOffsets) = owner.ProjectPassword(source, CaretIndex, PreeditText);
+
+        // Projected password runs may span two source units per mask. Their glyph indices
+        // are authoritative. In all other cases the formatter and the queries share this text.
+        if (passwordOffsets is null) displayText = text;
 
         int ToDisplay(int index)
         {
@@ -144,16 +172,20 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             : editingOverlay is { } overlay ? [overlay] : null;
         var split = styles.Count > 0 ? StyledOutputTextSource.FindCuts(text, overrides!, typeface.Weight) : null;
         var alternate = split.HasValue ? new string(text.AsSpan()) : null;
+        var parts = paragraphLayout = paragraphs.Count == 0 || text.Length == 0 ? null : new TextFieldParagraphLayout(text, paragraphs);
         var maxWidth = native.MaxWidth;
         var maxHeight = native.MaxHeight;
         TextLayout Layout(IReadOnlyList<ValueSpan<TextRunProperties>>? runs)
         {
-            if (split is { } boundary)
+            if (split.HasValue || parts is not null)
             {
                 var defaults = new GenericTextRunProperties(typeface, FontSize, foregroundBrush: Foreground, fontFeatures: FontFeatures);
+                var styled = new StyledOutputTextSource(text, alternate ?? text, defaults, runs ?? [], split?.Cuts ?? []);
+                if (parts is not null)
+                    return parts.Format(this, styled, defaults, maxWidth, maxHeight, limitToFirstLine || _projectSingleLine);
                 var paragraph = new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false,
                     defaults, TextWrapping, LineHeight, 0, LetterSpacing);
-                return new TextLayout(new StyledOutputTextSource(text, alternate!, defaults, runs!, boundary.Cuts), paragraph,
+                return new TextLayout(styled, paragraph,
                     maxWidth: maxWidth, maxHeight: maxHeight, maxLines: limitToFirstLine ? 1 : 0);
             }
             return new(text, typeface, FontSize, Foreground, TextAlignment, TextWrapping,

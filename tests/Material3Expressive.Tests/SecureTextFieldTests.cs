@@ -25,24 +25,27 @@ namespace Material3Expressive.Tests;
 public class SecureTextFieldTests
 {
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void NativePresentationAndRevealPreserveEditorSelectionAndUndo(bool outlined)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void NativePresentationAndRevealPreserveEditorSelectionAndUndo(bool outlined, bool state)
     {
         using var clock = new MotionTestClockScope();
-        var window = Show(out var box, outlined);
+        var window = Show(out var box, outlined, state);
         box.Focus(); window.KeyTextInput("p@ss"); window.UpdateLayout();
         var presenter = box.GetVisualDescendants().OfType<TextPresenter>().Single();
         Assert.Equal('\u2022', box.PasswordChar);
         Assert.True(MaterialSecureTextField.GetIsSecure(box));
         Assert.Equal("••••", DisplayText(presenter));
         box.SelectAll(); box.RevealPassword = true; window.UpdateLayout();
-        Assert.Equal("p@ss", DisplayText(presenter));
+        Assert.Equal(state ? "p@ss" : "••••", DisplayText(presenter));
         Assert.Equal(0, box.SelectionStart); Assert.Equal(4, box.SelectionEnd);
         box.PasswordChar = '*'; box.RevealPassword = false; window.UpdateLayout();
-        Assert.Equal("****", DisplayText(presenter));
-        Assert.True(box.CanUndo);
-        box.Undo(); Assert.True(string.IsNullOrEmpty(box.Text));
+        Assert.Equal(state ? "****" : "••••", DisplayText(presenter));
+        if (box is StateTextField editor) { Assert.True(editor.CanUndo); editor.Undo(); }
+        else { Assert.True(box.CanUndo); box.Undo(); }
+        Assert.True(string.IsNullOrEmpty(box.Text));
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }
 
@@ -177,12 +180,14 @@ public class SecureTextFieldTests
         Assert.Equal("•••••••", Assert.Single(changes).NewValue);
         changes.Clear();
         box.PasswordChar = '*';
-        Assert.Equal("*******", valueProvider.Value);
-        Assert.Equal("*******", Assert.Single(changes).NewValue);
+        // A stock peer reports the effective display, even to listeners
+        // registered before the secure theme. Pin both native properties.
+        Assert.Equal("•••••••", valueProvider.Value);
         box.RevealPassword = true;
-        Assert.Equal("changed", valueProvider.Value);
+        Assert.Equal("•••••••", valueProvider.Value);
         box.RevealPassword = false;
-        Assert.Equal("*******", valueProvider.Value);
+        Assert.Equal("•••••••", valueProvider.Value);
+        Assert.Empty(changes);
         var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         box.RaiseEvent(request);
         Assert.NotNull(request.Client);
@@ -216,7 +221,7 @@ public class SecureTextFieldTests
     public void CaptureStatesAndNativeSupplementaryCharacterMasking()
     {
         using var clock = new MotionTestClockScope();
-        var window = Show(out var box, true);
+        var window = Show(out var box, true, state: true);
         box.Text = "a😀"; window.UpdateLayout();
         Assert.Equal("•••", DisplayText(box.GetVisualDescendants().OfType<TextPresenter>().Single()));
         var directory = Path.GetFullPath("../../../../../artifacts/secure-text-field", AppContext.BaseDirectory);
@@ -241,12 +246,13 @@ public class SecureTextFieldTests
     private static string DisplayText(TextPresenter presenter) => string.Concat(presenter.TextLayout.TextLines
         .SelectMany(line => line.TextRuns).OfType<ShapedTextRun>().Select(run => run.Text.ToString()));
 
-    private static Window Show(out TextBox box, bool outlined = false)
+    private static Window Show(out TextBox box, bool outlined = false, bool state = false)
     {
         var window = new MotionTestWindow { Width = 420, Height = 180 };
         window.Styles.Add(new FluentTheme()); window.Styles.Add(new MaterialTheme());
-        box = new TextBox { Theme = (ControlTheme)window.FindResource(outlined
-            ? "MaterialOutlinedSecureTextFieldTheme" : "MaterialFilledSecureTextFieldTheme")! };
+        box = state ? new StateTextField() : new TextBox();
+        box.Theme = (ControlTheme)window.FindResource(outlined
+            ? "MaterialOutlinedSecureTextFieldTheme" : "MaterialFilledSecureTextFieldTheme")!;
         MaterialTextField.SetLabel(box, "Password");
         window.Content = new StackPanel { Margin = new Thickness(24), Children = { box } };
         window.Show(); window.UpdateLayout(); return window;

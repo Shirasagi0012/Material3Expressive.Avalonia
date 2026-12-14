@@ -16,6 +16,34 @@ public class TextFieldLengthTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void AutomationUsesTheSameWholeScalarPrefixAsTypedInput(bool secure)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TextFieldState("ab", new(2, 1));
+        TextBox field = secure ? new SecureTextField { EditingState = state } : new StateTextField { EditingState = state };
+        field.MaxLength = 1;
+        var window = DialogTests.Show(field);
+        try
+        {
+            var provider = ControlAutomationPeer.CreatePeerForElement(field)!.GetProvider<IValueProvider>()!;
+            state.Edit(b => b.Selection = new(2, 1));
+            provider.SetValue("😀");
+            Assert.Equal(("ab", new TextSelection(2, 1)), (state.Text, state.Selection));
+            Assert.False(state.UndoState.CanUndo);
+            field.MaxLength = 3;
+            provider.SetValue("x😀Z");
+            Assert.Equal("x😀", state.Text);
+            state.UndoState.Undo();
+            Assert.Equal("ab", state.Text);
+            provider.SetValue(string.Empty);
+            Assert.Equal("", state.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void PasswordAutomationKeepsTheOriginalSelectionWhenNoWholeUnitFits(bool filtered)
     {
         using var clock = new MotionTestClockScope();

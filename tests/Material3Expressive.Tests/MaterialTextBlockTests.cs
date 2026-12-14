@@ -166,13 +166,13 @@ public class MaterialTextBlockTests
             FontSize = 16, LineHeight = 24, MinLines = 3, Text = "Hi", Height = 120,
         };
         block.Measure(Size.Infinity);
-        var bounds = block.ToDisplayBounds(block.TextLayout.HitTestTextRange(0, 2).Single());
+        var bounds = block.ArrangedLayout().GetLinkBounds(0, 2).Single();
         Assert.Equal(26, bounds.Y); // (120 - 67) / 2, truncated by Placeable
         Assert.Equal(19, bounds.Height);
         Assert.Equal((41, 41), MaterialTextBaseline.Read(block, 1));
         MaterialText.SetStyle(block, new TextStyle { LineHeight = 24 });
         block.Measure(Size.Infinity);
-        bounds = block.ToDisplayBounds(block.TextLayout.HitTestTextRange(0, 2).Single());
+        bounds = block.ArrangedLayout().GetLinkBounds(0, 2).Single();
         Assert.Equal(24, bounds.Y);
         Assert.Equal(24, bounds.Height);
         Assert.Equal((42, 42), MaterialTextBaseline.Read(block, 1));

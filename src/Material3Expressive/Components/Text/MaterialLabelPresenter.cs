@@ -9,7 +9,7 @@ using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
-internal sealed class MaterialLabelPresenter : ContentPresenter
+internal class MaterialLabelPresenter : ContentPresenter
 {
     private IDataTemplate? _automaticLabelTemplate;
     private IDataTemplate AutomaticLabelTemplate => _automaticLabelTemplate ??= new FuncDataTemplate(

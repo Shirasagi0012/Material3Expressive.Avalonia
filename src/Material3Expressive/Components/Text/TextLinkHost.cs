@@ -96,13 +96,7 @@ public sealed class TextLinkHost : Control
         });
         var origin = new Vector(padding.Left, top);
         var matrix = paragraph.TransformToVisual(this) ?? Matrix.Identity;
-        var visibleEnd = 0;
-        if (layout.TextLines.LastOrDefault() is { } last)
-        {
-            // The trailing ellipsis occupies one synthetic character in Avalonia's collapsed runs.
-            var length = last.HasCollapsed ? Math.Max(0, last.TextRuns.Sum(r => r.Length) - 1) : last.Length;
-            visibleEnd = last.FirstTextSourceIndex + length;
-        }
+        var result = material?.ArrangedLayout() ?? new MaterialTextLayoutEventArgs(paragraph, paragraph.Bounds.Size, null);
         var visible = new HashSet<TextLink>();
         var position = 0;
         var childIndex = 1;
@@ -122,10 +116,8 @@ public sealed class TextLinkHost : Control
                     case Span span: Visit(span.Inlines); break;
                 }
                 if (item is not TextLink link || start == position) continue;
-                var end = Math.Min(visibleEnd, position);
-                if (end <= start) continue;
-                var regions = layout.HitTestTextRange(start, end - start)
-                    .Select(r => (material?.ToDisplayBounds(r) ?? r).Translate(origin).Intersect(new Rect(paragraph.Bounds.Size)).TransformToAABB(matrix))
+                var regions = result.GetLinkBounds(start, position)
+                    .Select(r => r.Translate(origin).Intersect(new Rect(paragraph.Bounds.Size)).TransformToAABB(matrix))
                     .Where(r => r.Width > 0 && r.Height > 0).ToArray();
                 if (regions.Length == 0) continue;
                 visible.Add(link);

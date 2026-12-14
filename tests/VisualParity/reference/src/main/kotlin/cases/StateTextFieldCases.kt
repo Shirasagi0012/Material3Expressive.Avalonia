@@ -31,6 +31,9 @@ class StateTextFieldCases {
     @ParityScenario("styled-output")
     suspend fun styledOutput(writer: CaptureWriter) = captureStyledTextOutput(writer)
 
+    @ParityScenario("paragraphs")
+    suspend fun paragraphs(writer: CaptureWriter) = captureTextFieldParagraphs(writer)
+
     @ParityScenario("edit")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<StateTextConfig>()
@@ -74,7 +77,7 @@ class StateTextFieldCases {
                 MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive(),
                     typography = if (c.roboto) Typography(fontFamily = CaseDefaults.font(writer)) else MaterialTheme.typography) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
-                        val modifier = (if (c.output) probe.modifier() else Modifier).width(280.dp).focusRequester(requester).onFocusChanged { focused = it.isFocused }
+                        val modifier = (if (c.output || c.filter) probe.modifier() else Modifier).width(280.dp).focusRequester(requester).onFocusChanged { focused = it.isFocused }
                         if (c.outlined) OutlinedTextField(state = state, inputTransformation = filter, outputTransformation = output, modifier = modifier, lineLimits = TextFieldLineLimits.SingleLine)
                         else TextField(state = state, inputTransformation = filter, outputTransformation = output, modifier = modifier, lineLimits = TextFieldLineLimits.SingleLine)
                     }
@@ -164,9 +167,14 @@ class StateTextFieldCases {
                 )
                 if (c.changes) fields.add(text("ranges", ranges, "text", "editor.changes"))
                 if (c.ime) fields.add(number("proposals", proposals.toDouble(), "count"))
+                val semantics = if (c.output || c.filter)
+                    checkNotNull(editorSemantics(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")))) else null
+                if (c.filter) {
+                    val limit = checkNotNull(semantics).getOrNull(SemanticsProperties.MaxTextLength)
+                    fields.add(number("maxTextLength", (limit ?: -1).toDouble(), "utf16"))
+                }
                 if (c.output) {
-                    val semantics = checkNotNull(editorSemantics(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))))
-                    val selection = semantics[SemanticsProperties.TextSelectionRange]
+                    val selection = checkNotNull(semantics)[SemanticsProperties.TextSelectionRange]
                     fields.add(text("display", semantics[SemanticsProperties.EditableText].text, "text", "editor.display"))
                     fields.add(number("displayStart", selection.start.toDouble(), "utf16"))
                     fields.add(number("displayEnd", selection.end.toDouble(), "utf16"))

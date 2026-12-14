@@ -16,6 +16,47 @@ namespace Material3Expressive.Tests;
 public class TextFieldEditingPaintTests
 {
     [AvaloniaTheory]
+    [InlineData("native")]
+    [InlineData("state")]
+    [InlineData("secure")]
+    public void FractionalEditorWidthKeepsRtlTextAndCaretInsideTheSamePhysicalEdge(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        TextBox field = kind switch
+        {
+            "native" => new TextBox(),
+            "state" => new StateTextField { LineLimits = TextFieldLineLimits.SingleLine },
+            _ => new SecureTextField { TextObfuscationMode = TextObfuscationMode.Hidden }
+        };
+        field.Width = 151.75;
+        field.MinWidth = 0;
+        field.TextAlignment = TextAlignment.Start;
+        field.FlowDirection = FlowDirection.RightToLeft;
+        var window = DialogTests.Show(field, 120, width: 320);
+        try
+        {
+            window.SetRenderScaling(4);
+            field.Focus();
+            window.KeyTextInput("12345");
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            foreach (var width in new[] { 151.75, 152, 150.25, 151.5 })
+            {
+                field.Width = width;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var line = Assert.Single(presenter.TextLayout.TextLines);
+                var edge = width - field.Padding.Left - field.Padding.Right;
+                Assert.Equal(edge, presenter.Bounds.Width);
+                Assert.Equal(edge, presenter.TextLayout.MaxWidth);
+                Assert.Equal(edge, line.Start + line.WidthIncludingTrailingWhitespace, 5);
+                Assert.InRange(presenter.CursorRectangle.X, 0, edge);
+                Assert.True(presenter.IsArrangeValid);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, 1.5, false)]
     [InlineData(false, 4, false)]
     [InlineData(true, 4, false)]
@@ -164,6 +205,57 @@ public class TextFieldEditingPaintTests
                     var y = (int)((origin.Y + rect.Y + 1) * 4);
                     Assert.Equal(expected, RenderedPixels.PixelAt(image, x, y));
                 }
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SelectionHighlightSplitsLigaturesButOmitsPartialGraphemes(bool prefix)
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LineHeight = 24, LetterSpacing = 0,
+            SelectionBrush = Brushes.Red, CaretBrush = Brushes.Transparent,
+            EditingState = new("office"),
+            OutputTransformation = prefix ? b => b.Insert(0, "$") : null
+        };
+        MaterialText.SetStyle(field, null);
+        var window = DialogTests.Show(field, 120, width: 320);
+        try
+        {
+            window.SetRenderScaling(4);
+            field.Focus();
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            // Fixed desktop Roboto at 4x. The native glyph covers [9.125,22.78125] DIP.
+            var x = 4 + (prefix ? 8.9921875 : 0);
+            Verify(1, 2, 9.125, 13.677083015441895);
+            Verify(3, 2, 13.677083969116211, 18.22916603088379);
+            Verify(1, 4, 9.125, 22.78125);
+            field.EditingState.SetTextAndPlaceCursorAtEnd("Ae\u0301B");
+            Verify(1, 2, 0, 0);
+            Verify(3, 2, 0, 0);
+            Verify(1, 3, 10.4375, 18.921875);
+
+            void Verify(int start, int end, double left, double right)
+            {
+                field.EditingState.Edit(b => b.Selection = new(start, end));
+                window.UpdateLayout();
+                var pixels = OutputClusterForegroundTests.DrawPixels(presenter, 4);
+                var row = pixels.AsSpan(4 * 4 * 72 * 4, 72 * 4);
+                for (var i = 0; i < row.Length; ++i)
+                {
+                    // Skip just the two fractional edges. Every interior pixel is solid red.
+                    if (i >= Math.Ceiling((x + left) * 4) && i < Math.Floor((x + right) * 4))
+                        Assert.Equal(unchecked((int)0xffff0000), row[i]);
+                    if (left == right || i + 1 <= (x + left) * 4 || i >= (x + right) * 4)
+                        Assert.Equal(0, row[i]);
+                }
+                Assert.Equal(new TextSelection(start, end), field.EditingState.Selection);
             }
         }
         finally { window.Close(); }

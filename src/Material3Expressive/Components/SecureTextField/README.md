@@ -67,10 +67,23 @@ Text、选区、最大长度、只读、撤销/重做仍由原生编辑器拥有
 RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显示一个 UTF-16 单元的预编辑文字。同一位置替换沿用原 1500ms 截止时间。多个单元、取消或清除预编辑立即遮蔽；随后提交的文字按一次新的用户输入处理。Hidden 下组合文字始终遮蔽。
 自动化 Value 读取为空字符串，值变化不发布原文；只读和禁用时拒绝自动化写入。
 
-旧 `<TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}">` 仍兼容，但只提供旧的 Hidden/Visible 原生行为，
-旧样式也会屏蔽输入法的周边文本查询，并允许组合输入。旧路径没有末字符显示，Visible 时原生 automation 仍可读取原文。
-迁移为 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰；将 `RevealPassword` 布尔切换改为显示模式。
-若要保持旧默认外观，显式指定 `TextObfuscationMode="Hidden"`。
+### 旧安全主题迁移（本轮授权）
+
+旧 `<TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}">` 的原生自动化对象会把当前显示文字作为 Value 返回。
+因此安全策略生效期间，原生 TextBox 固定使用接入时的非空遮蔽字符（缺省为 •）并关闭 `RevealPassword`。
+遮蔽后的长度仍能读到。请在写入密码前启用保护，先清空敏感文本再移除保护。移除后原生属性恢复绑定的当前值。
+
+需要显示密码、动态切换遮蔽字符或隐藏长度时，请使用 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰。
+将显示开关绑定到 `TextObfuscationMode`，或在事件里更新它。
+
+```csharp
+password.TextObfuscationMode = show.IsChecked == true
+    ? TextObfuscationMode.Visible : TextObfuscationMode.Hidden;
+```
+
+已有共享草稿的 `StateTextField` 也可使用安全主题和布尔 `RevealPassword`。该组合沿用原生逐 UTF-16 单元的遮蔽，不提供末字符揭示。
+回退到旧版本时使用专用 `SecureTextField` 或固定隐藏，避免原生显示开关导出明文。
+输入法客户端、剪贴板和应用内可读取的 `Text` 是不同的通道。应用仍需保护内存中的原文、草稿和历史。
 
 ## 键盘与排版
 

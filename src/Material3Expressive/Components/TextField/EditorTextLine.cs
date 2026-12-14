@@ -12,26 +12,70 @@ namespace Material3Expressive.Components;
 // Bracket the layout's actual draw calls, preserving native shaping and hit tests.
 internal class EditorTextLine(TextLine line) : TextLine
 {
-    protected TextLine Line { get; } = line;
+    internal TextLine Line { get; } = line;
     private SecureTextPresenter? _first, _last;
+    private List<Rect>? _selectionBounds;
+    private List<GraphemeBounds>? _ligatures, _pointerHits;
+    private FlowDirection _direction;
     private ParagraphLine? _box;
 
-    internal static void Install(TextLayout layout, SecureTextPresenter presenter)
+    internal ParagraphLine? MeasuredLine => _box;
+
+    internal static void Install(TextLayout layout, SecureTextPresenter presenter, string? displayText,
+        TextFieldParagraphLayout? paragraphs)
     {
         var lines = (TextLine[])layout.TextLines;
         if (lines.Length == 0) return;
         Wrap(ref lines[0])._first = presenter;
         Wrap(ref lines[^1])._last = presenter;
 
-        if (presenter.TrimsLineHeight && ParagraphLine.Measure(layout,
-            new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch),
-            presenter.FontSize, presenter.LineHeight, centered: false, (float)LayoutHelper.GetLayoutScale(presenter),
-            presenter.IsDisplayEmpty) is { } boxes)
+        var boxes = paragraphs?.Measure(layout, presenter);
+        if (paragraphs is null && presenter.LineHeight > 0 && double.IsFinite(presenter.LineHeight) &&
+            presenter.LineStyle is { } style)
+            boxes = ParagraphLine.Measure(lines,
+                new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch),
+                presenter.FontSize, presenter.LineHeight, style, (float)LayoutHelper.GetLayoutScale(presenter),
+                presenter.IsDisplayEmpty);
+        if (boxes is not null)
         {
             for (var i = 0; i < lines.Length; ++i) Wrap(ref lines[i])._box = boxes[i];
             var metrics = Metrics.GetValue(layout)!;
             LayoutHeight(metrics) = boxes[^1].Bottom;
             LayoutBaseline(metrics) = boxes[0].Baseline;
+        }
+
+        // Split multi-letter ligatures. Mixed runs use paragraph direction for pointer hits.
+        if (displayText is not null)
+        {
+            var paragraph = 0;
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i] is EditorTextLine editor ? editor.Line : lines[i];
+                var direction = paragraphs?.Direction(i, presenter.FlowDirection, ref paragraph) ?? presenter.FlowDirection;
+                var mixed = line.TextRuns.Any(run => run is ShapedTextRun glyphs &&
+                    glyphs.ShapedBuffer.IsLeftToRight != (direction == FlowDirection.LeftToRight));
+                var end = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+                var stops = line.TextRuns.Any(MayHaveLigature)
+                    ? GraphemeBounds.Read(line, displayText, end, ligaturesOnly: true) : null;
+                if (!mixed && stops is not { Count: > 0 }) continue;
+                var wrapped = Wrap(ref lines[i]);
+                wrapped._ligatures = stops;
+                // SkParagraph uses the primary paragraph direction for the
+                // near half, even in an opposite run. Keyboard stops remain logical.
+                wrapped._pointerHits = mixed ? GraphemeBounds.Read(line, displayText, end) : stops;
+                wrapped._direction = direction;
+            }
+        }
+        Wrap(ref lines[0])._selectionBounds = presenter.SelectionBounds(layout, displayText);
+
+        static bool MayHaveLigature(TextRun run)
+        {
+            if (run is not ShapedTextRun glyphs || run.Length < 2) return false;
+            var buffer = glyphs.ShapedBuffer;
+            if (buffer.Length != run.Length) return true;
+            for (var i = 1; i < buffer.Length; i++)
+                if (buffer[i].GlyphCluster == buffer[i - 1].GlyphCluster) return true;
+            return false;
         }
 
         static EditorTextLine Wrap(ref TextLine current)
@@ -63,7 +107,8 @@ internal class EditorTextLine(TextLine line) : TextLine
 
     public sealed override void Draw(DrawingContext context, Point origin)
     {
-        _first?.DrawHighlight(context, origin);
+        if (_selectionBounds is { } bounds && _first?.EditorSelectionBrush is { } brush)
+            foreach (var rect in bounds) context.FillRectangle(brush, rect.Translate((Vector)origin));
         DrawText(context, _box is { } box ? origin.WithY(origin.Y + box.DrawBaseline - Line.Baseline) : origin);
         _last?.DrawCursor(context, origin, this);
     }
@@ -90,10 +135,38 @@ internal class EditorTextLine(TextLine line) : TextLine
     public override double Start => Line.Start;
     public override double Width => Line.Width;
     public override double WidthIncludingTrailingWhitespace => Line.WidthIncludingTrailingWhitespace;
-    public override CharacterHit GetCharacterHitFromDistance(double distance) => Line.GetCharacterHitFromDistance(distance);
-    public override double GetDistanceFromCharacterHit(CharacterHit hit) => Line.GetDistanceFromCharacterHit(hit);
-    public override CharacterHit GetNextCaretCharacterHit(CharacterHit hit) => Line.GetNextCaretCharacterHit(hit);
-    public override CharacterHit GetPreviousCaretCharacterHit(CharacterHit hit) => Line.GetPreviousCaretCharacterHit(hit);
+    public override CharacterHit GetCharacterHitFromDistance(double distance)
+    {
+        if (_pointerHits is not null)
+            foreach (var glyph in _pointerHits)
+                if (distance >= glyph.Left && distance < glyph.Right) return new(glyph.Hit(distance, _direction));
+        return Line.GetCharacterHitFromDistance(distance);
+    }
+
+    public override double GetDistanceFromCharacterHit(CharacterHit hit)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (glyph.Start == hit.FirstCharacterIndex + hit.TrailingLength) return glyph.Leading;
+        return Line.GetDistanceFromCharacterHit(hit);
+    }
+
+    public override CharacterHit GetNextCaretCharacterHit(CharacterHit hit)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (glyph.Start == hit.FirstCharacterIndex + hit.TrailingLength) return new(glyph.End);
+        return Line.GetNextCaretCharacterHit(hit);
+    }
+
+    public override CharacterHit GetPreviousCaretCharacterHit(CharacterHit hit)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (glyph.End == hit.FirstCharacterIndex + hit.TrailingLength) return new(glyph.Start);
+        return Line.GetPreviousCaretCharacterHit(hit);
+    }
+
     public override CharacterHit GetBackspaceCaretCharacterHit(CharacterHit hit) => Line.GetBackspaceCaretCharacterHit(hit);
     public override IReadOnlyList<TextBounds> GetTextBounds(int start, int length)
     {

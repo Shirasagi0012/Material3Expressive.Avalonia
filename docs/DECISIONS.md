@@ -443,6 +443,9 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 
 本轮授权扩展到 `TextFieldState.Edit` 和普通状态框的输入过滤器。旧限制保护了临时输出，但固定 Foundation 两仓均启用字符样式，且桌面制品实测可保存恢复。
 当前草稿保存源区间，历史按固定桌面继续重放文字与选区。密码提案仍禁止样式，避免改变揭示判据。
+本轮授权将同一规则用于段落样式。采用 `AddParagraphStyle` 避免与简写字符样式重载歧义。
+编辑后产生的部分交叉区间只在排版时分片，避免丢失草稿或引发参考端的异常。
+见[段落边界与布局](../src/Material3Expressive/Components/TextField/INTERNALS.md#段落边界与布局本轮授权)。
 旧快照默认无样式，降级应用应保留含新字段的原件。详见[状态与回退](../src/Material3Expressive/Components/TextField/INTERNALS.md#草稿字符样式本轮授权)。
 
 带有效区段的转换按源选区复制和剪切，并向自动化 Value 提供源文本。既有无样式转换继续导出显示值。固定桌面 Core 的复制取显示选区，项目选择使带样式的预订编号可直接用于应用绑定、剪贴板和自动化。边界规则与上下游依据见 [TextField 的实现记录](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式)。
@@ -550,6 +553,11 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 [MaterialText](../src/Material3Expressive/Foundation/Typography/MaterialText.cs) 将角色所指定的行高一并传递。普通文字只有与生效行高相同的投影才参与居中策略。控件的独立设置、重新挂载和继承撤销仍由原生优先级处理。自动按钮标签沿用普通文字的裁剪、回退和基线。回退可恢复原生标签及本地样式判定。按需保留原生行高见[文字迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。
 
 本轮授权将同一段落算法用于 [独立行高的编辑器](../src/Material3Expressive/Components/TextField/INTERNALS.md#独立行高与编辑行本轮授权)。状态字段和安全字段以行高投影是否存在区别直接构造的新样式和对输入角色的局部修改。保持原生文字输入与源索引。旧应用可[恢复角色行距](../src/Material3Expressive/Components/TextField/README.md#独立行高迁移本轮授权)。
+
+本轮授权补入[显式行距策略](../src/Material3Expressive/Foundation/Typography/README.md#行距策略本轮授权)。
+仅凭投影行高无法表达单侧裁剪与指定比例。共享段落度量处理真实布局、单行视口和公开读数，已移除原先视口内的独立推算。
+浮动标签按固定 `ParagraphStyle.lerp` 和 `SpanStyle.lerp` 在进度 0.5 处切换行距策略和字体特性。
+旧标签丢失的 OpenType 特性现在会生效，如需回退可在两个端点移除特性或显式设置相同值。
 
 ## 55. 分页和日历的触控板平移（本轮授权）
 

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
@@ -31,12 +32,32 @@ internal sealed partial class SecureTextPresenter
 
     private bool DrawsEditingVisuals => TemplatedParent is StateTextField or IPasswordProjection;
 
-    internal void DrawHighlight(DrawingContext context, Point origin)
+    // TextFieldCoreModifier.drawDefaultSelectionHighlight uses the visible paragraph path,
+    // not TextLayout.HitTestTextRange which expands a partial ligature to a whole glyph.
+    internal List<Rect>? SelectionBounds(TextLayout layout, string? text)
     {
-        if (!ShowSelectionHighlight || SelectionStart == SelectionEnd || EditorSelectionBrush is not { } brush) return;
+        if (!ShowSelectionHighlight || SelectionStart == SelectionEnd) return null;
+        var bounds = new List<Rect>();
         var start = Math.Min(SelectionStart, SelectionEnd);
-        foreach (var rect in TextLayout.HitTestTextRange(start, Math.Abs(SelectionEnd - SelectionStart)))
-            context.FillRectangle(brush, rect.Translate((Vector)origin));
+        var end = Math.Max(SelectionStart, SelectionEnd);
+        var lines = layout.TextLines;
+        if (lines.FirstOrDefault() is OutputTextLine output)
+        {
+            start = output.Display(start);
+            end = output.Display(end);
+        }
+        var top = 0d;
+        foreach (var displayed in lines)
+        {
+            var line = displayed is EditorTextLine wrapper ? wrapper.Line : displayed;
+            if (line.FirstTextSourceIndex >= end) break;
+            var limit = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+            if (limit > start)
+                GraphemeBounds.AppendRanges(bounds, GraphemeBounds.Read(line, text, limit),
+                    start, end, 0, top, displayed.Height);
+            top += displayed.Height;
+        }
+        return bounds;
     }
 
     // TextFieldSelectionState.calculateCursorRect and TextFieldCursor.desktop.kt.
