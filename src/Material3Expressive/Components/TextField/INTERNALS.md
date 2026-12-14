@@ -107,7 +107,7 @@ MaterialText.Style 消费 LargeTextStyle / SmallTextStyle。它们复用同一�
 保持共享投影优先级，清除覆盖后立即恢复当前进度对应值。完整 BodyLarge/BodySmall 的默认
 16→12 字号、24→16 行高等插值不变，坐标过冲与尺寸进度限制也不变。
 
-FontFamily、FontStyle（包括 Italic）和 TextAlignment 按固定上游的离散插值规则，
+FontFamily、FontStyle（包括 Italic）、FontFeatures、LineHeightStyle 和 TextAlignment 按固定上游的离散插值规则，
 在进度小于 0.5 时使用展开端，否则使用浮起端，确保动画到达两个完整的有效端点；依据分别为
 [SpanStyle.lerp](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/SpanStyle.kt#L732-L757)和
 [ParagraphStyle.lerp](https://github.com/androidx/androidx/blob/f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea/compose/ui/ui-text/src/commonMain/kotlin/androidx/compose/ui/text/ParagraphStyle.kt#L435-L439)。
@@ -243,7 +243,7 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 
 固定 Core 的 `SkikoParagraph` 区分带角色的 `TextStyle.copy` 与独立 `TextStyle`。后者采用 Proportional 和 Trim.Both。此前 `TextPresenter` 无论角色如何都保留完整行高。普通文本和编辑器现在共用 [ParagraphLine](../../Foundation/Typography/ParagraphLine.cs)，从实际塑形段计算首末行、绘制基线和查询基线。
 
-使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行高度。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
+使用 Material 模板的状态式和安全字段在没有投影行高、具有有效显式行高时采用独立度量。复制已有角色并改字号或行高时仍有投影，保留角色的行距策略。单行槽采用实际首行下边缘。显式 LineHeightStyle 优先于角色选择，草稿段落可覆盖。固定 `TextFieldImpl.kt` 的 `heightIn(min = MinTextLineHeight).wrapContentHeight()` 以物理像素向正方向取半，作用于实际的布局位置。合成滚动的绘制和命中随之移动。普通原生 TextBox 的行布局仍归 Avalonia。
 
 Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行。仅改绘制会使光标、IME、拖选和求交错位。[EditorTextLine](EditorTextLine.cs) 在布局发布前同步段落 Height、Baseline、TextLine 和 TextBounds。私有嵌套类型无法用 by-ref UnsafeAccessorType 返回，缓存字段信息只用来取得该引用。升级 Avalonia 时重验 `StandaloneStyleTrimsTheLayoutSelectionAndCaretTogether`、`TextFieldEditingPaintTests` 与双端 `state-text-field.dynamic.styled-draft.*`。验证覆盖 Windows 的 .NET 10 JIT，裁剪及 NativeAOT 需另验。
 

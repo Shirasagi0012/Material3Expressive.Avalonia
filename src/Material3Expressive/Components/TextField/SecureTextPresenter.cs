@@ -24,8 +24,8 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     // A field keeps its role's line-height policy when local font values change.
     // A standalone TextStyle has no projected role and trims the outer leading.
-    internal bool TrimsLineHeight => DrawsEditingVisuals && LineHeight > 0 && double.IsFinite(LineHeight)
-        && !double.IsFinite(GetValue(MaterialText.ProjectedLineHeightProperty));
+    internal LineHeightStyle? LineStyle => MaterialText.GetLineHeightStyle(this) ??
+        (double.IsFinite(GetValue(MaterialText.ProjectedLineHeightProperty)) ? null : LineHeightStyle.Default);
     internal bool IsDisplayEmpty => TemplatedParent is StateTextField { HasFormattedOutput: true }
         && (PasswordChar == default || RevealPassword) ? _displayedText.Length == 0
         : string.IsNullOrEmpty(Text) && string.IsNullOrEmpty(PreeditText);
@@ -41,7 +41,8 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         if (change.Property == PreeditTextProperty && TemplatedParent is IPasswordProjection owner)
             owner.PreeditChanged(PreeditText);
         base.OnPropertyChanged(change);
-        if (change.Property == MaterialText.ProjectedLineHeightProperty) RefreshDisplay();
+        if (change.Property == MaterialText.ProjectedLineHeightProperty || change.Property == MaterialText.LineHeightStyleProperty)
+            RefreshDisplay();
         if (change.Property == TemplatedParentProperty || change.Property == EditorSelectionBrushProperty ||
             change.Property == EditorCaretBrushProperty)
         {

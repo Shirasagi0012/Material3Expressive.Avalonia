@@ -20,7 +20,8 @@ public partial class MaterialTextBlock
     }
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
-    internal bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
+    internal LineHeightStyle LineStyle => MaterialText.GetLineHeightStyle(this) ??
+        (LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty) ? LineHeightStyle.Material : LineHeightStyle.Default);
     private ParagraphLine[]? _boxes;
     private double _minLinesOffset;
     private (double First, double Last)? DisplayBaselines => _boxes is { Length: > 0 } lines
@@ -94,7 +95,7 @@ public partial class MaterialTextBlock
 
     private ParagraphLine[]? MeasureLines(TextLayout layout, float scale, bool empty) =>
         UseNativeLineMetrics || LineSpacing != 0 ? null : ParagraphLine.Measure(layout.TextLines,
-            new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize, LineHeight, Centered, scale, empty);
+            new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize, LineHeight, LineStyle, scale, empty);
 
     private Size MeasureParagraph(Size available)
     {

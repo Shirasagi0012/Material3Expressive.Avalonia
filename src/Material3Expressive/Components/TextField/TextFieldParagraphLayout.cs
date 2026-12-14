@@ -40,6 +40,7 @@ internal sealed class TextFieldParagraphLayout
                 {
                     Alignment = range.Style.Alignment ?? style.Alignment,
                     Direction = range.Style.Direction ?? style.Direction,
+                    LineHeightStyle = range.Style.LineHeightStyle ?? style.LineHeightStyle,
                     LineHeight = range.Style.LineHeight ?? style.LineHeight
                 };
             }
@@ -134,7 +135,7 @@ internal sealed class TextFieldParagraphLayout
             if (part.Count == 0) break;
             var boxes = ParagraphLine.Measure(new ArraySegment<TextLine>(lines, part.FirstLine, part.Count),
                 typeface, presenter.FontSize, part.Style.LineHeight ?? presenter.LineHeight,
-                !presenter.TrimsLineHeight, scale, empty: false);
+                part.Style.LineHeightStyle ?? presenter.LineStyle ?? LineHeightStyle.Material, scale, empty: false);
             if (boxes is null) return null;
             for (var i = 0; i < boxes.Length; i++)
             {

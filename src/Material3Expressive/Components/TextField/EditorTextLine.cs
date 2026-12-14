@@ -30,10 +30,11 @@ internal class EditorTextLine(TextLine line) : TextLine
         Wrap(ref lines[^1])._last = presenter;
 
         var boxes = paragraphs?.Measure(layout, presenter);
-        if (paragraphs is null && presenter.TrimsLineHeight)
+        if (paragraphs is null && presenter.LineHeight > 0 && double.IsFinite(presenter.LineHeight) &&
+            presenter.LineStyle is { } style)
             boxes = ParagraphLine.Measure(lines,
                 new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch),
-                presenter.FontSize, presenter.LineHeight, centered: false, (float)LayoutHelper.GetLayoutScale(presenter),
+                presenter.FontSize, presenter.LineHeight, style, (float)LayoutHelper.GetLayoutScale(presenter),
                 presenter.IsDisplayEmpty);
         if (boxes is not null)
         {

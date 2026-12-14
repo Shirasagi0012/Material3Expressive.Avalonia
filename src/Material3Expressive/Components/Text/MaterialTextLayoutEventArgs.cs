@@ -20,7 +20,7 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
     private readonly double _scale, _linkOffset;
     private readonly Typeface _typeface;
     private readonly double _fontSize, _lineHeight;
-    private readonly bool _centered;
+    private readonly LineHeightStyle _lineStyle = LineHeightStyle.Default;
     private List<GraphemeBounds>?[]? _glyphs;
     private double[]? _nativeTops;
 
@@ -36,7 +36,7 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
         _typeface = new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch);
         _fontSize = block.FontSize;
         _lineHeight = block.LineHeight;
-        _centered = block is MaterialTextBlock { Centered: true };
+        if (block is MaterialTextBlock material) _lineStyle = material.LineStyle;
         DidOverflowHeight |= OmitsText(Layout.TextLines.LastOrDefault(), TextLength);
     }
 
@@ -232,7 +232,7 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
             var m = SkiaTypefaceMetrics.For(run.ShapedBuffer.GlyphTypeface);
             var scale = (float)_scale;
             var (ascent, descent) = ParagraphLine.MeasureRun(m, (float)run.ShapedBuffer.FontRenderingEmSize * scale,
-                (float)_lineHeight * scale, _centered, index == 0, index == LineCount - 1);
+                (float)_lineHeight * scale, _lineStyle, index == 0, index == LineCount - 1);
             box = new(0, GetLineBaseline(index) - ascent / scale, 0, (double)ascent / scale + descent / scale);
         }
         return new(glyph.Left + Shift(line), box.Top, glyph.Right - glyph.Left, box.Height);

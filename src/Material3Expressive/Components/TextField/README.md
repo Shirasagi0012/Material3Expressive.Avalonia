@@ -383,7 +383,7 @@ Catalog 的 **Bold selection**、**Save draft** 和 **Restore saved draft** 可�
 ### 段落样式（本轮授权）
 
 `AddParagraphStyle` 在区间两端各开始一个段落，原文不增加换行。支持
-`Alignment`、`Direction` 和以 DIP 表示的 `LineHeight`。例如将标题居中，
+`Alignment`、`Direction`、以 DIP 表示的 `LineHeight` 和[行距策略](../../Foundation/Typography/README.md#行距策略本轮授权) `LineHeightStyle`。例如将标题居中，
 让正文继续采用输入框的默认对齐方式。
 
 ```csharp

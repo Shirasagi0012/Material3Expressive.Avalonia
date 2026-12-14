@@ -19,6 +19,18 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 固定 Core 的 `SkikoText.nonAndroid.kt` 在桌面分支都选择 `FontSmoothing.AntiAlias`，`SkikoParagraphBuilder.nonAndroid.kt` 转换为灰度抗锯齿。原生默认值在 Windows raster 上会改变字形边缘。之前按钮自动标签、日期标题、月份与星期、时间分隔符和滚动数字分别设置，直接使用文字控件时还会遗漏。现在 `MaterialTextBlock` 构造时一次设置，调用方之后的设置可覆盖它。原生 TextBox 仍由编辑器决定。回退时应恢复原来调用方上的设置。旧入口的日期标题、表盘拖动和滚动数字 16 张对照图逐字节一致。
 
+### 行距比例与裁剪（本轮授权）
+
+[ParagraphLine](../../Foundation/Typography/ParagraphLine.cs) 统一普通文字、草稿段落与编辑器单行视口的计算。
+固定 Core 的 `SkikoParagraphBuilder` 给未塑形的默认字体、实际塑形段和空行的公开度量分别用
+取整自然高度、未取整高度和字号分配行距。布局合并前两者，行边界查询仍按塑形段求值。
+当行高不大于字号时 `HeightMode.DISABLE_ALL` 保护两端的文字，但 `SkikoParagraph`
+报告的行边缘仍只应用指定的裁剪。例见 `material-text-lines.style.small`。
+固定桌面实现不读 `LineHeightStyle.mode`，保留实际使用的 `topRatio` 与 `trim`。
+最小行数按两仓的 `MinLinesConstrainer` 以一行加多份两行与一行的差值计算。
+1 倍 Roboto、16/24、居中且裁两边时一行 19、两行 44，三行下限为 69，三行文字本身为 68。
+[定向测试](../../../../tests/Material3Expressive.Tests/LineHeightStyleTests.cs)同时覆盖内容高度、行框和同值行高下的策略切换。
+
 ### Windows 灰度边缘（本轮授权）
 
 为区分排版和后端差异，先绕过 Compose 与 Avalonia，分别在固定 Skiko 0.152.0-alpha02

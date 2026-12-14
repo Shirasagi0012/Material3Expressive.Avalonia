@@ -31,7 +31,7 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
     public int MinLines { get => GetValue(MinLinesProperty); set => SetValue(MinLinesProperty, value); }
 
     private readonly record struct MetricsStyle(Typeface Typeface, double FontSize, double LineHeight,
-        double LineSpacing, double LetterSpacing, FontFeatureCollection? Features, FlowDirection Direction, float Scale, bool Native, bool Centered);
+        double LineSpacing, double LetterSpacing, FontFeatureCollection? Features, FlowDirection Direction, float Scale, bool Native, LineHeightStyle LineStyle);
     private MetricsStyle? _metricsStyle;
     private float _firstLine, _lineIncrement;
 
@@ -72,7 +72,8 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == UseNativeLineMetricsProperty || change.Property == MaterialText.ProjectedLineHeightProperty)
+        if (change.Property == UseNativeLineMetricsProperty || change.Property == MaterialText.ProjectedLineHeightProperty ||
+            change.Property == MaterialText.LineHeightStyleProperty)
             InvalidateTextLayout();
         if (change.Property == AutoSizeProperty && AutoSize is null)
         {
@@ -256,7 +257,7 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
         // Both samples use the paragraph's base style, independently of the actual text and spans.
         var scale = (float)LayoutHelper.GetLayoutScale(this);
         var style = new MetricsStyle(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
-            FontSize, LineHeight, LineSpacing, LetterSpacing, FontFeatures, FlowDirection, scale, UseNativeLineMetrics, Centered);
+            FontSize, LineHeight, LineSpacing, LetterSpacing, FontFeatures, FlowDirection, scale, UseNativeLineMetrics, LineStyle);
         if (_metricsStyle != style)
         {
             var run = new GenericTextRunProperties(style.Typeface, FontSize, fontFeatures: FontFeatures);

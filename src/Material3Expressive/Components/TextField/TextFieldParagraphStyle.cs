@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
@@ -18,6 +19,8 @@ public sealed record TextFieldParagraphStyle
         init => field = value is { } direction && !Enum.IsDefined(direction)
             ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
     }
+
+    public LineHeightStyle? LineHeightStyle { get; init; }
 
     public double? LineHeight
     {

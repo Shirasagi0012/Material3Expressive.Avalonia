@@ -16,7 +16,7 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
             Math.Floor((float)((Top + Baseline + Descent) * scale)) / scale);
 
     internal static ParagraphLine[]? Measure(IReadOnlyList<TextLine> lines, Typeface typeface, double fontSize,
-        double lineHeight, bool centered, float scale, bool empty)
+        double lineHeight, LineHeightStyle style, float scale, bool empty)
     {
         if (lines.Count == 0) return null;
         var requested = (float)lineHeight * scale;
@@ -27,19 +27,28 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
         // while actual shaped runs use their unrounded metrics.
         var defaultSize = (float)fontSize * scale;
         var primary = SkiaTypefaceMetrics.For(typeface.GlyphTypeface);
+        if (primary.Ascent <= 0 || defaultSize <= 0) return null;
         var defaultA = (float)primary.Ascent * defaultSize;
         var defaultD = (float)primary.Descent * defaultSize;
-        var centeredHeight = centered && requested > defaultSize && float.IsFinite(requested);
-        var extra = centeredHeight
-            ? (requested - MathF.Floor(defaultA + defaultD + (float)primary.Leading * defaultSize + .5f)) / 2
-            : 0;
-
+        var hasHeight = requested > 0 && float.IsFinite(requested);
+        var referenceHeight = MathF.Floor(defaultA + defaultD + (float)primary.Leading * defaultSize + .5f);
+        var seed = hasHeight && referenceHeight > 0
+            ? Distribute(defaultA, defaultD, referenceHeight, requested, style.TopRatio)
+            : (Ascent: defaultA, Descent: defaultD);
+        var trim = requested > defaultSize ? style.Trim : LineHeightTrim.Both;
+        var firstAscent = 0f;
         double nativeTop = 0, top = 0;
         for (var i = 0; i < boxes.Length; i++)
         {
             var line = lines[i];
-            var ascent = centeredHeight && defaultA > 0 ? defaultA + extra : 0;
-            var descent = centeredHeight && defaultA > 0 ? defaultD + extra : 0;
+            var first = i == 0;
+            var last = i == boxes.Length - 1;
+            var trimTop = first && (trim & LineHeightTrim.FirstLineTop) != 0;
+            var trimBottom = last && (trim & LineHeightTrim.LastLineBottom) != 0;
+            var layoutA = trimTop ? defaultA : seed.Ascent;
+            var layoutD = trimBottom ? defaultD : seed.Descent;
+            var ascent = 0f;
+            var descent = 0f;
             var found = false;
             foreach (var run in line.TextRuns)
             {
@@ -54,17 +63,28 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
             }
             if (!found && !Include(primary, defaultSize)) return null;
 
+            // Skiko exposes the run values with only the requested trims. For
+            // heights <= font size SkParagraph forces both trims for layout only.
+            if (hasHeight)
+            {
+                // SkikoParagraphBuilder.emptyLineMetrics works from the font
+                // size, while SkParagraph calculates its layout from the face.
+                if (empty) (ascent, descent) = Distribute(defaultA, defaultD, defaultSize, requested, style.TopRatio);
+                if (first && (style.Trim & LineHeightTrim.FirstLineTop) != 0) ascent = defaultA;
+                if (last && (style.Trim & LineHeightTrim.LastLineBottom) != 0) descent = defaultD;
+            }
+
             // SkParagraph copies the previous line after a final hard break. If
             // it was also the first line, its trimmed ascent governs both heights.
             // The second line still reports the untrimmed ascent in its metrics.
-            var trailingCopy = i == 1 && boxes.Length == 2 && lines[0].NewLineLength > 0 && line.Length == 0;
-            var heightAscent = trailingCopy ? boxes[0].Ascent * scale : ascent;
-            var height = Math.Floor(heightAscent + descent + .5);
-            // Empty paragraphs expose alphabeticBaseline without rounding.
-            var baseline = empty ? defaultA + extra : (float)(height - descent);
+            if (i == 1 && last && lines[0].NewLineLength > 0 && line.Length == 0)
+                layoutA = firstAscent;
+            if (first) firstAscent = layoutA;
+            var height = Math.Floor((double)layoutA + layoutD + .5);
+            var baseline = empty ? layoutA : (float)(height - layoutD);
             // SkParagraph draws at the rounded alphabetic baseline. Its public
             // line metric is rounded height minus descent, which can differ by a pixel.
-            var drawBaseline = MathUtils.RoundToInt(ascent);
+            var drawBaseline = MathUtils.RoundToInt(layoutA);
             boxes[i] = new ParagraphLine(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale,
                 ascent / scale, descent / scale);
             top += height / scale;
@@ -73,9 +93,15 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
             bool Include(SkiaTypefaceMetrics metrics, float size)
             {
                 if (metrics.Ascent <= 0 || size <= 0) return false;
-                var (runA, runD) = MeasureRun(metrics, size, requested, centered, i == 0, i == boxes.Length - 1);
+                var (runA, runD) = MeasureRun(metrics, size, requested, style, false, false);
                 ascent = Math.Max(ascent, runA);
                 descent = Math.Max(descent, runD);
+                if (!empty)
+                {
+                    var leading = (float)metrics.Leading * size / 2;
+                    layoutA = Math.Max(layoutA, trimTop ? (float)metrics.Ascent * size + leading : runA);
+                    layoutD = Math.Max(layoutD, trimBottom ? (float)metrics.Descent * size + leading : runD);
+                }
                 return true;
             }
         }
@@ -83,32 +109,26 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
     }
 
     internal static (float Ascent, float Descent) MeasureRun(SkiaTypefaceMetrics metrics, float size,
-        float requested, bool centered, bool first, bool last)
+        float requested, LineHeightStyle style, bool first, bool last)
     {
         var a = (float)metrics.Ascent * size;
         var d = (float)metrics.Descent * size;
-        var leading = (float)metrics.Leading * size;
-        var naturalA = a + leading / 2;
-        var naturalD = d + leading / 2;
-        var hasHeight = requested > 0 && float.IsFinite(requested);
-        var trim = !centered || !hasHeight || requested <= size;
-        float runA = naturalA, runD = naturalD;
-        if (hasHeight)
+        var halfLeading = (float)metrics.Leading * size / 2;
+        if (requested <= 0 || !float.IsFinite(requested)) return (a + halfLeading, d + halfLeading);
+        var (runA, runD) = Distribute(a, d, a + d, requested / size * size, style.TopRatio);
+        var trim = requested > size ? style.Trim : LineHeightTrim.Both;
+        return (first && (trim & LineHeightTrim.FirstLineTop) != 0 ? a + halfLeading : runA,
+            last && (trim & LineHeightTrim.LastLineBottom) != 0 ? d + halfLeading : runD);
+    }
+
+    private static (float Ascent, float Descent) Distribute(float a, float d, float height, float requested, float topRatio)
+    {
+        if (topRatio == LineHeightStyle.Proportional)
         {
-            var h = requested / size * size;
-            if (centered)
-            {
-                var half = (h - a - d) / 2;
-                runA = a + half;
-                runD = d + half;
-            }
-            else
-            {
-                var multiplier = h / (a + d);
-                runA = a * multiplier;
-                runD = d * multiplier;
-            }
+            var multiplier = requested / height;
+            return (a * multiplier, d * multiplier);
         }
-        return (trim && first ? naturalA : runA, trim && last ? naturalD : runD);
+        var extra = requested - height;
+        return (a + extra * topRatio, d + extra * (1 - topRatio));
     }
 }

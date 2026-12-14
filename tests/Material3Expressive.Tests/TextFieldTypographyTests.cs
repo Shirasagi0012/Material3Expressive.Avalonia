@@ -47,14 +47,18 @@ public class TextFieldTypographyTests
     public void DiscreteTypography_ReachesBothEffectiveEndpoints_AndNativeOverridesClearToCurrentProgress(float progress)
     {
         using var fixture = new Fixture();
+        var plain = new FontFeatureCollection { FontFeature.Parse("pnum") };
+        var digits = new FontFeatureCollection { FontFeature.Parse("tnum") };
         fixture.Box.Resources[Sys.TypeScale.BodyLarge.Style] = new TextStyle
         {
             FontSize = 16, LineHeight = 24, FontStyle = FontStyle.Normal,
+            FontFeatures = plain, LineHeightStyle = LineHeightStyle.Material,
             FontStretch = FontStretch.Condensed, TextAlignment = TextAlignment.Left,
         };
         fixture.Box.Resources[Sys.TypeScale.BodySmall.Style] = new TextStyle
         {
             FontSize = 12, LineHeight = 16, FontStyle = FontStyle.Italic,
+            FontFeatures = digits, LineHeightStyle = LineHeightStyle.Default,
             FontStretch = FontStretch.Expanded, TextAlignment = TextAlignment.Right,
         };
         var expanded = fixture.Endpoint("ExpandedLabelStyle");
@@ -67,6 +71,8 @@ public class TextFieldTypographyTests
         Assert.Equal(expectedStyle, output.FontStyle);
         Assert.Equal(expectedStretch, output.FontStretch);
         Assert.Equal(expectedAlignment, output.TextAlignment);
+        Assert.Same(progress < .5f ? plain : digits, output.FontFeatures);
+        Assert.Equal(progress < .5f ? LineHeightStyle.Material : LineHeightStyle.Default, output.LineHeightStyle);
         MaterialText.SetStyle(label, output);
         Assert.Equal(expectedStyle, label.FontStyle);
         Assert.Equal(expectedStretch, label.FontStretch);

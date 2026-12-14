@@ -32,6 +32,12 @@ public sealed class MaterialText : AvaloniaObject
         AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, double>(
             "ProjectedLineHeight", double.NaN, inherits: true);
 
+    public static readonly AttachedProperty<LineHeightStyle?> LineHeightStyleProperty =
+        AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, LineHeightStyle?>("LineHeightStyle", inherits: true);
+
+    public static LineHeightStyle? GetLineHeightStyle(StyledElement element) => element.GetValue(LineHeightStyleProperty);
+    public static void SetLineHeightStyle(StyledElement element, LineHeightStyle? value) => element.SetValue(LineHeightStyleProperty, value);
+
     private static readonly AttachedProperty<Projection?> ProjectionProperty =
         AvaloniaProperty.RegisterAttached<MaterialText, StyledElement, Projection?>("Projection");
 
@@ -78,6 +84,7 @@ public sealed class MaterialText : AvaloniaObject
             new(owner, TextElement.FontFeaturesProperty, s => s.FontFeatures),
             new(owner, TextBlock.LineHeightProperty, s => s.LineHeight),
             new(owner, ProjectedLineHeightProperty, s => s.LineHeight),
+            new(owner, LineHeightStyleProperty, s => s.LineHeightStyle),
             new(owner, TextBlock.TextAlignmentProperty, s => s.TextAlignment),
             new(owner, TextElement.ForegroundProperty, s => s.Foreground),
         ];

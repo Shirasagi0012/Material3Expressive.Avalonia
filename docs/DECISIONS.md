@@ -554,6 +554,11 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 
 本轮授权将同一段落算法用于 [独立行高的编辑器](../src/Material3Expressive/Components/TextField/INTERNALS.md#独立行高与编辑行本轮授权)。状态字段和安全字段以行高投影是否存在区别直接构造的新样式和对输入角色的局部修改。保持原生文字输入与源索引。旧应用可[恢复角色行距](../src/Material3Expressive/Components/TextField/README.md#独立行高迁移本轮授权)。
 
+本轮授权补入[显式行距策略](../src/Material3Expressive/Foundation/Typography/README.md#行距策略本轮授权)。
+仅凭投影行高无法表达单侧裁剪与指定比例。共享段落度量处理真实布局、单行视口和公开读数，已移除原先视口内的独立推算。
+浮动标签按固定 `ParagraphStyle.lerp` 和 `SpanStyle.lerp` 在进度 0.5 处切换行距策略和字体特性。
+旧标签丢失的 OpenType 特性现在会生效，如需回退可在两个端点移除特性或显式设置相同值。
+
 ## 55. 分页和日历的触控板平移（本轮授权）
 
 固定 Core 的 `TrackpadScrollingLogic.kt` 与 `MouseWheelScrollingLogic.kt` 共用输入优先级和差分速度。Pan 有确定的起止边界，零位移起点不抢占子项，跨越 50ms 仍保持输入所有权。位移直接按密度换算，按历史顺序进入同一主轴队列，松开时移交惯性和吸附。普通日历纵列只为平移和拖动追加惯性。
