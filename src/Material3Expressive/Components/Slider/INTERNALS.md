@@ -120,6 +120,9 @@ Range 的显式 State 与调用者写回职责、内容模板方案同日获确�
 [重合端点决定](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/commit/c5693fa980e4637f16094d007712d132af31896c)
 保留按下时两端已重合的方向选择，即使按下点超出两端的指针阈值也适用。此时固定 Compose
 根据按下位置选择，本地按首次有效水平位移选择，`slider.dynamic.range.coincident` 保留该差异。
+该例从场景 x=80 DIP 向右拖至 230 DIP，重合中心在 156 DIP。Compose 选中起点后受终点约束，
+区间仍为 0.5..0.5。按本地决定选中终点后，终点为 (230−18)/276，发生一次值回调。
+因此 moved、released、late 的终点值、回调计数和终点 Thumb 的位置与角点不同，两端释放时均完成一次。
 两端均在阈值内时直接遵循上游方向选择。释放事件才出现水平位移也适用。
 无拖动点击、键盘、自动化以及拖动中才合并的端点不触发重选。
 
@@ -142,8 +145,12 @@ Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动�
 
 `range-slider-interaction` 的 release-jump 在两端及两个方向的事件序列、数值、几何和 Label 挂载状态一致。
 hover、release 两帧的 Label 内容在本地已经画出，Core 尚未显示。
-涉及共享 TooltipLabel 的提交调度，不能用删除过渡帧或延迟全部事件隐藏。
-旧基线的 disable 和换源结果需要单独复核。
+Core [Popup.skiko.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/ui/ui/src/skikoMain/kotlin/androidx/compose/ui/window/Popup.skiko.kt#L476-L521)
+在锚点完成放置前以 alpha=0 布局。该栅格时序与标签是否已挂载分开验证。
+在 `disable.start.ltr` 与 `disable.end.rtl` 中，禁用与随后释放时两端交互事件序列相同，
+Label 挂载状态仍相反。原生禁用同步结束 hover 和拖动，释放时重新命中 Thumb。
+Core 在禁用重组期间取消手势，下一轮移除弹层后合成鼠标移动。两端在 exit 时重新一致。
+此处的提交先后与单值 Slider 的原生数值决定分开处理。
 
 另外 4 个 focus 时间线验证：更换另一端源不会清理本端焦点，更换聚焦端源会向旧源发出 Unfocus。
 自定义 Thumb 与父 RangeSlider 分别赋源时仍有时序差异：本地先给父级换源会让旧 Thumb collector
@@ -166,15 +173,16 @@ hover、release 两帧的 Label 内容在本地已经画出，Core 尚未显示�
 AndroidX 与 Core 固定 `Slider.kt` 的 ThumbContent、Focus collector 一致；原生事件开始时机仍受上述已接受输入边界约束。
 
 `NativeSliderInteractionTests` 覆盖共享 Label、横纵反馈、不改值、不改原生焦点、源替换、禁用、卸载及事件配对。
-`NativeSliderSourceCases.cs/.kt` 的 12 个双端用例采集外部重叠事件、取消、焦点、换源、禁用及真实拖动的实际图像、值与 Label 呈现。
+`NativeSliderSourceCases.cs/.kt` 的 14 个双端用例采集外部重叠事件、取消、焦点、换源、禁用及真实拖动的实际图像、值与 Label 呈现。
 外部源的布局、值及 Label 读数与真实拖动分别比较。焦点用例揭示紧约束边界：
 固定 48 DIP 横截面约束会使 Core padded Thumb 的核心被压缩，而当前 native Track 核心仍保持 44 DIP，
 其焦点环和轨道间距因而不同。已查看实际原图，并核对固定 SliderImpl 的 padding/onSizeChanged 路径；
 此前较宽松尺寸的环用例通过不代表该约束分支通过。该差异尚未接受。
 横向与纵向 cancel 场景的 start 帧，两端都已挂载 Label，仅本地已画出内容。16 ms 起均相等或在容差内。
-真实拖动两例保留原生 double / Compose Float 值差异，以及 Label 同帧 hover→down 的显示差异。
-本地立即创建 popup，down 的外部点击处理会先关闭它，此后拖动时仍未挂载。
-Core 在重组后才安装 popup，随后拖动仍显示 Label。Label 差异不属于已接受的原生数值和输入适配。
+真实拖动保留上文的数值差异。Label 显隐按 [TooltipLabel 的提交规则](../Tooltip/INTERNALS.md) 单独验证。
+`pointer` 在同一帧悬停并按下，尚未安装的 popup 不接收外部按下，两端均从 start 显示至 end 前。
+`pointer-after-hover` 先提交悬停再按下，两端均只在 hover 挂载标签，start 关闭后拖动也不会重开。
+横纵两向这四例的结构化差异均只剩 change 至最后一帧的实际值。首次挂载时的标签绘制以及滑块周围仍有栅格差异。
 `slider` 的 focus 场景对照进入/退出、hover 后失焦、模式切换、端点切换及零间隙。原生 RTL 的有序角点随坐标系镜像，外接矩形可一致。
 
 - [控件测试](../../../../tests/Material3Expressive.Tests/SliderTests.cs)：原生模板对照输入/事件顺序、绑定、程序/自动化赋值、Token、几何/不规则刻度及完整 Range 状态、自动化、重合/取消手势。

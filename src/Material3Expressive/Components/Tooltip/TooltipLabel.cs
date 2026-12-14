@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -47,9 +48,11 @@ public class TooltipLabel : ContentControl
     private readonly Popup _popup;
     private readonly List<MaterialInteractionEvent> _activeInteractions = [];
     private MaterialInteractionSource? _source;
+    private Action<MaterialInteractionEvent>? _sourceListener;
     private Grid? _root;
     private TopLevel? _topLevel;
     private bool _wasVisible, _visible;
+    private IDisposable? _pendingPresentation;
     private Size _lastWindowSize;
     private readonly TooltipAnchor _anchor;
 
@@ -132,14 +135,25 @@ public class TooltipLabel : ContentControl
         if (!IsPersistent && InteractionSource is { } source)
         {
             _source = source;
-            source.Interaction += OnInteraction;
+            // An earlier subscriber can detach and reconnect this label to the very
+            // same source. Only the subscription active at dispatch may handle the event.
+            Action<MaterialInteractionEvent>? listener = null;
+            listener = interaction =>
+            {
+                if (ReferenceEquals(_sourceListener, listener)) OnInteraction(interaction);
+            };
+            _sourceListener = listener;
+            source.Interaction += listener;
         }
         UpdatePresentation();
     }
 
     private void DetachSource()
     {
-        if (_source is not null) _source.Interaction -= OnInteraction;
+        _pendingPresentation?.Dispose();
+        _pendingPresentation = null;
+        if (_source is not null) _source.Interaction -= _sourceListener;
+        _sourceListener = null;
         _source = null;
         _activeInteractions.Clear();
         _wasVisible = _visible = false;
@@ -161,8 +175,23 @@ public class TooltipLabel : ContentControl
         }
         var visible = _activeInteractions.Count != 0;
         if (visible == _wasVisible) return;
-        _wasVisible = _visible = visible;
-        UpdatePresentation();
+        _wasVisible = visible;
+        SetPopupTarget(visible);
+    }
+
+    private void SetPopupTarget(bool visible)
+    {
+        // BasicTooltipBox installs the Popup and its outside-press listener together at
+        // composition. Until then, another input event cannot dismiss the requested label.
+        _pendingPresentation?.Dispose();
+        _pendingPresentation = null;
+        if (_visible == visible) return;
+        _pendingPresentation = AnimationScope.Get(this).ScheduleFrameCommit(() =>
+        {
+            _pendingPresentation = null;
+            _visible = visible;
+            UpdatePresentation();
+        });
     }
 
     private void UpdatePresentation()
@@ -213,7 +242,6 @@ public class TooltipLabel : ContentControl
         if (!_popup.IsOpen || IsPersistent || _presenter.Bounds.Contains(e.GetPosition(_presenter))) return;
         // BasicTooltipState.dismiss does not change the interaction collector's wasVisible flag.
         // Another start while the aggregate remains active must not reopen the dismissed popup.
-        _visible = false;
-        UpdatePresentation();
+        SetPopupTarget(false);
     }
 }

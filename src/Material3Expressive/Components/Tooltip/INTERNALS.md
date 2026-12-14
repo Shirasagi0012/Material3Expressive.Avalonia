@@ -90,10 +90,16 @@ RichTooltip 按标题、正文、动作顺序分配剩余高度，三槽分别�
 共享属性变更会使祖先重新测量，涵盖尺寸不变的基线变化。它是有限范围的显式基线合约，不自动透传任意布局，
 详见 [共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
 
-TooltipLabel 的 HandleInteractions 保留有序 start 列表、按对象身份移除与 wasVisible 聚合边沿；Press、Drag、Hover 任一活跃即显示，Focus 不计入。外部 dismiss 只隐藏，不重置 collector，尚有活动交互时新 start 不会重开。
+TooltipLabel 的 HandleInteractions 保留有序 start 列表、按对象身份移除与 wasVisible 聚合边沿。Press、Drag、Hover 任一活跃即请求显示，Focus 不计入。外部 dismiss 只请求隐藏，不重置 collector，尚有活动交互时新 start 不会重开。
 上游每个 Label 使用私有 MutatorMutex，只有 collector 发起 UserInput show，无超时或公开 Show API；本地以局部显隐状态表达同一所有权，不引入等待任务或全局互斥。
 IsPersistent 对应始终可见、dismiss 无效且不订阅源的分支。换源、切换持续模式与卸载清理 collector，重新连接不重放；换模板只重接宿主，不重置 collector。
-Label 调用 BasicTooltipBox 而非 TooltipBox 动画包装，所以显隐立即完成；复用 overlay Popup、TooltipPresenter 自动化与 TooltipDefaults 物理像素定位，不夺焦点或追加 Escape、长按、焦点输入。外部按下仍向下传递。
+Label 使用无进退场动画的 BasicTooltipBox，复用 overlay Popup、TooltipPresenter 自动化与 TooltipDefaults 物理像素定位，不夺焦点或追加 Escape、长按、焦点输入。外部按下仍向下传递。
+
+`internal/BasicTooltip.kt` 在重组中按 `state.isVisible` 安装或移除 Popup。
+Core [Popup.skiko.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/ui/ui/src/skikoMain/kotlin/androidx/compose/ui/window/Popup.skiko.kt#L441-L455)
+对已安装的非聚焦 popup 仍默认响应外部按下。TooltipLabel 用 `ScheduleFrameCommit` 合并同帧交互和外部关闭请求，
+提交前的按下无法关闭尚未挂载的标签。换源、切换持续模式与卸载取消未提交请求。已显示时，锚点上的按下仍在 popup 外，
+关闭后只有交互列表清空再出现新交互才会重新显示。持续标签不等待交互。此调度不改变 TooltipBox。
 
 ## 3. 已确认决定与已知差异
 
@@ -140,7 +146,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 `tooltip-box` 比较悬停、长按、焦点、应用接管及禁用。判定请求取消需检查任务及互斥是否释放，显示目标可保持。超时按 [共享测试决定](../../../../tests/VisualParity/DECISIONS.md#compose-普通延迟与-timeout-共用宿主时间) 接入虚拟时间，允许对比没有新动画帧时的期限。
 
-TooltipLabelTests 与 TooltipAnchorTests 覆盖身份、重叠、换源、卸载、持续模式、外部关闭及自身/祖先变换。
+TooltipLabelTests 与 TooltipAnchorTests 覆盖身份、重叠、换源、卸载、持续模式、提交前后的外部按下及自身/祖先变换。
 `tooltip-label` 包含自身及祖先的缩放、平移、旋转、原位变换、布局移动和重开。旋转时锚内容的 Float/Double AABB 坐标有约 10⁻⁶ DIP 差异，Popup 几何和截图可相等。
 
 `tooltip-shape` 比较凹形、三次曲线、圆弧、孔洞、空路径与动态尺寸。`TooltipCaretTests` 检查委托优先级、清除和调用方路径不变。

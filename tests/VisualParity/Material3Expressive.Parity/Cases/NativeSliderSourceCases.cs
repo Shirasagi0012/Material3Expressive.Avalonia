@@ -15,7 +15,7 @@ public sealed class NativeSliderSourceCases
     public static IEnumerable<CaseData<NativeSliderSourceConfig>> Configurations()
     {
         foreach (var vertical in new[] { false, true })
-        foreach (var action in new[] { "overlap", "focus", "cancel", "replace", "disable", "pointer" })
+        foreach (var action in new[] { "overlap", "focus", "cancel", "replace", "disable", "pointer", "pointer-after-hover" })
             yield return new($"{action}.{(vertical ? "vertical" : "horizontal")}", "Shared native slider feedback", new(vertical, action));
     }
 
@@ -46,11 +46,14 @@ public sealed class NativeSliderSourceCases
         var focus = new MaterialInteractionEvent.Focus();
         var old = source;
         var point = c.Vertical ? new Point(180, 239) : new Point(121, 180);
+        var afterHover = c.Action == "pointer-after-hover";
         Sample("initial");
-        Change(1000, "start", () =>
+        if (afterHover) Change(1000, "hover", () => host.Input("move", point));
+        Change(afterHover ? 9000 : 1000, "start", () =>
         {
             if (c.Action == "focus") source.Emit(focus);
             else if (c.Action == "pointer") { host.Input("move", point); host.Input("down", point); }
+            else if (afterHover) host.Input("down", point);
             else source.Emit(press);
         });
         foreach (var at in new long[] { 16000, 64000, 160000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
@@ -62,14 +65,14 @@ public sealed class NativeSliderSourceCases
                 case "cancel": source.Emit(new MaterialInteractionEvent.CancelPress(press)); source.Emit(drag); break;
                 case "replace": source = new(); SliderAppearance.SetInteractionSource(slider, source); label.InteractionSource = source; break;
                 case "disable": slider.IsEnabled = false; break;
-                case "pointer": host.Input("move", point + (c.Vertical ? new Vector(0, -24) : new Vector(24, 0))); break;
+                case "pointer" or "pointer-after-hover": host.Input("move", point + (c.Vertical ? new Vector(0, -24) : new Vector(24, 0))); break;
                 default: source.Emit(drag); source.Emit(new MaterialInteractionEvent.Release(press)); break;
             }
         });
         foreach (var at in new long[] { 176000, 240000, 320000 }) { host.AdvanceWithFrames(at); Sample($"time-{at}"); }
         Change(321000, "end", () =>
         {
-            if (c.Action == "pointer") { host.Input("up", point + (c.Vertical ? new Vector(0, -24) : new Vector(24, 0))); host.Input("move", new(5, 5)); }
+            if (c.Action == "pointer" || afterHover) { host.Input("up", point + (c.Vertical ? new Vector(0, -24) : new Vector(24, 0))); host.Input("move", new(5, 5)); }
             else if (c.Action == "cancel") source.Emit(new MaterialInteractionEvent.DragCancel(drag));
             else if (c.Action == "replace") { old.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(drag); }
             else { source.Emit(new MaterialInteractionEvent.Release(press)); source.Emit(new MaterialInteractionEvent.DragStop(drag)); }

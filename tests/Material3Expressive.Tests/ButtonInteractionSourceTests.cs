@@ -162,7 +162,7 @@ public class ButtonInteractionSourceTests
         leading.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonLeadingTheme")!;
         trailing.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonTrailingTheme")!; Flush(window);
         var center = leading.TranslatePoint(new Point(leading.Bounds.Width / 2, leading.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(center); Flush(window); Assert.True(label.IsPresented);
+        window.MouseMove(center); clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.True(label.IsPresented);
         window.MouseDown(center, MouseButton.Left); Flush(window);
         Assert.True(ButtonInteraction.GetIsPressed(leading)); Assert.False(ButtonInteraction.GetIsPressed(trailing));
         other.Emit(new MaterialInteractionEvent.Press(new(20, 20))); Assert.True(ButtonInteraction.GetIsPressed(trailing));

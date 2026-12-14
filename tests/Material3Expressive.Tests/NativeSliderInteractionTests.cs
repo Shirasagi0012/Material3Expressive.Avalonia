@@ -27,13 +27,13 @@ public class NativeSliderInteractionTests
         try
         {
             var point = slider.TranslatePoint(new(220, slider.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point); window.MouseDown(point, MouseButton.Left); Flush(window);
+            window.MouseMove(point); window.MouseDown(point, MouseButton.Left); Frame(clock, window);
             Assert.True(label.IsPresented);
             // Native Slider may transfer a track press directly into Thumb dragging.
             // Both paths must start real feedback, not just pass an empty pairing loop.
             Assert.Contains(log, e => e is MaterialInteractionEvent.Press or MaterialInteractionEvent.DragStart);
             if (cancel) slider.IsEnabled = false;
-            window.MouseUp(point, MouseButton.Left); window.MouseMove(new(1, 1)); Flush(window);
+            window.MouseUp(point, MouseButton.Left); window.MouseMove(new(1, 1)); Frame(clock, window);
             Assert.False(label.IsPresented);
             foreach (var start in log.OfType<MaterialInteractionEvent.Press>())
                 Assert.Single(log, e => e is MaterialInteractionEvent.Release r && r.Start == start || e is MaterialInteractionEvent.CancelPress c && c.Start == start);
@@ -41,6 +41,55 @@ public class NativeSliderInteractionTests
                 Assert.Single(log, e => e is MaterialInteractionEvent.DragStop s && s.Start == start || e is MaterialInteractionEvent.DragCancel c && c.Start == start);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)] [InlineData(false, true)]
+    [InlineData(true, false)] [InlineData(true, true)]
+    public void ThumbPressDismissesOnlyAnAlreadyPresentedHoverLabel(bool vertical, bool hoverFrame)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var slider = new Slider
+        {
+            Width = vertical ? 48 : 240, Height = vertical ? 240 : 48, Maximum = 1, Value = .25,
+            Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal
+        };
+        SliderAppearance.SetInteractionSource(slider, source);
+        var label = new TooltipLabel { Content = slider, InteractionSource = source, Label = new Border { Width = 40, Height = 24 } };
+        var window = DialogTests.Show(label);
+        try
+        {
+            var thumb = Assert.Single(slider.GetVisualDescendants().OfType<Thumb>());
+            var start = thumb.TranslatePoint(new(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+            var end = start + (vertical ? new Vector(0, -24) : new Vector(24, 0));
+            window.MouseMove(start);
+            Flush(window);
+            Assert.False(label.IsPresented);
+            if (hoverFrame)
+            {
+                Frame(clock, window);
+                Assert.True(label.IsPresented);
+            }
+            window.MouseDown(start, MouseButton.Left);
+            Frame(clock, window);
+            Assert.Equal(!hoverFrame, label.IsPresented);
+            window.MouseMove(end);
+            Frame(clock, window);
+            Assert.Equal(!hoverFrame, label.IsPresented);
+            Assert.Equal(83d / 236, slider.Value, 12);
+            window.MouseUp(end, MouseButton.Left);
+            window.MouseMove(new(1, 1));
+            Frame(clock, window);
+            Assert.False(label.IsPresented);
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Frame(MotionTestClockScope clock, Window window)
+    {
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Flush(window);
     }
 
     [AvaloniaTheory]
@@ -59,11 +108,11 @@ public class NativeSliderInteractionTests
             var thumb = Assert.Single(slider.GetVisualDescendants().OfType<SliderThumb>());
             var size = slider.Bounds.Size;
             var press = new MaterialInteractionEvent.Press(default); var drag = new MaterialInteractionEvent.DragStart();
-            source.Emit(press); source.Emit(drag); Flush(window);
+            source.Emit(press); source.Emit(drag); Frame(clock, window);
             Assert.Equal(InteractionState.Pressed | InteractionState.Dragged, thumb.Interaction); Assert.True(label.IsPresented);
             source.Emit(new MaterialInteractionEvent.Release(press)); Flush(window);
             Assert.Equal(InteractionState.Dragged, thumb.Interaction); Assert.True(label.IsPresented);
-            source.Emit(new MaterialInteractionEvent.DragCancel(drag)); Flush(window);
+            source.Emit(new MaterialInteractionEvent.DragCancel(drag)); Frame(clock, window);
             Assert.Equal(InteractionState.None, thumb.Interaction); Assert.False(label.IsPresented);
             Assert.Equal(40, slider.Value); Assert.Equal(size, slider.Bounds.Size);
         }
