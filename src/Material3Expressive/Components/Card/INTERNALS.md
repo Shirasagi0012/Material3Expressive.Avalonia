@@ -14,7 +14,7 @@
 | `Card.kt`：`Card`、`ElevatedCard`、`OutlinedCard` 普通/onClick 重载 | [Card.cs](Card.cs)、[Card.axaml](Card.axaml)：IsClickable、原生输入、Surface 和 automation |
 | `Card.kt`：`CardDefaults`、`CardColors` | [Card.axaml](Card.axaml)、[CardThemeConverters.cs](CardThemeConverters.cs)、[CardTokenSource.cs](CardTokenSource.cs)：独立颜色属性与主题派生 |
 | `Card.kt`：`CardElevation.shadowElevation`，`internal/Elevation.kt` | Card 的高度选择、effect 替换与生命周期；共享交互源读数来自 Foundation |
-| `Card.kt` 内容 `Column`；Foundation `Column.kt` / `RowColumnMeasurePolicy.kt` / `Box.kt` | [CardColumn.cs](CardColumn.cs)、[CardColumnItem.cs](CardColumnItem.cs)：顺序测量及显式 Box + weight/fill/align 宿主 |
+| `Card.kt` 内容 `Column`；Foundation `Column.kt` / `RowColumnMeasurePolicy.kt` / `Box.kt` | [CardColumn.cs](CardColumn.cs)、[CardColumnItem.cs](CardColumnItem.cs)：直接子项与 Box 宿主共用 weight/fill/align |
 | `tokens/FilledCardTokens.kt`、`ElevatedCardTokens.kt`、`OutlinedCardTokens.kt` | [MaterialTokens.Comp.Card](../../Tokens/MaterialTokens.Comp.Card.cs) 与 CardTokenSource |
 
 ## 2. 关键机制与架构契约
@@ -38,7 +38,7 @@ CardColumn 从上到下、Start 对齐、零间距。每个子项使用剩余高
 默认 Stretch 在此按 Start 放置，显式对齐保留。RTL 消费原生布局方向。
 直接放入原生 StackPanel 的行为仍归 StackPanel，不借文档扩大为完整 ColumnScope。
 
-`CardColumnItem` 对应 `Box(Modifier.weight(...).align(...))`，不是对任意 Control 注入父最小约束。
+`CardColumnItem` 对应 `Box(Modifier.weight(...).align(...))`。直接子项的权重等于在该子项自身使用 Modifier.weight。
 固定 AndroidX/Core 的 Foundation RowColumnMeasurePolicy、Column 和 Box 规则为依据：先测所有
 无权重项，再按剩余物理像素和 Float 权重分配；四舍五入后的正/负余数依次给前面的权重项。
 Fill=false 的未用空间不重新分配；无界最大高度改用 Column 自身最小高度作为分配目标。
@@ -46,7 +46,7 @@ Fill=false 的未用空间不重新分配；无界最大高度改用 Column 自�
 Alignment 是 Start/Center/End 逻辑位置，宿主内容以 TopStart 放置。
 
 Avalonia `Measure(Size)` 仅表达最大约束。本轮授权用[共享约束](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)
-把 Fill 的最小高度留在宿主，删除再存一份分配量及其重置逻辑。Child 按 `0..max` 测量，
+把 Fill 的最小高度交给被标记的直接子项。选用显式宿主时，它的 Child 按 `0..max` 测量，
 对应 Box 默认的 `propagateMinConstraints=false`。无权重直接子项按剩余高度测量。
 原生单一 Content 保留 ContentAlignment，仅传递可用上限。
 
@@ -87,12 +87,26 @@ Tween / Bezier 数值与阴影坐标适配的范围见[共享决定](../../../..
 [Core 焦点](../../../../docs/DECISIONS.md)与
 [Surface 描边](../../../../docs/DECISIONS.md)，不在组件内建立另一套规则。
 
-切角及自定义路径通过 Shape 接入共享 Surface；权重/Fill/逻辑对齐通过显式 CardColumnItem 提供。
-任意 Control 的透明 ColumnScope.weight 与 intrinsic weight 测量尚未实现；文字栅格和完整真实设备输入仍未经验证。共享源入口授权见引入提交 `e89f5fc8`。
+切角及自定义路径通过 Shape 接入共享 Surface。文字栅格和完整真实设备输入仍未经验证。
+共享源入口授权见引入提交 `e89f5fc8`。
+
+本轮授权扩展列权重。旧宿主用额外的 Box 隔离最小高度。共享约束现在能保持子项的原始值和绑定，
+所以直接子项可以完整接收分配，移出后撤销限制。附加属性由 CardColumn 登记，
+CardColumnItem 用 AddOwner 保留原字段和 CLR 属性，反射查询时初始登记类型变为 CardColumn。
+原来主列无法表达滚动区里的按权重自适应高度，新增显式 UseIntrinsicHeight，默认关闭。
+按两份固定 RowColumnImpl.kt 的 intrinsicMainAxisSize，逐项用物理高度除以 Float 权重并取整，
+取最大单位高度再乘权重总和，合并无权重项并受传入范围约束，然后照常分配。
+Avalonia 没有通用 intrinsic 协议。此处按传入宽度及无限高度测量自然高度，等价范围是能以此报告
+maxIntrinsicHeight 的内容。只在此次测量有效时监听直接权重项和显式 Box 的内容，避免固定分配掩盖尺寸变化。
+自定义子树的主动刷新与回退见[用法](README.md#直接权重与内容高度本轮授权)。
+
+`CardColumnTests` 中直接项和宿主的内容从 15 变到 28 后，旧测量结果都停在 45。
+现在列按 45、84、24 变化，切换模式、移除或替换子项会断开旧观察。
+`card-column.static.direct`、`dynamic.direct` 和 `intrinsic` 等 12 个定向配置 33 个样本重复稳定且双端一致。
 
 切角卡片新增验证位于双端 `material-shape` 族，包含三种主题、普通/可点击、RTL、焦点、波纹及动态尺寸。
 方向切换瞬间 Core 描边保留旧方向的六个卡片用例仍超差，详见 [Surface 已知差异](../Surface/INTERNALS.md#3-已确认决定与已知差异)；
-没有放宽容差或从用例集中移除。此差异不属于此前允许的阴影/数值边界。
+本轮对照缓存委托后决定保留本地方向同步。仍计入原差异，不放宽容差。
 
 ## 4. 验证入口
 
