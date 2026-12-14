@@ -51,3 +51,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ```
 
 双端 `swipe-confirmation` 覆盖 LTR/RTL 快拖、低速回退、程序化消除及直接跳转时允许或否决状态提交。
+
+### 不同宽度共用状态（本轮授权）
+
+见[决定 74](../../../../docs/DECISIONS.md#同一状态对应不同宽度本轮授权)。方向限制跟随实际拖动行。接管后原稳定方向没有锚点时，恢复 Settled 并撤销旧的 Dismissed 通知。AnchorLayout 在尺寸、密度和两个方向均相同时复用有序锚点。

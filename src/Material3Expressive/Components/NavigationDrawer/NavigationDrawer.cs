@@ -40,7 +40,7 @@ public abstract class NavigationDrawer : ContentControl
             owner.State.IsAnimationRunning && owner._sheet is { IsHitTestVisible: true } sheet
             && (source == sheet || sheet.IsVisualAncestorOf(source));
 
-        protected override void Begin() => owner._attachedState!.BeginDrag(this);
+        protected override void Begin() => owner._attachedState!.BeginDrag(this, owner);
         protected override void DragBy(float deltaPx) => owner._attachedState!.DragBy(deltaPx);
         protected override void End(float velocityPx, bool detached)
         {

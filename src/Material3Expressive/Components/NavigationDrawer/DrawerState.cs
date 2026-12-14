@@ -22,13 +22,14 @@ public sealed class DrawerState : AvaloniaObject
     private double _currentOffset = double.NaN;
     private bool _running, _dragging;
     private HorizontalDrag? _input;
+    private readonly DragCoordinates<NavigationDrawer> _coordinates = new();
     private static readonly IDecayAnimationSpec<float> Decay = DecayAnimationSpec.ExponentialDecay<float>();
     private readonly Foundation.Motion.StateAnimationHost _host = new("Drawer state", allowWindowTransfer: true);
     private CancellationTokenSource? _mutation, _restart;
     private DrawerValue? _animationTarget;
-    private float _offset = float.NaN, _closed = float.NaN, _velocity;
-    private double _density = 1;
-    private (double Width, double Density)? _pendingAnchors;
+    private float _offset = float.NaN, _velocity;
+    private DragExtent _extent = new(float.NaN, 1);
+    private DragExtent? _pendingAnchors;
     private readonly Func<DrawerValue, bool> _confirm;
 
     public DrawerState() : this(DrawerValue.Closed) { }
@@ -65,7 +66,7 @@ public sealed class DrawerState : AvaloniaObject
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         CancelMutation();
-        if (!float.IsNaN(_closed)) UpdateOffset(Position(value));
+        if (!float.IsNaN(ClosedPx)) UpdateOffset(Position(value));
         // anchoredDrag runs the body before confirmValueChange; veto does not undo its offset.
         if (Confirm(value)) SetSettled(value);
         Refresh();
@@ -74,46 +75,76 @@ public sealed class DrawerState : AvaloniaObject
 
     internal bool Confirm(DrawerValue value) => _confirm(value);
     internal float OffsetPx => _offset;
-    internal float ClosedPx => _closed;
-    internal void Attach(Control owner) => _host.Attach(owner);
+    internal float ClosedPx => -_extent.WidthPx;
+    internal void Attach(NavigationDrawer owner) => _host.Attach(owner);
 
-    internal void Detach(Control owner)
+    internal void Detach(NavigationDrawer owner)
     {
-        if (!_host.Detach(owner)) return;
-        CancelMutation();
-        _pendingAnchors = null;
+        var moving = _mutation is not null;
+        if (_host.Detach(owner))
+        {
+            _pendingAnchors = null;
+            // A pointer captured in a surviving window does not belong to the old clock.
+            if (moving && _host.Primary is not null)
+            {
+                // Do not turn a canceled operation into a new confirmation or dismissal.
+                _velocity = 0;
+                _anchorValue = CurrentValue;
+                _offset = Position(CurrentValue);
+            }
+            if (!_dragging || _host.Primary is null) CancelMutation();
+        }
+        if (_coordinates.Remove(owner) is { } next) TakeOver(next);
     }
 
-    internal void UpdateAnchors(double width, double density)
+    internal float LayoutOffset(NavigationDrawer view, double width, double density)
     {
+        if (!_coordinates.Measure(view, width, density, out var size))
+            return ProjectOffset(size);
+        UpdateAnchors(size);
+        return _offset;
+    }
+
+    private float ProjectOffset(DragExtent size) =>
+        _extent.WidthPx == 0 && IsClosed ? -size.WidthPx : size.Project(_offset, _extent);
+
+    private void TakeOver(NavigationDrawer view)
+    {
+        if (!_coordinates.TakeOver(view, out var size)) return;
+        _pendingAnchors = null;
+        if (_extent == size) return;
+        // Changing views must not run closestAnchor on an offset from a different coordinate system.
+        _offset = ProjectOffset(size);
+        _velocity = size.Project(_velocity, _extent);
+        _extent = size;
+        _restart?.Cancel();
+        Refresh();
+    }
+
+    private void UpdateAnchors(DragExtent size)
+    {
+        if (_extent == size) { _pendingAnchors = null; return; }
         if (_mutation is null || _host.Scope is not { } scope)
         {
             _pendingAnchors = null;
-            ApplyAnchors(width, density);
-            return;
-        }
-        if (_closed == -(float)(width * density) && _density == density)
-        {
-            _pendingAnchors = null;
+            ApplyAnchors(size);
             return;
         }
         var queued = _pendingAnchors.HasValue;
-        _pendingAnchors = (width, density);
+        _pendingAnchors = size;
         if (queued) return;
         _ = scope.Launch(async ct =>
         {
             // The remeasure sees the position written by the next animation frame.
             if (!await scope.WaitForNextFrameAsync(ct) || _pendingAnchors is not { } next) return;
             _pendingAnchors = null;
-            ApplyAnchors(next.Width, next.Density);
+            ApplyAnchors(next);
         }, "Drawer anchors update");
     }
 
-    private void ApplyAnchors(double width, double density)
+    private void ApplyAnchors(DragExtent size)
     {
-        var closed = -(float)(width * density);
-        if (_closed == closed && _density == density) return;
-        _closed = closed; _density = density;
+        _extent = size;
         var target = float.IsNaN(_offset) ? TargetValue : Closest(_offset);
         if (_mutation is not null || _dragging)
         {
@@ -123,16 +154,17 @@ public sealed class DrawerState : AvaloniaObject
         else { UpdateOffset(Position(target)); SetSettled(target); }
         Refresh();
     }
-    internal void BeginDrag(HorizontalDrag? input = null)
+    internal void BeginDrag(HorizontalDrag? input = null, NavigationDrawer? view = null)
     {
         CancelMutation();
+        if (view is not null) TakeOver(view);
         _dragging = true;
         _input = input;
     }
 
     internal void DragBy(float delta)
     {
-        UpdateOffset(Math.Clamp(_offset + delta, _closed, 0));
+        UpdateOffset(Math.Clamp(_offset + delta, ClosedPx, 0));
         Refresh();
     }
 
@@ -157,11 +189,11 @@ public sealed class DrawerState : AvaloniaObject
     private DrawerValue ComputeTarget(float velocity)
     {
         if (velocity == 0) return Closest(_offset);
-        if (_offset <= _closed) return DrawerValue.Closed;
+        if (_offset <= ClosedPx) return DrawerValue.Closed;
         if (_offset >= 0) return DrawerValue.Open;
-        if (Math.Abs(velocity) >= 400 * _density) return velocity > 0 ? DrawerValue.Open : DrawerValue.Closed;
+        if (Math.Abs(velocity) >= 400 * _extent.Density) return velocity > 0 ? DrawerValue.Open : DrawerValue.Closed;
         // The half-distance tie is resolved in the direction of travel.
-        return _offset > _closed / 2 || (_offset == _closed / 2 && velocity > 0) ? DrawerValue.Open : DrawerValue.Closed;
+        return _offset > ClosedPx / 2 || (_offset == ClosedPx / 2 && velocity > 0) ? DrawerValue.Open : DrawerValue.Closed;
     }
 
     private static bool CanDecayTo(float initial, float velocity, float target)
@@ -171,8 +203,8 @@ public sealed class DrawerState : AvaloniaObject
         return velocity > 0 ? projected >= target : projected <= target;
     }
 
-    private float Position(DrawerValue value) => value == DrawerValue.Open ? 0 : _closed;
-    private DrawerValue Closest(float offset) => Math.Abs(offset - _closed) < Math.Abs(offset) ? DrawerValue.Closed : DrawerValue.Open;
+    private float Position(DrawerValue value) => value == DrawerValue.Open ? 0 : ClosedPx;
+    private DrawerValue Closest(float offset) => Math.Abs(offset - ClosedPx) < Math.Abs(offset) ? DrawerValue.Closed : DrawerValue.Open;
     private Task Animate(DrawerValue value, float velocity, CancellationToken cancellationToken,
         IAnimationSpec<float>? animationSpec = null, bool settle = false)
     {
@@ -188,7 +220,7 @@ public sealed class DrawerState : AvaloniaObject
         {
             try
             {
-                if (float.IsNaN(_closed)) { if (Confirm(value)) SetSettled(value); return; }
+                if (float.IsNaN(ClosedPx)) { if (Confirm(value)) SetSettled(value); return; }
                 while (true)
                 {
                     using var restart = CancellationTokenSource.CreateLinkedTokenSource(mutation.Token);
@@ -250,7 +282,7 @@ public sealed class DrawerState : AvaloniaObject
         var previous = _offset; _offset = offset; _velocity = velocity;
         if (float.IsNaN(previous)) return;
         var next = offset >= previous ? DrawerValue.Open : DrawerValue.Closed;
-        if (Math.Abs(offset - Position(_anchorValue)) >= -_closed / 2 && Confirm(next)) _anchorValue = next;
+        if (Math.Abs(offset - Position(_anchorValue)) >= -ClosedPx / 2 && Confirm(next)) _anchorValue = next;
     }
     private void SetSettled(DrawerValue value)
     {
@@ -269,7 +301,7 @@ public sealed class DrawerState : AvaloniaObject
     private void Refresh()
     {
         SetAndRaise(TargetValueProperty, ref _target, _animationTarget ?? (float.IsNaN(_offset) ? _anchorValue : Closest(_offset)));
-        SetAndRaise(CurrentOffsetProperty, ref _currentOffset, _offset / _density);
+        SetAndRaise(CurrentOffsetProperty, ref _currentOffset, _offset / _extent.Density);
         SetAndRaise(IsAnimationRunningProperty, ref _running, _animationTarget is not null);
     }
 }

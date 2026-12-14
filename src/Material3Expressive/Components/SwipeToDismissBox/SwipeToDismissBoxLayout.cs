@@ -21,8 +21,7 @@ internal sealed class SwipeToDismissBoxLayout : Panel
     {
         if (Children.Count != 2 || Owner is null) return finalSize;
         var scale = LayoutHelper.GetLayoutScale(this);
-        Owner.State.UpdateAnchors(finalSize.Width, scale, Owner.EnableDismissFromStartToEnd, Owner.EnableDismissFromEndToStart);
-        var offset = Owner.State.OffsetPx;
+        var offset = Owner.State.LayoutOffset(Owner, finalSize.Width, scale);
         if (float.IsNaN(offset))
             throw new InvalidOperationException($"Swipe anchors have no offset for {Owner.State.TargetValue}.");
         // DraggableAnchorsNode reverses the physical offset before roundToInt. Avalonia then
