@@ -394,10 +394,14 @@ public class ModalWideNavigationRailTests
     {
         using var clock = new MotionTestClockScope();
         var rail = Rail(hide);
+        Border? scrim = null;
+        rail.TemplateApplied += (_, e) => scrim = e.NameScope.Find<Border>("PART_Scrim");
         var window = Show(rail);
         try
         {
-            var scrim = Part<Border>(rail, "PART_Scrim");
+            // The template creates the scrim but the collapsed rail never mounts it.
+            Assert.NotNull(scrim);
+            Assert.False(scrim.IsAttachedToVisualTree());
             var peer = ControlAutomationPeer.CreatePeerForElement(scrim)!;
             AssertAction(false);
             _ = rail.State.ExpandAsync();
