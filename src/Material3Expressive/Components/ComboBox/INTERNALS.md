@@ -121,6 +121,10 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 ## 菜单宽度
 
+本轮授权将原先分散在子面板和 Popup 的窗口约束收回 ComboBoxPopup。过去只读窗口高度，系统栏平移时无法触发位置更新。
+打开到退出帧结束只用一份 PlatformWindowInsets，字段与辅助文字仍共用整个锚点。用 MenuPlacement 复用独立菜单的坐标、候选与轴心顺序，按原有完整窗口求上下空隙，再受安全区与调用方上限约束。
+等宽、固有宽度及 MaxDropDownHeight 继续使用原绑定。恢复兼容行为见[用法](README.md)。
+
 固定 `exposedDropdownSize` 在等宽模式下将最小和最大宽度设为同一受约束锚点宽度。`MatchAnchorWidth=false` 时弹层按项目固有宽度测量。需要长项撑宽菜单的调用方可选择此模式。
 
 `ExposedDropdownMenuPositionProvider` 接收锚点、客户区、方向及弹层尺寸，依次尝试逻辑起始边、末端和窗口边缘，下方放不下时尝试上方。高度取上下可用空间较大者，完全离屏时取扣除边距的整个客户区。主题的 `MaxDropDownHeight` 默认为无限，显式值仍约束菜单。需要旧上限的应用可设置 `MaxDropDownHeight="200"`。`combo-box-menu-width` 与 `combo-box-menu-height` 检查翻转和运行时约束。长菜单使用原生 ScrollViewer，隐藏滚动条以对应 `verticalScroll`。

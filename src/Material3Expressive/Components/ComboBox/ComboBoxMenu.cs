@@ -14,8 +14,6 @@ internal sealed class ComboBoxPopupChrome : Panel
         base.OnAttachedToVisualTree(e);
         _owner = TemplatedParent as ComboBox;
         if (_owner == null) return;
-        _owner.LayoutUpdated += UpdateAvailableHeight;
-        UpdateAvailableHeight(null, EventArgs.Empty);
         _owner.ContainerPrepared += OnPrepared;
         _owner.ContainerIndexChanged += OnIndex;
         _owner.PropertyChanged += OwnerChanged;
@@ -26,22 +24,12 @@ internal sealed class ComboBoxPopupChrome : Panel
     {
         if (_owner != null)
         {
-            _owner.LayoutUpdated -= UpdateAvailableHeight;
             _owner.ContainerPrepared -= OnPrepared;
             _owner.ContainerIndexChanged -= OnIndex;
             _owner.PropertyChanged -= OwnerChanged;
         }
         _owner = null;
         base.OnDetachedFromVisualTree(e);
-    }
-
-    private void UpdateAvailableHeight(object? sender, EventArgs e)
-    {
-        if (_owner is not { } anchor || TopLevel.GetTopLevel(anchor) is not { } window ||
-            anchor.TranslatePoint(default, window) is not { } origin) return;
-
-        MaxHeight = ExposedDropdownMenu.CalculateMaxHeight(new Rect(origin, anchor.Bounds.Size),
-            window.ClientSize.Height, window.RenderScaling);
     }
 
     private void OnPrepared(object? sender, ContainerPreparedEventArgs e)

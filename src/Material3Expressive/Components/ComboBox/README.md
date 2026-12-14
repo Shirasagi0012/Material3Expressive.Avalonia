@@ -131,6 +131,9 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 
 弹出层使用官方只读 Exposed Dropdown 样例的单组外观：Standard 容器、大圆角、可选中项和选中勾。
 可编辑与只读共用这一套菜单。菜单默认与整个控件同宽，长菜单根据字段上方和下方较大的一侧限制高度，并留出 48 DIP 的窗口边距。可用 `MaxDropDownHeight="200"` 保留原先的高度上限；更短的菜单仍按内容测量。
+
+本轮授权让菜单默认避开系统栏。边距变化时自动调整位置和可用尺寸，保留字段宽度、`MatchAnchorWidth` 和 `MaxDropDownHeight` 的绑定。
+应用先前已经自行处理系统栏时，可用 `m3:MaterialComboBox.UsePlatformInsets="False"` 恢复全客户区坐标。
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
 

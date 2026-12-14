@@ -686,6 +686,56 @@ public class ComboBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MenuTracksWindowInsetsWhileKeepingLiveWidthAndHeightBindings(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            box.Width = 360;
+            box.MaxDropDownHeight = 100;
+            MaterialComboBox.SetSupportingText(box, "Details");
+            for (var i = 0; i < 6; i++) box.Items.Add($"Item {i}");
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(70, 4, 50, 8));
+            box.Focus();
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var menu = box.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            Assert.Equal(new Size(300, 100), menu.Bounds.Size);
+            Assert.Equal(70, menu.PhysicalOriginIn(window)!.Value.X);
+            Assert.Equal(box.PhysicalOriginIn(window)!.Value.Y + box.Bounds.Height, menu.PhysicalOriginIn(window)!.Value.Y);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(80, 4, 40, 8));
+            Settle(clock, window);
+            Assert.Equal(80, menu.PhysicalOriginIn(window)!.Value.X);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(80, 10, 40, 190));
+            Settle(clock, window);
+            Assert.Equal(new Size(300, 80), menu.Bounds.Size);
+            Assert.Equal(10, menu.PhysicalOriginIn(window)!.Value.Y);
+            MaterialComboBox.SetUsePlatformInsets(box, false);
+            Settle(clock, window);
+            Assert.Equal(new Size(360, 100), menu.Bounds.Size);
+            box.Width = 240;
+            box.MaxDropDownHeight = 88;
+            Settle(clock, window);
+            Assert.Equal(new Size(240, 88), menu.Bounds.Size);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            Settle(clock, window);
+            Assert.False(box.IsDropDownOpen);
+            MaterialComboBox.SetUsePlatformInsets(box, true);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(120, 0, 100, 0));
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.Equal(new Size(200, 88), menu.Bounds.Size);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void LongMenuTracksAnchorAndWindowAndRespectsExplicitHeightLimit()
     {
