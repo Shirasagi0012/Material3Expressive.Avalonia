@@ -239,6 +239,8 @@ MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Te
 
 本轮授权修正选区背景。程序按 UTF-16 指定范围时，连字内可以只高亮一个字母，组合字符仅选中一部分时不绘制该字素的背景。输出格式化后按显示范围着色，原文、选区方向及剪贴板语义不变。仍可显式设置 `SelectionForegroundBrush`，原生前景依塑形段着色，不会把连字拆开重排。
 
+本轮授权同时修复连字中的点击、方向键和删除。例如使用 Roboto 且字距为零时，点击 `office` 的第二个 f 左半部后按 Delete 只删除一个 f。编辑器保留原字形外观。依赖一次跳过整个连字的应用可按 UTF-16 显式设置目标选区。
+
 `StateTextField` 默认持有独立的 `TextFieldState`，可以用 Filled 或 Outlined 主题。需要跨页面保留输入、和只读预览共用选区，或在一次操作中修改多段文字时，可显式传入状态。
 
 ```csharp

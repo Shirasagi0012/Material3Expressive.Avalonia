@@ -185,9 +185,7 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
         foreach (var glyph in Glyphs(index))
         {
             if (x < glyph.Left || x >= glyph.Right) continue;
-            // SkParagraph picks the near half using paragraph direction, even in the opposite run.
-            var left = x < (glyph.Left + glyph.Right) / 2;
-            return left == (ParagraphDirection == FlowDirection.LeftToRight) ? glyph.Start : glyph.End;
+            return glyph.Hit(x, ParagraphDirection);
         }
         var hit = line.GetCharacterHitFromDistance(x);
         return Math.Clamp(hit.FirstCharacterIndex + hit.TrailingLength, line.FirstTextSourceIndex, VisibleLimit(line));

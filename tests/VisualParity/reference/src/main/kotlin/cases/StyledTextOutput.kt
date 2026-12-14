@@ -25,6 +25,7 @@ import kotlinx.serialization.Serializable
 
 internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
     val c = writer.readConfig<StyledOutputConfig>()
+    val navigation = c.cluster == "navigation" || c.cluster == "navigation-prefix"
     var state by mutableStateOf(TextFieldState("ABC123"))
     val requester = FocusRequester()
     val probe = Probe()
@@ -51,7 +52,7 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
         host.mount {
             val family = remember { CaseDefaults.font(writer) }
             val style = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal,
-                color = Color.Black, lineHeight = 24.sp, letterSpacing = if (c.cluster == "selection") 0.sp else .5.sp)
+                color = Color.Black, lineHeight = 24.sp, letterSpacing = if (navigation || c.cluster == "selection") 0.sp else .5.sp)
             CompositionLocalProvider(LocalClipboard provides clipboard) {
                 MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
@@ -96,6 +97,7 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
                 number("lineWidth", (layout.getLineRight(0) - layout.getLineLeft(0)) / scale, definition = "text.advance-width"),
                 number("baseline", layout.firstBaseline / scale, definition = "text.first-baseline")
             )
+            if (navigation) readings += number("caretX", layout.getCursorRect(selection.end).left / scale, "dip", definition = "text.caret-left")
             if (c.cluster != null) readings.add(text("codeUnits", state.text.toString().toCharArray()
                 .joinToString(" ") { it.code.toString(16).padStart(4, '0') }, "text", "editor.utf16-units"))
             if (c.draft) {
@@ -106,6 +108,12 @@ internal suspend fun captureStyledTextOutput(writer: CaptureWriter) {
             }
             if (copied != null) readings.add(text("clipboard", copied, "text", "clipboard.plain-text"))
             writer.submit(host.snapshot(id, id, listOf(ProbePoint("field", "editor", null, readings))))
+        }
+        if (navigation) {
+            val prefix = c.cluster == "navigation-prefix"
+            if (prefix) output = OutputTransformation { insert(0, "$") }
+            captureClusterNavigation(host, state, requester, prefix) { id, time -> sample(id, time) }
+            return
         }
         if (c.cluster == "selection") {
             sample("initial", 0)

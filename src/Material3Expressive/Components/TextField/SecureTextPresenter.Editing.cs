@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
@@ -31,36 +32,19 @@ internal sealed partial class SecureTextPresenter
 
     private bool DrawsEditingVisuals => TemplatedParent is StateTextField or IPasswordProjection;
 
-    private List<Rect>? _selectionBounds;
-
-    internal void DrawHighlight(DrawingContext context, Point origin)
-    {
-        if (!ShowSelectionHighlight || SelectionStart == SelectionEnd || EditorSelectionBrush is not { } brush) return;
-        // TextPresenter invalidates the layout on either endpoint change. Brush and blink
-        // changes can replay these rectangles without rebuilding the glyph map.
-        foreach (var rect in _selectionBounds ??= SelectionBounds())
-            context.FillRectangle(brush, rect.Translate((Vector)origin));
-    }
-
     // TextFieldCoreModifier.drawDefaultSelectionHighlight uses the visible paragraph path,
     // not TextLayout.HitTestTextRange which expands a partial ligature to a whole glyph.
-    private List<Rect> SelectionBounds()
+    internal List<Rect>? SelectionBounds(TextLayout layout, string? text)
     {
+        if (!ShowSelectionHighlight || SelectionStart == SelectionEnd) return null;
         var bounds = new List<Rect>();
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
-        var lines = TextLayout.TextLines;
-        string? text = null;
+        var lines = layout.TextLines;
         if (lines.FirstOrDefault() is OutputTextLine output)
         {
             start = output.Display(start);
             end = output.Display(end);
-            text = _displayedText;
-        }
-        else if (TemplatedParent is not IPasswordProjection && (PasswordChar == default || RevealPassword))
-        {
-            text = Text ?? string.Empty;
-            if (!string.IsNullOrEmpty(PreeditText)) text = text.Insert(CaretIndex, PreeditText);
         }
         var top = 0d;
         foreach (var displayed in lines)

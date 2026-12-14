@@ -14,9 +14,12 @@ internal class EditorTextLine(TextLine line) : TextLine
 {
     internal TextLine Line { get; } = line;
     private SecureTextPresenter? _first, _last;
+    private List<Rect>? _selectionBounds;
+    private List<GraphemeBounds>? _ligatures;
+    private FlowDirection _direction;
     private ParagraphLine? _box;
 
-    internal static void Install(TextLayout layout, SecureTextPresenter presenter)
+    internal static void Install(TextLayout layout, SecureTextPresenter presenter, string? displayText)
     {
         var lines = (TextLine[])layout.TextLines;
         if (lines.Length == 0) return;
@@ -32,6 +35,34 @@ internal class EditorTextLine(TextLine line) : TextLine
             var metrics = Metrics.GetValue(layout)!;
             LayoutHeight(metrics) = boxes[^1].Bottom;
             LayoutBaseline(metrics) = boxes[0].Baseline;
+        }
+
+        // Native glyph advances collapse several independent letter stops in a ligature.
+        // Only interpose on runs which actually contain a subdivided shaping cluster.
+        if (displayText is not null)
+        {
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i] is EditorTextLine editor ? editor.Line : lines[i];
+                if (!line.TextRuns.Any(MayHaveLigature)) continue;
+                var end = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+                var stops = GraphemeBounds.Read(line, displayText, end, ligaturesOnly: true);
+                if (stops.Count == 0) continue;
+                var wrapped = Wrap(ref lines[i]);
+                wrapped._ligatures = stops;
+                wrapped._direction = presenter.FlowDirection;
+            }
+        }
+        Wrap(ref lines[0])._selectionBounds = presenter.SelectionBounds(layout, displayText);
+
+        static bool MayHaveLigature(TextRun run)
+        {
+            if (run is not ShapedTextRun glyphs || run.Length < 2) return false;
+            var buffer = glyphs.ShapedBuffer;
+            if (buffer.Length != run.Length) return true;
+            for (var i = 1; i < buffer.Length; i++)
+                if (buffer[i].GlyphCluster == buffer[i - 1].GlyphCluster) return true;
+            return false;
         }
 
         static EditorTextLine Wrap(ref TextLine current)
@@ -63,7 +94,8 @@ internal class EditorTextLine(TextLine line) : TextLine
 
     public sealed override void Draw(DrawingContext context, Point origin)
     {
-        _first?.DrawHighlight(context, origin);
+        if (_selectionBounds is { } bounds && _first?.EditorSelectionBrush is { } brush)
+            foreach (var rect in bounds) context.FillRectangle(brush, rect.Translate((Vector)origin));
         DrawText(context, _box is { } box ? origin.WithY(origin.Y + box.DrawBaseline - Line.Baseline) : origin);
         _last?.DrawCursor(context, origin, this);
     }
@@ -90,10 +122,38 @@ internal class EditorTextLine(TextLine line) : TextLine
     public override double Start => Line.Start;
     public override double Width => Line.Width;
     public override double WidthIncludingTrailingWhitespace => Line.WidthIncludingTrailingWhitespace;
-    public override CharacterHit GetCharacterHitFromDistance(double distance) => Line.GetCharacterHitFromDistance(distance);
-    public override double GetDistanceFromCharacterHit(CharacterHit hit) => Line.GetDistanceFromCharacterHit(hit);
-    public override CharacterHit GetNextCaretCharacterHit(CharacterHit hit) => Line.GetNextCaretCharacterHit(hit);
-    public override CharacterHit GetPreviousCaretCharacterHit(CharacterHit hit) => Line.GetPreviousCaretCharacterHit(hit);
+    public override CharacterHit GetCharacterHitFromDistance(double distance)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (distance >= glyph.Left && distance < glyph.Right) return new(glyph.Hit(distance, _direction));
+        return Line.GetCharacterHitFromDistance(distance);
+    }
+
+    public override double GetDistanceFromCharacterHit(CharacterHit hit)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (glyph.Start == hit.FirstCharacterIndex + hit.TrailingLength) return glyph.Leading;
+        return Line.GetDistanceFromCharacterHit(hit);
+    }
+
+    public override CharacterHit GetNextCaretCharacterHit(CharacterHit hit)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (glyph.Start == hit.FirstCharacterIndex + hit.TrailingLength) return new(glyph.End);
+        return Line.GetNextCaretCharacterHit(hit);
+    }
+
+    public override CharacterHit GetPreviousCaretCharacterHit(CharacterHit hit)
+    {
+        if (_ligatures is not null)
+            foreach (var glyph in _ligatures)
+                if (glyph.End == hit.FirstCharacterIndex + hit.TrailingLength) return new(glyph.Start);
+        return Line.GetPreviousCaretCharacterHit(hit);
+    }
+
     public override CharacterHit GetBackspaceCaretCharacterHit(CharacterHit hit) => Line.GetBackspaceCaretCharacterHit(hit);
     public override IReadOnlyList<TextBounds> GetTextBounds(int start, int length)
     {

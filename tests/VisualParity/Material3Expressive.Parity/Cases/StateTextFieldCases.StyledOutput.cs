@@ -18,6 +18,8 @@ public sealed partial class StateTextFieldCases
 {
     public static IEnumerable<CaseData<StyledOutputConfig>> StyledOutputs()
     {
+        foreach (var cluster in new[] { "navigation", "navigation-prefix" })
+            yield return new($"dynamic.cluster-{cluster}", "Arrow, pointer and deletion stops inside a ligature", new("filled", cluster));
         yield return new("dynamic.cluster-selection", "Directed selections over ligatures and incomplete graphemes, with and without output", new("filled", "selection"));
         foreach (var kind in new[] { "filled", "outlined", "search" })
         {
@@ -54,7 +56,8 @@ public sealed partial class StateTextFieldCases
         editor.FontWeight = FontWeight.Normal;
         editor.Foreground = Brushes.Black;
         editor.LineHeight = 24;
-        editor.LetterSpacing = c.Cluster == "selection" ? 0 : .5;
+        var navigation = c.Cluster is "navigation" or "navigation-prefix";
+        editor.LetterSpacing = navigation || c.Cluster == "selection" ? 0 : .5;
         editor.CaretBrush = Brushes.Transparent;
         var red = Color.Parse("#B52438");
         var blue = Color.Parse("#12638B");
@@ -91,6 +94,8 @@ public sealed partial class StateTextFieldCases
                 Measurement.Numeric("lineWidth", line.WidthIncludingTrailingWhitespace, "dip", definition: "text.advance-width"),
                 Measurement.Numeric("baseline", line.Baseline, "dip", definition: "text.first-baseline")
             ];
+            if (navigation)
+                fields.Add(Measurement.Numeric("caretX", presenter.CursorRectangle.X, "dip", definition: "text.caret-left"));
             // Preserve isolated surrogate values even when a JSON encoder replaces them.
             if (c.Cluster is not null)
                 fields.Add(Measurement.Text("codeUnits", string.Join(" ", state.Text.Select(ch => $"{(int)ch:x4}")), "text", "editor.utf16-units"));
@@ -102,6 +107,12 @@ public sealed partial class StateTextFieldCases
             }
             if (clipboard is not null) fields.Add(Measurement.Text("clipboard", clipboard, "text", "clipboard.plain-text"));
             writer.Submit(host.Snapshot(id, id, [new ProbePoint("field", "editor", null, fields.ToArray())]));
+        }
+
+        if (navigation)
+        {
+            CaptureClusterNavigation(host, editor, c.Cluster == "navigation-prefix", (id, time) => Sample(id, time));
+            return;
         }
 
         if (c.Cluster == "selection")

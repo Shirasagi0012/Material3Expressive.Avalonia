@@ -72,14 +72,14 @@ internal sealed partial class SecureTextPresenter : TextPresenter
 
     protected override TextLayout CreateTextLayout()
     {
-        _selectionBounds = null;
-        var layout = LayoutEditorText();
-        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this);
+        var layout = LayoutEditorText(out var displayText);
+        if (DrawsEditingVisuals) EditorTextLine.Install(layout, this, displayText);
         return layout;
     }
 
-    private TextLayout LayoutEditorText()
+    private TextLayout LayoutEditorText(out string? displayText)
     {
+        displayText = null;
         var owner = TemplatedParent as IPasswordProjection;
         var outputField = TemplatedParent as StateTextField;
         if (outputField?.HasFormattedOutput != true || PasswordChar != default && !RevealPassword) outputField = null;
@@ -96,7 +96,15 @@ internal sealed partial class SecureTextPresenter : TextPresenter
             && ((Text?.IndexOfAny(['\r', '\n']) ?? -1) >= 0 || (PreeditText?.IndexOfAny(['\r', '\n']) ?? -1) >= 0);
         var projectBreaks = hasLineBreaks && _projectSingleLine;
         var limitToFirstLine = hasLineBreaks && TemplatedParent is StateTextField { LineLimits.IsSingleLine: true };
-        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine) return base.CreateTextLayout();
+        if (owner is null && outputField is null && !projectBreaks && !limitToFirstLine)
+        {
+            if (DrawsEditingVisuals && (PasswordChar == default || RevealPassword))
+            {
+                displayText = Text ?? string.Empty;
+                if (!string.IsNullOrEmpty(PreeditText)) displayText = displayText.Insert(CaretIndex, PreeditText);
+            }
+            return base.CreateTextLayout();
+        }
         using var native = base.CreateTextLayout();
         var source = Text ?? string.Empty;
         if (!string.IsNullOrEmpty(PreeditText)) source = source.Insert(CaretIndex, PreeditText);
@@ -124,6 +132,10 @@ internal sealed partial class SecureTextPresenter : TextPresenter
         }
         else if (owner is not null)
             (text, passwordOffsets) = owner.ProjectPassword(source, CaretIndex, PreeditText);
+
+        // Projected password runs may span two source units per mask. Their glyph indices
+        // are authoritative. In all other cases the formatter and the queries share this text.
+        if (passwordOffsets is null) displayText = text;
 
         int ToDisplay(int index)
         {

@@ -52,8 +52,8 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
         var end = map.FromSource(raw.End).End;
         if (end == start) return (raw.Start, false);
         var trailing = x is { } distance
-            ? Math.Abs(distance - Line.GetDistanceFromCharacterHit(new(end))) <=
-              Math.Abs(distance - Line.GetDistanceFromCharacterHit(new(start)))
+            ? Math.Abs(distance - base.GetDistanceFromCharacterHit(new(end))) <=
+              Math.Abs(distance - base.GetDistanceFromCharacterHit(new(start)))
             : forward ? visual > start : visual >= end;
         return (trailing ? raw.End : raw.Start, trailing);
     }
@@ -94,21 +94,21 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
         }
         if (range.Start != range.End && forward != endAffinity) return (raw, forward);
         var hit = new CharacterHit(current);
-        var next = Index(forward ? Line.GetNextCaretCharacterHit(hit)
-            : backspace ? Line.GetBackspaceCaretCharacterHit(hit) : Line.GetPreviousCaretCharacterHit(hit));
+        var next = Index(forward ? base.GetNextCaretCharacterHit(hit)
+            : backspace ? base.GetBackspaceCaretCharacterHit(hit) : base.GetPreviousCaretCharacterHit(hit));
         if (next == current) return null;
         return Snap(next, forward);
     }
 
     public override CharacterHit GetCharacterHitFromDistance(double distance)
     {
-        var (offset, end) = Snap(Index(Line.GetCharacterHitFromDistance(distance)), true, distance);
+        var (offset, end) = Snap(Index(base.GetCharacterHitFromDistance(distance)), true, distance);
         if (owner.TrackingOutputPointer) owner.SetPointerAffinity(end);
         return new(offset);
     }
 
     public override double GetDistanceFromCharacterHit(CharacterHit characterHit)
-        => Line.GetDistanceFromCharacterHit(new(Display(Index(characterHit))));
+        => base.GetDistanceFromCharacterHit(new(Display(Index(characterHit))));
 
     private CharacterHit Adjacent(CharacterHit hit, bool forward, bool backspace = false)
     {
@@ -117,8 +117,8 @@ internal sealed class OutputTextLine(TextLine line, OutputOffsetMapping map, Sta
         // Walking the source editor skips inserted-only glyphs. Directional keys also
         // track the two visual edges of an insertion in MoveCursor.
         var edge = new CharacterHit(forward ? range.End : range.Start);
-        var next = forward ? Line.GetNextCaretCharacterHit(edge)
-            : backspace ? Line.GetBackspaceCaretCharacterHit(edge) : Line.GetPreviousCaretCharacterHit(edge);
+        var next = forward ? base.GetNextCaretCharacterHit(edge)
+            : backspace ? base.GetBackspaceCaretCharacterHit(edge) : base.GetPreviousCaretCharacterHit(edge);
         var offset = Snap(Index(next), forward).Offset;
         return new(offset);
     }

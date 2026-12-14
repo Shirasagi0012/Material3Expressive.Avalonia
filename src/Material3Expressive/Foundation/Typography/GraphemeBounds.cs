@@ -13,7 +13,11 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
     internal double Leading => Direction == FlowDirection.LeftToRight ? Left : Right;
     internal double Trailing => Direction == FlowDirection.LeftToRight ? Right : Left;
 
-    internal static List<GraphemeBounds> Read(TextLine line, string? text, int limit)
+    // SkParagraph picks the near half using paragraph direction, even in the opposite run.
+    internal int Hit(double x, FlowDirection paragraphDirection) =>
+        (x < (Left + Right) / 2) == (paragraphDirection == FlowDirection.LeftToRight) ? Start : End;
+
+    internal static List<GraphemeBounds> Read(TextLine line, string? text, int limit, bool ligaturesOnly = false)
     {
         var result = new List<GraphemeBounds>();
         // The formatter can supply a space solely to measure an empty paragraph.
@@ -28,7 +32,7 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
             if (index >= limit) break;
             if (bound.TextRun is not ShapedTextRun { ShapedBuffer.Length: > 0 } run)
             {
-                if (bound.TextRun is DrawableTextRun)
+                if (!ligaturesOnly && bound.TextRun is DrawableTextRun)
                     result.Add(new(index, index + 1, bound.Rectangle.Left, bound.Rectangle.Right, FlowDirection.LeftToRight, null));
                 continue;
             }
@@ -42,14 +46,16 @@ internal readonly record struct GraphemeBounds(int Start, int End, double Left, 
                 // alone define the boundaries. Never ask the secure editor for the underlying text.
                 if (text is null || cluster.End > text.Length)
                 {
-                    result.Add(new(cluster.Start, cluster.End, origin + cluster.Left, origin + cluster.Right, direction, run));
+                    if (!ligaturesOnly) result.Add(new(cluster.Start, cluster.End, origin + cluster.Left, origin + cluster.Right, direction, run));
                     continue;
                 }
+                if (ligaturesOnly && cluster.End == cluster.Start + 1) continue;
                 for (var start = cluster.Start; start < Math.Min(cluster.End, limit);)
                 {
                     var previous = result.Count == 0 ? default : result[^1];
                     var continued = start < previous.End;
                     var end = continued ? previous.End : start + StringInfo.GetNextTextElementLength(text.AsSpan(start));
+                    if (ligaturesOnly && start == cluster.Start && end >= cluster.End) break;
                     var a = origin + cluster.Left;
                     var b = origin + cluster.Right;
                     // SkParagraph insets each edge independently in Float. Even the two sides of
