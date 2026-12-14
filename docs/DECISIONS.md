@@ -937,3 +937,21 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 
 原来恰好超限的混合链会开始生效。应用如需撤销样式请删除本地覆盖或显式设回原值。回退可恢复共享计数，应用先把缩放别名换成数值。
 [按钮回归](../tests/Material3Expressive.Tests/TypographyTests.cs) 对照直接读取、实际标签和偏好切换，[边界回归](../tests/Material3Expressive.Tests/TokenResolverTests.cs) 覆盖混合链及旧的上限。
+
+## 80. 弹簧参数与透明度失效（本轮授权）
+
+AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正刚度，`MotionScheme.kt` 使用 Float。
+这些比较自身不能排除非有限数，刚度 setter 还比较了旧值。本地只比较符号也会漏过正无穷和部分 NaN。
+例如双精度最大值作为刚度时，资源能绑定到按钮，在单精度下刚度却变成无穷。
+
+- [Spring.IsValid](../modules/ComposeAnimation/ComposeAnimation.Runtime/Spring.cs) 同时供运行时与主题使用。
+  直接构造及修改运行时规格遵守有限值限制，向量化时按精度检查各维。纯 Double 保留其范围。
+  `SpringSpec<T>` 的默认值仍表示未指定阈值。[外部调用迁移](../modules/ComposeAnimation/docs/usage/runtime/animation-specs.md)
+- [Material 的 SpringSpec](../src/Material3Expressive/Foundation/Motion/SpringSpec.cs) 按主题可能驱动的 Float 属性判断。
+  直接提供和标量派生两种来源等价。零阈值沿用默认值，允许零阻尼。要求自然停稳的使用方仍能单独限制零阻尼。
+- [TokenResolver](../src/Material3Expressive/Foundation/Tokens/TokenResolver.cs) 对无效主题弹簧和非有限的 `WithAlpha`
+  返回解析失败。原先溢出的透明度可能静默变为透明或完全保留原色。有限透明度仍截到 0 至 1 后乘原色的 alpha。
+
+应用应改用有效数值。要暂时撤销绑定，可删除覆盖，或使用指向未定义键的引用阻止露出外层定义。
+控件对缺失值原有的等待、元数据默认值或立即到位策略保持不变。回退时先恢复消费侧的范围检查，再撤回解析器和运行时判断。
+[实际颜色绑定](../tests/Material3Expressive.Tests/TokenBindingTests.cs) 与 [按钮状态恢复](../tests/Material3Expressive.Tests/SurfaceConfigurationReadinessTests.cs) 可各自定向验证。

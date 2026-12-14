@@ -118,6 +118,41 @@ public class TokenBindingTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void WithAlphaRejectsNonFiniteLiteralsAndRecoversFromLiveOverrides(double invalid)
+    {
+        var opacity = new MaterialTokenKey<double>("test.local.opacity");
+        var color = MaterialTokens.Sys.Color.Primary;
+        var extras = new TestTokenSource();
+        extras.Set(opacity, .5);
+        extras.Set(CompColor, new WithAlpha(color, opacity));
+        var window = ShowWindow(new ColorScheme(), extras, out var button);
+        try
+        {
+            button.Resources[color] = Color.FromArgb(180, 12, 23, 34);
+            BindToken(button, Button.TagProperty, CompColor);
+            Assert.Equal(Color.FromArgb(90, 12, 23, 34), button.Tag);
+
+            button.Resources[opacity] = invalid;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(button.Tag);
+            button.Resources[opacity] = 1.5;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Color.FromArgb(180, 12, 23, 34), button.Tag);
+
+            button.Resources[CompColor] = new WithAlpha(color, invalid);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(button.Tag);
+            button.Resources[CompColor] = new WithAlpha(color, -1);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Color.FromArgb(0, 12, 23, 34), button.Tag);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Token_ResolvesSchemeColor_AsImmutableBrush()
     {

@@ -36,6 +36,9 @@ internal readonly struct TokenResolver(IResourceHost host, ThemeVariant? theme)
                 case WithAlpha withAlpha:
                     return TryEvaluateWithAlpha(withAlpha, remaining - 1, out value);
 
+                case SpringSpec { IsReady: false }:
+                    return false;
+
                 case SpringSpecRef specRef:
                     return TryEvaluateSpringSpec(specRef, remaining - 1, out value);
 
@@ -83,6 +86,7 @@ internal readonly struct TokenResolver(IResourceHost host, ThemeVariant? theme)
             opacity = withAlpha.OpacityValue ?? 1.0;
         }
 
+        if (!double.IsFinite(opacity)) return false;
         var alpha = (byte)Math.Round(Math.Clamp(opacity, 0.0, 1.0) * color.A);
         value = Color.FromArgb(alpha, color.R, color.G, color.B);
         return true;
@@ -117,10 +121,10 @@ internal readonly struct TokenResolver(IResourceHost host, ThemeVariant? theme)
             stiffnessValue is not double stiffness)
             return false;
 
-        value = new SpringSpec(
-            damping,
-            stiffness,
+        var spring = new SpringSpec(damping, stiffness,
             specRef.VisibilityThreshold ?? SpringSpec.DefaultVisibilityThreshold);
+        if (!spring.IsReady) return false;
+        value = spring;
         return true;
     }
 }

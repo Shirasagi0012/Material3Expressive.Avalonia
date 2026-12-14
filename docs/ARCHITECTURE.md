@@ -82,7 +82,7 @@ Token 系统采用对象引用作为唯一身份标识，支持动态解析与�
 - **键模型**：`MaterialTokenKey<T>` 采用实例引用作为键身份，名称仅作诊断用途。
 - **资源组合与通知**：`MaterialResource` 优先查询后加入的源，按 Token 和主题变体实例复用源提供的原始值。子源发出 `Changed` 或子源集合变动时，该实例先清空缓存，再向 Avalonia 广播失效通知。见[决定 §41](DECISIONS.md#41-materialresource-复用子源的原始值)。
 - **默认主题装配**：`MaterialTheme.axaml` 显式保留样式和令牌源的顺序。新增样式或默认令牌源后可运行 `dotnet test tests/Material3Expressive.Tests --filter FullyQualifiedName~MaterialThemeTests`，核对装配是否完整、默认键是否存在重复提供者。`CompactDensityTokenSource` 由使用方按需添加。
-- **令牌解析**　`{m3:Token}` 从使用者所在位置逐个查找引用和派生参数。每个参数可连续跟随四个别名，派生计算可嵌套四层。兄弟参数各自解析。缺少目标、循环或超限时撤销绑定值，不跳过最近的定义。见[决定 79](DECISIONS.md#79-令牌别名与派生深度本轮授权)。
+- **令牌解析**　`{m3:Token}` 从使用者所在位置逐个查找引用和派生参数。每个参数可连续跟随四个别名，派生计算可嵌套四层。兄弟参数各自解析。缺少目标、循环或超限时撤销绑定值，不跳过最近的定义。无效主题弹簧和非有限派生透明度遵循[同样的失效与恢复规则](DECISIONS.md#80-弹簧参数与透明度失效本轮授权)。见[决定 79](DECISIONS.md#79-令牌别名与派生深度本轮授权)。
 - **绑定目标类型** 直接把 `MaterialTokenKey<double>` 用于 `Thickness` 属性会得到四边等宽的值。非对称厚度使用 `MaterialTokenKey<Thickness>`。组合绑定里的数值仍是 double，按业务次序转换。见[决定 75](DECISIONS.md#75-单个尺寸与四边厚度本轮授权)。
 - **绑定优先级合约**：模板内使用 `{m3:Token}` 时默认赋予模板级优先级；手写多重绑定时，外层必须显式声明优先级，避免中间态覆盖低优先级样式。用代码创建的消费控件通过 [LocalTokenBinding](../src/Material3Expressive/Foundation/Tokens/LocalTokenBinding.cs) 在本地值优先级绑定 Token 或组合多个尺寸。没有资源树的行列定义仍从所属网格解析。
 
