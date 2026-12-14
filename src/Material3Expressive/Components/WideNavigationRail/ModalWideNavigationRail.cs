@@ -42,6 +42,10 @@ public class ModalWideNavigationRail : WideNavigationRail
     public static readonly StyledProperty<IBrush?> ScrimBrushProperty = AvaloniaProperty.Register<ModalWideNavigationRail, IBrush?>(nameof(ScrimBrush));
     public static readonly StyledProperty<CornerRadius> CollapsedCornerRadiusProperty = AvaloniaProperty.Register<ModalWideNavigationRail, CornerRadius>(nameof(CollapsedCornerRadius));
     public static readonly StyledProperty<CornerRadius> ExpandedCornerRadiusProperty = AvaloniaProperty.Register<ModalWideNavigationRail, CornerRadius>(nameof(ExpandedCornerRadius));
+    public static readonly StyledProperty<bool> UseSoftwareKeyboardInsetProperty =
+        Dialog.UseSoftwareKeyboardInsetProperty.AddOwner<ModalWideNavigationRail>();
+    /// <summary>Keep the modal surface and scrim above the docked keyboard. Defaults to true.</summary>
+    public bool UseSoftwareKeyboardInset { get => GetValue(UseSoftwareKeyboardInsetProperty); set => SetValue(UseSoftwareKeyboardInsetProperty, value); }
     public static readonly StyledProperty<bool> ShouldDismissOnBackPressProperty = AvaloniaProperty.Register<ModalWideNavigationRail, bool>(nameof(ShouldDismissOnBackPress), true);
     public bool HideOnCollapse { get => GetValue(HideOnCollapseProperty); set => SetValue(HideOnCollapseProperty, value); }
     public object? ExpandedHeader { get => GetValue(ExpandedHeaderProperty); set => SetValue(ExpandedHeaderProperty, value); }
@@ -153,7 +157,8 @@ public class ModalWideNavigationRail : WideNavigationRail
         {
             // Core Dialog has a new LayoutNode root. Preserve theme/data inheritance,
             // but not the declaring layout's consumed insets.
-            _overlay.SetValue(MaterialWindowInsets.ConsumedPaddingProperty, default(Thickness));
+            MaterialWindowInsets.SetSceneInsets(_overlay, default(Thickness));
+            _overlay.SetKeyboardInset(KeyboardInset);
             if (_modalInsets is not null)
                 _modalInsetsParent = MaterialWindowInsets.BindConsumptionParent(_modalInsets, _overlay);
             _overlay.Owner = this;
@@ -207,6 +212,8 @@ public class ModalWideNavigationRail : WideNavigationRail
             || change.Property == ExpandedHeaderTemplateProperty || change.Property == ExpandedHeaderTopPaddingProperty)
             UpdateHeader();
         if (change.Property == HideOnCollapseProperty) RefreshPresentation();
+        if (change.Property == WindowInsetsDefaults.KeyboardProperty || change.Property == UseSoftwareKeyboardInsetProperty)
+            _overlay?.SetKeyboardInset(KeyboardInset);
         if (change.Property == ScrimBrushProperty && _scrim is ModalWideNavigationRailScrim) DrawScrim(ScrimAlpha);
         if (change.Property == MaterialWindowInsets.ConsumeInsetsProperty || change.Property == MaterialWindowInsets.ConsumePaddingProperty)
             UpdateOwnInsets();
@@ -236,6 +243,8 @@ public class ModalWideNavigationRail : WideNavigationRail
             _overlay?.InvalidateMeasure();
         }
     }
+    private Thickness KeyboardInset => UseSoftwareKeyboardInset ? GetValue(WindowInsetsDefaults.KeyboardProperty) : default;
+
     private void UpdateOwnInsets()
     {
         // The caller's modifier is applied in both upstream branches. Only its own
@@ -653,9 +662,23 @@ internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
         protected override string GetNameCore() => OverlayStrings.PaneName(base.GetNameCore(), owner.DeclarationName, "WideNavigationRailPaneTitle");
     }
+    private Thickness _keyboard;
+
+    internal void SetKeyboardInset(Thickness value)
+    {
+        // WideNavigationRail.skiko.kt disables Dialog's system bars only.
+        // Exclude the keyboard here so child safeDrawing does not reserve it again.
+        if (_keyboard == value) return;
+        _keyboard = value;
+        if (value == default) ClearValue(WindowInsetsDefaults.KeyboardProperty);
+        else SetValue(WindowInsetsDefaults.KeyboardProperty, default(Thickness));
+        InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        foreach (var child in Children) child.Measure(availableSize);
+        var viewport = availableSize.Deflate(_keyboard);
+        foreach (var child in Children) child.Measure(viewport);
         Owner?.UpdateAnchors(Children[1].DesiredSize.Width);
         // Canvas may measure a newly inserted child once with unbounded constraints.
         // The overlay always occupies the current client area, independent of its rail width.
@@ -664,13 +687,15 @@ internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
-        Children[0].Arrange(new Rect(finalSize));
+        var viewport = new Rect(finalSize).Deflate(_keyboard);
+        var start = FlowDirection == FlowDirection.RightToLeft ? _keyboard.Right : _keyboard.Left;
+        Children[0].Arrange(new Rect(start, viewport.Y, viewport.Width, viewport.Height));
         var surface = Children[1];
         var density = (float)LayoutHelper.GetLayoutScale(this);
         // draggableAnchors reverses RTL before roundToInt; Avalonia mirrors afterwards.
         var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
         var x = direction * (double)MathUtils.RoundToInt(direction * (Owner?.ModalOffset ?? 0));
-        surface.Arrange(new Rect(x / density, 0, surface.DesiredSize.Width, finalSize.Height));
+        surface.Arrange(new Rect(start + x / density, viewport.Y, surface.DesiredSize.Width, viewport.Height));
         return finalSize;
     }
 }

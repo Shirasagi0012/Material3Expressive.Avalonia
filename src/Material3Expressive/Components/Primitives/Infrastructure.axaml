@@ -75,4 +75,7 @@
             <Setter Property="TextElement.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
         </ControlTheme>
     </Styles.Resources>
+    <Style Selector=":is(TopLevel):not(:is(PopupRoot))">
+        <Setter Property="m3:WindowInsetsDefaults.Observe" Value="True" />
+    </Style>
 </Styles>

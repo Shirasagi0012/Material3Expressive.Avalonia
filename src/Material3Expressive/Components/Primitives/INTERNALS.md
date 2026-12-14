@@ -3,6 +3,8 @@
 使用入口见 [README](README.md)。本组以 Avalonia 的默认模板作为通用控件的结构基线。
 文本选区手柄的颜色和轮廓另见下方的 Compose 源码对照。
 
+[Infrastructure.axaml](Infrastructure.axaml) 在宿主 TopLevel 上启动[窗口边距观察](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。PopupRoot 沿用弹层自己的定位与消费规则。
+
 ## 来源与固定版本
 
 Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Packages.props)。

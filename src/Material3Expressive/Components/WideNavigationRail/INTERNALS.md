@@ -230,6 +230,10 @@ ConsumesInlineInsets=false；不把声明 owner 上的消费错误地当作弹�
 绑定随内容替换、增删、模板替换或 items 转移更新；不重建非 recycling HeaderTemplate，原状态和动画身份不变。
 显式 Width/MinWidth 的可用内容宽度按实际剩余 Insets 扣除。没有新增通用 scope 框架或改变弹层职责。
 
+本轮授权接入[默认选边](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。固定两端 `WideNavigationRailDefaults.windowInsets` 取系统栏 Vertical 和 Start。Core 的 Dialog 关闭系统栏避让，保持键盘避让，内部仍有 `imePadding()`。
+在 JVM 注入非零遮挡时，空平台的 `PlatformWindowInsets.excluding` 默认返回自身，80 DIP 键盘会占用 160 DIP。测试平台按固定 Core `WindowInsetsManager.ios.kt` 对已由 Dialog 处理的键盘返回零。
+360 DIP 窗口浮层实测剩余 280 DIP，子项仅收到系统栏消费。原始键盘输入、视口和消费分别验证。该测试不代表移动端实机。
+
 新增 ModalRailInsetsTests 覆盖 retained/hidden、LTR/RTL、声明祖先与自身消费、运行时参数、独立 Header、
 项目增删、detach/reattach 与 reopen。双端 `modal-rail-insets` 包含静态根验证、宽度与逻辑 padding、运行时
 消费变化和反复打开时间线；动画差异单独读取，不因 Insets 接入修改既有运动参考或比较容差。

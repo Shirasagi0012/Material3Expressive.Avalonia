@@ -394,7 +394,7 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 
 ## 38. 物理 Insets 并集与自动留白容器
 
-固定 Foundation `WindowInsetsPadding.kt` 以实际布局祖先决定消费。沿用 §4 的继承与重挂机制，同一元素先将逻辑 `ConsumePadding` 相加，再与物理 `ConsumeInsets` 逐边取并集。`MaterialWindowInsetsPadding` 使用剩余物理 Insets 布局，再向子树发布消费量。调用方传入完整的 Insets；系统读数由宿主提供。[共享留白回归](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)
+固定 Foundation `WindowInsetsPadding.kt` 以实际布局祖先决定消费。沿用 §4 的继承与重挂机制，同一元素先将逻辑 `ConsumePadding` 相加，再与物理 `ConsumeInsets` 逐边取并集。`MaterialWindowInsetsPadding` 使用剩余物理 Insets 布局，再向子树发布消费量。调用方传入完整的 Insets。系统读数的默认来源见 §72。[共享留白回归](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)
 
 - NavigationBar、ShortNavigationBar、NavigationRail 与普通 WideNavigationRail 在内容作用域发布消费，模板负责布局。底部 AppBar 的 Actions/FAB/CustomContent 继承容器消费。双行顶栏依照 `AppBar.kt` 分别发布上行四边和下行左右的消费；通过内部 `BindConsumptionParent` 将内容根关联到呈现它的行，保留该根自己的 add/union。换槽、换模板或卸载时释放关联。[导航回归](../tests/Material3Expressive.Tests/NavigationInsetsTests.cs) · [顶栏回归](../tests/Material3Expressive.Tests/TopAppBarInsetsTests.cs)
 - ModalWideNavigationRail 的 inline 内容继承声明祖先；固定 Core 的 Dialog 在独立 SceneLayer 内，弹层根消费从零开始，重放 owner 自己的 add/union。Header 与移动的项目绑定到实际呈现作用域，移出或卸载时解绑。其他属性继承和状态身份保留。[ModalRailInsetsTests](../tests/Material3Expressive.Tests/ModalRailInsetsTests.cs)
@@ -765,3 +765,10 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 [OverlayMount](../src/Material3Expressive/Foundation/Overlays/OverlayMount.cs) 只延后位于 OverlayPopupHost 内且尚未 Loaded 的首次打开。每个声明最多保留一次待处理更新。Loaded 重新读取请求，卸载撤销等待。已加载的连续操作及独立弹层不插入额外帧。
 
 Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延迟回挂，即使隐藏也会使内部弹层重新挂载。TemplatedControl.ApplyTemplate 清理原模板根的 TemplatedParent 时，Dialog 同步释放该模板移到窗口外的槽位，避免显式控件在下一模板与旧模板间有两个可视父级。改变模板不撤销 IsOpen，关闭保留调用方的内容。回退时可恢复独立声明的旧打开路径，让应用在外层 Loaded 后自行打开内层。回归见 [OverlayMountTests](../tests/Material3Expressive.Tests/OverlayMountTests.cs)。
+
+## 72. 窗口边距的默认来源与选边（本轮授权）
+
+原先内联主题的零值适配了没有系统栏的桌面。固定 AndroidX 与 Core 的各组件 Defaults 实际会选择系统栏或安全绘制区的特定边，窗口有遮挡时零值会漏掉留白。§68 的平台读数在 Material 主题挂载的每个 TopLevel 上订阅一次，沿继承链发布系统栏和输入法的物理值，主题卸载或窗口关闭时释放。独立弹层定位器仍按自己的窗口生命周期读取。§38 独立负责扣除已消费的部分。
+
+- [WindowInsetsExtension](../src/Material3Expressive/Foundation/Rendering/WindowInsetsDefaults.cs) 只用于需要平台默认值的主题 Setter。各组件在自己的模板选择边，Start 由消费控件的流向决定。Safe 逐边取系统栏和输入法较大者。显式物理值保持原方向。
+- 兼容已有 Thickness Token 和非零资源覆盖。基线零 Token 启用自动选边，过去用零 Token 强制无边距的调用方改在控件属性或应用 Style 设 `0`。窗口统一关闭可用 `MaterialWindowInsets.SetSystemBarsOverride(window, default(Thickness))`，键盘单独使用 `SetSoftwareKeyboardOverride`。传 null 恢复平台读取。无平台读数时仍为零。

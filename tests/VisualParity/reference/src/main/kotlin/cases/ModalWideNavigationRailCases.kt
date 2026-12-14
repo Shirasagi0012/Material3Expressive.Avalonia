@@ -14,7 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -41,7 +41,26 @@ class ModalWideNavigationRailCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val config=writer.readConfig<ModalWideNavigationRailConfig>()
-        ComposeHost(writer,520,360).use { host ->
+        var bars by mutableStateOf(if (config.action == "window-insets") PlatformInsets(52, 28, 20, 44) else PlatformInsets.Zero)
+        var keyboard by mutableStateOf(PlatformInsets.Zero)
+        val context = object : PlatformContext by PlatformContext.Empty() {
+            override val windowInsets = object : PlatformWindowInsets {
+                override val systemBars get() = bars
+                override val ime get() = keyboard
+
+                // The interface default returns this, which would feed a
+                // synthetic keyboard to both Dialog and its imePadding child.
+                // Mirror the pinned WindowInsetsManager.ios.kt exclusion.
+                override fun excluding(safeInsets: Boolean, ime: Boolean): PlatformWindowInsets {
+                    val excludeIme = ime
+                    return object : PlatformWindowInsets {
+                        override val systemBars get() = if (safeInsets) PlatformInsets.Zero else bars
+                        override val ime get() = if (excludeIme) PlatformInsets.Zero else keyboard
+                    }
+                }
+            }
+        }
+        ComposeHost(writer,520,360,context).use { host ->
             val scene=Scene(config,host)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
@@ -54,6 +73,14 @@ class ModalWideNavigationRailCases {
             }
             sample("initial")
             when(config.action) {
+                "window-insets" -> {
+                    mutate(1000, "keyboard") { keyboard = PlatformInsets(bottom = 320) }
+                    times(16000)
+                    mutate(17000, "new-bars") { bars = PlatformInsets(84, 56, 68, 76) }
+                    times(32000)
+                    mutate(33000, "hide") { keyboard = PlatformInsets.Zero }
+                    times(48000)
+                }
                 "insets-change" -> {
                     mutate(1000,"changed-insets") { scene.changedInsets=true }; times(16000)
                     mutate(17000,"restored-insets") { scene.changedInsets=false }; times(32000)

@@ -194,6 +194,48 @@ public class ModalRailInsetsTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlatformBarsFollowThePhysicalStartWhileTheDialogExcludesTheKeyboardOnce(bool hide)
+    {
+        using var clock = new MotionTestClockScope();
+        var icon = new Border { Width = 24, Height = 24 };
+        var rail = new ModalWideNavigationRail
+        {
+            HideOnCollapse = hide, State = new WideNavigationRailState(WideNavigationRailValue.Expanded),
+            Items = { new WideNavigationRailItem { Icon = icon, Label = "Page" } }
+        };
+        var window = DialogTests.Show(rail, 360);
+        try
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(window, Insets);
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new Thickness(0, 0, 0, 80));
+            window.UpdateLayout();
+            var surface = window.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "PART_ModalSurface");
+            Assert.Equal(280, surface.Bounds.Height);
+            Assert.Equal(new Thickness(13, 7, 0, 11), Total(icon));
+            Assert.Equal(default, surface.GetValue(WindowInsetsDefaults.KeyboardProperty));
+
+            rail.FlowDirection = FlowDirection.RightToLeft;
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(0, 7, 5, 11), Total(icon));
+            rail.WindowInsets = default;
+            rail.UseSoftwareKeyboardInset = false;
+            window.UpdateLayout();
+            Assert.Equal(default, Total(icon));
+            Assert.Equal(360, surface.Bounds.Height);
+            rail.ClearValue(WideNavigationRail.WindowInsetsProperty);
+            rail.UseSoftwareKeyboardInset = true;
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, null);
+            window.UpdateLayout();
+            Assert.Equal(new Thickness(0, 7, 5, 11), Total(icon));
+            Assert.Equal(360, surface.Bounds.Height);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     private static Thickness Total(Control control) => control.GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
     private static Thickness Remaining(Control control) => control.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty);
     private static MaterialWindowInsetsPadding Part(Control root, string name) => root.GetVisualDescendants().OfType<MaterialWindowInsetsPadding>().Single(c => c.Name == name);
