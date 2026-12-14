@@ -392,6 +392,14 @@
 | 布局诊断 | `eafd87e1` 旧状态误通知先抛错。换绑后解除订阅，共享状态逐栏记录。显式参数及 4 份 JSONL 内容共 3 项通过。`b54bdba7` 派生栏与派生项先抛错，改按声明类型读取。4 项通过，字段耦合留在[显式诊断工具](../src/Material3Expressive/Components/WideNavigationRail/INTERNALS.md#跟踪诊断入口)。 |
 | 主窗组装 | `531fba15` 归组前后 55 组 XAML 元素的结构和属性相同，导航顺序调整见[演示应用](../src/Material3Expressive.Catalog/README.md)。主窗交互和高度绑定 4 项通过。`bd4e7c66` 跨内外栏的事件保留在主窗，不再从 Tag 和另一栏的项推断目标。2 项通过。 |
 
+### 原生页签位置与转场
+
+| 问题 | 处理与验证 |
+| --- | --- |
+| TabControl 声明方位与实际不符 | `60185409` 原方位 7 项有 6 项失败，按原生 12.1.5 换边和换列，保留同一对页面呈现器，侧栏断开横向滚动。修复后方向与选择 19 项、换边与滚动 3 项、Legacy 与自定义 9 项通过，组间有重叠。`3b9e5439` 实际运行 Catalog 窗口换边通过。[用法与回退](../src/Material3Expressive/Components/TabRow/README.md) |
+| 实际页面切换 | `ce33782d` 原生 PageSlide 横向和纵向两项在 Windows Headless 读取半程两页及打断后的像素，验证旧页离树。系统桌面合成另验。 |
+| 单项模板和反向选择 | `67f56f9f` 单项覆盖先失败，复用 TabbedPage 的模板来源，22 项通过。双端随后发现滚动中反向选择多画 24 DIP 短线，本地 RTL 重复捕获也有差别。`ee6c3c55` 由标签头独占单项显示条件，17 项通过。横栏两种入口、现代与旧版共 7 例 69 样本双端逐项相同，两端重复捕获稳定。侧栏由 Avalonia 提供，无固定横栏对应项。[依据](../src/Material3Expressive/Components/TabRow/INTERNALS.md#原生标签方位本轮授权) |
+
 ### 两条独立修改路径
 
 | 真实需求 | 起点的同步点 | 本轮修改与独立验证 |
