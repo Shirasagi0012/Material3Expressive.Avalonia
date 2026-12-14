@@ -20,6 +20,28 @@ namespace Material3Expressive.Tests;
 public sealed class LoadingIndicatorTests
 {
     [AvaloniaFact]
+    public void CollapsedPolygonKeepsTheScaleOfOtherShapesAndDrawsFromTheCenter()
+    {
+        var point = new RoundedPolygon(6, 0, new Point(-3, 5));
+        var square = MaterialShapeCatalog.Square;
+        var ordinary = new LoadingIndicatorShapes([square, square], circularSequence: false);
+        var shapes = new LoadingIndicatorShapes([point, square], circularSequence: true);
+        Assert.Equal(ordinary.ScaleFactor, shapes.ScaleFactor);
+        using var start = shapes.ProcessPath(0, 0, 48, 1);
+        using var middle = shapes.ProcessPath(0, .5f, 48, 1);
+        using var end = shapes.ProcessPath(0, 1, 48, 1);
+        using var reverse = shapes.ProcessPath(1, 1, 48, 1);
+        Assert.Equal(24, start.Bounds.MidX);
+        Assert.Equal(24, start.Bounds.MidY);
+        Assert.Equal(0, start.Bounds.Width);
+        Assert.Equal(start.Bounds, reverse.Bounds);
+        Assert.InRange(middle.Bounds.Width, 1, end.Bounds.Width - 1);
+        Assert.InRange(end.Bounds.Width, 24, 48);
+        var collapsed = new LoadingIndicatorShapes([point, point], circularSequence: false);
+        Assert.Equal(1, collapsed.ScaleFactor);
+    }
+
+    [AvaloniaFact]
     public void MovingFromSuppressedToPlayingStartsOnTheNewParentBeforeTheDrain()
     {
         var first = new Grid();

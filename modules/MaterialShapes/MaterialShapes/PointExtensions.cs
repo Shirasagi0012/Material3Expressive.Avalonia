@@ -29,7 +29,10 @@ internal static class PointExtensions
         internal Point GetDirection()
         {
             var d = p.GetDistance();
-            return d <= Utils.DistanceEpsilon ? default : p / d;
+            // A fully smoothed corner can have a valid radial vector much shorter
+            // than the contour's DistanceEpsilon. Point.kt divides by any positive length.
+            if (!(d > 0)) throw new ArgumentException("A direction requires a non-zero vector.", nameof(p));
+            return p / d;
         }
 
         internal double DotProduct(Point other)

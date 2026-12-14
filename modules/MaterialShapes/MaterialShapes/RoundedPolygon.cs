@@ -321,6 +321,8 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
     {
         var bounds = CalculateBounds();
         var side = Math.Max(bounds.Width, bounds.Height);
+        // A collapsed contour is still a valid morph endpoint.
+        if (side == 0) return Transformed(static _ => new Point(.5, .5));
         var offsetX = (side - bounds.Width) / 2 - bounds.X;
         var offsetY = (side - bounds.Height) / 2 - bounds.Y;
         return Transformed(p => new Point(

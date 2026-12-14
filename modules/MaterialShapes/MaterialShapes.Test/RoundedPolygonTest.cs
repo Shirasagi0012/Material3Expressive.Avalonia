@@ -172,6 +172,45 @@ public class RoundedPolygonTest
         AssertPolygonsEqualish(basePolygon, actual);
     }
 
+    [Theory]
+    [InlineData(32)]
+    [InlineData(64)]
+    public void TinyFullySmoothedStarHasFiniteClosedCurves(int count)
+    {
+        var polygon = RoundedPolygon.CreateStar(count, rounding: new(.001, 1));
+        var bounds = polygon.CalculateBounds();
+        Assert.InRange(bounds.Width, 1.9, 2.01);
+        Assert.InRange(bounds.Height, 1.9, 2.01);
+        Assert.Equal(polygon.Cubics[0].Anchor0, polygon.Cubics[^1].Anchor1);
+        foreach (var cubic in polygon.Features.SelectMany(f => f.Cubics).Concat(polygon.Cubics))
+        {
+            AssertFinite(cubic.Anchor0);
+            AssertFinite(cubic.Control0);
+            AssertFinite(cubic.Control1);
+            AssertFinite(cubic.Anchor1);
+        }
+
+        static void AssertFinite(Point point)
+        {
+            Assert.True(double.IsFinite(point.X) && double.IsFinite(point.Y), point.ToString());
+        }
+    }
+
+    [Fact]
+    public void NormalizingACollapsedPolygonCentersItAndKeepsMorphEndpointsFinite()
+    {
+        var polygon = new RoundedPolygon(6, 0, new Point(-3, 5)).Normalized();
+        var middle = new Point(.5, .5);
+        Assert.Equal(middle, polygon.Center);
+        Assert.Equal(new Rect(middle, middle), polygon.CalculateBounds());
+        Assert.Equal(middle, Assert.Single(polygon.Cubics).Anchor0);
+        var morph = new Morph(polygon, MaterialShapeCatalog.Square);
+        Assert.All(morph.AsCubics(0), c => Assert.Equal(middle, c.Anchor0));
+        var transition = morph.AsCubics(.5);
+        Assert.NotEmpty(transition);
+        Assert.All(transition, c => Assert.InRange(c.Anchor0.X, .2, .8));
+    }
+
     [Fact]
     public void ComputeCenterTest()
     {
