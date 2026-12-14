@@ -3,9 +3,38 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation;
 
+/// <summary>Hand-driven effects applied to the current page and the proposed page, respectively.</summary>
+public sealed class MutableContentTransform
+{
+    public MutableTransform? Initial { get; init; }
+    public MutableTransform? Target { get; init; }
+
+    /// <summary>Request a layout sample of both transforms after the shared gesture changes.</summary>
+    public void Invalidate(ulong? timestampMilliseconds = null)
+    {
+        Initial?.Invalidate(timestampMilliseconds);
+        if (!ReferenceEquals(Initial, Target)) Target?.Invalidate(timestampMilliseconds);
+    }
+}
+
 public partial class AnimatedContent
 {
-    private sealed record Preview(object? InitialState, object? TargetState, ContentTransform Transform);
+    /// <summary>Evaluated once per pending segment with different keys on an external transition.</summary>
+    public Func<IAnimatedContentTransitionScope, MutableContentTransform?>? MutableTransformSpec
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (_preview is null) return;
+            _preview = null;
+            Synchronize();
+        }
+    }
+
+    private sealed record Preview(object? InitialState, object? TargetState, ContentTransform Transform,
+        MutableContentTransform? Manual);
     private Preview? _preview;
 
     // Preview is from the committed target, even if a different page is still exiting.
@@ -37,7 +66,7 @@ public partial class AnimatedContent
 
         var scope = new AnimatedContentTransitionScope(this, initial, target);
         var transform = ResolveCurrentTransform(scope);
-        _preview = new Preview(initial, target, transform);
+        _preview = new Preview(initial, target, transform, MutableTransformSpec?.Invoke(scope));
         if (SlotFor(target) is { } slot)
         {
             slot.Enter = transform.Enter;

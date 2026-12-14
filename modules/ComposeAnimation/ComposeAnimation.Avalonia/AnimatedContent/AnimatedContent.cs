@@ -420,7 +420,14 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
                 _currentlyVisible.Add(slot);
                 var visualIndex = _panel!.Children.IndexOf(slot);
                 if (visualIndex >= 0 && visualIndex != _panel.Children.Count - 1)
+                {
                     _panel.Children.Move(visualIndex, _panel.Children.Count - 1);
+                    // Avalonia 12.1.5 ignores Move in Visual.VisualChildrenChanged. Republish
+                    // the order and damage the moved page's drawing bounds. The empty panel
+                    // itself has no draw list and cannot invalidate the overlapping pixels.
+                    _panel.InvalidateVisual();
+                    foreach (var visual in slot.GetVisualDescendants()) visual.InvalidateVisual();
+                }
                 id = _currentlyVisible.Count - 1;
             }
         }
@@ -428,9 +435,16 @@ public partial class AnimatedContent : ContentControl, IAnimationScopeHost
         for (var i = 0; i < _currentlyVisible.Count; i++)
         {
             var slot = _currentlyVisible[i];
+            var previewed = _preview is not null && KeysEqual(slot.State, _preview.TargetState);
+            var pendingOnly = previewed && !KeysEqual(slot.State, parent.CurrentState);
+            // Both pages can keep their measured content. The panel must recompute
+            // the maximum when a cached preview starts contributing its width.
+            if (slot.IsTarget != (i == id) || slot.IsPendingTarget != pendingOnly)
+                _panel!.InvalidateMeasure();
             slot.IsTarget = i == id;
-            slot.IsPendingTarget = _preview is not null && KeysEqual(slot.State, _preview.TargetState) &&
-                !KeysEqual(slot.State, parent.CurrentState);
+            slot.IsPendingTarget = pendingOnly;
+            slot.Layer.Motion?.UpdateMutableTransform(previewed ? _preview?.Manual?.Target :
+                slot.IsTarget ? _preview?.Manual?.Initial : null);
         }
         var incoming = _currentlyVisible[id];
         incoming.ApplyZIndex(_resolvedTransform?.TargetContentZIndex ?? 0f);

@@ -67,6 +67,7 @@ public partial class AnimatedContentTest
         f.Layout();
         if (commit)
         {
+            Assert.Equal(120, host.DesiredSize.Width);
             Assert.Equal(.5, preview.Layer.Motion!.Opacity, 5);
             Assert.Equal(.5, current.Layer.Motion!.Opacity, 5);
         }
@@ -153,6 +154,74 @@ public partial class AnimatedContentTest
         parent.OnFrame(TimeSpan.FromMilliseconds(2032));
         f.Layout();
         Assert.Same(c, Assert.Single(Slots(host)).State);
+        Assert.True(host.IsIdle);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ContentGestureHandsOffSeparatePageValuesAndVelocities(bool commit) => OnUi(() =>
+    {
+        var first = new Keyed(1, 40);
+        var second = new Keyed(2, 120);
+        var state = new DeferredTransitionState<Keyed>(first);
+        using var parent = new DeferredTransition<Keyed>(state);
+        var host = Pages(parent);
+        host.ContentTransform!.Enter += new SlideIn { InitialOffsetRatio = new Vector(1, 0), Spec = Tween<Vector>() };
+        host.ContentTransform.Exit += new SlideOut { TargetOffsetRatio = new Vector(-1, 0), Spec = Tween<Vector>() };
+        var fraction = .25;
+        var requestCount = 0;
+        var gesture = new MutableContentTransform
+        {
+            Initial = new((effect, size) =>
+            {
+                effect.Alpha = 1 - fraction;
+                effect.Offset = new Vector(-size.Width * fraction, 0);
+            }) { OffsetVelocityProvider = () => new Vector(-200, 0) },
+            Target = new((effect, size) =>
+            {
+                effect.Alpha = fraction;
+                effect.Offset = new Vector(size.Width * (1 - fraction), 0);
+            }) { OffsetVelocityProvider = () => new Vector(-600, 0) }
+        };
+        host.MutableTransformSpec = scope =>
+        {
+            requestCount++;
+            Assert.True(scope.IsTransitioningTo(first, second));
+            return gesture;
+        };
+        using var f = new Fixture(host);
+        parent.OnFrame(TimeSpan.Zero);
+        state.Defer(first with { Width = 100 });
+        f.Layout();
+        Assert.Equal(0, requestCount);
+        state.Defer(second);
+        f.Layout();
+        var a = host.SlotFor(first)!;
+        var b = host.SlotFor(second)!;
+        Assert.Equal(.75, a.Layer.Motion!.Opacity);
+        Assert.Equal(.25, b.Layer.Motion!.Opacity);
+        Assert.Equal(-10, a.Layer.Motion.SlideOffset.X);
+        Assert.Equal(90, b.Layer.Motion.SlideOffset.X);
+        fraction = .625;
+        gesture.Invalidate();
+        f.Layout();
+        Assert.Equal(-25, a.Layer.Motion.SlideOffset.X);
+        Assert.Equal(45, b.Layer.Motion.SlideOffset.X);
+
+        state.AnimateTo(commit ? second : first);
+        f.Layout();
+        Assert.Equal(1, requestCount);
+        Assert.Equal(.375, a.Layer.Motion.Opacity);
+        Assert.Equal(.625, b.Layer.Motion.Opacity);
+        static double Velocity(ContentSlot slot) => Assert.Single(slot.Scope!.Transition.Animations
+            .OfType<Transition<EnterExitState>.TransitionAnimationState<Vector>>()).Animation.InitialVelocity.X;
+        Assert.Equal(-200, Velocity(a));
+        Assert.Equal(-600, Velocity(b));
+        parent.OnFrame(TimeSpan.FromMilliseconds(16));
+        parent.OnFrame(TimeSpan.FromMilliseconds(1016));
+        f.Layout();
+        Assert.Same(commit ? b : a, Assert.Single(Slots(host)));
         Assert.True(host.IsIdle);
     });
 

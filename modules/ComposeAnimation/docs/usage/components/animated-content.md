@@ -55,6 +55,7 @@ public partial class MainWindow : Window
 | `TargetCommitPhase` | `AnimationCommitPhase` | `BeforeFrame` | `AfterFrame` 在本帧动画采样完成后才提交新的本地内容。外部 `Source` 保留自己的时序 |
 | `ContentTransform` | `ContentTransform?` | `null`（回落到 fade-through） | 固定的过渡定义 |
 | `TransitionSpec` | `Func<IAnimatedContentTransitionScope, ContentTransform>?` | `null` | 仅 C#；按初始/目标状态动态决定过渡，优先于 `ContentTransform` |
+| `MutableTransformSpec` | `Func<IAnimatedContentTransitionScope, MutableContentTransform?>?` | `null` | 仅 C#，预览时分别指定当前页和下一页的手动效果 |
 | `ContentKeySelector` | `Func<object?, object?>?` | `null` | 仅 C#；自定义状态相等键，键相同则不触发过渡 |
 | `ContentAlignment` | `VisibilityAlignment` | `TopStart` | 尺寸框与槽位内容在视口内的对齐 |
 | `Source` | `ContentSource?` | `null` | 外部内容状态源；设置后优先于 `Content` |
@@ -188,6 +189,26 @@ await run;               // lifetime 在卸载时取消
 ```
 
 切换期间再次改向时，已开始离开的 A 保留 A → B 的退出规格，B 按 B → C 离开。若 B 仅被预览就直接改为 C，则 A 按 A → C 离开，B 按 B → A 收回。先前所有退出页都会被覆盖成相同规格。要保留统一时长可使用固定 `ContentTransform`。无需预览的调用方直接调用 `AnimateTo` 即可。
+
+### 同步拖动两页
+
+本轮授权增加的 `MutableTransformSpec` 只在不同键的预览中求值。接收的 `InitialState` 是已提交的目标，`TargetState` 是新预览的页面。每侧用自己的测量尺寸和速度计算。如果两页大小不同，下面的代码仍会让两页各自移动相同比例。
+
+```csharp
+double progress = 0;
+var gesture = new MutableContentTransform
+{
+    Initial = new((effect, size) => effect.Offset = new Vector(-progress * size.Width, 0)),
+    Target = new((effect, size) => effect.Offset = new Vector((1 - progress) * size.Width, 0))
+};
+host.MutableTransformSpec = _ => gesture;
+state.Defer("B");
+progress = .4;
+gesture.Invalidate();
+state.AnimateTo("B");
+```
+
+可只提供一侧，也可返回 null 仅准备内容。清空该属性可恢复不带手势的预览。每侧都使用[显隐的手动效果和速度规则](animated-visibility.md#用手势预览显隐)。预览转为正式页面时，即使两页都已测量，也会重新计算最大尺寸。页面中途反向而位置暂时未变时，按新顺序重绘移到上方的子树，避免重叠区域多显示一帧旧画面。
 
 ### ContentKeySelector：按键判定"是否同一内容"
 
