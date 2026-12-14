@@ -182,6 +182,31 @@ public sealed class ScrollMovementRegressionTests
     }
 
     [AvaloniaTheory]
+    [InlineData("cancel")]
+    [InlineData("disable")]
+    public void EndingElasticPullDoesNotStrandContentOutsideItsRange(string ending)
+    {
+        using var host = new Host();
+        var tracker = host.Tracker;
+        tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        tracker.ApplyManipulationDelta(new Vector(-80, 130));
+        host.Render();
+        Assert.True(tracker.Position.X < 0);
+        Assert.True(tracker.Position.Y > 100);
+
+        if (ending == "disable") tracker.ConfigurePhysics(0, 1);
+        else tracker.CancelScroll();
+        host.Render();
+        AssertVector(new Vector3D(0, 100, 0), tracker.Position);
+
+        if (ending == "cancel")
+            tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        tracker.ApplyManipulationDelta(new Vector(2, -3));
+        host.Render();
+        AssertVector(new Vector3D(2, 97, 0), tracker.Position);
+    }
+
+    [AvaloniaTheory]
     [InlineData(.25)]
     [InlineData(1)]
     public void RecalculatingBoundsDuringAnElasticDragKeepsTheOriginalPointerDistance(double elasticity)

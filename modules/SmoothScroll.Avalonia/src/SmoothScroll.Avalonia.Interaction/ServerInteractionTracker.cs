@@ -178,8 +178,14 @@ internal partial class ServerInteractionTracker : IDisposable
 
     internal void ConfigurePhysics(double overscrollElasticity, double overscrollBounceRate)
     {
+        var disableElasticity = OverscrollElasticity > 0 && overscrollElasticity == 0;
         OverscrollElasticity = overscrollElasticity;
         OverscrollBounceRate = overscrollBounceRate;
+        if (disableElasticity && State is InteractingState or InertiaState)
+        {
+            SetPosition(ClampPosition(Position), 0);
+            if (State is InteractingState) _manipulationPosition = Position;
+        }
     }
 
     private InteractionTrackerState State => _state ??= new IdleState(this, requestId: 0, isInitialIdleState: true);

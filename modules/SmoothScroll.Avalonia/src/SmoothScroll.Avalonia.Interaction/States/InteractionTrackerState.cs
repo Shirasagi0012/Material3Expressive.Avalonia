@@ -74,8 +74,13 @@ internal abstract class InteractionTrackerState
             ScrollMovementSource.Wheel, InteractionTrackerValuesChangedArgs.UserRequestId);
     }
 
-    internal virtual void CancelMovement() =>
+    internal virtual void CancelMovement()
+    {
+        // Cancellation skips the inertia clock that would normally return an elastic pull.
+        if (this is InteractingState or InertiaState)
+            _interactionTracker.SetPosition(_interactionTracker.ClampPosition(_interactionTracker.Position), 0);
         _interactionTracker.ChangeState(new IdleState(_interactionTracker, requestId: 0));
+    }
 
     internal virtual void UpdateInertiaRestingPosition(Vector3D position, int requestId) =>
         _interactionTracker.NotifyRequestIgnored(requestId);
