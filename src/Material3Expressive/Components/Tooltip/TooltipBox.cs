@@ -162,8 +162,7 @@ public class TooltipBox : ContentControl
     private void AttachState()
     {
         _activeState = State;
-        var motion = AnimationScope.Get(this);
-        var scope = _stateScope = motion.CreateChild("Tooltip state");
+        var scope = _stateScope = AnimationScope.CreateAttachment(this, "Tooltip state");
         _activeState.DelayScope = scope;
         ScaledLayerClip.Bind(scope, _layer);
         var transition = _transition = new Transition<bool>(_activeState.Transition, "Tooltip appearance");

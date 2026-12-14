@@ -97,10 +97,11 @@ public class Dialog : ContentControl, IOverlayBackTarget
     private void OnRootChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property != TemplatedParentProperty || e.NewValue is not null || _templateRoot is null) return;
-        _templateRoot.PropertyChanged -= OnRootChanged;
-        ClosePresentation(false);
-        _templateRoot.Children.Remove(_popup);
+        var root = _templateRoot;
         _templateRoot = null;
+        root.PropertyChanged -= OnRootChanged;
+        _modal?.Close(restoreFocus: false);
+        root.Children.Remove(_popup);
         if (_modal is not null)
         {
             // The retired modal lived outside GetTemplateDescendants. Release
@@ -158,14 +159,14 @@ public class Dialog : ContentControl, IOverlayBackTarget
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        ClosePresentation(false);
+        _modal?.Close(restoreFocus: false);
         IsCaptureBlocked = false;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void BlockCapture()
     {
-        ClosePresentation(true);
+        _modal?.Close(restoreFocus: true);
         IsCaptureBlocked = IsOpen;
     }
 
@@ -175,7 +176,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
         if (change.Property == IsOpenProperty && !IsOpen) IsCaptureBlocked = false;
         if (change.Property == RequireCaptureProtectionProperty)
         {
-            if (RequireCaptureProtection && IsPresented && TopLevel.GetTopLevel(this) is { } window)
+            if (RequireCaptureProtection && _modal?.IsPresented == true && TopLevel.GetTopLevel(this) is { } window)
                 WindowCaptureProtection.Require(window, BlockCapture);
             else if (!RequireCaptureProtection && IsCaptureBlocked)
             {
@@ -204,7 +205,6 @@ public class Dialog : ContentControl, IOverlayBackTarget
         if (!this.IsAttachedToVisualTree() || _modal is null || _templateRoot is null || _surface is null || _scrim is null) return;
         if (IsOpen && IsPresented && !_closing || !IsOpen && (_closing || !IsPresented)) return;
         if (IsOpen && !IsPresented && OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
-        var scope = AnimationScope.Get(this);
 
         if (IsOpen)
         {
@@ -224,12 +224,21 @@ public class Dialog : ContentControl, IOverlayBackTarget
                 _modal.IsVisible = true;
                 _insets = new PlatformWindowInsets(window, UpdateInsets, observeKeyboard: true);
                 UpdateInsets();
-                _modal.Open(_popup, this, focusContent: true);
+                var modal = _modal;
+                modal.Open(_popup, this, focusContent: true);
+                // Focus is synchronous. It can withdraw the request, unmount the
+                // template or enable protection before IsPresented is published.
+                if (modal != _modal || !modal.IsPresented) return;
+                if (!IsOpen)
+                {
+                    modal.Close(restoreFocus: true);
+                    return;
+                }
                 IsPresented = true;
             }
             else if (FocusManager.FindFirstFocusableElement(_surface) is { } first) first.Focus();
-            if (!AnimateTransition) return;
-            var entrance = _entrance = scope.CreateChild("Dialog entrance");
+            if (!AnimateTransition || !IsPresented || !IsOpen || _entrance is not null) return;
+            var entrance = _entrance = AnimationScope.CreateAttachment(this, "Dialog entrance");
             _ = entrance.Launch(async ct =>
             {
                 // Install the layer effect on the presentation's first composition
@@ -245,14 +254,15 @@ public class Dialog : ContentControl, IOverlayBackTarget
             if (!AnimateTransition || RequireCaptureProtection ||
                 TopLevel.GetTopLevel(this)?.GetValue(WindowCaptureProtection.SuppressSnapshotsProperty) == true)
             {
-                ClosePresentation(true);
+                _modal?.Close(restoreFocus: true);
                 return;
             }
             var entrance = _entrance;
             var backProgress = _backProgress;
-            var exit = FreezeContent(scope);
+            var exit = FreezeContent();
             _surface.IsVisible = _scrim.IsVisible = false;
             _modal.Focus();
+            if (exit.Scope.Lifetime.IsCancellationRequested) return;
             _ = exit.Scope.Launch(async ct =>
             {
                 // Core disposes the entering composition after its animation has
@@ -267,8 +277,9 @@ public class Dialog : ContentControl, IOverlayBackTarget
                 ApplyAppearance(exit.Content, exit.Scrim, initialProgress);
                 await AnimateProgress(exit.Scope, 100 * initialProgress,
                     value => ApplyAppearance(exit.Content, exit.Scrim, (1f - value) * initialProgress), ct);
+                if (ct.IsCancellationRequested) return;
                 RemoveExit(exit);
-                if (!IsOpen && _exits.Count == 0) ClosePresentation(true);
+                if (!IsOpen && _exits.Count == 0) _modal?.Close(restoreFocus: true);
             }, "Dialog disappearance");
         }
     }
@@ -301,7 +312,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
         surface.RenderTransform = new MatrixTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(0, 10f * (1f - progress)));
     }
 
-    private ExitPresentation FreezeContent(AnimationScope scope)
+    private ExitPresentation FreezeContent()
     {
         var size = _surface!.Bounds.Size;
         RenderTargetBitmap? bitmap = null;
@@ -318,7 +329,7 @@ public class Dialog : ContentControl, IOverlayBackTarget
         var scrim = new DialogScrim { Background = ScrimBrush is ISolidColorBrush solid
             ? new ImmutableSolidColorBrush(solid.Color, solid.Opacity) : ScrimBrush };
         scrim.IsHitTestVisible = content.IsHitTestVisible = false;
-        var exit = new ExitPresentation(content, scrim, scope.CreateChild("Dialog exit"), AppearanceProgress);
+        var exit = new ExitPresentation(content, scrim, AnimationScope.CreateAttachment(this, "Dialog exit"), AppearanceProgress);
         ApplyAppearance(content, scrim, AppearanceProgress);
         var children = _modal!.Children;
         children.Insert(children.Count - 2, scrim);
@@ -336,16 +347,6 @@ public class Dialog : ContentControl, IOverlayBackTarget
         exit.Content.Dispose();
     }
 
-    private void ClosePresentation(bool restoreFocus)
-    {
-        _entrance?.Dispose(); _entrance = null;
-        foreach (var exit in _exits.ToArray()) RemoveExit(exit);
-        _modal?.Close(restoreFocus);
-        IsPresented = false;
-        _closing = false;
-        _progress = 0;
-    }
-
     private void OnPresentationClosed(object? sender, EventArgs e)
     {
         _insets?.Dispose();
@@ -353,10 +354,11 @@ public class Dialog : ContentControl, IOverlayBackTarget
         MaterialWindowInsets.SetSceneInsets(this, null);
         _entrance?.Dispose(); _entrance = null;
         foreach (var exit in _exits.ToArray()) RemoveExit(exit);
-        IsPresented = false;
         _closing = false;
         _progress = 0;
         if (_modal is not null) _modal.IsVisible = false;
+        // A listener can immediately reopen. Nothing from the old presentation may write after this.
+        IsPresented = false;
     }
 
     private void OnDismissRequested(object? sender, DismissRequestedEventArgs e)
