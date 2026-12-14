@@ -39,9 +39,24 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
     public ObservableCollection<Email> Emails { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptySearchMessage))]
     public partial string SearchText { get; set; } = "";
 
-    partial void OnSearchTextChanged(string value) => RefreshEmails();
+    [ObservableProperty]
+    public partial IReadOnlyList<Email> SearchResults { get; private set; } = [];
+
+    public string EmptySearchMessage => string.IsNullOrEmpty(SearchText) ? "No search history" : "No items found";
+
+    partial void OnSearchTextChanged(string value) => RefreshSearchResults();
+
+    // ReplyAppBars.kt searches the currently displayed mailbox without filtering the list behind it.
+    private void RefreshSearchResults()
+    {
+        var query = SearchText;
+        SearchResults = string.IsNullOrEmpty(query) ? [] : Emails.Where(email =>
+            email.Subject.StartsWith(query, StringComparison.OrdinalIgnoreCase) ||
+            email.FullName.StartsWith(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
 
     [ObservableProperty]
     public partial Email? OpenedEmail { get; private set; }
@@ -102,12 +117,9 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
 
     private void RefreshEmails()
     {
-        var query = SearchText ?? "";
         Emails.Clear();
-        foreach (var email in _emails.Where(email =>
-                     email.Subject.StartsWith(query, StringComparison.OrdinalIgnoreCase) ||
-                     email.FullName.StartsWith(query, StringComparison.OrdinalIgnoreCase)))
-            Emails.Add(email);
+        foreach (var email in _emails) Emails.Add(email);
+        RefreshSearchResults();
         OnPropertyChanged(nameof(IsEmpty));
     }
 

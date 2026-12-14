@@ -6,6 +6,27 @@ namespace Reply.Tests;
 public class MailboxTests
 {
     [AvaloniaFact]
+    public void SearchingUsesPrefixesAndDoesNotChangeInboxOrSelection()
+    {
+        using var model = new ReplyViewModel();
+        var inbox = model.Emails.ToArray();
+        model.ToggleSelection(inbox[0]);
+        Assert.Empty(model.SearchResults);
+        Assert.Equal("No search history", model.EmptySearchMessage);
+        model.SearchText = "PAR";
+        Assert.Empty(model.SearchResults);
+        Assert.Equal("No items found", model.EmptySearchMessage);
+        model.SearchText = "bONjour";
+        Assert.Same(inbox[2], Assert.Single(model.SearchResults));
+        model.SearchText = "Allison";
+        Assert.Equal([2, 10, 11], model.SearchResults.Select(email => email.Id));
+        model.SearchText = "";
+        Assert.Empty(model.SearchResults);
+        Assert.Equal(inbox, model.Emails);
+        Assert.Same(inbox[0], Assert.Single(model.Emails, mail => mail.IsSelected));
+    }
+
+    [AvaloniaFact]
     public void SelectingAThreadSenderUpdatesTheListAndSummaryOnce()
     {
         using var model = new ReplyViewModel();
