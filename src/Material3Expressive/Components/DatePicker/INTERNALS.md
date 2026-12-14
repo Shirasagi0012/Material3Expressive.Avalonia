@@ -46,8 +46,8 @@ UTC 当天零点毫秒数只留在与 Compose 对照时使用，不进入公开 
 Avalonia TextBox 没有独立显示变换入口，因此内部 `DateInputTextBox` 在 `CoerceText`
 中格式化显示文本，仍调用原生基类维护编辑事务及撤销栈；控制器验证时提取数字，不更改 TextField 的共享
 API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Delete 选择相邻数字一起交给原生删除，避免删除后立即补回分隔符而卡住。
-占位符使用带分隔符的大写格式。格式来自 `CultureInfo.ShortDatePattern` 的日月年顺序，并把年份规范成四位。它不是 Compose
-`DateInputFormat` 的完整 skeleton，区域差异未逐个核对。
+占位符使用带分隔符的大写格式。日月年顺序来自 DesktopDateFormat.NumericInput 的桌面地区表，年份规范为四位。
+详见下文的参考 JDK 数据和历法范围。
 
 `DateEntryContent` 在单日模式切换时做垂直滑入和淡化，范围模式切换时只做交叉淡化。
 年份列表用 `AnimatedVisibility` 覆盖在保留的星期/月网格上展开；年份内容为 335 DIP 加 1 DIP divider，与下层的 48 + 288 DIP
@@ -256,11 +256,29 @@ DateInputFocusTests 另检查德语格式与移除应用覆盖值。真实读屏
 
 `date-input-focus` 对照两个选择器的首次自动请求、显式请求和重挂，读取各端原生编辑器的焦点。`date-picker-state` 另覆盖恢复后的月份、选择、年份和模式。初次挂载待主体就绪再启动 AnimatedContent。
 
-### 打开期间切换区域
-
-切换日期状态或显示模式会替换输入框。Avalonia 的 TextChanged 经 Dispatcher 投递，因此提交日期前检查事件来源是否仍是当前端点的输入框。UIA 写入旧框后立即切换记录时，新单日或范围绑定不会收到旧日期；切换到输入模式也不会产生瞬时的错误选择通知。
+### 打开期间切换区域与模式
 
 区域改变时替换当前显示模式对应的日历内容。`AnimatedContent` 在复用动画键时仍要替换展示实例并重新测量，翻月动作、月份和朗读说明才能跟随区域。回归入口为 `animated-content-key.replace`。
+
+切换日期状态或显示模式会替换输入框。本轮授权将旧字段的延迟聚焦取消提前到切换时。
+退场动画还可能保留它，等卸载才取消会使旧字段在 300 ms 期限抢走焦点。
+自动聚焦和手动请求的公开入口不变。
+
+### 日期选择与草稿（本轮授权）
+
+DateInput.kt 的 onValueChange 同步上报有效选择，外部日期变化则由每个端点自己的
+LaunchedEffect(initialDateMillis) 处理。原实现用延迟送达的 TextChanged 等待原生选区落定，
+此时程序写入标记已经解除，导致只读回显也能把不可选日期从状态清除。切换模式还可能先于最后一次有效提交。
+现以同步 TextChanging 接受用户编辑和 IValueProvider 写入，TextChanged 只映射光标。
+回调期间替换状态或日期时，已过期的校验结果不再设置错误或提交选择。
+
+输入控制器记住上一次同步的 DateRange。外部更新只改写变化的一端，选区和草稿分别归本地字段。
+固定 Core 对新 null 不写文本。本地保留显式清空已选值时清空对应字段的行为，避免沿用上一条数据。
+更换整个 State、Culture 或切换模式重新初始化输入。改变可选规则只更新合法性，不替用户提交草稿。
+外部选择仍按 DatePickerStateBase 的年份和区间规则归一化，日期谓词只阻止用户选择并提示不可用。
+直接绑定和共享状态均由 DateInputEditingTests 检查。回退此行为可独立撤销本批次，恢复异步上报时
+需要重新评估模式切换与写回风险。
+
 
 单日、范围开始和范围结束编辑器均向原生输入客户端请求数字、关闭建议并指定 Done。固定桌面 Core 与本地的 Enter 都在当前编辑器消费，焦点保持在当前日期字段。date-input-focus 双端记录动作、焦点和外层收到的 Enter 次数。
 

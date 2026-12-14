@@ -90,6 +90,38 @@ public class DateInputFocusTests
         void Flush() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OutgoingEditorCannotTakeFocusAfterASwitchToCalendar(bool range)
+    {
+        using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
+        var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
+        Control picker = range ? new DateRangePicker { Height = 440 } : new DatePicker();
+        picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Input);
+        var before = new Button { Content = "Before" };
+        var window = new AnimationTestWindow(frames, time) { Width = 480, Height = 540 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = new StackPanel { Children = { before, picker } };
+        try
+        {
+            window.Show();
+            frames.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            before.Focus();
+            var editor = picker.GetVisualDescendants().OfType<TextBox>().First();
+            time.AdvanceBy(TimeSpan.FromMilliseconds(275));
+            picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Picker);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(editor.IsAttachedToVisualTree());
+            time.AdvanceBy(TimeSpan.FromMilliseconds(25));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(editor.IsFocused);
+            Assert.True(before.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void DetachingAnInputCancelsItsDelayAndReattachingStartsAFreshOne()
     {

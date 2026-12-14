@@ -139,7 +139,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                     month.UpdateSelection(Selection);
             }
 
-            if (!_writingInput) UpdateInputs();
+            UpdateInputs();
         }
         else if (property == DatePicker.DisplayedMonthProperty)
         {
@@ -151,7 +151,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                 ShowDisplayedMonth();
             else if (range && _rangeList is { } list && Mode == DatePickerDisplayMode.Picker)
                 PositionRangeMonth(list, _month);
-            else if (Mode != DatePickerDisplayMode.Input || _state is null)
+            else if (Mode != DatePickerDisplayMode.Input)
                 Build();
         }
         else if (property == DatePicker.DisplayModeProperty)
@@ -182,7 +182,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         {
             _month = ClampMonth(_month);
             NormalizeSelection();
-            Build();
+            if (Mode == DatePickerDisplayMode.Input && property != DatePicker.CultureProperty)
+            {
+                if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
+                UpdateInputs(rulesChanged: true);
+            }
+            else Build();
         }
         else if (property == DatePicker.TitleProperty
               || property == DatePicker.HeadlineProperty
@@ -289,6 +294,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             _monthStrip = null;
             _calendar = null;
             _months.Clear();
+            // AnimatedContent keeps the outgoing editor attached during exit.
+            _inputs.FirstOrDefault()?.CancelPendingFocus();
             _inputs.Clear();
             UpdateHeader();
             if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);

@@ -22,7 +22,7 @@ namespace Material3Expressive.Components;
 internal sealed partial class DateEntryController
 {
     private readonly List<DateInputTextBox> _inputs = [];
-    private bool _writingInput;
+    private DateRange _inputSelection;
 
     internal bool TryFocusInput() => Mode == DatePickerDisplayMode.Input &&
         _inputs.FirstOrDefault() is { } field && field.IsAttachedToVisualTree() && field.Focus();
@@ -70,32 +70,35 @@ internal sealed partial class DateEntryController
                     box.SelectionEnd = Math.Min(text.Length, caret + 2);
                 }
             }, RoutingStrategies.Tunnel);
-            box.TextChanged += (_, _) => InputChanged(box, fieldIndex, format);
+            // TextChanging observes the new value synchronously. Native editing
+            // sets the final caret afterwards, so only mapping waits for TextChanged.
+            box.TextChanging += (_, _) => ValidateInput(box, fieldIndex, edit: true);
+            box.TextChanged += (_, _) => box.MapEditPositions();
             _inputs.Add(box);
             row.Children.Add(box);
         }
 
         _body!.Children.Add(row);
-        UpdateInputs();
+        UpdateInputs(initialize: true);
     }
 
-    private void UpdateInputs()
+    private void UpdateInputs(bool initialize = false, bool rulesChanged = false)
     {
-        _writingInput = true;
-        try
+        if (_inputs.Count == 0) return;
+        var previous = _inputSelection;
+        var current = Selection;
+        _inputSelection = current;
+        for (int i = 0; i < _inputs.Count; i++)
         {
-            var format = new DateInputFormat(Culture);
-            for (int i = 0; i < _inputs.Count; i++)
-            {
-                var date = i == 0 ? Selection.Start : Selection.End;
-                string text = date?.ToString(format.Digits, format.CalendarFormat) ?? "";
-                _inputs[i].Text = format.Format(DateTimeStrings.LocalizeDigits(text, Culture));
-                _inputs[i].CaretIndex = _inputs[i].Text!.Length;
-            }
-        }
-        finally
-        {
-            _writingInput = false;
+            var box = _inputs[i];
+            // Each endpoint owns its draft. A model change to the other endpoint
+            // must not replace this text, undo stack, or native selection.
+            var date = i == 0 ? current.Start : current.End;
+            if (initialize || date != (i == 0 ? previous.Start : previous.End))
+                box.SetDate(date, Culture);
+            if (initialize || rulesChanged || previous != current)
+                ValidateInput(box, i);
+            if (current != Selection || i >= _inputs.Count || box != _inputs[i]) return;
         }
     }
 
@@ -112,18 +115,16 @@ internal sealed partial class DateEntryController
         }
     }
 
-    private void InputChanged(DateInputTextBox box, int index, DateInputFormat format)
+    private void ValidateInput(DateInputTextBox box, int index, bool edit = false)
     {
-        // TextBox posts TextChanged. A state or mode switch can retire this editor
-        // before its notification arrives, even while the outgoing view is visible.
-        if (_writingInput || _updating || index >= _inputs.Count || _inputs[index] != box) return;
-        box.MapEditPositions();
+        if (index >= _inputs.Count || _inputs[index] != box || edit && (_updating || box.ApplyingDate)) return;
+        var before = Selection;
+        var format = box.InputFormat;
         string displayText = box.Text ?? "";
         string text = new(displayText.Where(Char.IsDigit).ToArray());
-        DateOnly? parsed = null;
+        DateOnly? parsed = null, rejected = null;
         string? error = null;
-        box.RejectedDate = null;
-        if (text.Length == 0 || text.Length < format.Digits.Length) error = null;
+        if (text.Length < format.Digits.Length) error = null;
         else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), format.Digits,
                      format.CalendarFormat, DateTimeStyles.None, out DateOnly date))
             error = Text("DateInputInvalidForPattern", format.Pattern.ToUpperInvariant());
@@ -133,26 +134,31 @@ internal sealed partial class DateEntryController
                 DateTimeStrings.LocalizeDigits(LastYear.ToString(Culture), Culture));
         else if (!Selectable(date))
         {
-            box.RejectedDate = date;
+            rejected = date;
             error = RejectedDateMessage(date);
         }
         else if (range && ((index == 0 && Selection.End is { } end && date > end) ||
                      (index == 1 && Selection.Start is { } start && date < start)))
             error = Text("DateRangeInputInvalidRangeInput");
         else parsed = date;
+
+        // Supplied predicates and formatters may replace the state, selection
+        // or text while validating. Do not leave the old error on a new value.
+        if (!StillCurrent()) return;
+        box.RejectedDate = rejected;
         MaterialTextField.SetIsError(box, error is { });
         MaterialTextField.SetSupportingText(box, (object?)error ?? box.EmptySupport);
         MaterialTextField.SetErrorMessage(box, error ?? "");
-        _writingInput = true;
-        try
-        {
-            var value = text.Length == format.Digits.Length ? parsed : null;
-            WriteSelection(index == 0 ? new DateRange(value, Selection.End) : new DateRange(Selection.Start, value));
-        }
-        finally
-        {
-            _writingInput = false;
-        }
+        if (!edit || !StillCurrent()) return;
+
+        // Suppress only the echo of this edit, including a rejected range.
+        // A different value from another binding must still reach the editors.
+        var requested = index == 0 ? before with { Start = parsed } : before with { End = parsed };
+        _inputSelection = DatePickerStateBase.NormalizeSelection(requested, FirstYear, LastYear);
+        WriteSelection(_inputSelection);
+
+        bool StillCurrent() => index < _inputs.Count && _inputs[index] == box &&
+            before == Selection && displayText == (box.Text ?? "");
     }
 
     private sealed class DateInputFormat
@@ -215,7 +221,22 @@ internal sealed partial class DateEntryController
             Margin = new Thickness(0, 0, 0, MaterialTextField.GetIsError(this) ? -padding.Top - padding.Bottom : 0);
         }
 
+        internal DateInputFormat InputFormat => format;
         internal DateOnly? RejectedDate { get; set; }
+        internal bool ApplyingDate { get; private set; }
+
+        internal void SetDate(DateOnly? date, CultureInfo culture)
+        {
+            string digits = date?.ToString(format.Digits, format.CalendarFormat) ?? "";
+            ApplyingDate = true;
+            try
+            {
+                Text = format.Format(DateTimeStrings.LocalizeDigits(digits, culture));
+                CaretIndex = Text!.Length;
+            }
+            finally { ApplyingDate = false; }
+        }
+
         private readonly char _delimiter = format.Pattern.First(c => c is not ('d' or 'M' or 'y'));
         private string? _unformatted;
         protected override Type StyleKeyOverride => typeof(TextBox);
@@ -237,10 +258,15 @@ internal sealed partial class DateEntryController
             });
         }
 
-        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        internal void CancelPendingFocus()
         {
             _focusScope?.Dispose();
             _focusScope = null;
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            CancelPendingFocus();
             base.OnDetachedFromVisualTree(e);
         }
 
