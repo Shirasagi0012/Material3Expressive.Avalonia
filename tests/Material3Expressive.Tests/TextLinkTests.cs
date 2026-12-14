@@ -78,6 +78,39 @@ public class TextLinkTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void LinkActivationTracksBothKeysAndPointerClicksLeaveTabOrderIntact()
+    {
+        var (window, host, text, link) = Mount();
+        try
+        {
+            var target = Assert.Single(host.GetVisualChildren().OfType<Button>());
+            var clickPoint = text.TranslatePoint(text.TextLayout.HitTestTextRange(7, 4).First().Center + new Vector(4, 4), window)!.Value;
+            var clicks = 0;
+            link.Click += (_, _) => clicks++;
+            window.MouseDown(clickPoint, MouseButton.Left);
+            window.MouseUp(clickPoint, MouseButton.Left);
+            Assert.Equal(1, clicks);
+            Assert.False(target.IsFocused);
+            KeyDown(Key.Tab);
+            KeyUp(Key.Tab);
+            Assert.True(target.IsFocused);
+            KeyDown(Key.Enter);
+            KeyDown(Key.Space);
+            KeyUp(Key.Enter);
+            KeyUp(Key.Enter);
+            Assert.Contains(":pressed", link.Classes);
+            Assert.Equal(2, clicks);
+            KeyUp(Key.Space);
+            Assert.DoesNotContain(":pressed", link.Classes);
+            Assert.Equal(3, clicks);
+        }
+        finally { window.Close(); }
+
+        void KeyDown(Key key) => window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+        void KeyUp(Key key) => window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+    }
+
     [AvaloniaTheory]
     [InlineData(Key.Enter)]
     [InlineData(Key.Space)]

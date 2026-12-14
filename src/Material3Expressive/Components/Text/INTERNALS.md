@@ -77,6 +77,10 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 
 `text-link` 用固定 Core 的 `Text(AnnotatedString)` 检查跨行命中、空隙、URL 回调及 press 样式。使用相同的主色、字体和段落策略后，键盘、指针、单行省略的 31 帧均在原容差内。自定义样式的输入时序需另验。
 
+### 激活和原生焦点（本轮授权）
+
+固定 Core 的 `ClickableNode` 在桌面按下时会请求焦点，AndroidX 共用代码没有这项桌面接入。`TextLinkScope.kt` 使用另一个节点 `combinedClickable`，实测指针点击后再 Tab 仍从首链接开始。原生 Button 会在按下时取焦。链接的私有目标仅拒绝 `IInputElement.Focus(NavigationMethod.Pointer)`，保留键盘和自动化焦点。已有键盘焦点不会因指针点击空白而丢失。回退可删除该接口重实现并恢复旧键处理。多键释放与取消见[共享规则](../../Foundation/Interaction/README.md#交错按键迁移本轮授权)。
+
 ### 连续下划线（本轮授权）
 
 固定 Core `SkikoParagraphBuilder.toSkDecorationStyle` 明确关闭断线，Avalonia 12.1.5 的 `TextDecoration.Draw` 会对下划线按字形求交并绕开下伸部。标准实线在基线对齐的 Material 段落中使用原生塑形结果、背景、前景、笔宽及基线，连续画一次，避免叠加产生更深的半透明色。带自定义画笔、偏移、虚线或其他装饰的文字仍交给原生绘制。回退可恢复直接调用 `TextLine.Draw`。像素用例为 `MaterialUnderlineCrossesDescendersAndPaintsTheTranslucentLineOnce`。

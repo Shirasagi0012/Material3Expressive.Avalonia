@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Metadata;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering;
+using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
@@ -145,11 +146,11 @@ public sealed class TextLinkHost : Control
         }
     }
 
-    private sealed class LinkTarget : Button, ICustomHitTest
+    private sealed class LinkTarget : Button, ICustomHitTest, IInputElement
     {
         private readonly TextLink _link;
         private Rect[] _regions = [];
-        private Key? _pressedKey;
+        private SelectableKeyActivation _activation;
         protected override bool BypassFlowDirectionPolicies => true;
 
         public LinkTarget(TextLink link)
@@ -175,46 +176,31 @@ public sealed class TextLinkHost : Control
 
         public bool HitTest(Point point) => _regions.Any(r => r.Contains(point));
 
-        protected override void OnClick() => _link.Activate(this);
+        // TextLinkScope uses combinedClickable. Only the regular clickable node
+        // requests mouse focus in Core. Preserve the previous keyboard target.
+        bool IInputElement.Focus(NavigationMethod method, KeyModifiers modifiers) =>
+            method != NavigationMethod.Pointer && Focus(method, modifiers);
 
-        protected override void OnKeyDown(KeyEventArgs e)
+        protected override void OnClick()
         {
-            if (e.Key is Key.Enter or Key.Space)
-            {
-                _pressedKey ??= e.Key;
-                UpdateInteraction();
-                e.Handled = true;
-            }
-            else base.OnKeyDown(e);
+            if (!_activation.SuppressClick) _link.Activate(this);
         }
 
-        protected override void OnKeyUp(KeyEventArgs e)
-        {
-            if (e.Key is Key.Enter or Key.Space)
-            {
-                if (_pressedKey == e.Key)
-                {
-                    _pressedKey = null;
-                    UpdateInteraction();
-                    OnClick();
-                }
-                e.Handled = true;
-            }
-            else base.OnKeyUp(e);
-        }
+        protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+        protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
             if ((change.Property == IsFocusedProperty && !IsFocused) ||
-                (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled)) _pressedKey = null;
+                (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled)) _activation.Cancel();
             if (change.Property == IsFocusedProperty || change.Property == IsPointerOverProperty ||
                 change.Property == IsPressedProperty || change.Property == IsEffectivelyEnabledProperty)
                 UpdateInteraction();
         }
 
         private void UpdateInteraction() =>
-            _link?.SetInteraction(IsFocused, IsPointerOver, IsEffectivelyEnabled && (IsPressed || _pressedKey.HasValue));
+            _link?.SetInteraction(IsFocused, IsPointerOver, IsEffectivelyEnabled && (IsPressed || _activation.IsActive));
 
         protected override AutomationPeer OnCreateAutomationPeer() => new LinkPeer(this);
         private sealed class LinkPeer(LinkTarget owner) : ButtonAutomationPeer(owner)

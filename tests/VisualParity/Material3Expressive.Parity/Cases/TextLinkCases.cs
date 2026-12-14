@@ -20,6 +20,8 @@ public sealed class TextLinkCases
     {
         foreach (var action in new[] { "pointer", "custom", "keyboard", "ellipsis" })
             yield return new(action, "Inline links in a multiline paragraph", new(action));
+        foreach (var action in new[] { "custom-hover", "custom-keys", "custom-warm", "custom-first-press" })
+            yield return new($"dynamic.{action}", "Styled link focus, hover and independent activations", new(action));
     }
 
     [ParityScenario("interaction", Data = nameof(Configurations))]
@@ -37,7 +39,7 @@ public sealed class TextLinkCases
         text.Inlines.Add(first);
         text.Inlines.Add(new Run(" and "));
         text.Inlines.Add(second);
-        if (action == "custom")
+        if (action.StartsWith("custom", StringComparison.Ordinal))
         {
             var theme = new ControlTheme(typeof(TextLink));
             theme.Setters.Add(new Setter(TextLink.ForegroundProperty, Brushes.Blue));
@@ -79,7 +81,49 @@ public sealed class TextLinkCases
             Sample(id);
         }
         Sample("initial");
-        if (action == "keyboard")
+        if (action is "custom-warm" or "custom-first-press")
+        {
+            host.Frame(5000);
+            host.Frame(10000);
+            Pointer(16000, action == "custom-warm" ? "move" : "down", 46, 8, "first");
+            host.Frame(32000);
+            Sample("idle");
+            Pointer(48000, action == "custom-warm" ? "move" : "up", 46, 8, "next");
+            Pointer(64000, "move", 8, 8, "leave");
+        }
+        else if (action == "custom-hover")
+        {
+            Pointer(16000, "move", 46, 8, "enter");
+            host.Frame(32000);
+            Sample("idle");
+            Pointer(48000, "move", 47, 8, "inside");
+            host.Frame(64000);
+            Sample("inside-idle");
+            Pointer(80000, "move", 8, 8, "leave");
+            Pointer(96000, "move", 46, 8, "reenter");
+            host.Frame(112000);
+            Sample("reenter-idle");
+            Pointer(128000, "down", 46, 8, "press");
+            Pointer(144000, "up", 46, 8, "release");
+            Pointer(160000, "move", 8, 8, "leave-after-click");
+            KeyInput(176000, Key.Tab, true, "tab-down");
+            KeyInput(192000, Key.Tab, false, "tab-up");
+        }
+        else if (action == "custom-keys")
+        {
+            KeyInput(16000, Key.Tab, true, "tab");
+            KeyInput(32000, Key.Tab, false, "focused");
+            KeyInput(48000, Key.Enter, true, "enter-down");
+            KeyInput(64000, Key.Space, true, "space-down");
+            KeyInput(80000, Key.Enter, false, "enter-up");
+            KeyInput(96000, Key.Space, false, "space-up");
+            Pointer(112000, "move", 46, 8, "move-on-focus");
+            host.Frame(128000);
+            Sample("hover-focused");
+            Pointer(144000, "down", 8, 8, "pointer-mode");
+            Pointer(160000, "up", 8, 8, "pointer-up");
+        }
+        else if (action == "keyboard")
         {
             KeyInput(16000, Key.Tab, true, "tab-down");
             KeyInput(32000, Key.Tab, false, "tab-up");
