@@ -47,9 +47,9 @@ DrawingImage.Invalidated 在挂载期订阅，换源/卸载解除，重挂恢复
   原生绑定可提供动态颜色，未引入平行 Painter 框架或回调式状态系统。AutoMirror 在控件端表达方向性矢量元数据。
 - 框架适配：Bitmap 固有大小遵循 Avalonia 的 DPI 元数据，Compose BitmapPainter 使用像素固有大小和当前 density。
   两端用例提供等效逻辑尺寸；这不宣称任意缺失 DPI 元数据的素材在两个框架中自然大小相同。
-- 可变自定义 IImage 缺少统一失效事件，调用方负责通知；DrawingImage 使用原生通知。
-- 尚未实现完整 Compose Painter API、toolingGraphicsLayer 元数据；未经验证真实平台辅助技术和第三方渲染后端。
-  画笔支持是 Avalonia 接入方式，双端 SrcIn 证据针对纯色和透明度，不宣称复杂渐变逐像素一致。
+- 本轮授权继续让 `IImage` 承担 Painter 的固有尺寸与绘制职责。固定 `GraphicsLayerModifier.kt` 的 `toolingGraphicsLayer()` 只在 Compose 调试检查器开启时添加标识层。Avalonia 的 `MaterialIcon` 自身是可检查的 Visual，保留该节点和图像自动化角色，不复制 Compose 的调试协议。真实辅助技术、第三方后端与复杂渐变逐像素表现仍需单独验证。
+- `IAffectsRender` 是 Avalonia 内部接口。可变图片使用公开的 `INotifyPropertyChanged`，`DrawingImage` 使用包含内部绘图变动的原生事件。属性变化时仅在固有尺寸变化后重新测量，换源和卸载都会解除订阅。对应 `PainterModifier.kt` 的尺寸变化与绘制失效，见双端 `icon.dynamic.intrinsic`。
+- 固定 Avalonia 的 `CroppedBitmap.Draw` 将裁区起点转成 DIP 后交给需要源像素的 `Bitmap.Draw`。旧路径在 192 DPI 下可直接画出空白。现在对该组合保留像素起点，按裁区范围换算源矩形一次，`SourceRect` 改变或底图清空都会重新检查尺寸。固定 `BitmapPainter.kt` 也接收源像素位置与大小。双端 `icon.dynamic.crop` 验证 384 DPI 的非零起点、修改裁区及撤销着色。[迁移与回退](README.md#裁剪高-dpi-位图本轮授权)
 - 原生 `PathIcon` 的隐式主题用 `Comp.IconButtonSmall.IconSize` 提供 24 × 24 DIP 默认框。
   Fluent 12.1.5 的对应默认框为 20 × 20 DIP。可按轴设置局部宽高以适应图标槽。
   混用主题时，后加载的隐式主题优先，控件显式指定的 `Theme` 优先于隐式查找。
