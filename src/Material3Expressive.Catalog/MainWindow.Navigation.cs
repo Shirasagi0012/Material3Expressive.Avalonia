@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Material3Expressive.Components;
 
@@ -39,9 +38,13 @@ public partial class MainWindow
         }
     }
 
-    private async void OnToggleWideRail(object? sender, RoutedEventArgs e)
+    private void OnToggleWideRail(object? sender, RoutedEventArgs e) => Toggle(DemoWideNavigationRail);
+    private void OnToggleModalRail(object? sender, RoutedEventArgs e) => Toggle(DemoNavigationRail);
+    private void OnToggleHiddenRail(object? sender, RoutedEventArgs e) => Toggle(DemoHiddenModalRail);
+
+    private static async void Toggle(WideNavigationRail rail)
     {
-        try { await DemoWideNavigationRail.State.ToggleAsync(); }
+        try { await rail.State.ToggleAsync(); }
         catch (OperationCanceledException) { } // A later toggle or window disposal supersedes this operation.
     }
 
@@ -49,7 +52,10 @@ public partial class MainWindow
         SelectDestination(DemoWideNavigationRail, sender);
 
     private void OnModalDestinationClick(object? sender, RoutedEventArgs e) =>
-        SelectDestination(DemoNavigationRail.Items.Contains(sender) ? DemoNavigationRail : DemoHiddenModalRail, sender);
+        SelectDestination(DemoNavigationRail, sender);
+
+    private void OnHiddenDestinationClick(object? sender, RoutedEventArgs e) =>
+        SelectDestination(DemoHiddenModalRail, sender);
 
     private static void SelectDestination(WideNavigationRail rail, object? destination)
     {
@@ -62,12 +68,5 @@ public partial class MainWindow
         var consumed = Material3Expressive.Foundation.Rendering.MaterialWindowInsets.GetConsumeInsets(DemoHiddenModalRail);
         Material3Expressive.Foundation.Rendering.MaterialWindowInsets.SetConsumeInsets(DemoHiddenModalRail,
             consumed.Left == 0 ? new Avalonia.Thickness(30) : default);
-    }
-
-    private async void OnToggleModalRail(object? sender, RoutedEventArgs e)
-    {
-        var rail = (sender as Control)?.Tag as string == "hidden" ? DemoHiddenModalRail : DemoNavigationRail;
-        try { await rail.State.ToggleAsync(); }
-        catch (OperationCanceledException) { }
     }
 }

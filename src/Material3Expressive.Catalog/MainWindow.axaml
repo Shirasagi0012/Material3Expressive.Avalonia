@@ -65,22 +65,22 @@
                                 Theme="{StaticResource MaterialTonalButtonTheme}" />
                         <TextBlock Text="页面祖先已消费 40；独立模态窗口仍应用自己的 13,7,5,11。图标再次请求相同 Insets 不重复留白。" TextWrapping="Wrap" />
                         <Button Content="切换模态栏自身消费 Insets" Click="OnModalRailInsets" />
-                        <Button Content="Open hidden modal rail" Tag="hidden" Click="OnToggleModalRail"
+                        <Button Content="Open hidden modal rail" Click="OnToggleHiddenRail"
                                 Theme="{StaticResource MaterialTonalButtonTheme}" />
                     </StackPanel>
                     <m3:ModalWideNavigationRail x:Name="DemoHiddenModalRail" HideOnCollapse="True" WindowInsets="13,7,5,11">
                         <m3:ModalWideNavigationRail.ExpandedShape><m3:CutCornerShape TopEnd="32" BottomEnd="16" /></m3:ModalWideNavigationRail.ExpandedShape>
                         <m3:ModalWideNavigationRail.ExpandedHeader>
-                            <m3:IconButton Symbol="MenuOpen" Tag="hidden" Click="OnToggleModalRail" />
+                            <m3:IconButton Symbol="MenuOpen" Click="OnToggleHiddenRail" />
                         </m3:ModalWideNavigationRail.ExpandedHeader>
-                        <m3:WideNavigationRailItem Label="Home" IsSelected="True" Click="OnModalDestinationClick">
+                        <m3:WideNavigationRailItem Label="Home" IsSelected="True" Click="OnHiddenDestinationClick">
                             <m3:WideNavigationRailItem.Icon>
                                 <m3:MaterialWindowInsetsPadding Insets="13,7,5,11">
                                     <m3:MaterialSymbol Symbol="HomeAndGarden" />
                                 </m3:MaterialWindowInsetsPadding>
                             </m3:WideNavigationRailItem.Icon>
                         </m3:WideNavigationRailItem>
-                        <m3:WideNavigationRailItem Label="Search" Click="OnModalDestinationClick" Icon="{m3:Symbol Search}" />
+                        <m3:WideNavigationRailItem Label="Search" Click="OnHiddenDestinationClick" Icon="{m3:Symbol Search}" />
                     </m3:ModalWideNavigationRail>
                 </Grid>
                 <local:DialogSamples />

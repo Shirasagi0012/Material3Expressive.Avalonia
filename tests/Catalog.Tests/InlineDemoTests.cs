@@ -151,6 +151,39 @@ public sealed class InlineDemoTests
     }
 
     [AvaloniaFact]
+    public void Modal_rail_actions_do_not_depend_on_string_tags_or_the_other_item_collection()
+    {
+        var window = new MainWindow();
+        try
+        {
+            var side = window.FindControl<ModalWideNavigationRail>("DemoNavigationRail")!;
+            var hidden = window.FindControl<ModalWideNavigationRail>("DemoHiddenModalRail")!;
+            side.State = new PageRailState();
+            hidden.State = new PageRailState();
+            window.Show();
+            var open = window.GetLogicalDescendants().OfType<Button>().Single(b => Equals("Open hidden modal rail", b.Content));
+            open.Tag = "application";
+            open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(WideNavigationRailValue.Expanded, hidden.State.TargetValue);
+            Assert.Equal(WideNavigationRailValue.Collapsed, side.State.TargetValue);
+            var hiddenItems = hidden.Items.OfType<WideNavigationRailItem>().ToArray();
+            var sideItems = side.Items.OfType<WideNavigationRailItem>().ToArray();
+            hiddenItems[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(hiddenItems[1], Assert.Single(hiddenItems, item => item.IsSelected));
+            Assert.Same(sideItems[0], Assert.Single(sideItems, item => item.IsSelected));
+            ((Button)hidden.ExpandedHeader!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(WideNavigationRailValue.Collapsed, hidden.State.TargetValue);
+            Click(window, "Toggle modal rail");
+            Assert.Equal(WideNavigationRailValue.Expanded, side.State.TargetValue);
+            Assert.Equal(WideNavigationRailValue.Collapsed, hidden.State.TargetValue);
+            sideItems[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(sideItems[2], Assert.Single(sideItems, item => item.IsSelected));
+            Assert.True(hiddenItems[1].IsSelected);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Navigation_selection_and_scaffold_slots_stay_local_to_their_examples()
     {
         var window = new MainWindow();
