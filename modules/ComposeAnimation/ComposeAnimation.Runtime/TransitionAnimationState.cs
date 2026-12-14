@@ -16,12 +16,16 @@ public partial class Transition<TState>
         private SeekPlayback? _initialPlayback;
         private AnimationVector? _retargetVelocity;
         private bool _useOnlyInitialValue;
+        private readonly bool _deferred;
+        private bool _awaitingLayout;
+        bool ITransitionAnimationNode.HasInitialValueAnimation => _initialPlayback is not null;
 
         internal TransitionAnimationState(Transition<TState> owner, ITwoWayConverter<TValue> converter,
             Func<TState, TValue> targetValueByState,
-            Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>> transitionSpec, string label)
+            Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>> transitionSpec, string label, bool deferred)
         {
             _owner = owner;
+            _deferred = deferred;
             TypeConverter = converter;
             Label = label;
             _targetValueByState = targetValueByState;
@@ -55,8 +59,13 @@ public partial class Transition<TState>
         {
             if (_detached) return;
             var target = _targetValueByState(_owner.TargetState);
-            if (!reset && !seeking && !hasForcedValue && EqualityComparer<TValue>.Default.Equals(TargetValue, target))
+            var scopedLayout = _deferred && seeking && _owner.IsScopedSeek;
+            if (!reset && !hasForcedValue && (!seeking || scopedLayout && !_awaitingLayout) &&
+                EqualityComparer<TValue>.Default.Equals(TargetValue, target))
                 return;
+            // A new segment first updates eager mappings. Its layout definition is installed
+            // at the next measure, which may be after a seek. Repeated reads keep that origin.
+            _awaitingLayout = reset && scopedLayout;
             var spec = _transitionSpec(_owner.Segment)
                 ?? throw new InvalidOperationException("The transition spec factory returned null.");
             var initial = hasForcedValue
@@ -80,7 +89,7 @@ public partial class Transition<TState>
                 _useOnlyInitialValue || (interrupted && spec is not SpringSpec<TValue>)
                     ? TransitionDefaults.InterruptionSpring(TypeConverter)
                     : spec;
-            if (!seeking && _owner.PlayTime > TimeSpan.Zero)
+            if ((!seeking || scopedLayout && !reset && !_useOnlyInitialValue) && _owner.PlayTime > TimeSpan.Zero)
                 effectiveSpec = new StartDelayAnimationSpec<TValue>(effectiveSpec, _owner.PlayTime);
 
             var animation = new TargetBasedAnimation<TValue>(effectiveSpec, TypeConverter, initial, _useOnlyInitialValue ? initial : target,
@@ -122,13 +131,28 @@ public partial class Transition<TState>
             }
         }
 
-        bool ITransitionAnimationNode.UpdateInitialValue()
+        bool ITransitionAnimationNode.UpdateInitialValue(double? heldFraction)
         {
             if (_initialAnimation is null || _initialPlayback is null) return false;
             var value = _initialAnimation.GetValue(_initialPlayback.PlayTime);
             var duration = Animation.Duration;
             Animation.SetInitialValue(value, _useOnlyInitialValue);
-            if (_initialPlayback.Finished) ClearInitialAnimation();
+            if (_initialPlayback.Finished)
+            {
+                var rejoin = _deferred && _useOnlyInitialValue;
+                ClearInitialAnimation();
+                // The target was already supplied by the old segment. At its endpoint the
+                // deferred channel can now install the current spec, including the start delay.
+                if (rejoin)
+                {
+                    // Initial animations hand off individually. An earlier channel may
+                    // already have extended the timeline at the held fraction.
+                    if (heldFraction is { } fraction)
+                        _owner.SetSeekTime(SeekPlayback.ToPlayTime(_owner.Root.TotalDuration, fraction));
+                    Reconfigure(false, true, true, value, null);
+                    return false; // Reconfigure already notified the owner and observers.
+                }
+            }
             else _initialPlayback.HasChildren = true;
             if (duration == Animation.Duration) return false;
             Notify(nameof(Duration));
@@ -235,6 +259,14 @@ public partial class Transition<TState>
 
         public ITwoWayConverter<TValue> TypeConverter { get; }
         public string Label { get; }
+        internal TransitionAnimationState<TValue>? Current => _animation;
+
+        // An effect can leave the composition while its visibility scope remains alive.
+        internal void Clear()
+        {
+            _animation?.Dispose();
+            _animation = null;
+        }
 
         public TransitionAnimationState<TValue> Animate(
             Func<TransitionSegment<TState>, IFiniteAnimationSpec<TValue>> transitionSpec,
@@ -243,7 +275,7 @@ public partial class Transition<TState>
             VerifyAccess();
             ArgumentNullException.ThrowIfNull(transitionSpec);
             if (_animation is null)
-                _animation = _owner.AnimateValue(TypeConverter, targetValueByState, transitionSpec, Label);
+                _animation = _owner.CreateAnimation(TypeConverter, targetValueByState, transitionSpec, Label, deferred: true);
             else
                 _animation.Update(targetValueByState, transitionSpec);
             return _animation;
@@ -271,7 +303,7 @@ public partial class Transition<TState>
             _owner.VerifyThreadAccess();
             if (_disposed) return;
             _disposed = true;
-            _animation?.Dispose();
+            Clear();
         }
     }
 }

@@ -140,6 +140,9 @@ public partial class SharedBounds : ILookaheadConstrainedLayoutNode, ILookaheadP
         base.OnPropertyChanged(change);
         if (change.Property == VisualParentProperty)
             _lookaheadEntry?.VisualParentChanged();
+        if (change.Property == ContentScaleProperty || change.Property == ScaleAlignmentProperty ||
+            change.Property == FlowDirectionProperty)
+            SharedHost?.Overlay?.InvalidateVisual();
         if (change.Property == ResizeModeProperty)
         {
             _flight?.Session.Cancel(SharedSessionEndReason.Cancelled);

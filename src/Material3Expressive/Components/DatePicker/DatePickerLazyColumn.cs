@@ -26,7 +26,7 @@ internal class DatePickerLazyColumn : Panel, IScrollGestureSource
     private readonly Action<int>? _changed;
     private readonly Dictionary<int, Control> _realized = [];
     private readonly Dictionary<int, int> _positions = [];
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private readonly ScrollInput _scrollInput;
     private int _index, _offset, _viewport, _lastVisible, _arrangedViewport;
     private double _measureWidth;

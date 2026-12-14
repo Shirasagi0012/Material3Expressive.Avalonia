@@ -11,7 +11,7 @@
 dotnet run --project examples/Reply/Reply.csproj
 ```
 
-依赖准备见仓库的 `docs/GETTING_STARTED.md`。
+依赖准备见仓库的 [接入指南](../../docs/GETTING_STARTED.md)。独立的 [Reply.Tests](../../tests/Reply.Tests) 使用真实 App 资源及 Headless 窗口。可按用例运行 `dotnet test tests/Reply.Tests/Reply.Tests.csproj --filter FullyQualifiedName~PermanentNavigationFitsInsideTheDrawersAvailableHeight`。
 
 ## 已实现
 
@@ -19,22 +19,30 @@ dotnet run --project examples/Reply/Reply.csproj
 - 600 DIP 以下使用底部导航，600 DIP 起使用 NavigationRail，1200 DIP 起使用常驻抽屉。
 - 840 DIP 起同时显示列表和详情，更窄时显示当前列表或选中的邮件详情。
 - 主题头像菜单中的 Light、Dark、System 切换。
-- 按主题或发件人前缀搜索，Ctrl+F 聚焦搜索，Escape 清除选择／搜索或返回列表。
+- 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
+
+## 本轮授权的搜索迁移
+
+早期缺少停靠搜索控件，示例直接过滤收件箱，导致搜索覆盖原有列表。现在采用
+[ReplyAppBars.kt](https://github.com/android/compose-samples/blob/405974aeabd9792f7d06b597e520094978ddd0c2/Reply/app/src/main/java/com/example/reply/ui/components/ReplyAppBars.kt#L57-L167)
+的独立结果面板。复用此示例的代码可将原来的搜索结果绑定从 `Emails` 改为 `SearchResults`。
+收件箱继续绑定 `Emails`，搜索过程中保留列表顺序和多选。需要旧式就地过滤时，可在有查询时
+将列表数据源切换到 `SearchResults`。验证见 `SearchingUsesPrefixesAndDoesNotChangeInboxOrSelection`
+和 `SearchOpensAResultWithoutReplacingTheList`。后者通过 Headless 窗口原生事件走完整个搜索流程。
 
 ## 暂缺及适配
 
-- 库中尚无 DockedSearchBar。当前用 Material TextBox 组合搜索外观，结果直接过滤收件箱，未实现原版的展开结果面板与动画。
 - ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
 - Compose、Reply、Reply All、Direct Messages、Articles、Groups 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
 - 邮件操作只修改本次运行的内存数据。Archive 和 Delete 都将邮件移出当前列表，尚无独立归档／垃圾箱、撤销、持久化或邮件服务。
 - 阅读区沿用官方的演示会话数据，并使用固定顺序，便于重复比较布局。尚无附件预览和账户切换。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
-- DrawerSheet 模板把内容垂直对齐固定为 Top，未透传 VerticalContentAlignment。当前常驻侧栏显式按抽屉高度分配内容区域，以还原导航项的居中位置。
+- 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。
 - 本阶段使用原始尺寸与当前组件默认值，Compact token 组合尚待设计。
 
 ## 来源
 
-- [官方 Reply](https://github.com/android/compose-samples/tree/main/Reply)
+- [官方 Reply](https://github.com/android/compose-samples/tree/405974aeabd9792f7d06b597e520094978ddd0c2/Reply)。本轮授权将示例对照固定到初次移植提交 `39132cca` 时点之前最后一次修改 Reply 的版本，单独用于样例流程。组件实现仍遵循[项目锁定的 Material3 版本](../../docs/upstream-baseline.json)。
 - 邮件与账户数据来自 `data/local`，布局来自 `ui/components` 和 `ui/navigation`，颜色来自 `ui/theme/Color.kt`。
 - 原始素材许可保留在 `ASSETS_LICENSE`，Apache 2.0 许可保留在 `LICENSE`，改编范围见 `NOTICE`。

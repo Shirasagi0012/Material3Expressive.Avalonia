@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.VisualTree;
+
 namespace ComposeAnimation;
 
 /// <summary>
@@ -6,4 +9,7 @@ namespace ComposeAnimation;
 public interface IEnterExitScopeHost
 {
     AnimatedVisibilityScope? Scope { get; }
+
+    internal static IEnterExitScopeHost? FindAncestor(Visual child)
+        => child.GetVisualAncestors().OfType<IEnterExitScopeHost>().FirstOrDefault();
 }

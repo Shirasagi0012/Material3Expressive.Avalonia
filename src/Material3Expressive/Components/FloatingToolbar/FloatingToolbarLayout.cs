@@ -56,7 +56,7 @@ internal sealed class FloatingToolbarLayout : Panel
     private FloatingToolbarScrollConnection? _scrollConnection;
     private readonly TranslateTransform _offset = new();
     private readonly TranslateTransform _zeroWidthPlacement = new();
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private bool _pending, _dragging;
     private bool _initialExpanded;
     private Point? _pressed;

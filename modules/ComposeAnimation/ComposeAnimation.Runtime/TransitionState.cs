@@ -324,7 +324,7 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
             }
             if (_initialPlaybacks.Count != 0)
             {
-                transition.Mutate(transition.UpdateInitialValues);
+                transition.Mutate(() => transition.UpdateInitialValues(_playback is null ? Fraction : null));
                 _initialPlaybacks.RemoveAll(static p => !p.HasChildren);
             }
             if (composingTarget && !finish)
@@ -388,7 +388,6 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
         _playback = null;
         Fraction = 1;
         transition.SeekToPlayTime(transition.TotalDuration);
-        
         Fraction = 0;
         transition.FinishSeeking();
         return true;
@@ -417,11 +416,26 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
             throw new InvalidOperationException(
                 "An instance of SeekableTransitionState cannot be used by different Transitions.");
         _transition = transition;
+        transition.PropertyChanged += DurationChanged;
+    }
+
+    private void DurationChanged(object? sender, PropertyChangedEventArgs change)
+    {
+        // Transition.kt onTotalDurationChanged resamples a held fraction when layout
+        // supplies a new timeline. Running playback takes the duration on its next frame.
+        if (change.PropertyName != nameof(Transition<T>.TotalDuration) || _playback is not null ||
+            _transition is not { IsScopedSeek: true, IsSeeking: true, IsDisposed: false } transition) return;
+        var time = SeekPlayback.ToPlayTime(transition.TotalDuration, Fraction);
+        if (time != transition.PlayTime) transition.SeekToPlayTime(time);
     }
 
     internal override void TransitionRemoved()
     {
-        if (_transition is { } transition) ClearPlaybacks(transition);
+        if (_transition is { } transition)
+        {
+            transition.PropertyChanged -= DurationChanged;
+            ClearPlaybacks(transition);
+        }
         _transition = null;
         _mutatorMutex.CancelCurrent();
     }
@@ -449,7 +463,10 @@ internal sealed class SeekPlayback(double start, TimeSpan duration, IFiniteAnima
         // Compose rounds to nanoseconds. A sample just before a whole millisecond must
         // stay on its near side when a FloatSpringSpec truncates the time to milliseconds.
         var nanos = Math.Round(duration.Ticks * 100d * fraction, MidpointRounding.AwayFromZero);
-        return TimeSpan.FromTicks((long)(nanos / 100d));
+        var ticks = long.CreateSaturating(Math.Round(nanos / 100d, MidpointRounding.AwayFromZero));
+        if ((ticks % TimeSpan.TicksPerMillisecond == 0 || ticks == duration.Ticks) && ticks * 100d > nanos)
+            ticks--;
+        return TimeSpan.FromTicks(Math.Min(ticks, duration.Ticks));
     }
 
     internal void Advance(TimeSpan delta, bool finish)

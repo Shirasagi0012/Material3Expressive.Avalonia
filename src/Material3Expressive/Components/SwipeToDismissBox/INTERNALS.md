@@ -11,7 +11,7 @@
 | Foundation `AnchoredDraggable.kt` 的锚点、互斥与重启 | `SwipeToDismissBoxState` 私有状态算法 |
 | `AnchoredDraggableDefaults.flingBehavior` / `SnapFlingBehavior` | 最近锚点、位置与速度阈值、300ms tween |
 | `DraggableAnchorsNode` / matchParentSize | `SwipeToDismissBoxLayout` |
-| Core `Draggable.kt` | 控件手势与共享 Lsq2 `VelocityTracker` |
+| Core `Draggable.kt` | 控件手势与共享 Lsq2 `Lsq2VelocityTracker` |
 
 ## 2. 关键机制与架构契约
 

@@ -9,6 +9,14 @@
 
 因此，理解了 Runtime 就理解了整个库的行为：控件层负责"什么时候播"，引擎负责"怎么播"。
 
+## 由绝对位置估算速度
+
+`Lsq2VelocityTracker` 每个实例记录一个轴。递增毫秒时间戳搭配原始位置，返回值沿用位置单位，按秒计算。
+调用 `Add(time, position)` 记录各帧，`Calculate()` 估计最新样本的速度。
+指针松手时使用 `Calculate(releaseTime)` 检查最后一次移动是否已超过 40 ms。
+`RepeatLast()` 重放最近的样本，保留原始时间。新手势开始前调用 `Reset()`。
+该类型处理绝对位置，滚轮增量需要独立的差分速度估算。
+
 ## 帧时钟与 AnimationScope
 
 `IFrameSource` 保留显式时钟的底层入口：`VerifyAccess()` 检查所属线程；`NextFrameAsync(CancellationToken)` 返回下一帧的绝对时间戳并支持取消。独立 Runtime 调用者自行提供时钟。

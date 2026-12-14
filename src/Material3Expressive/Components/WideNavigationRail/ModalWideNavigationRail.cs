@@ -81,7 +81,7 @@ public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackT
     private WideNavigationRailValue _anchorTarget;
     private IPointer? _pointer;
     private Point _down, _last;
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private Action? _restoreAfterDetach;
     internal bool IsMovingContent => _moving;
     internal bool IsModalVisible => _topLevel is not null;

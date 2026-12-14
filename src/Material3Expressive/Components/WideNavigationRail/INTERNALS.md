@@ -32,7 +32,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 | AnimatedNavigationItem / AnimatedMeasurePolicy | [WideNavigationRailItem.cs](WideNavigationRailItem.cs)、[WideNavigationRailItemLayout.cs](WideNavigationRailItemLayout.cs)、[WideNavigationRail.axaml](WideNavigationRail.axaml) |
 | ModalWideNavigationRail、水平锚点、SnapFlingBehavior | [ModalWideNavigationRail.cs](ModalWideNavigationRail.cs)、[ModalWideNavigationRail.axaml](ModalWideNavigationRail.axaml)：Popup、items 迁移、scrim、拖动与关闭时机 |
 | NavigationRail / WideNavigationRail 的相关 Token | [WideNavigationRailTokenSource.cs](WideNavigationRailTokenSource.cs)、[组件 Token](../../Tokens/MaterialTokens.Comp.WideNavigationRail.cs)、[WideNavigationRailPaddingConverter.cs](WideNavigationRailPaddingConverter.cs) |
-| Core LSQ2 速度拟合 | 共享 [VelocityTracker](../../Foundation/Input/VelocityTracker.cs)，组件提交真实时间戳样本 |
+| Core LSQ2 速度拟合 | 共享 [Lsq2VelocityTracker](../../../../modules/ComposeAnimation/ComposeAnimation.Runtime/Lsq2VelocityTracker.cs)，组件提交真实时间戳样本 |
 
 ## 布局、Item 与 Modal 生命周期
 

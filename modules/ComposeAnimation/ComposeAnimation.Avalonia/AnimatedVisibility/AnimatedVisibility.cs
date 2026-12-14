@@ -24,6 +24,9 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     public static readonly StyledProperty<VisibilitySource?> SourceProperty =
         AvaloniaProperty.Register<AnimatedVisibility, VisibilitySource?>(nameof(Source));
 
+    public static readonly StyledProperty<MutableTransform?> MutableTransformProperty =
+        AvaloniaProperty.Register<AnimatedVisibility, MutableTransform?>(nameof(MutableTransform));
+
     public static readonly StyledProperty<EnterTransition> EnterProperty =
         AvaloniaProperty.Register<AnimatedVisibility, EnterTransition>(nameof(Enter),
             new FadeIn() + new ExpandIn(), validate: value => value is { });
@@ -91,6 +94,8 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
     static AnimatedVisibility()
     {
+        // Only the size effect or an explicit viewport should clip a sliding layer.
+        ClipToBoundsProperty.OverrideDefaultValue<AnimatedVisibility>(false);
         HorizontalContentAlignmentProperty.OverrideDefaultValue<AnimatedVisibility>(HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<AnimatedVisibility>(VerticalAlignment.Stretch);
         TemplateProperty.OverrideDefaultValue<AnimatedVisibility>(new FuncControlTemplate<AnimatedVisibility>((host, names) => {
@@ -130,6 +135,13 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     {
         get => GetValue(SourceProperty);
         set => SetValue(SourceProperty, value);
+    }
+
+    /// <summary>Visual overrides while an external deferred transition previews a target.</summary>
+    public MutableTransform? MutableTransform
+    {
+        get => GetValue(MutableTransformProperty);
+        set => SetValue(MutableTransformProperty, value);
     }
 
     public EnterTransition Enter
@@ -195,6 +207,9 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
         if (change.Property == EnterProperty || change.Property == ExitProperty)
             _enterExitMotion?.UpdateTransitions(Enter, Exit);
+
+        if (change.Property == MutableTransformProperty)
+            _enterExitMotion?.UpdateMutableTransform(MutableTransform);
 
         if (change.Property == VisibleProperty || change.Property == TargetCommitPhaseProperty)
         {
@@ -349,6 +364,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         scope.Transition.PhaseChanged += OnPhaseChanged;
         _enterExitMotion = new EnterExitMotion(scope, Label);
         _enterExitMotion.UpdateTransitions(Enter, Exit);
+        _enterExitMotion.UpdateMutableTransform(MutableTransform);
 
         SetAndRaise(IsContentPresentProperty, ref _isContentPresent, true);
         SetAndRaise(PresentedContentProperty, ref _presentedContent, Content);

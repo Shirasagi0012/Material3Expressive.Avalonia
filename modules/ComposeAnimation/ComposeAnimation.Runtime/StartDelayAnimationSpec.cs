@@ -12,7 +12,7 @@ internal sealed class StartDelayVectorizedAnimationSpec(
 {
     public TimeSpan GetDuration(ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity)
-        => animationSpec.GetDuration(initial, target, initialVelocity) + startDelay;
+        => PlayTimeAccumulator.Add(startDelay, animationSpec.GetDuration(initial, target, initialVelocity));
 
     public void GetValue(TimeSpan playTime, ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity, Span<double> destination)

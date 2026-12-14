@@ -21,7 +21,7 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 为逻辑依据，Core `a9e4
 | `PagerMeasure.measurePager` / `createPagesBeforeList` / `createPagesAfterList` | `CarouselPanel.Virtualization`：页范围、容器生成/回收与焦点页保留 |
 | `PagerState.performScroll` / `PagerMeasureResult.copyWithScrollDeltaWithoutRemeasure` | `CarouselScrollPosition` / `CarouselPanel.LayoutStateAt` |
 | `SnapFlingBehavior` / `PagerSnapLayoutInfoProvider` / `CarouselDefaults` | `CarouselFling` / panel 的 approach、snap 计算 / `FlingMode` |
-| Core `DragGestureNode` / `Lsq2VelocityTracker` | `HorizontalCarousel.Input` / 现有共享 `VelocityTracker` |
+| Core `DragGestureNode` / `Lsq2VelocityTracker` | `HorizontalCarousel.Input` / 现有共享 `Lsq2VelocityTracker` |
 | `pagerSemantics` / `PagerScrollScope.calculateDistanceTo` | `HorizontalCarousel.Automation` / panel 的 Pager 位移分支 |
 | Core `MouseWheelScrollingLogic` / `ScrollableNode.onKeyEvent` | 共享 `ScrollInput` / `HorizontalCarousel.Input` / `OnKeyDown` |
 | `ContentInViewNode` / `BringIntoViewRequestPriorityQueue` / `DefaultPagerBringIntoViewSpec` / `UpdatableAnimationState` | `HorizontalCarousel.Focus` |

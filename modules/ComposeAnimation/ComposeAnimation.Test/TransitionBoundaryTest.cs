@@ -9,6 +9,27 @@ public class TransitionBoundaryTest
     private static TweenSpec<double> Tween(double duration = 100) => new(Ms(duration), easing: new LinearEasing());
 
     [Fact]
+    public void SeekPlayback_UsesNearestTickWithinTheSampledMillisecond()
+    {
+        // Transition.kt rounds to nanoseconds. At .378 the single-precision fraction
+        // maps to 47,250,000 ns on a 125 ms segment, up to a few ns of conversion noise.
+        Assert.Equal(TimeSpan.FromTicks(472500), SeekPlayback.ToPlayTime(Ms(125), .378f));
+        Assert.Equal(TimeSpan.FromTicks(9999), SeekPlayback.ToPlayTime(Ms(1), .999999));
+        Assert.Equal(Ms(1), SeekPlayback.ToPlayTime(Ms(2), .5));
+        Assert.Equal(TimeSpan.MaxValue, SeekPlayback.ToPlayTime(TimeSpan.MaxValue, 1));
+    }
+
+    [Fact]
+    public void StartDelay_SaturatesAtTheLastRepresentableInstant()
+    {
+        var spec = new StartDelayAnimationSpec<double>(Tween(), TimeSpan.MaxValue - Ms(1));
+        var animation = new TargetBasedAnimation<double>(spec, new DoubleConverter(), 0, 1);
+        Assert.Equal(TimeSpan.MaxValue, animation.Duration);
+        Assert.Equal(0, animation.GetValue(TimeSpan.MaxValue - Ms(2)));
+        Assert.Equal(1, animation.GetValue(TimeSpan.MaxValue));
+    }
+
+    [Fact]
     public void StartDelay_PreservesInitialVelocityBeforeOffsetAndComposesWithTweenDelay()
     {
         var spec = new StartDelayAnimationSpec<double>(
@@ -102,6 +123,52 @@ public class TransitionBoundaryTest
         Assert.Empty(transition.Animations);
         Assert.Throws<ObjectDisposedException>(() => deferred.Animate(_ => Tween(), _ => 10));
     }
+
+    [Fact]
+    public void IdleFrameDoesNotStartATimelineBeforeAChildArrives()
+    {
+        using var root = new Transition<bool>(false);
+        root.OnFrame(Ms(0));
+        var value = root.AnimateDouble(s => s ? 1 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        root.OnFrame(Ms(250));
+        Assert.Equal(0, value.Value);
+        root.OnFrame(Ms(300));
+        Assert.Equal(.5, value.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task DeferredCancellationWakesAnIdleDriverAfterComposition(bool immediatelyConfirm) => OnUi(async () =>
+    {
+        using var frames = new ManualFrameSource();
+        var window = new AnimationTestWindow(frames);
+        using var stop = new CancellationTokenSource();
+        var state = new DeferredTransitionState<bool>(false);
+        using var parent = new DeferredTransition<bool>(state);
+        try
+        {
+            window.Show();
+            using var deferred = parent.CreateDeferredAnimation(new DoubleConverter());
+            var channel = deferred.Animate(_ => Tween(), s => s ? 1 : 0);
+            var loop = parent.RunAsync(window.AnimationRoot, stop.Token);
+            state.Defer(true);
+            frames.Pump(Ms(16));
+            frames.Pump(Ms(16));
+            state.AnimateTo(false);
+            if (immediatelyConfirm) state.AnimateTo(true);
+            deferred.Animate(_ => Tween(), .6, null, s => s ? 1 : 0);
+            if (!immediatelyConfirm) frames.Pump(Ms(16)); // The composition that observes the cancellation.
+            frames.Pump(Ms(16)); // The new effect's initial frame.
+            Assert.Equal(.6, channel.Value, 6);
+            frames.Pump(Ms(50));
+            Assert.Equal(immediatelyConfirm ? .8 : .3, channel.Value, 6);
+            stop.Cancel();
+            await loop;
+        }
+        finally { window.Close(); }
+    });
 
     [Fact]
     public void EmptyTransitionAndRemovalOfLastChild_CanComplete()

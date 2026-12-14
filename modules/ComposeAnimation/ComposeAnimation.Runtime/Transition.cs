@@ -17,8 +17,9 @@ internal interface ITransitionAnimationNode : ITransitionAnimation
     void Pulse(TimeSpan playTime, bool scaleToEnd);
     void Seek(TimeSpan playTime);
     // Passive completion links have no animated value of their own.
+    bool HasInitialValueAnimation => false;
     void SetInitialAnimation(SeekPlayback? playback) { }
-    bool UpdateInitialValue() => false;
+    bool UpdateInitialValue(double? heldFraction) => false;
     void Detach();
 }
 
@@ -44,6 +45,7 @@ public abstract class Transition : ObservableObject, IDisposable
     // caller that takes both takes its state mutex BEFORE this run mutex (never the reverse).
     private readonly MutatorMutex _runMutex = new();
     private ClockAnimation? _activeLoop;
+    private bool _composingPendingReset;
     private bool _processing;
     private bool _disposed;
     private bool _running;
@@ -70,6 +72,8 @@ public abstract class Transition : ObservableObject, IDisposable
     public bool IsSeeking { get; private protected set; }
     /// <summary>Whether this transition or a descendant is waiting for preparation.</summary>
     public bool IsPreparing => _preparations.Count > 0 || _transitions.Any(t => t.IsPreparing);
+    internal bool HasInitialValueAnimations => _animations.Any(a => a.HasInitialValueAnimation) ||
+        _transitions.Any(child => child.HasInitialValueAnimations);
     public TimeSpan PlayTime => Root._playTime;
     public IReadOnlyList<ITransitionAnimation> Animations { get; }
     public IReadOnlyList<Transition> Transitions { get; }
@@ -112,6 +116,17 @@ public abstract class Transition : ObservableObject, IDisposable
     }
     internal bool IsDisposed => _disposed;
     internal Action? SynchronizeWithParent { get; set; }
+    // Presentation coordinators reserve existing content before descendants see the new target.
+    // Internal synchronous hooks: public PropertyChanged is deliberately published later.
+    internal event Action? TargetChanging;
+    internal event Action? TargetChanged;
+
+    private protected void NotifyTargetChanging() => TargetChanging?.Invoke();
+    private protected void NotifyTargetChanged() => TargetChanged?.Invoke();
+
+    // A child with its own timeline still follows the parent's seek and disposal.
+    internal abstract Transition<TChild> CreateConstantChild<TChild>(TChild state, string label);
+
     // One delivery per mutation batch, after that batch. Play time, segment, duration, and
     // sampled values stay on PropertyChanged.
     internal event Action? PhaseChanged;
@@ -137,11 +152,17 @@ public abstract class Transition : ObservableObject, IDisposable
     /// Disposal and entering manual seeking revoke outstanding leases. A delayed callback must
     /// check IsActive before installing its results. Acquisition during seeking is not supported.
     /// </summary>
-    public TransitionPreparationLease BeginPreparation()
+    public TransitionPreparationLease BeginPreparation() => BeginPreparation(requiresFrames: true);
+
+    // Measurement, not a clock tick, supplies the missing endpoints. A hidden ancestor
+    // can defer this indefinitely. Releasing the lease always requests a fresh pulse.
+    internal TransitionPreparationLease BeginLayoutPreparation() => BeginPreparation(requiresFrames: false);
+
+    private TransitionPreparationLease BeginPreparation(bool requiresFrames)
     {
         VerifyAccess();
         if (IsSeeking) throw new InvalidOperationException("Preparation cannot begin during manual seeking.");
-        var lease = new TransitionPreparationLease(this);
+        var lease = new TransitionPreparationLease(this, requiresFrames);
         Mutate(() =>
         {
             if (!lease.IsActive) return;
@@ -155,7 +176,7 @@ public abstract class Transition : ObservableObject, IDisposable
     internal TransitionPreparationLease BeginRuntimeRetention()
     {
         VerifyAccess();
-        var lease = new TransitionPreparationLease(this, runtime: true);
+        var lease = new TransitionPreparationLease(this, requiresFrames: true);
         Mutate(() => { if (!lease.IsActive || IsSeeking) { lease.Revoke(); return; } _runtimeRetentions.Add(lease); });
         return lease;
     }
@@ -187,12 +208,17 @@ public abstract class Transition : ObservableObject, IDisposable
     private protected void RevokePreparationsForSeeking()
     {
         foreach (var child in _transitions) child.RevokePreparationsForSeeking();
-        if (_preparations.Count == 0) return;
+        var preparing = _preparations.Count != 0;
+        RevokeReservations();
+        if (preparing) PreparationChanged();
+    }
+
+    private void RevokeReservations()
+    {
         foreach (var lease in _preparations) lease.Revoke();
         _preparations.Clear();
         foreach (var lease in _runtimeRetentions) lease.Revoke();
         _runtimeRetentions.Clear();
-        PreparationChanged();
     }
 
     // Only the host that owns this loop can carry a time origin across a same-clock rebuild.
@@ -225,6 +251,12 @@ public abstract class Transition : ObservableObject, IDisposable
             MutatePriority.Default, cancellationToken, () => ClockAnimation.StopReason(scope.IsEnding, cancellationToken)));
     }
 
+    // rememberTransition invokes animateTo first. At an idle cancellation only the
+    // subsequent updatePendingTarget asks for work, so the frame loop joins one
+    // composition later. Existing runs and direct clock samples have no such wait.
+    private protected void PrepareTargetChange(bool pendingReset)
+        => _composingPendingReset = pendingReset && _activeLoop is not null && !HasWork;
+
     private Task<AnimationEndReason> StartRun(FrameScope scope, CancellationToken caller, CancellationToken token,
         Action<bool>? observeRun)
     {
@@ -232,12 +264,17 @@ public abstract class Transition : ObservableObject, IDisposable
         driver = new ClockAnimation(scope, caller,
             (frame, active) =>
             {
-                if (!IsSeeking && !_disposed) OnFrame(frame, scope.EffectiveDurationScale);
-                if (HasWork) active.RequestFrame();
+                if (_composingPendingReset) _composingPendingReset = false;
+                else if (!IsSeeking && !_disposed) OnFrame(frame, scope.EffectiveDurationScale);
+                if (NeedsAnotherFrame) active.RequestFrame();
             },
             _ =>
             {
-                if (ReferenceEquals(_activeLoop, driver)) _activeLoop = null;
+                if (ReferenceEquals(_activeLoop, driver))
+                {
+                    _activeLoop = null;
+                    _composingPendingReset = false;
+                }
                 try { observeRun?.Invoke(false); }
                 finally
                 {
@@ -279,7 +316,7 @@ public abstract class Transition : ObservableObject, IDisposable
 
     private void OnFrameCore(TimeSpan frameTime, double? scopeScale)
     {
-        if (IsSeeking) return;
+        if (IsSeeking || (_origin is null && !HasWork)) return;
         if (!AnimationConstants.IsUnspecified(_lastFrameTime) && frameTime < _lastFrameTime)
             throw new ArgumentOutOfRangeException(nameof(frameTime));
         var scale = MotionDurationScale.Combine(_durationScale, scopeScale ?? 1);
@@ -292,6 +329,13 @@ public abstract class Transition : ObservableObject, IDisposable
     }
 
     private static readonly PropertyChangedEventArgs PlayTimeChangedArgs = new(nameof(PlayTime));
+
+    // A state difference still visible after Pulse can be held solely by a layout lease.
+    // State mutations set _updateChildrenNeeded. Live siblings and caller-owned preparations
+    // must continue even if another branch is waiting for its first measure.
+    private bool NeedsAnotherFrame => !IsSeeking && (_updateChildrenNeeded || _runtimeRetentions.Count != 0 ||
+        !AllAnimationsFinished() || _preparations.Any(lease => lease.RequiresFrames) ||
+        _transitions.Any(child => child.NeedsAnotherFrame));
 
     private bool AllAnimationsFinished()
     {
@@ -377,7 +421,11 @@ public abstract class Transition : ObservableObject, IDisposable
             NotifyPhase(nameof(IsSeeking));
         }
 
-        if (value) SetRunning(false);
+        if (value)
+        {
+            _composingPendingReset = false;
+            SetRunning(false);
+        }
         foreach (var transition in _transitions) transition.SetSeekingRecursively(value);
     }
 
@@ -399,24 +447,21 @@ public abstract class Transition : ObservableObject, IDisposable
         foreach (var child in _transitions) child.SetInitialAnimations(playback);
     }
 
-    internal void UpdateInitialValues()
+    internal void UpdateInitialValues(double? heldFraction)
     {
         foreach (var animation in _animations)
-            if (animation.UpdateInitialValue()) AnimationChanged(false);
-        foreach (var child in _transitions) child.UpdateInitialValues();
+            if (animation.UpdateInitialValue(heldFraction)) AnimationChanged(false);
+        foreach (var child in _transitions) child.UpdateInitialValues(heldFraction);
     }
 
     /// <summary>
-    /// Ends a seekable operation.  Sampling at the end is deliberately performed by the caller;
-    /// this method only commits the state and returns the tree to normal frame-loop mode.
+    /// Snaps every channel and commits each mapped state before returning to normal playback.
     /// </summary>
     internal void FinishSeeking()
     {
         Mutate(() =>
         {
-            SnapAnimationsToEnd();
-            CompleteState();
-            SetRunningRecursively(false);
+            CompleteSeekTree();
             SetSeekingRecursively(false);
             _playTime = TimeSpan.Zero;
             _lastFrameTime = AnimationConstants.UnspecifiedTime;
@@ -425,10 +470,13 @@ public abstract class Transition : ObservableObject, IDisposable
         });
     }
 
-    private protected void SnapAnimationsToEnd()
+    private void CompleteSeekTree()
     {
         foreach (var animation in _animations) animation.Pulse(animation.Duration, true);
-        foreach (var transition in _transitions) transition.SnapAnimationsToEnd();
+        // Transition.kt onTransitionEnd commits the child MutableTransitionStates as well.
+        CompleteState();
+        SetRunning(false);
+        foreach (var child in _transitions) child.CompleteSeekTree();
     }
 
     internal void AddAnimation(ITransitionAnimationNode animation)
@@ -597,8 +645,7 @@ public abstract class Transition : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _runMutex.CancelCurrent();
-        foreach (var lease in _preparations) lease.Revoke();
-        _preparations.Clear();
+        RevokeReservations();
         NotifyPhase(nameof(IsPreparing));
         foreach (var child in _transitions.ToArray()) child.DisposeCore();
         foreach (var animation in _animations) animation.Detach();
@@ -612,6 +659,8 @@ public abstract class Transition : ObservableObject, IDisposable
             _lastFrameTime = AnimationConstants.UnspecifiedTime;
             _origin = null;
         }
+        TargetChanging = null;
+        TargetChanged = null;
         RemoveState();
         SynchronizeWithParent = null;
         if (ParentTransition is { } parent)

@@ -37,8 +37,8 @@ public static class AnimationScopeExtensions
         return new ScheduledFrameCommit(scope, action, owner);
     }
 
-    /// <summary>Run a transition over a MutableTransitionState, observing external target writes
-    /// after the frame's animation samples as in rememberTransition.</summary>
+    /// <summary>Run a mutable or deferred transition, observing external target and pending
+    /// writes after the frame's animation samples as in rememberTransition.</summary>
     /// <remarks>Explicit UpdateTarget calls remain synchronous. Switching runs or stopping returns
     /// to immediate synchronization, including any outstanding write. The caller owns the transition.</remarks>
     public static Task<AnimationEndReason> RunFrameCommittedAsync<T>(this Transition<T> transition,

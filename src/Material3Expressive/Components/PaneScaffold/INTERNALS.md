@@ -12,7 +12,7 @@
 
 应用使用不可变姿态与分区值。客户区以 DIP 提供铰链边界，在实际布局时换算成固定 Compose 使用的物理像素。真实折叠设备的姿态上报尚未经验证。普通内容槽保留调用方的 IsVisible，AnimatedPane 的进出场由父过渡驱动。
 
-固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。调用方可以从平台提供安全区；自动读取操作系统安全区尚未接入。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
+固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。本轮授权按 `PaneMargins.Unspecified` 保留无标尺时的原布局。原先调用方只能复制系统边距，跨屏、换窗口及键盘显隐容易漏更新。现在由 Scaffold 为所有显式选择窗口边界的标尺共用一个 [PlatformWindowInsets](../../Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅。显式提供者按边优先，未提供的边由窗口回填，沿用原有标尺的物理坐标换算。固定距离和多标尺取最严格值。旧调用可保持两项开关关闭。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
 
 ## 4. 验证入口
 
@@ -66,6 +66,13 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 浮层和遮罩共用 `PaneMotionDefaults.VisibilityAnimationSpec` 的 Float 整毫秒采样。
 `animated-pane.modal` 两方向 28 帧通过既有阈值，阴影边缘仍有少量 1 级通道差。API 不变，
 需要显式限制阴影的应用可在父容器上裁剪。回退可分别撤销运行时换向提交与 AnimatedPane 的裁剪和透明度提交。
+**本轮授权的定位首测。** 活动效果才创建动画通道。相同约束下 Avalonia 可复用外层槽位的测量，
+退出面板的内部效果可能仍在等布局。定向测试中，宽度 300 的两个平移本应同时开始，
+第一次定位到 35% 后，第二次布局把总时长从 398 ms 延至 537.3 ms。
+现在 `MeasureMotionTarget` 在首次采样前让仍在显示的内容按槽位尺寸完成测量。
+这只发生在改变目标时，普通拖动不重复准备，不触发整窗刷新。对外接口不变。
+回退活动通道注册策略时可一同撤销这次首测。
+
 场景导航和有作用域的 seek 另见[场景返回测试](../PaneScene/INTERNALS.md#快速取消与重复预览)。
 
 `LevitatedPaneScrim.kt` 在两份固定源码使用 32% 黑色和无 indication 的 clickable。默认空动作保留点击语义；显式回调前的 clearAndSetSemantics 隐去其可访问性动作。Avalonia 复用 Button 的鼠标、焦点和键盘点击，只渲染全尺寸背景。`LevitatedPaneScrimTests` 及双端 `levitated-pane-scrim` 覆盖阻挡、释放后关闭和点击穿透时机。

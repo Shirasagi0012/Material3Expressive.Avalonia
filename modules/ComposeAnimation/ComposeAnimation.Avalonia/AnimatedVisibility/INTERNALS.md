@@ -65,9 +65,46 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
 - Native `IsVisible=false` immediately ends presentation. Source and content/template replacement
   reset the presentation; control-template replacement keeps its scope and motion. Existing environment
   rebuild/drain recovery continues through `ScopeResumeBinding`.
-- Deferred pending visibility prepares content and participates in state mapping. MutableTransform
-  manual handoff, veil effects and the upstream initial-value-animation retention facility remain absent.
-  SharedTransition capture/rendering support is unchanged.
+- A hidden ancestor prevents measurement without changing the host's own `IsVisible`.
+  Initial and target layout reservations keep that presentation alive until measurement supplies the
+  endpoints. Once the last real animation finishes they no longer poll the frame clock. Releasing
+  the reservation, registering a channel, or changing a target requests a new frame. A caller's
+  `BeginPreparation()` and active siblings still advance normally. This Avalonia-only distinction
+  avoids a busy loop when selecting a result hides a search pane in the same event.
+- Deferred pending visibility prepares content and participates in state mapping.
+  The declaration is reusable. Each presentation owns a fresh transform scope per gesture.
+  See the fixed `DeferredEnterExitTransition.kt` (`combinedSlide` and the handoff effects)
+  and `EnterExitTransition.kt` (`DeferredTransitionCleanupEffect`). Sample the callback
+  in actual layout after target measurement. Repeated layouts cannot reapply forced initial values.
+  The offset provider overrides the same LSQ2 calculation used by pointer input. Per-host samples
+  and callbacks are released with their presentation. During manual input the last placement
+  supplies handoff values for both automatic and manual channels. A frame-committed target can
+  arrive after sampling but before placement. Using that newer automatic sample instead would
+  jump a frame on release. Only explicitly mutated effects can add new channels at handoff.
+- The common source includes `startCatchUp`, which only launches springs for already mutated fields.
+  The first writes occur at placement in `combinedSlide`. In the pinned desktop run, frame 7 of
+  `visibility-transform.dynamic.interrupt` has an automatic alpha of .6 and x of 102 px but renders
+  the manual alpha of .25 at 192 px immediately. Both interrupted cases exercise this order.
+  We follow these desktop samples under this round’s authorization. No extra spring runs before
+  the first placement. This does not establish the scheduling order of an Android device.
+- Veils follow `EnterExitTransition.kt` and share the runtime Oklab converter. The transparent
+  endpoint retains its RGB channels. Only a nonzero veil attaches a draw-only visual. A local
+  veil is drawn after the child inside the surface. A parent veil is a sibling of the surface.
+  For a simultaneous size effect, map the clip back through the scale and translation onto
+  the surface so the veil can cover the parent. No geometry is added to target measurement.
+  The parent subscription ends on removal or template replacement.
+  The fixed `visibility-veil` pairs pass existing thresholds. In four size samples the external
+  centering of a 51 px child differs by one physical pixel. Avalonia 12.1.5 `Layoutable.ArrangeCore`
+  and `LayoutHelper` round 198.5 to 198, Compose Box rounds it to 199. This round retains native
+  parent placement. The child's measured size, internal alignment and timed colors agree.
+- Under this round's authorization only active effects allocate channels. A scoped seek retains a
+  moving initial value and its source segment across equal child targets. The two-endpoint
+  `visibility-seek` cases inspect disposal, total duration, progress and pixels. With the fixed
+  Core, removing the last fade after completing 1 → 2 resets the parent value to 1 at rest,
+  although current and target are both 2. Its duration observer calls `seekToFraction` again after
+  the fraction resets. We restrict resampling to a live seek so a completed animation stays at 2.
+  The comparator still reports this difference. See the [runtime guide](../../docs/usage/runtime/transitions.md)
+  for delayed registration and migration.
 
 ## Checks
 

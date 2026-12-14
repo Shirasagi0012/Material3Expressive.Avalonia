@@ -27,6 +27,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ExpandSearch(object? sender, RoutedEventArgs e)
+    {
+        Search.IsExpanded = true;
+        if (!SearchBox.IsFocused) SearchBox.Focus();
+    }
+
+    private void CollapseSearch(object? sender, RoutedEventArgs e) => Search.IsExpanded = false;
+
+    private void ClearSearch(object? sender, RoutedEventArgs e)
+    {
+        Search.IsExpanded = false;
+        _viewModel.SearchText = "";
+    }
+
+    private void OpenSearchResult(object? sender, RoutedEventArgs e)
+    {
+        _viewModel.ClearSelection();
+        OpenEmail(sender, e);
+        ClearSearch(sender, e);
+    }
+
     private void SelectEmail(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: Email email }) _viewModel.ToggleSelection(email);
@@ -45,7 +66,7 @@ public partial class MainWindow : Window
 
     private async void GoToInbox(object? sender, RoutedEventArgs e)
     {
-        _viewModel.SearchText = "";
+        ClearSearch(sender, e);
         _viewModel.DetailOpen = false;
         _viewModel.ClearSelection();
         await SetDrawerOpenAsync(false);
@@ -76,13 +97,14 @@ public partial class MainWindow : Window
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             _viewModel.DetailOpen = false;
-            SearchBox.Focus();
+            ExpandSearch(sender, e);
             SearchBox.SelectAll();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
         {
             if (ModalDrawer.State.TargetValue == DrawerValue.Open) _ = SetDrawerOpenAsync(false);
+            else if (Search.IsExpanded) return; // Let DockedSearchBar dispatch its window-wide collapse request.
             else if (_viewModel.HasSelection) _viewModel.ClearSelection();
             else if (_viewModel.SearchText.Length != 0) _viewModel.SearchText = "";
             else _viewModel.DetailOpen = false;

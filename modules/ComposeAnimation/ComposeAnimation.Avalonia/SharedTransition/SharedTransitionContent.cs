@@ -24,7 +24,7 @@ public class SharedBoundsTransform
 
 /// <summary>
 /// Registers with the nearest <see cref="SharedTransitionHost"/> when an
-/// <see cref="AnimatedVisibility"/> scope is created. Does not start a parent Transition.
+/// AnimatedVisibility or AnimatedContent page scope is created. Does not start a parent Transition.
 /// </summary>
 public abstract class SharedTransitionContent : ContentControl
 {
@@ -34,6 +34,9 @@ public abstract class SharedTransitionContent : ContentControl
         AvaloniaProperty.Register<SharedTransitionContent, SharedBoundsTransform?>(nameof(BoundsTransform));
     public static readonly StyledProperty<double> ZIndexInOverlayProperty =
         AvaloniaProperty.Register<SharedTransitionContent, double>(nameof(ZIndexInOverlay));
+
+    public static readonly StyledProperty<bool> PermitTransformDuringDeferredTransitionProperty =
+        AvaloniaProperty.Register<SharedTransitionContent, bool>(nameof(PermitTransformDuringDeferredTransition), true);
 
     private SharedSuppressLayer? _layer;
     private SharedTransitionHost? _host;
@@ -75,6 +78,12 @@ public abstract class SharedTransitionContent : ContentControl
     public object? Key { get => GetValue(KeyProperty); set => SetValue(KeyProperty, value); }
     public SharedBoundsTransform? BoundsTransform { get => GetValue(BoundsTransformProperty); set => SetValue(BoundsTransformProperty, value); }
     public double ZIndexInOverlay { get => GetValue(ZIndexInOverlayProperty); set => SetValue(ZIndexInOverlayProperty, value); }
+    /// <summary>Follow the outgoing page's manual scale and translation while previewing navigation.</summary>
+    public bool PermitTransformDuringDeferredTransition
+    {
+        get => GetValue(PermitTransformDuringDeferredTransitionProperty);
+        set => SetValue(PermitTransformDuringDeferredTransitionProperty, value);
+    }
     internal abstract SharedContentKind Kind { get; }
     internal SharedCaptureSurface? Capture => _layer?.Surface;
     internal SharedSuppressLayer? Suppress => _layer;
@@ -125,6 +134,7 @@ public abstract class SharedTransitionContent : ContentControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == PermitTransformDuringDeferredTransitionProperty) InvalidateArrange();
         if (change.Property == KeyProperty)
         {
             // A recycled endpoint must not keep matching under its former registration key.
@@ -138,7 +148,10 @@ public abstract class SharedTransitionContent : ContentControl
         if (!_attached) return;
         ApplyTemplate();
         var host = this.GetVisualAncestors().OfType<SharedTransitionHost>().FirstOrDefault();
-        var visibility = this.GetVisualAncestors().OfType<AnimatedVisibility>().FirstOrDefault();
+        var owner = IEnterExitScopeHost.FindAncestor(this);
+        // A content slot owns one scope for its lifetime. Only AnimatedVisibility
+        // can recreate the scope while the endpoint remains attached.
+        var visibility = owner as AnimatedVisibility;
         if (!ReferenceEquals(_host, host) || !ReferenceEquals(_visibility, visibility))
         {
             Disconnect();
@@ -150,7 +163,7 @@ public abstract class SharedTransitionContent : ContentControl
             _visibility.ScopeCreated -= ScopeCreated;
             _visibility.ScopeCreated += ScopeCreated;
         }
-        if (_visibility?.Scope is { } scope) Register(scope);
+        if (owner?.Scope is { } scope) Register(scope);
     }
 
     private void Disconnect()
@@ -167,6 +180,8 @@ public abstract class SharedTransitionContent : ContentControl
     private void Register(AnimatedVisibilityScope scope)
     {
         if (!_attached) return;
+        if (_participant is { IsActive: true, IsDetached: false } current &&
+            current.Visibility == scope.Transition && Equals(current.Key, Key)) return;
         Unregister();
         if (Key is null || _host is null || scope.IsDisposed) return;
         _participant = _host.Register(this, scope);
@@ -177,7 +192,6 @@ public abstract class SharedTransitionContent : ContentControl
     {
         var participant = _participant;
         _participant = null;
-        _host?.Unregister(this, participant);
         participant?.Dispose();
     }
 

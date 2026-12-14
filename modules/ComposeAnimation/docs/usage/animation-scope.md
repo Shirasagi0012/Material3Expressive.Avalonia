@@ -108,9 +108,10 @@ state.TargetState = true;
 
 初始连接仍立即读取，帧间多次写入只提交最后的值。直接调 `transition.UpdateTarget(...)`
 仍同步生效。运行结束或被接管时同步未处理的写入，撤销旧帧请求，过渡可在新 scope 重用。
-显式释放过渡时只完成已经提交的目标。该选项仅用于 MutableTransitionState，外部控制的 seek
-和 deferred 状态仍用 RunAsync。TooltipBox 用它保持显示请求立即可读和退出过渡，回退只需改回
-RunAsync。
+显式释放过渡时只完成已经提交的目标。TooltipBox 用它保持显示请求立即可读和退出过渡。
+本轮授权还允许 `DeferredTransitionState<T>` 使用这个入口。在同帧内多次 `Defer` 或 `AnimateTo` 时，
+目标、挂起标记和可空的挂起值一起提交。松手时用上一帧实际摆放的位置衔接。外部控制的 seek
+仍按原生命周期运行。需要即时同步时使用 `RunAsync`。
 
 ### 分开采样值与提交后的 effect
 

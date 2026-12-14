@@ -27,7 +27,7 @@ internal sealed class DateMonthStrip : Panel, IScrollGestureSource
     private readonly Action<DateOnly> _changed;
     private readonly Func<SpringSpec<float>> _snap;
     private readonly Dictionary<int, Control> _realized = [];
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private readonly ScrollInput _scrollInput;
     private int _index, _offset, _width;
     private float _pending;

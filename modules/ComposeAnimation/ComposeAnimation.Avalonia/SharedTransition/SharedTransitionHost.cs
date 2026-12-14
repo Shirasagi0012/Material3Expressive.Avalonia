@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -30,7 +29,6 @@ public class SharedTransitionHost : ContentControl
     private SharedVisualBackend? _backend;
     private SharedTransitionOverlay? _overlay;
     private DispatcherTimer? _deadline;
-    private long _deadlineGeneration;
     private bool _attached;
     private bool _handlingLayout;
 
@@ -138,14 +136,19 @@ public class SharedTransitionHost : ContentControl
         var participant = _coordinator!.Register(endpoint.Key!, scope.Transition, endpoint.ReadLayoutBounds,
             endpoint.IsLayoutAffectedByAncestorFlight);
         _endpoints[participant] = endpoint;
-        participant.Unregistered += p => _endpoints.Remove(p);
-        Dispatcher.UIThread.Post(() => _coordinator?.LayoutCompleted(), DispatcherPriority.Loaded);
+        participant.Unregistered += Unregister;
+        var current = _coordinator;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(current, _coordinator)) current.LayoutCompleted();
+        }, DispatcherPriority.Loaded);
         return participant;
     }
 
-    internal void Unregister(SharedTransitionContent endpoint, SharedTransitionParticipant? participant)
+    private void Unregister(SharedTransitionParticipant participant)
     {
-        if (participant is not null) _endpoints.Remove(participant);
+        _endpoints.Remove(participant);
+        _backend?.ForgetPreview(participant);
     }
 
     internal void ReportDiagnostic(object? key, string message)
@@ -161,10 +164,11 @@ public class SharedTransitionHost : ContentControl
             return;
         }
         _diagnostics.Clear();
-        _scope = CreateScope(parent);
+        _scope = new SharedTransitionScope(parent);
         _backend = new SharedVisualBackend(this);
         _coordinator = new SharedTransitionCoordinator(_scope, _backend, BoundsSpec);
         _scope.PreparationRequested += OnPreparation;
+        _scope.Disposed += Teardown;
     }
 
     private IFiniteAnimationSpec<Rect> BoundsSpec(SharedTransitionPair pair)
@@ -177,15 +181,17 @@ public class SharedTransitionHost : ContentControl
     {
         _diagnostics.Clear();
         _deadline?.Stop();
-        _deadlineGeneration = request.Generation;
+        _deadline = null;
         if (PreparationTimeout < TimeSpan.Zero) return;
-        _deadline = new DispatcherTimer { Interval = PreparationTimeout };
-        _deadline.Tick += (_, _) =>
+        var generation = request.Generation;
+        var deadline = _deadline = new DispatcherTimer { Interval = PreparationTimeout };
+        deadline.Tick += (_, _) =>
         {
-            _deadline.Stop();
-            _coordinator?.ExpirePreparation(_deadlineGeneration);
+            deadline.Stop();
+            if (ReferenceEquals(_deadline, deadline) && _coordinator?.ExpirePreparation(generation) == true)
+                InvalidateArrange();
         };
-        _deadline.Start();
+        deadline.Start();
     }
 
     private void OnLayoutUpdated(object? sender, EventArgs e)
@@ -195,9 +201,16 @@ public class SharedTransitionHost : ContentControl
         try
         {
             _diagnostics.Clear();
-            _coordinator.LayoutCompleted();
+            var current = _coordinator;
+            if (_scope is { IsPreparing: false, IsUpdating: false } scope)
+                _backend?.PrepareReturn(scope);
+            if (!ReferenceEquals(current, _coordinator)) return;
+            current.LayoutCompleted();
+            if (!ReferenceEquals(current, _coordinator)) return;
             _backend?.LayoutCompleted();
-            if (_coordinator.LastResolution is { } result)
+            if (_scope is { IsPreparing: false, IsUpdating: false })
+                _backend?.UpdatePreviews(_endpoints.Keys);
+            if (current.LastResolution is { } result)
                 foreach (var diagnostic in result.Diagnostics)
                     ReportDiagnostic(diagnostic.Key, diagnostic.Reason.ToString());
             if (_scope is { IsPreparing: false }) _deadline?.Stop();
@@ -209,7 +222,11 @@ public class SharedTransitionHost : ContentControl
     {
         _deadline?.Stop();
         _deadline = null;
-        if (_scope is not null) _scope.PreparationRequested -= OnPreparation;
+        if (_scope is not null)
+        {
+            _scope.PreparationRequested -= OnPreparation;
+            _scope.Disposed -= Teardown;
+        }
         _coordinator?.Dispose();
         _scope?.Dispose();
         _coordinator = null;
@@ -218,20 +235,4 @@ public class SharedTransitionHost : ContentControl
         _endpoints.Clear();
         _overlay?.Clear();
     }
-
-    private static SharedTransitionScope CreateScope(Transition parent)
-    {
-        for (var type = parent.GetType(); type is not null; type = type.BaseType)
-        {
-            if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Transition<>)) continue;
-            return (SharedTransitionScope)typeof(SharedTransitionHost)
-                .GetMethod(nameof(CreateScopeCore), BindingFlags.NonPublic | BindingFlags.Static)!
-                .MakeGenericMethod(type.GetGenericArguments()[0])
-                .Invoke(null, [parent])!;
-        }
-        throw new ArgumentException("A typed Transition<TState> is required.", nameof(parent));
-    }
-
-    private static SharedTransitionScope CreateScopeCore<TState>(Transition<TState> parent)
-        => SharedTransitionScope.Create(parent);
 }

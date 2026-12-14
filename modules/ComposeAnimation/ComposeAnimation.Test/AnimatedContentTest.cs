@@ -13,7 +13,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class AnimatedContentTest
+public partial class AnimatedContentTest
 {
     private static TweenSpec<T> Tween<T>(int milliseconds = 100, int delay = 0)
         => new(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(delay), new LinearEasing());
@@ -151,6 +151,43 @@ public class AnimatedContentTest
         Assert.True(host.DesiredSize.Width < 100);
         f.Finish();
         Assert.Equal(40, host.DesiredSize.Width);
+    });
+
+    [Fact]
+    public Task VeilOutKeepsTheLiveContentSlotUntilItsOwnEndpoint() => OnUi(() =>
+    {
+        var host = Host();
+        host.ContentTransform = EnterTransition.None.TogetherWith(new VeilOut { Spec = Tween<Color>(200) });
+        using var f = new Fixture(host);
+        f.Finish();
+        var old = Assert.Single(Slots(host));
+        host.Content = new Border { Width = 80, Height = 40 };
+        f.Step(16);
+        f.Step(100);
+        Assert.Contains(old, Slots(host));
+        var veil = Assert.Single(old.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Equal(Color.FromArgb(64, 0, 0, 0), veil.Color);
+        f.Finish();
+        Assert.DoesNotContain(old, Slots(host));
+        Assert.Null(veil.GetVisualParent());
+    });
+
+    [Fact]
+    public Task SizeTransform_CanOptOutOfClippingAtEveryLayer() => OnUi(() =>
+    {
+        var host = Host();
+        host.Content = new Border { Width = 100, Height = 80 };
+        host.ContentTransform = LinearFade(exitMs: 200, size: new SizeTransform { Clip = false, Spec = Tween<Size>(200) });
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = new Border { Width = 40, Height = 40 };
+        f.Step(16);
+        f.Step(100);
+        Assert.False(SizeBox(host).ClipToBounds);
+        Assert.False(host.ClipToBounds);
+        host.ClipToBounds = true;
+        f.Finish();
+        Assert.True(host.ClipToBounds);
     });
 
     [Fact]
@@ -532,6 +569,26 @@ public class AnimatedContentTest
         public bool Match(object? data) => data is Keyed;
         public Control? Build(object? data) => data is null ? null : build(data);
     }
+
+    [Fact]
+    public Task ContentKey_NullResultAlsoReusesTheSameSlot() => OnUi(() =>
+    {
+        var first = new Border { Width = 100, Height = 80 };
+        var replacement = new Border { Width = 60, Height = 24 };
+        var host = Host(first);
+        host.ContentKeySelector = state => (state as Control)?.Tag;
+        using var f = new Fixture(host);
+        f.Finish();
+        var scope = host.TargetScope;
+        host.Content = replacement;
+        f.Layout();
+        var slot = Assert.Single(Slots(host));
+        Assert.Same(scope, host.TargetScope);
+        Assert.Same(replacement, slot.State);
+        Assert.Equal(60, host.DesiredSize.Width);
+        Assert.Null(first.Parent);
+        Assert.True(host.IsIdle);
+    });
 
     [Fact]
     public Task ContentKey_SameKey_SnapsSize_NoParentSegment() => OnUi(() =>

@@ -142,9 +142,9 @@
       </m3:ModalNavigationDrawer.DrawerContent>
       <Grid RowDefinitions="*,Auto">
         <Grid ColumnDefinitions="Auto,Auto,*">
-          <m3:PermanentDrawerSheet x:Name="DesktopDrawer" Width="240" CornerRadius="0"
+          <m3:PermanentDrawerSheet x:Name="DesktopDrawer" Width="240" CornerRadius="0" VerticalContentAlignment="Stretch"
                                    Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
-            <Grid RowDefinitions="Auto,*" Margin="16,0" Height="{Binding #DesktopDrawer.Bounds.Height}">
+            <Grid RowDefinitions="Auto,*" Margin="16,0">
               <StackPanel Margin="0,16,0,0">
                 <TextBlock Text="REPLY" Margin="16" m3:MaterialText.Style="{m3:Typography TitleMedium}"
                            FontWeight="SemiBold" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
@@ -180,24 +180,55 @@
           <Grid x:Name="MailPanes" Grid.Column="2" ColumnDefinitions="*,*">
             <Border x:Name="ListPane">
               <Grid RowDefinitions="Auto,Auto,*">
-                <TextBox x:Name="SearchBox" Text="{Binding SearchText, Mode=TwoWay}" Margin="16"
-                         PlaceholderText="Search emails" AutomationProperties.Name="Search emails"
-                         CornerRadius="28" BorderBrush="Transparent"
-                         Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}"
-                         m3:MaterialTextField.LeadingIcon="{m3:Symbol Search}">
-                  <m3:MaterialTextField.TrailingIcon>
-                    <Button Theme="{StaticResource AvatarButton}" Width="32" Height="32" AutomationProperties.Name="Profile">
-                      <Button.Flyout>
-                        <MenuFlyout>
-                          <MenuItem Header="Light" Click="UseLightTheme" />
-                          <MenuItem Header="Dark" Click="UseDarkTheme" />
-                          <MenuItem Header="System" Click="UseSystemTheme" />
-                        </MenuFlyout>
-                      </Button.Flyout>
-                      <Image Source="/Assets/avatar_6.jpg" Stretch="UniformToFill" />
-                    </Button>
-                  </m3:MaterialTextField.TrailingIcon>
-                </TextBox>
+                <m3:DockedSearchBar x:Name="Search" Margin="16" CollapseRequested="CollapseSearch">
+                  <m3:DockedSearchBar.InputField>
+                    <m3:SearchBarInputField x:Name="SearchBox" Text="{Binding SearchText, Mode=TwoWay}"
+                                            PlaceholderText="Search emails" AutomationProperties.Name="Search emails"
+                                            IsExpanded="{Binding IsExpanded, ElementName=Search}"
+                                            ExpansionRequested="ExpandSearch" SearchRequested="CollapseSearch">
+                      <m3:MaterialTextField.LeadingIcon>
+                        <Panel>
+                          <m3:IconButton Symbol="Search" AutomationProperties.Name="Open search" Click="ExpandSearch"
+                                         IsVisible="{Binding !IsExpanded, ElementName=Search}" />
+                          <m3:IconButton Symbol="ArrowBack" AutomationProperties.Name="Clear search" Click="ClearSearch"
+                                         IsVisible="{Binding IsExpanded, ElementName=Search}" />
+                        </Panel>
+                      </m3:MaterialTextField.LeadingIcon>
+                      <m3:MaterialTextField.TrailingIcon>
+                        <Button Theme="{StaticResource AvatarButton}" Width="32" Height="32" AutomationProperties.Name="Profile">
+                          <Button.Flyout>
+                            <MenuFlyout>
+                              <MenuItem Header="Light" Click="UseLightTheme" />
+                              <MenuItem Header="Dark" Click="UseDarkTheme" />
+                              <MenuItem Header="System" Click="UseSystemTheme" />
+                            </MenuFlyout>
+                          </Button.Flyout>
+                          <Image Source="/Assets/avatar_6.jpg" Stretch="UniformToFill" />
+                        </Button>
+                      </m3:MaterialTextField.TrailingIcon>
+                    </m3:SearchBarInputField>
+                  </m3:DockedSearchBar.InputField>
+                  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <Panel Margin="16">
+                      <ItemsControl x:Name="Suggestions" ItemsSource="{Binding SearchResults}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="local:Email">
+                            <m3:ListItem Content="{Binding Subject}" SupportingContent="{Binding FullName}"
+                                         InteractionMode="Click" Click="OpenSearchResult" Margin="0,2"
+                                         AutomationProperties.Name="{Binding Subject}">
+                              <m3:ListItem.LeadingContent>
+                                <Border Width="32" Height="32" CornerRadius="16" ClipToBounds="True">
+                                  <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                                </Border>
+                              </m3:ListItem.LeadingContent>
+                            </m3:ListItem>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock IsVisible="{Binding !ItemCount, ElementName=Suggestions}" Text="{Binding EmptySearchMessage}" />
+                    </Panel>
+                  </ScrollViewer>
+                </m3:DockedSearchBar>
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0,16,8" IsVisible="{Binding HasSelection}">
                   <m3:IconButton Symbol="Close" Click="ClearSelection" AutomationProperties.Name="Clear selection" />
                   <TextBlock Grid.Column="1" Text="{Binding SelectionCount}" VerticalAlignment="Center" Margin="12,0" />

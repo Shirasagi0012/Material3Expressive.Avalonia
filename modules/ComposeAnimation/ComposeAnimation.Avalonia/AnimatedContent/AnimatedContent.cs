@@ -16,7 +16,7 @@ namespace ComposeAnimation;
 /// Presents overlapping enter/exit content when <see cref="ContentControl.Content"/> changes.
 /// Bind Content as the target state; each live slot freezes that value and the current template.
 /// </summary>
-public class AnimatedContent : ContentControl, IAnimationScopeHost
+public partial class AnimatedContent : ContentControl, IAnimationScopeHost
 {
     public static readonly StyledProperty<AnimationCommitPhase> TargetCommitPhaseProperty =
         AnimatedVisibility.TargetCommitPhaseProperty.AddOwner<AnimatedContent>();
@@ -76,6 +76,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
 
     static AnimatedContent()
     {
+        // Only the size effect or an explicit viewport should clip a sliding layer.
+        ClipToBoundsProperty.OverrideDefaultValue<AnimatedContent>(false);
         HorizontalContentAlignmentProperty.OverrideDefaultValue<AnimatedContent>(Avalonia.Layout.HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<AnimatedContent>(Avalonia.Layout.VerticalAlignment.Stretch);
         TemplateProperty.OverrideDefaultValue<AnimatedContent>(new FuncControlTemplate<AnimatedContent>((host, names) =>
@@ -127,7 +129,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     public event EventHandler<ContentSlotEventArgs>? SlotCreated;
 
     internal ContentConnection? Connection => _connection;
-    internal ContentTransform? ResolvedTransform => _resolvedTransform;
+    internal ContentTransform? ResolvedTransform => _preview?.Transform ?? _resolvedTransform;
     internal Size CurrentSize { get; set; }
     internal Size TargetContentSize { get; set; }
 
@@ -272,17 +274,15 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     private void OnParentTargetChanging()
     {
         if (_connection is null) return;
-        ApplyOutgoingTransforms(_connection.Transition.ChangingTarget);
-    }
-
-    private void ApplyOutgoingTransforms(object? upcoming)
-    {
-        if (_connection is null) return;
         var parent = _connection.Transition;
         var previous = Source is null && !parent.IsSeeking && SlotFor(parent.TargetState) is { } shown
             ? shown.State : parent.TargetState;
-        var scope = new AnimatedContentTransitionScope(this, previous, upcoming);
-        var transform = ResolveCurrentTransform(scope);
+        ApplyOutgoingTransforms(previous, parent.ChangingTarget);
+    }
+
+    private void ApplyOutgoingTransforms(object? previous, object? upcoming)
+    {
+        var transform = ResolveCurrentTransform(new AnimatedContentTransitionScope(this, previous, upcoming));
         _resolvedTransform = transform;
         foreach (var slot in _currentlyVisible)
         {
@@ -291,8 +291,13 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                 slot.Enter = transform.Enter;
                 slot.ApplyZIndex(transform.TargetContentZIndex);
             }
-            else slot.Exit = transform.Exit;
+            else if (KeysEqual(slot.State, previous))
+                slot.Exit = transform.Exit;
+            else if (_preview is { } preview && KeysEqual(slot.State, preview.TargetState))
+                slot.Exit = ResolveCurrentTransform(new AnimatedContentTransitionScope(this, slot.State, previous)).Exit;
+            // An older exit keeps its original endpoint and timing during an ordinary interruption.
         }
+        _preview = null;
     }
 
     protected virtual ContentTransform ResolveCurrentTransform(IAnimatedContentTransitionScope scope)
@@ -352,9 +357,12 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                 if (Source is null && SlotFor(target) is { } live && !ReferenceEquals(live.State, target))
                     _panel?.ClearLastSize();
                 SetAndRaise(TargetContentProperty, ref _targetContent, target);
+                UpdatePreview(parent);
                 _resolvedTransform ??= ResolveCurrentTransform(new AnimatedContentTransitionScope(
                     this, parent.CurrentState, target));
                 ReconcileSlots(target);
+                if (_exitedCurrent is { } exited && !KeysEqual(exited.State, parent.CurrentState))
+                    _exitedCurrent = null;
                 InvalidateMeasure();
                 EvaluateSlotDisposal();
                 PublishStatus();
@@ -385,9 +393,13 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             if (SlotFor(parent.CurrentState) is null) CreateSlot(parent.CurrentState);
         }
 
-        if (!parent.IsSeeking && EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState))
+        if (_preview is { } preview)
         {
             if (SlotFor(target) is null) CreateSlot(target);
+            if (SlotFor(preview.TargetState) is not { } pending)
+                CreateSlot(preview.TargetState);
+            else if (!ReferenceEquals(pending.State, preview.TargetState))
+                pending.ReplaceState(preview.TargetState);
         }
 
         var id = IndexOfKey(target);
@@ -399,23 +411,43 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         else
         {
             if (!ReferenceEquals(_currentlyVisible[id].State, target))
-                _currentlyVisible[id].ReplaceState(target, KeyOf(target));
+                _currentlyVisible[id].ReplaceState(target);
             // Crossfade keeps its remembered visible-list order when reversing to a
             // still-present key. AnimatedContent instead puts the incoming target last.
-            if (this is not Crossfade && id != _currentlyVisible.Count - 1)
+            if (this is not Crossfade && id != _currentlyVisible.Count - 1 &&
+                (_preview is null || !Equals(parent.CurrentState, target)))
             {
                 var slot = _currentlyVisible[id];
                 _currentlyVisible.RemoveAt(id);
                 _currentlyVisible.Add(slot);
                 var visualIndex = _panel!.Children.IndexOf(slot);
                 if (visualIndex >= 0 && visualIndex != _panel.Children.Count - 1)
+                {
                     _panel.Children.Move(visualIndex, _panel.Children.Count - 1);
+                    // Avalonia 12.1.5 ignores Move in Visual.VisualChildrenChanged. Republish
+                    // the order and damage the moved page's drawing bounds. The empty panel
+                    // itself has no draw list and cannot invalidate the overlapping pixels.
+                    _panel.InvalidateVisual();
+                    foreach (var visual in slot.GetVisualDescendants()) visual.InvalidateVisual();
+                }
                 id = _currentlyVisible.Count - 1;
             }
         }
 
         for (var i = 0; i < _currentlyVisible.Count; i++)
-            _currentlyVisible[i].IsTarget = i == id;
+        {
+            var slot = _currentlyVisible[i];
+            var previewed = _preview is not null && KeysEqual(slot.State, _preview.TargetState);
+            var pendingOnly = previewed && !KeysEqual(slot.State, parent.CurrentState);
+            // Both pages can keep their measured content. The panel must recompute
+            // the maximum when a cached preview starts contributing its width.
+            if (slot.IsTarget != (i == id) || slot.IsPendingTarget != pendingOnly)
+                _panel!.InvalidateMeasure();
+            slot.IsTarget = i == id;
+            slot.IsPendingTarget = pendingOnly;
+            slot.Layer.Motion?.UpdateMutableTransform(previewed ? _preview?.Manual?.Target :
+                slot.IsTarget ? _preview?.Manual?.Initial : null);
+        }
         var incoming = _currentlyVisible[id];
         incoming.ApplyZIndex(_resolvedTransform?.TargetContentZIndex ?? 0f);
     }
@@ -427,11 +459,15 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             throw new InvalidOperationException("A Control cannot be presented in two AnimatedContent slots.");
 
         var parent = _connection!.Transition;
-        var slot = new ContentSlot(this, state, KeyOf(state));
+        var slot = new ContentSlot(this, state);
         var mapper = new EnterExitStateMapper<object?>(parent, s => KeysEqual(s, slot.State));
-        slot.Mapper = mapper;
-        var child = parent.CreateChildTransition(mapper.Map, "EnterExit");
-        slot.AttachScope(new AnimatedVisibilityScope(child));
+        var exit = _exitedCurrent is { } previous && KeysEqual(previous.State, state) && !parent.IsSeeking
+            ? previous.Exit : null;
+        var child = exit is null
+            ? parent.CreateChildTransition(mapper.Map, "EnterExit")
+            : parent.CreateChildTransition(mapper.Map, "EnterExit", EnterExitState.PostExit);
+        slot.AttachScope(new AnimatedVisibilityScope(child), exit);
+        if (exit is not null) _exitedCurrent = null;
         slot.FrozenTemplate = ContentTemplate;
         slot.Presenter.ContentTemplate = slot.FrozenTemplate;
         slot.Presenter.Content = state;
@@ -440,7 +476,12 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         slot.Presenter.UpdateChild();
         var staying = KeysEqual(state, parent.TargetState);
         var transform = _resolvedTransform ?? ContentTransform.CreateFadeThrough();
-        if (staying)
+        if (_preview is { } preview && KeysEqual(preview.TargetState, state))
+        {
+            slot.Enter = preview.Transform.Enter;
+            slot.ApplyZIndex(preview.Transform.TargetContentZIndex);
+        }
+        else if (staying)
         {
             slot.Enter = transform.Enter;
             slot.Exit = ExitTransition.None;
@@ -456,14 +497,19 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
 
     private void EvaluateSlotDisposal()
     {
-        var parent = _connection?.Transition;
-        if (parent is null) return;
-        foreach (var slot in _currentlyVisible.ToArray())
+        if (_connection is not { } connection || connection.Transition.IsSeeking) return;
+        var parent = connection.Transition;
+        var slots = _currentlyVisible.ToArray();
+        for (var i = 0; i < slots.Length; i++)
         {
-            if (parent.IsSeeking) continue;
-            if (KeysEqual(slot.State, parent.TargetState) &&
-                EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState))
+            var slot = slots[i];
+            if (slot.IsPendingTarget || slot.IsTarget) continue;
+            if (connection.IsDeferred && i < slots.Length - MaxInterruptionRetention &&
+                !KeysEqual(slot.State, parent.CurrentState))
+            {
+                DisposeSlot(slot);
                 continue;
+            }
             var scope = slot.Scope;
             if (scope is null || scope.IsDisposed || !scope.IsInitialLayoutReady) continue;
             var child = scope.Transition;
@@ -473,7 +519,12 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
                 child.Animations.All(x => x.IsFinished) &&
                 child.Transitions.All(IsFinished);
             if (!childIdle) continue;
-            if (!slot.Hold) DisposeSlot(slot);
+            if (!slot.Hold)
+            {
+                if (connection.IsDeferred && KeysEqual(slot.State, parent.CurrentState))
+                    _exitedCurrent = (slot.State, slot.Layer.Motion!.ActiveExit);
+                DisposeSlot(slot);
+            }
             else if (EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState) &&
                      IsFinished(parent))
                 DisposeSlot(slot);
@@ -494,7 +545,7 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
         SetAndRaise(VisibleSlotCountProperty, ref _visibleSlotCount, _currentlyVisible.Count);
         SetAndRaise(TargetScopeProperty, ref _targetScope, target?.Scope);
         var idle = _targetCommit?.Pending != true && parent is not null &&
-            !parent.IsSeeking && !parent.IsPreparing && !parent.IsRunning &&
+            !parent.HasPendingTargetState && !parent.IsSeeking && !parent.IsPreparing && !parent.IsRunning &&
             EqualityComparer<object?>.Default.Equals(parent.CurrentState, parent.TargetState) &&
             parent.Animations.All(x => x.IsFinished) && parent.Transitions.All(IsFinished) &&
             _currentlyVisible.Count <= 1 &&
@@ -511,13 +562,12 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
     internal bool KeysEqual(object? a, object? b)
         => EqualityComparer<object?>.Default.Equals(KeyOf(a), KeyOf(b));
 
-    private object? KeyOf(object? state) => ContentKeySelector?.Invoke(state) ?? state;
+    private object? KeyOf(object? state) => ContentKeySelector is { } selector ? selector(state) : state;
 
     internal ContentSlot? SlotFor(object? state)
     {
-        foreach (var slot in _currentlyVisible)
-            if (KeysEqual(slot.State, state)) return slot;
-        return null;
+        var index = IndexOfKey(state);
+        return index < 0 ? null : _currentlyVisible[index];
     }
 
     private int IndexOfKey(object? state)
@@ -547,6 +597,8 @@ public class AnimatedContent : ContentControl, IAnimationScopeHost
             _panel?.ResetSize();
             _fallbackTransform = null;
             _resolvedTransform = null;
+            _preview = null;
+            _exitedCurrent = null;
             SetAndRaise(VisibleSlotCountProperty, ref _visibleSlotCount, 0);
             SetAndRaise(TargetScopeProperty, ref _targetScope, null);
             SetAndRaise(IsIdleProperty, ref _isIdle, true);
@@ -599,25 +651,25 @@ internal sealed class AnimatedContentTransitionScope(
             {
                 Spec = spec,
                 InitialOffsetSelector = width => offset(host.CurrentSize.Width -
-                    EnterExitMotion.Align(new Size(width, width), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).X)
+                    host.ContentAlignment.Align(new Size(width, width), host.CurrentSize, FlowDirection.LeftToRight).X)
             },
             _ when IsRight(towards) => new SlideInHorizontally
             {
                 Spec = spec,
                 InitialOffsetSelector = width => offset(
-                    -EnterExitMotion.Align(new Size(width, width), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).X - width)
+                    -host.ContentAlignment.Align(new Size(width, width), host.CurrentSize, FlowDirection.LeftToRight).X - width)
             },
             ContentSlideDirection.Up => new SlideInVertically
             {
                 Spec = spec,
                 InitialOffsetSelector = height => offset(host.CurrentSize.Height -
-                    EnterExitMotion.Align(new Size(height, height), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).Y)
+                    host.ContentAlignment.Align(new Size(height, height), host.CurrentSize, FlowDirection.LeftToRight).Y)
             },
             ContentSlideDirection.Down => new SlideInVertically
             {
                 Spec = spec,
                 InitialOffsetSelector = height => offset(
-                    -EnterExitMotion.Align(new Size(height, height), host.CurrentSize, host.ContentAlignment, FlowDirection.LeftToRight).Y - height)
+                    -host.ContentAlignment.Align(new Size(height, height), host.CurrentSize, FlowDirection.LeftToRight).Y - height)
             },
             _ => EnterTransition.None
         };
@@ -636,7 +688,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = width =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(width, width), target, host.ContentAlignment, FlowDirection.LeftToRight).X - width);
+                    return offset(-host.ContentAlignment.Align(new Size(width, width), target, FlowDirection.LeftToRight).X - width);
                 }
             },
             _ when IsRight(towards) => new SlideOutHorizontally
@@ -645,7 +697,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = width =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(width, width), target, host.ContentAlignment, FlowDirection.LeftToRight).X + target.Width);
+                    return offset(-host.ContentAlignment.Align(new Size(width, width), target, FlowDirection.LeftToRight).X + target.Width);
                 }
             },
             ContentSlideDirection.Up => new SlideOutVertically
@@ -654,7 +706,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = height =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(height, height), target, host.ContentAlignment, FlowDirection.LeftToRight).Y - height);
+                    return offset(-host.ContentAlignment.Align(new Size(height, height), target, FlowDirection.LeftToRight).Y - height);
                 }
             },
             ContentSlideDirection.Down => new SlideOutVertically
@@ -663,7 +715,7 @@ internal sealed class AnimatedContentTransitionScope(
                 TargetOffsetSelector = height =>
                 {
                     var target = host.TargetContentSize;
-                    return offset(-EnterExitMotion.Align(new Size(height, height), target, host.ContentAlignment, FlowDirection.LeftToRight).Y + target.Height);
+                    return offset(-host.ContentAlignment.Align(new Size(height, height), target, FlowDirection.LeftToRight).Y + target.Height);
                 }
             },
             _ => ExitTransition.None
