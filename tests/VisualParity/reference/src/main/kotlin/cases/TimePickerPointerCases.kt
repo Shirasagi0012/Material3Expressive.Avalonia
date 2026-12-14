@@ -12,6 +12,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
 import kotlinx.serialization.Serializable
 
 @Serializable data class TimePickerPointerConfig(val action:String="tap",val clock24:Boolean=true,val rtl:Boolean=false,val expressive:Boolean=true,val fixedInputs:Boolean=true,val vibrant:Boolean=false,val horizontal:Boolean=false)
@@ -42,18 +43,43 @@ class TimePickerPointerCases {
             };host.frame(0)
             val clock = ClockProbe(probe)
             val coordinates = clock.coordinates
+            // Observe the same PM toggle used for actual input. Layout order is absolute
+            // even when the surrounding clock is RTL.
+            val pm = if (c.action == "period" || c.action == "period-hover") {
+                fun toggles(layout: Any): List<Any> {
+                    val head = checkNotNull(field(checkNotNull(field(layout, "nodes")), "head"))
+                    val own = generateSequence(head) { field(it, "child") }
+                        .filter { it.javaClass.simpleName == "ToggleableNode" }.toList()
+                    return own + layoutChildren(layout).flatMap(::toggles)
+                }
+                val root = checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))
+                checkNotNull(field(toggles(root).last(), "coordinator")) as LayoutCoordinates
+            } else null
             fun sample(id:String) {
                 val labels = clock.labels
                 val selected=labels.filter { it.getOrElse(SemanticsProperties.Selected){false} }.map { it[SemanticsProperties.TraversalIndex].toInt() }.sorted().joinToString(",")
                 val angle = clock.angle
-                writer.submit(host.snapshot(id,id,listOf(ProbePoint("picker","time-picker",null,listOf(
+                val picker = ProbePoint("picker","time-picker",null,listOf(
                     number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                     number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
                     text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"),
                     number("angle",angle,"radian",category="motion",definition="time-picker.selector.current-angle"),
                     number("labelCount",labels.size.toDouble(),"count",definition="time-picker.composed-label-count"),
                     text("selectedTicks",selected,definition="time-picker.selector.selected-ticks"),
-                    text("digits",clock.digits,definition="time-picker.selector.visible-digits"))))))
+                    text("digits",clock.digits,definition="time-picker.selector.visible-digits")))
+                val period = pm?.let {
+                    val node = checkNotNull(field(it, "layoutNode"))
+                    val semantics = checkNotNull(cachedSemantics(node))
+                    val outer = checkNotNull(field(checkNotNull(field(node, "nodes")), "outerCoordinator"))
+                    val elevation = generateSequence(outer) { coordinator -> field(coordinator, "wrapped") }
+                        .mapNotNull { coordinator -> field(coordinator, "layer") }
+                        .maxOf { layer -> ownedGraphicsLayer(layer).shadowElevation.toDouble() }
+                    ProbePoint("pm", "toggle-button", "picker", listOf(
+                        flag("checked", semantics[SemanticsProperties.ToggleableState] == ToggleableState.On, definition = "toggle-button.checked"),
+                        flag("focused", semantics.getOrElse(SemanticsProperties.Focused) { false }, definition = "button.focused"),
+                        number("shadowElevation", elevation / ComposeHost.RenderScale, category = "motion", definition = "button.shadow-elevation")))
+                }
+                writer.submit(host.snapshot(id, id, listOfNotNull(picker, period)))
             }
             val frameGrid = FrameGrid(host)
             fun input(time:Long,action:String,x:Float,y:Float){frameGrid.advanceTo(time);host.input(action,coordinates.localToWindow(Offset(x,y)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat());host.draw();sample("$action-$time")}
@@ -67,17 +93,12 @@ class TimePickerPointerCases {
                 times(48000, 64000, 144000, 160000, 320000, 640000)
                 return
             }
-            if(c.action=="period") {
-                fun toggles(layout:Any):List<Any> {
-                    val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
-                    val own=generateSequence(head){field(it,"child")}.filter { it.javaClass.simpleName=="ToggleableNode" }.toList()
-                    return own+layoutChildren(layout).flatMap(::toggles)
-                }
-                val pm=checkNotNull(field(toggles(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))).last(),"coordinator")) as LayoutCoordinates
+            if (pm != null) {
                 fun periodInput(time:Long,action:String) {
                     frameGrid.advanceTo(time);host.input(action,pm.localToWindow(Offset(pm.size.width/2f,pm.size.height/2f))/ComposeHost.RenderScale.toFloat())
                     host.draw();sample("$action-$time")
                 }
+                if (c.action == "period-hover") periodInput(1000, "move")
                 periodInput(33000,"down");times(64000);periodInput(97000,"up")
                 times(112000,160000,208000,320000,640000)
                 periodInput(657000,"down");periodInput(689000,"up");times(800000,1024000)

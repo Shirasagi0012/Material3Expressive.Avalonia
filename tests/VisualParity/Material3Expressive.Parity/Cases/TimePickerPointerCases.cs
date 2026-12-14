@@ -26,6 +26,8 @@ public sealed class TimePickerPointerCases
         foreach (var rtl in new[] { false, true })
             yield return new($"period.{(vibrant ? "vibrant" : "standard")}.{(horizontal ? "horizontal" : "vertical")}.{(rtl ? "rtl" : "ltr")}",
                 "period toggle press, checked shape, repeated activation", new("period", false, rtl, Vibrant: vibrant, Horizontal: horizontal));
+        yield return new("period-hover.vibrant.horizontal.rtl", "Enter the PM toggle before pressing it",
+            new("period-hover", false, true, Vibrant: true, Horizontal: true));
         yield return new("dynamic.invoke", "Accessible tick activation uses a snap animation", new("invoke"));
         yield return new("dynamic.tap.12h", "12-hour clock tap", new("tap", false));
         yield return new("dynamic.drag.12h", "12-hour clock drag", new("drag", false));
@@ -48,19 +50,31 @@ public sealed class TimePickerPointerCases
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
         host.Mount(new StackPanel { Background = Brushes.White, Children = { picker } }); host.Frame(0);
         var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+        var pm = c.Action is "period" or "period-hover"
+            ? picker.GetVisualDescendants().OfType<TimePeriodButton>().Last() : null;
         void Sample(string id)
         {
             var labels = dial.GetVisualDescendants().OfType<Button>().ToArray();
             var selected = labels.Where(label => ControlAutomationPeer.CreatePeerForElement(label) is ISelectionItemProvider { IsSelected: true })
                 .Select(label => ((Panel)label.GetVisualParent()!).Children.IndexOf(label) + 1).Order().ToArray();
-            writer.Submit(host.Snapshot(id, id, [new("picker", "time-picker", null, [
+            var dialPoint = new ProbePoint("picker", "time-picker", null, [
             Measurement.Numeric("hour", picker.SelectedTime.Hour, "hour", definition: "time-picker.selected-hour"),
             Measurement.Numeric("minute", picker.SelectedTime.Minute, "minute", definition: "time-picker.selected-minute"),
             Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection"),
             Measurement.Numeric("angle", dial.CurrentAngle, "radian", category: "motion", definition: "time-picker.selector.current-angle"),
             Measurement.Numeric("labelCount", labels.Length, "count", definition: "time-picker.composed-label-count"),
             Measurement.Text("selectedTicks", string.Join(",", selected), definition: "time-picker.selector.selected-ticks"),
-            ClockCapture.VisibleDigits(picker)]) ]));
+            ClockCapture.VisibleDigits(picker)]);
+            ProbePoint? period = null;
+            if (pm is not null)
+            {
+                var surface = pm.GetVisualDescendants().OfType<MaterialSurface>().Single(s => s.Name == "PART_Container");
+                period = new("pm", "toggle-button", "picker", [
+                    Measurement.Flag("checked", pm.IsChecked == true, definition: "toggle-button.checked"),
+                    Measurement.Flag("focused", pm.IsFocused, definition: "button.focused"),
+                    Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation")]);
+            }
+            writer.Submit(host.Snapshot(id, id, period is null ? [dialPoint] : [dialPoint, period]));
         }
         void Input(long time, string action, double x, double y)
         {
@@ -77,14 +91,14 @@ public sealed class TimePickerPointerCases
             Times(48000, 64000, 144000, 160000, 320000, 640000);
             return;
         }
-        if (c.Action == "period")
+        if (pm is not null)
         {
-            var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             void PeriodInput(long time, string action)
             {
                 host.AdvanceWithFrames(time); host.Input(action, pm.TranslatePoint(new Point(pm.Bounds.Width / 2, pm.Bounds.Height / 2), host.Window)!.Value);
                 host.Draw(); Sample($"{action}-{time}");
             }
+            if (c.Action == "period-hover") PeriodInput(1000, "move");
             PeriodInput(33000, "down"); Times(64000); PeriodInput(97000, "up");
             Times(112000, 160000, 208000, 320000, 640000);
             PeriodInput(657000, "down"); PeriodInput(689000, "up"); Times(800000, 1024000);
