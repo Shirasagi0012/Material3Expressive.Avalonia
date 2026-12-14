@@ -93,7 +93,7 @@ public partial class MaterialTextBlock
     }
 
     private ParagraphLine[]? MeasureLines(TextLayout layout, float scale, bool empty) =>
-        UseNativeLineMetrics || LineSpacing != 0 ? null : ParagraphLine.Measure(layout,
+        UseNativeLineMetrics || LineSpacing != 0 ? null : ParagraphLine.Measure(layout.TextLines,
             new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize, LineHeight, Centered, scale, empty);
 
     private Size MeasureParagraph(Size available)

@@ -31,6 +31,9 @@ class StateTextFieldCases {
     @ParityScenario("styled-output")
     suspend fun styledOutput(writer: CaptureWriter) = captureStyledTextOutput(writer)
 
+    @ParityScenario("paragraphs")
+    suspend fun paragraphs(writer: CaptureWriter) = captureTextFieldParagraphs(writer)
+
     @ParityScenario("edit")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<StateTextConfig>()

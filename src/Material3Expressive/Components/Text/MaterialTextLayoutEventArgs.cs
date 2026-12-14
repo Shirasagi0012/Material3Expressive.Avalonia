@@ -124,13 +124,12 @@ public sealed class MaterialTextLayoutEventArgs : EventArgs
     public Rect GetLineBounds(int lineIndex)
     {
         var line = Layout.TextLines[lineIndex];
-        var bounds = SpanBounds(lineIndex);
+        var box = Metrics(lineIndex);
         var left = line.Start + Shift(line) + (ParagraphDirection == FlowDirection.RightToLeft
             ? line.WidthIncludingTrailingWhitespace - line.Width : 0);
-        var top = Edge(bounds.Top);
-        return new(left, top, line.Width, Edge(bounds.Bottom) - top);
-
-        double Edge(double y) => _lines is null ? y : Math.Floor(y * _scale) / _scale;
+        if (_lines is null) return new(left, box.Top, line.Width, box.Height);
+        var (top, bottom) = box.LineEdges(_scale);
+        return new(left, top, line.Width, bottom - top);
     }
 
     private ParagraphLine Metrics(int index)

@@ -73,7 +73,7 @@ public partial class StateTextField : TextBox, IWeakEventSubscriber<PropertyChan
         if (sender == EditingState)
         {
             Edits.StateChanged();
-            if (e.PropertyName == nameof(TextFieldState.TextStyles)) RefreshStyles();
+            if (e.PropertyName is nameof(TextFieldState.TextStyles) or nameof(TextFieldState.ParagraphStyles)) RefreshStyles();
         }
         else if (sender == EditingState.UndoState) UpdateHistoryAvailability();
     }

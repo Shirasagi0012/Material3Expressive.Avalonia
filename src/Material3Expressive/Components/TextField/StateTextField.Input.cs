@@ -179,7 +179,7 @@ public partial class StateTextField
         if (OutputTransformation is not null)
         {
             var output = FormatOutput(text, range);
-            if (output.Styles.Count == 0)
+            if (!output.HasStyles)
             {
                 text = output.Text;
                 range = new(DisplayOffset(output.Map, range.Start), DisplayOffset(output.Map, range.End));
@@ -218,7 +218,7 @@ public partial class StateTextField
                 if (owner.OutputTransformation is null) return owner.Text;
                 var source = owner.Text ?? string.Empty;
                 var output = owner.FormatOutput(source, new(owner.SelectionStart, owner.SelectionEnd));
-                return output.Styles.Count == 0 ? output.Text : source;
+                return !output.HasStyles ? output.Text : source;
             }
         }
         protected virtual void OwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)

@@ -43,6 +43,7 @@
       <WrapPanel>
         <Button Content="Replace draft and select all" Click="ReplaceDraft" />
         <Button Content="Bold selection" Focusable="False" Click="BoldDraft" />
+        <Button Content="Center selection" Focusable="False" Click="CenterDraft" />
         <Button Content="Save draft" Click="SaveDraft" />
         <Button x:Name="RestoreDraftButton" Content="Restore saved draft" IsEnabled="False" Click="RestoreDraft" />
         <Button Content="Undo draft edit" Click="UndoDraft" IsEnabled="{Binding CanUndo, ElementName=StateEditor}" />

@@ -13,6 +13,7 @@ public sealed record TextFieldStateSnapshot(string Text, TextSelection Selection
 {
     /// <summary>Saved character styles. Snapshots predating styled drafts have no spans.</summary>
     public ImmutableArray<TextFieldStyleRange> TextStyles { get; init; } = [];
+    public ImmutableArray<TextFieldParagraphRange> ParagraphStyles { get; init; } = [];
 }
 
 /// <summary>Committed text and UTF-16 selection for a state-based Material text field.</summary>
@@ -22,11 +23,16 @@ public sealed class TextFieldState : INotifyPropertyChanged
     public string Text { get; private set; }
     public TextSelection Selection { get; private set; }
     public TextFieldUndoState UndoState { get; }
-    public ImmutableArray<TextFieldStyleRange> TextStyles { get; private set; } = [];
+    internal TextFieldStyles Styles { get; private set; } = new([], []);
+    public ImmutableArray<TextFieldStyleRange> TextStyles => Styles.Spans;
+    public ImmutableArray<TextFieldParagraphRange> ParagraphStyles => Styles.Paragraphs;
 
     /// <summary>Read the intersecting UTF-16 spans in application order without starting an edit.</summary>
     public IReadOnlyList<TextFieldStyleRange> GetSpanStyles(TextSelection range) =>
-        TextStyles.Where(s => s.Intersects(range, Text.Length)).ToArray();
+        TextStyles.Where(s => TextFieldStyles.Intersects(range, Text.Length, s.Start, s.End)).ToArray();
+
+    public IReadOnlyList<TextFieldParagraphRange> GetParagraphStyles(TextSelection range) =>
+        ParagraphStyles.Where(s => TextFieldStyles.Intersects(range, Text.Length, s.Start, s.End)).ToArray();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -47,10 +53,13 @@ public sealed class TextFieldState : INotifyPropertyChanged
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var state = new TextFieldState(snapshot.Text, snapshot.Selection);
-        if (snapshot.TextStyles.IsDefault || snapshot.TextStyles.Any(s => s.Style is null ||
-            s.Start < 0 || s.Start >= s.End || s.End > state.Text.Length || !Enum.IsDefined(s.Expansion)))
+        bool Invalid(int start, int end, TextFieldStyleExpansion expansion) =>
+            start < 0 || start >= end || end > state.Text.Length || !Enum.IsDefined(expansion);
+        if (snapshot.TextStyles.IsDefault || snapshot.ParagraphStyles.IsDefault ||
+            snapshot.TextStyles.Any(s => s.Style is null || Invalid(s.Start, s.End, s.Expansion)) ||
+            snapshot.ParagraphStyles.Any(s => s.Style is null || Invalid(s.Start, s.End, s.Expansion)))
             throw new ArgumentException("Invalid saved style range.", nameof(snapshot));
-        state.TextStyles = snapshot.TextStyles;
+        state.Styles = new(snapshot.TextStyles, snapshot.ParagraphStyles);
         state.UndoState.Restore(snapshot);
         return state;
     }
@@ -85,7 +94,7 @@ public sealed class TextFieldState : INotifyPropertyChanged
 
     internal void CommitNativeValue(string text, TextSelection selection, bool allowMerge, bool recordHistory = true)
     {
-        if (Text == text) Publish(text, selection, TextStyles);
+        if (Text == text) Publish(text, selection, Styles);
         else Commit(NativeEditBuffer(text, selection), allowMerge, recordHistory);
     }
 
@@ -123,17 +132,19 @@ public sealed class TextFieldState : INotifyPropertyChanged
         if (recordHistory) UndoState.Notify(availability);
     }
 
-    private void Publish(string text, TextSelection selection, ImmutableArray<TextFieldStyleRange> styles)
+    private void Publish(string text, TextSelection selection, TextFieldStyles styles)
     {
         var textChanged = text != Text;
         var selectionChanged = selection != Selection;
-        var stylesChanged = !TextStyles.AsSpan().SequenceEqual(styles.AsSpan());
+        var spansChanged = !TextStyles.AsSpan().SequenceEqual(styles.Spans.AsSpan());
+        var paragraphsChanged = !ParagraphStyles.AsSpan().SequenceEqual(styles.Paragraphs.AsSpan());
         Text = text;
         Selection = selection;
-        if (stylesChanged) TextStyles = styles;
+        if (spansChanged || paragraphsChanged) Styles = styles;
         if (textChanged) PropertyChanged?.Invoke(this, new(nameof(Text)));
         if (selectionChanged) PropertyChanged?.Invoke(this, new(nameof(Selection)));
-        if (stylesChanged) PropertyChanged?.Invoke(this, new(nameof(TextStyles)));
+        if (spansChanged) PropertyChanged?.Invoke(this, new(nameof(TextStyles)));
+        if (paragraphsChanged) PropertyChanged?.Invoke(this, new(nameof(ParagraphStyles)));
     }
 
     public void SetTextAndPlaceCursorAtEnd(string text) => Edit(buffer =>
@@ -170,10 +181,10 @@ public sealed partial class TextFieldBuffer
         }
     }
 
-    internal TextFieldBuffer(TextFieldState state) : this(state.Text, state.Selection, styles: state.TextStyles) { }
+    internal TextFieldBuffer(TextFieldState state) : this(state.Text, state.Selection, styles: state.Styles) { }
 
     internal TextFieldBuffer(string text, TextSelection selection, OutputOffsetMapping? outputOffsets = null,
-        ImmutableArray<TextFieldStyleRange> styles = default)
+        TextFieldStyles styles = default)
     {
         _outputOffsets = outputOffsets;
         _text = new(text);

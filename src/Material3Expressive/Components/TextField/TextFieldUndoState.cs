@@ -46,7 +46,7 @@ public sealed class TextFieldUndoState : INotifyPropertyChanged
         static TextFieldHistoryEntry Saved(TextFieldHistoryEntry edit) => edit with { CanMerge = true };
         return new(_owner.Text, _owner.Selection, _staging is null ? null : Saved(_staging),
             _undo.Select(Saved).ToImmutableArray(), _redo.Reverse().Select(Saved).ToImmutableArray())
-            { TextStyles = _owner.TextStyles };
+            { TextStyles = _owner.TextStyles, ParagraphStyles = _owner.ParagraphStyles };
     }
 
     internal void Restore(TextFieldStateSnapshot snapshot)

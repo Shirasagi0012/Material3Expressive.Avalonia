@@ -380,9 +380,35 @@ Catalog 的 **Bold selection**、**Save draft** 和 **Restore saved draft** 可�
 旧版快照缺少 `TextStyles` 时仍可读取。降级前保留原快照副本，旧版重新写出会丢失该字段。
 原来的 `AddStyle(style, start, end)` 签名、快照构造和解构用法均保留。
 
+### 段落样式（本轮授权）
+
+`AddParagraphStyle` 在区间两端各开始一个段落，原文不增加换行。支持
+`Alignment`、`Direction` 和以 DIP 表示的 `LineHeight`。例如将标题居中，
+让正文继续采用输入框的默认对齐方式。
+
+```csharp
+var draft = new TextFieldState("PlanTake a train");
+draft.Edit(b =>
+{
+    b.AddParagraphStyle(new() { Alignment = TextAlignment.Center, LineHeight = 30 }, 0, 4);
+    b.AddStyle(new() { FontWeight = FontWeight.Bold }, 0, 4);
+});
+editor.EditingState = draft;
+```
+
+范围、扩展和撤销规则与字符样式相同。通过 `draft.ParagraphStyles` 或
+`draft.GetParagraphStyles(selection)` 读取。要修改区间，在回调中使用
+`buffer.GetParagraphStyles(selection)` 取得句柄。单行模式只展示第一段。
+输出回调中的段落只影响显示，带段落的转换与带字符样式的转换一样导出原文。
+密码过滤器不接受样式。
+
+Catalog 的 **Center selection** 会把选区单独排成一段。使用 **Save draft**
+和 **Restore saved draft** 可同时恢复段落、字重和选区。旧快照无 `ParagraphStyles`
+时按空集读取。需回退时保留原始快照，停止调用新入口，旧版重写会忽略段落数据。
+
 ### 保存和重建草稿
 
-`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、字符样式、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
+`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、字符和段落样式、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
 
 ```csharp
 var json = JsonSerializer.Serialize(draft.Save());

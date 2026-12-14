@@ -167,7 +167,7 @@ LineHeight=NaN 保留 Avalonia 的显式自动行高，不能参与数值线性�
 
 ## 尚未实现与未经验证
 
-**尚未实现**　段落级排版和任意 Compose 标注没有一对一的 Avalonia 映射。项目字符样式的保存范围见下文。软键盘和辅助技术按 Avalonia 可用的平台接口接入，桌面单行键盘动作见下文。
+可保存的字符和段落样式见下文。固定 Foundation 的任意标注入口 `addAnnotation` 是内部接口，当前没有公开对应物。软键盘和辅助技术按 Avalonia 可用的平台接口接入，桌面单行键盘动作见下文。
 
 **已观察到但未消除的差异**
 
@@ -324,6 +324,32 @@ TextFieldState.Saver 保存已提交文本、两个选区端点和 TextUndoManag
 [事务与快照测试](../../../../tests/Material3Expressive.Tests/TextFieldDraftStyleTests.cs)
 和 `state-text-field.dynamic.styled-draft.{filled,outlined}` 分开核对草稿区间、呈现属性及真实图像。
 回退可移除草稿样式入口并保留原始快照供后续读取，旧输出转换仍独立生效。
+
+### 段落边界与布局（本轮授权）
+
+过去只向 Avalonia 的单个 `TextLayout` 传字符区间。固定 Foundation 的
+`TextFieldLayoutStateCache` 还将段落传给 `AnnotatedString`。对同一份
+`ABCDEF` 标记 [2,4) 时，两款桌面输入框均排出三行，首尾没有插入换行符。
+草稿、输入过滤器和输出格式化复用 [同一组句柄](TrackedTextFieldRange.cs) 与快照。
+使用独立方法名，保留原来 `AddStyle(new() { … }, start, end)` 的类型推断。
+
+[段落布局](TextFieldParagraphLayout.cs)按起点、外层到内层、相同范围的添加顺序叠加属性。
+应用于显示的边界避开代理对内部。固定 Core 不允许部分交叉，实测给 [2,4) 和 [0,6)
+套样式，在 4 插入 X 使内段延至 5，再给输出 [4,7) 设 RTL，固定桌面会在
+`TextFieldLayoutStateCache.kt:311` 以 `Paragraph overlap not allowed` 终止布局。
+这是普通输入可触发的状态。本轮保留所有区间，按所有端点分片，重叠属性由起点更晚的区间覆盖。
+删除该插入或撤销时使用原始区间。回退时先去掉输出样式和调用方，再撤销段落适配。
+
+Avalonia 12.1.5 的 `TextLayout` 是 sealed，只有一组段落属性。
+第一段由原生布局构造，后续用 `TextFormatter` 按显示文本的绝对偏移塑形。
+空行、两端对齐、缓存指标和行数组接入固定版本内部入口，升级时复验
+[段落测试](../../../../tests/Material3Expressive.Tests/TextFieldParagraphTests.cs)。
+[行度量](../../Foundation/Typography/ParagraphLine.cs)区分绘制的取整上升部和查询的基线。
+SkParagraph 在尾随 LF 后复制前一行，只有两行时末行也沿用首行裁剪过的上升部计算高度。
+`LeadTail\n` 的后段设为 28 DIP，4 倍 Roboto 的末行基线为 55.5 DIP。
+固定桌面把最后一个 LF 同时计入倒数两行。原生编辑器必须区分换行前后的文字位置，
+保留 [4,8) 和 [9,9)，相应双端读数差异仍见 `state-text-field.dynamic.paragraphs.*`。
+两端对齐只拉伸自动折行。任意字体后端与 NativeAOT 未经验证。
 
 ### 状态字段的行数与换行显示
 

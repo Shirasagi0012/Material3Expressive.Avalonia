@@ -10,12 +10,17 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
 {
     internal double Bottom => Top + Height;
 
-    internal static ParagraphLine[]? Measure(TextLayout layout, Typeface typeface, double fontSize,
+    // SkikoParagraph publishes edges from the alphabetic baseline, floored in device pixels.
+    internal (double Top, double Bottom) LineEdges(double scale) =>
+        (Math.Floor((float)((Top + Baseline - Ascent) * scale)) / scale,
+            Math.Floor((float)((Top + Baseline + Descent) * scale)) / scale);
+
+    internal static ParagraphLine[]? Measure(IReadOnlyList<TextLine> lines, Typeface typeface, double fontSize,
         double lineHeight, bool centered, float scale, bool empty)
     {
-        if (layout.TextLines.Count == 0) return null;
+        if (lines.Count == 0) return null;
         var requested = (float)lineHeight * scale;
-        var boxes = new ParagraphLine[layout.TextLines.Count];
+        var boxes = new ParagraphLine[lines.Count];
         // SkParagraph seeds each untrimmed line with the paragraph's default
         // face. A fallback run can raise its ascent without lowering its descent.
         // The seed distributes leading from the rounded natural font height,
@@ -32,7 +37,7 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
         double nativeTop = 0, top = 0;
         for (var i = 0; i < boxes.Length; i++)
         {
-            var line = layout.TextLines[i];
+            var line = lines[i];
             var ascent = centeredHeight && defaultA > 0 ? defaultA + extra : 0;
             var descent = centeredHeight && defaultA > 0 ? defaultD + extra : 0;
             var found = false;
@@ -49,12 +54,17 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
             }
             if (!found && !Include(primary, defaultSize)) return null;
 
-            var height = Math.Floor((double)ascent + descent + .5);
+            // SkParagraph copies the previous line after a final hard break. If
+            // it was also the first line, its trimmed ascent governs both heights.
+            // The second line still reports the untrimmed ascent in its metrics.
+            var trailingCopy = i == 1 && boxes.Length == 2 && lines[0].NewLineLength > 0 && line.Length == 0;
+            var heightAscent = trailingCopy ? boxes[0].Ascent * scale : ascent;
+            var height = Math.Floor(heightAscent + descent + .5);
             // Empty paragraphs expose alphabeticBaseline without rounding.
             var baseline = empty ? defaultA + extra : (float)(height - descent);
             // SkParagraph draws at the rounded alphabetic baseline. Its public
             // line metric is rounded height minus descent, which can differ by a pixel.
-            var drawBaseline = centeredHeight ? MathUtils.RoundToInt(ascent) : baseline;
+            var drawBaseline = MathUtils.RoundToInt(ascent);
             boxes[i] = new ParagraphLine(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale,
                 ascent / scale, descent / scale);
             top += height / scale;

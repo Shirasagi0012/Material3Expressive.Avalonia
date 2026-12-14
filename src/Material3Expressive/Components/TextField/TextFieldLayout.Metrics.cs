@@ -12,9 +12,8 @@ internal sealed partial class TextFieldLayout
 {
     private static double? SingleLineViewportHeight(TextPresenter presenter)
     {
-        if (presenter is SecureTextPresenter { TrimsLineHeight: true })
-            return presenter.TextLayout.TextLines[0].Height;
-        _ = presenter.TextLayout;
+        if (presenter.TextLayout.TextLines is [EditorTextLine { MeasuredLine: { } box }, ..])
+            return box.Height;
         var empty = presenter is SecureTextPresenter editor ? editor.IsDisplayEmpty
             : string.IsNullOrEmpty(presenter.Text) && string.IsNullOrEmpty(presenter.PreeditText);
         var face = new Typeface(presenter.FontFamily, presenter.FontStyle, presenter.FontWeight, presenter.FontStretch);

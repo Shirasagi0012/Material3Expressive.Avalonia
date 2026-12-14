@@ -443,6 +443,9 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 
 本轮授权扩展到 `TextFieldState.Edit` 和普通状态框的输入过滤器。旧限制保护了临时输出，但固定 Foundation 两仓均启用字符样式，且桌面制品实测可保存恢复。
 当前草稿保存源区间，历史按固定桌面继续重放文字与选区。密码提案仍禁止样式，避免改变揭示判据。
+本轮授权将同一规则用于段落样式。采用 `AddParagraphStyle` 避免与简写字符样式重载歧义。
+编辑后产生的部分交叉区间只在排版时分片，避免丢失草稿或引发参考端的异常。
+见[段落边界与布局](../src/Material3Expressive/Components/TextField/INTERNALS.md#段落边界与布局本轮授权)。
 旧快照默认无样式，降级应用应保留含新字段的原件。详见[状态与回退](../src/Material3Expressive/Components/TextField/INTERNALS.md#草稿字符样式本轮授权)。
 
 带有效区段的转换按源选区复制和剪切，并向自动化 Value 提供源文本。既有无样式转换继续导出显示值。固定桌面 Core 的复制取显示选区，项目选择使带样式的预订编号可直接用于应用绑定、剪贴板和自动化。边界规则与上下游依据见 [TextField 的实现记录](../src/Material3Expressive/Components/TextField/INTERNALS.md#输出转换的字符样式)。
