@@ -8,18 +8,29 @@ public sealed class TextFieldInputTransformation
     public TextFieldInputTransformation(Action<TextFieldBuffer> transform) =>
         _transform = transform ?? throw new ArgumentNullException(nameof(transform));
 
+    /// <summary>The maximum UTF-16 length advertised to accessibility clients. This hint alone does not filter input.</summary>
+    public int? MaxTextLength
+    {
+        get;
+        init => field = value is < 0 ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
+    }
+
     public void TransformInput(TextFieldBuffer buffer) => _transform(buffer);
 
     public TextFieldInputTransformation Then(TextFieldInputTransformation next)
     {
         ArgumentNullException.ThrowIfNull(next);
-        return new(buffer => { _transform(buffer); next._transform(buffer); });
+        // Both transformations apply their semantics, in order, to the same receiver.
+        return new(buffer => { _transform(buffer); next._transform(buffer); })
+        {
+            MaxTextLength = next.MaxTextLength ?? MaxTextLength
+        };
     }
 
     public static TextFieldInputTransformation MaxLength(int maxLength)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxLength);
-        return new(buffer => { if (buffer.Length > maxLength) buffer.RevertAllChanges(); });
+        return new(buffer => { if (buffer.Length > maxLength) buffer.RevertAllChanges(); }) { MaxTextLength = maxLength };
     }
 
     public static TextFieldInputTransformation ByValue(Func<string, string, string> transform)

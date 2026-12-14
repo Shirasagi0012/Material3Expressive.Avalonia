@@ -185,6 +185,7 @@ public sealed partial class StateTextFieldCases
                 Measurement.Flag("focus", editor.IsFocused)];
             if (c.Changes) fields.Add(Measurement.Text("ranges", ranges, "text", "editor.changes"));
             if (c.Ime) fields.Add(Measurement.Numeric("proposals", proposals, "count"));
+            if (c.Filter) fields.Add(Measurement.Numeric("maxTextLength", TextFieldThemeDefaults.GetMaxTextLength(editor) ?? -1, "utf16"));
             if (c.Output)
             {
                 fields.Add(Measurement.Text("display", editor.FindDescendantOfType<SecureTextPresenter>()!.DisplayedText, "text", "editor.display"));

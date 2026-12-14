@@ -114,6 +114,10 @@ public partial class StateTextField
     static StateTextField()
     {
         NewLineProperty.OverrideDefaultValue<StateTextField>("\n");
+        // SecureTextField shares this property via AddOwner.
+        InputTransformationProperty.Changed.AddClassHandler<TextBox>((owner, e) =>
+            owner.SetValue(TextFieldThemeDefaults.MaxTextLengthProperty, e.GetNewValue<TextFieldInputTransformation?>()?.MaxTextLength));
+        AutomationProperties.HelpTextProperty.Changed.AddClassHandler<StateTextField>(TextFieldThemeDefaults.PublishHelpChange);
         foreach (var route in new[] { DragDrop.DragEnterEvent, DragDrop.DragOverEvent, DragDrop.DragLeaveEvent, DragDrop.DropEvent })
             route.AddClassHandler<StateTextField>((field, e) =>
             {

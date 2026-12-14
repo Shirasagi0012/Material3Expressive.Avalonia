@@ -1,6 +1,9 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Material3Expressive.Foundation;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 
@@ -13,9 +16,26 @@ internal static class TextFieldThemeDefaults
     // Only strings supply inferred accessibility text. A control used as a label
     // has its own semantics and must never be announced via Control.ToString().
     public static readonly FuncValueConverter<object?, string?> AccessibleName = new(value => value as string);
+    public static readonly AttachedProperty<int?> MaxTextLengthProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, int?>("MaxTextLength", typeof(TextFieldThemeDefaults));
+    public static int? GetMaxTextLength(TextBox owner) => owner.GetValue(MaxTextLengthProperty);
+
+    private static readonly Lazy<MaterialTranslations> AutomationText =
+        new(() => new("Material3Expressive.Components.TextField.TextFieldAutomation.json"));
+
     public static readonly FuncMultiValueConverter<object?, string?> AccessibleHelp = new(values =>
-        values.ToArray() is [var error, var validation, var message, var supporting]
-            ? (error is true || validation is true ? message : supporting) as string : null);
+    {
+        if (values.ToArray() is not [var error, var validation, var message, var supporting, var limit, var native]) return null;
+        var help = (error is true || validation is true ? message : supporting) as string;
+        if (limit is not int length) return help;
+        if (native is int max && max > 0) length = Math.Min(max, length);
+        var hint = AutomationText.Value.Get("MaxTextLength", null, length);
+        return string.IsNullOrWhiteSpace(help) ? hint : $"{help} {hint}";
+    });
+
+    internal static void PublishHelpChange(TextBox field, AvaloniaPropertyChangedEventArgs change) =>
+        ControlAutomationPeer.FromElement(field)?.RaisePropertyChangedEvent(
+            AutomationElementIdentifiers.HelpTextProperty, change.OldValue, change.NewValue);
 
     // Template-owned source, including the private fallback. Consumers observe the same
     // stream as the decoration without installing a second native input controller.

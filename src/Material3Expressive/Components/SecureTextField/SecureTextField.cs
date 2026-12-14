@@ -1,6 +1,7 @@
 // PasswordInputTransformation and SecureTextFieldController from the pinned Foundation
 // BasicSecureTextField.kt. Native TextBox handles input. EditingState can own committed edits.
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -42,6 +43,7 @@ public partial class SecureTextField : TextBox
 
     static SecureTextField()
     {
+        AutomationProperties.HelpTextProperty.Changed.AddClassHandler<SecureTextField>(TextFieldThemeDefaults.PublishHelpChange);
         PasswordCharProperty.OverrideDefaultValue<SecureTextField>('•');
         TextInputOptions.ContentTypeProperty.OverrideMetadata<SecureTextField>(
             new StyledPropertyMetadata<TextInputContentType>(TextInputContentType.Password,

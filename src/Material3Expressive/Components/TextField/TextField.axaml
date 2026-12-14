@@ -13,6 +13,8 @@
           <Binding Path="(DataValidationErrors.HasErrors)" RelativeSource="{RelativeSource Self}" />
           <Binding Path="(m3:MaterialTextField.ErrorMessage)" RelativeSource="{RelativeSource Self}" />
           <Binding Path="(m3:MaterialTextField.SupportingText)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="(m3:TextFieldThemeDefaults.MaxTextLength)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="MaxLength" RelativeSource="{RelativeSource Self}" />
         </MultiBinding>
       </Setter>
       <Setter Property="ClipToBounds" Value="False" />

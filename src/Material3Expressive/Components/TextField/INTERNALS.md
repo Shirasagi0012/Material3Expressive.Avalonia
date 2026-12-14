@@ -265,7 +265,17 @@ Avalonia 12.1.5 的 `TextPresenter` 同时读取 `TextLayout._metrics` 和各行
 
 固定两仓 InputTransformation.kt、TextFieldBuffer.kt 与 TextFieldState.kt 在本批相关路径一致。ByValue 保留返回原对象与返回提案对象的区别，其他值按最长公共前后缀更新受影响范围；MaxLength 以 UTF-16 单元检查整次提案。多个规则按序修改同一缓冲区，已有值和程序化 Edit 跳过转换。本轮授权修正原生截断的代理对边界。Avalonia 12.1.5 的 `TextBox.HandleTextInput` 用 UTF-16 数量移除末尾，原先两种状态编辑器在过滤前也这样做。限长 2，选中 aZ 的 Z 后键入 😀，三条路径都写入了孤立的高代理项。`MaterialTextField.TryPrepareInput` 仍接受能装下的前缀，只有截断点落在完整代理对内部时才退一个单元。普通状态框、密码框的键入、粘贴和自动化替换共用此边界。原先普通状态框对自动化替换直接构造提案，限长 1 也能写入两个单元。现在整段替换按保留长度 0 处理，明确请求空值才可清空原文。普通 TextBox 的主题不拦截原生输入。回归见 `TextFieldLengthTests`。
 
-文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。辅助技术朗读最大长度尚未完成对照。
+文本输入、原生剪切和粘贴、指针和按键选区、自动化 SetValue 接入此路径。原生键盘删除先由 TextBox 求出字符边界；同步纠正提案时保留撤销历史。采用项目固定 Avalonia 12.1.5 的 SanitizeInputText、SetTextFromEdit、SetTextFromInternalSynchronization 和 SnapshotUndoRedo，由测试约束这些内部方法入口。在 UTF-16 编辑状态中不暴露平台预编辑样式。
+
+### 最大长度语义（本轮授权）
+
+固定两仓 `InputTransformation.kt` 的 `MaxLengthFilter.applySemantics` 写入整数长度。组合时先执行第一条，再执行第二条，保留最后声明的值。语义不会反过来修改过滤行为。
+固定 Avalonia 12.1.5 的 TextBoxAutomationPeer 提供可编辑值和帮助内容，没有对应的整数长度通道。
+由共用的 InputTransformation 属性向主题发布数值。默认帮助在字符串辅助内容或错误之后加上长度提示，保留应用设置的优先级。原生 MaxLength 同时启用时，帮助提示使用较小值。
+[本地措辞](TextFieldAutomation.json) 属于 Avalonia 接入，缺少该语言时按 MaterialTranslations 回退到英语，不参加 Core 材料字符串同步。
+普通状态、搜索和安全框共用默认帮助及属性变更通知。旧版宿主可自行设置 AutomationProperties.HelpText。
+`state-text-field.dynamic.{filled,outlined}.filter.roboto` 的 28 个双端样本含上限 4、移除后未设置（探针用 -1 表示）。
+[本地检查](../../../../tests/Material3Expressive.Tests/TextFieldLimitSemanticsTests.cs) 覆盖叠加顺序、0、校验、覆盖、移除和 Value 隔离。真实屏幕阅读器的播报仍待设备验证。
 
 ### 纯文本拖入（本轮授权）
 
