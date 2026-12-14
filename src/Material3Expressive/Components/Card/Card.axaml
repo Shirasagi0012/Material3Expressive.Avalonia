@@ -132,11 +132,7 @@
           <m3:Token Key="{x:Static m3:MaterialTokens+Comp+ElevatedCard.ContainerColor}" />
         </MultiBinding>
       </Setter>
-      <Setter Property="BorderThickness">
-        <MultiBinding Converter="{x:Static m3:CardThemeConverters.Thickness}">
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+OutlinedCard.OutlineWidth}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="BorderThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedCard.OutlineWidth}}" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedCard.ContainerShape}}" />
     </ControlTheme>
   </Styles.Resources>

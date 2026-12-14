@@ -49,6 +49,31 @@ public sealed class GroupBoxThemeTests
     }
 
     [AvaloniaFact]
+    public void OutlinedGroupsAndCards_TrackTheSameWidthAndPreserveOverrides()
+    {
+        var group = new GroupBox { Header = "Network" };
+        var card = new OutlinedCard();
+        var window = Show(group, card);
+        try
+        {
+            var original = group.BorderThickness;
+            group.BorderThickness = new Thickness(3, 2, 1, 0);
+            window.Resources[MaterialTokens.Comp.OutlinedCard.OutlineWidth] = 2.25;
+            Draw(window);
+            Assert.Equal(new Thickness(3, 2, 1, 0), group.BorderThickness);
+            Assert.Equal(new Thickness(2.25), card.BorderThickness);
+            group.ClearValue(GroupBox.BorderThicknessProperty);
+            Draw(window);
+            Assert.Equal(card.BorderThickness, Container(group).BorderThickness);
+            window.Resources.Remove(MaterialTokens.Comp.OutlinedCard.OutlineWidth);
+            Draw(window);
+            Assert.Equal(original, Container(group).BorderThickness);
+            Assert.Equal(original, card.BorderThickness);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void IsNotInteractive_AndContentFocusStaysNative()
     {
         var inner = new Button { Content = "Inside" };

@@ -75,12 +75,15 @@ internal sealed class TokenBindingConverter : IMultiValueConverter
     /// <summary>
     /// Replicates the platform's built-in ColorToBrushConverter behavior (design doc §5.7 item 4):
     /// a Color hitting an IBrush-typed property becomes an ImmutableSolidColorBrush per consumer;
-    /// an IBrush value passes through.
+    /// an IBrush value passes through. A single dimension on a Thickness target
+    /// specifies all four sides. Inner MultiBinding values have no such target.
     /// </summary>
-    private static object? ConvertForTarget(object? value, Type targetType)
+    private object? ConvertForTarget(object? value, Type targetType)
     {
         if (value is Color color && targetType == typeof(IBrush))
             return new ImmutableSolidColorBrush(color);
+        if (targetType == typeof(Thickness) && _rootKey is MaterialTokenKey<double>)
+            return value is double width ? new Thickness(width) : AvaloniaProperty.UnsetValue;
         return value;
     }
 }

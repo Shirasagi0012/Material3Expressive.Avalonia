@@ -810,3 +810,16 @@ Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延�
 同窗口的动画继续，跨窗口换时钟时撤销未完成的移动并恢复上次稳定位置，保留仍在其他窗口的手势。
 视图交接不替代同一视图 resize 的上游重定向逻辑。不同步显示同一项目时应分配独立状态，
 这也是退回旧版本前避开歧义的办法。`SharedDragLayoutTests` 用两种宽度验证手势、交接和事件。
+
+## 75. 单个尺寸与四边厚度（本轮授权）
+
+原来 Card、Chip 和 SegmentedButton 各用一个 MultiBinding 把描边宽度装进 Thickness，
+GroupBox 还引用了 Card 内部转换器。单独绑定会抛出 Double 到 Thickness 的 InvalidCastException。
+Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标属性，最终目标有明确的类型。
+
+由 TokenBindingConverter 在直接绑定 `MaterialTokenKey<double>` 到 `Thickness` 时构造均匀厚度。
+资源缺失或实际类型错误返回 UnsetValue，已有 Thickness 原样传递。尺寸参与组合时仍由消费端决定边、间距和顺序。
+例如 SegmentedButton 同一个 OutlineWidth 既决定行内重叠距离也决定边框，不需要为两处提供不同类型的资源。
+应用原有多重绑定仍可使用。若需兼容旧版本，保留显式转换器或使用独立的 Thickness 属性。
+见 `TokenBindingTests.ScalarThickness_UsesTheTargetTypeAndFollowsTheLiveAlias` 和
+`GroupBoxThemeTests.OutlinedGroupsAndCards_TrackTheSameWidthAndPreserveOverrides`。

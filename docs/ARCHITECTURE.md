@@ -74,6 +74,7 @@ Token 系统采用对象引用作为唯一身份标识，支持动态解析与�
 - **资源组合与通知**：`MaterialResource` 优先查询后加入的源，按 Token 和主题变体实例复用源提供的原始值。子源发出 `Changed` 或子源集合变动时，该实例先清空缓存，再向 Avalonia 广播失效通知。见[决定 §41](DECISIONS.md#41-materialresource-复用子源的原始值)。
 - **默认主题装配**：`MaterialTheme.axaml` 显式保留样式和令牌源的顺序。新增样式或默认令牌源后可运行 `dotnet test tests/Material3Expressive.Tests --filter FullyQualifiedName~MaterialThemeTests`，核对装配是否完整、默认键是否存在重复提供者。`CompactDensityTokenSource` 由使用方按需添加。
 - **解析机制与跳数限制**：`{m3:Token}` 标记扩展在消费元素处执行上下文解析，沿引用链路动态向上回溯，支持派生转换（如透明度叠加、弹簧规格派生等）。解析器设有最大跳数限制以阻断循环引用。
+- **绑定目标类型** 直接把 `MaterialTokenKey<double>` 用于 `Thickness` 属性会得到四边等宽的值。非对称厚度使用 `MaterialTokenKey<Thickness>`。组合绑定里的数值仍是 double，按业务次序转换。见[决定 75](DECISIONS.md#75-单个尺寸与四边厚度本轮授权)。
 - **绑定优先级合约**：模板内使用 `{m3:Token}` 时默认赋予模板级优先级；手写多重绑定时，外层必须显式声明优先级，避免中间态覆盖低优先级样式。用代码创建的消费控件通过 [LocalTokenBinding](../src/Material3Expressive/Foundation/Tokens/LocalTokenBinding.cs) 在本地值优先级绑定 Token 或组合多个尺寸。没有资源树的行列定义仍从所属网格解析。
 
 ---
