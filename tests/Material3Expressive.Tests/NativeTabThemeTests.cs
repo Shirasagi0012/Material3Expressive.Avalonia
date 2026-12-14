@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -482,6 +483,80 @@ public sealed class NativeTabThemeTests
             }
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Dock.Bottom, PageSlide.SlideAxis.Horizontal)]
+    [InlineData(Dock.Left, PageSlide.SlideAxis.Vertical)]
+    public async Task NativeSlidePaintsBothPagesAndDiscardsTheInterruptedTarget(Dock dock, PageSlide.SlideAxis axis)
+    {
+        var red = new Border { Background = Brushes.Red };
+        var blue = new Border { Background = Brushes.Blue };
+        var green = new Border { Background = Brushes.Lime };
+        var tabs = new TabControl
+        {
+            TabStripPlacement = dock,
+            PageTransition = new PageSlide(TimeSpan.FromMinutes(1), axis)
+            {
+                SlideInEasing = new Halfway(), SlideOutEasing = new Halfway(),
+            },
+            Items =
+            {
+                new TabItem { Header = "Start", Content = red },
+                new TabItem { Header = "Finish", Content = green },
+                new TabItem { Header = "Skip", Content = blue },
+            },
+        };
+        var window = Show(tabs);
+        try
+        {
+            var hosts = tabs.GetTemplateDescendants().OfType<ContentPresenter>().ToArray();
+            var body = Assert.IsAssignableFrom<Panel>(hosts[0].GetVisualParent());
+            Assert.Same(body, hosts[1].GetVisualParent());
+            Assert.True(body.ClipToBounds);
+            Assert.Equal(SKColors.Red, Pixel(.75));
+            tabs.SelectedIndex = 2;
+            Layout(window);
+            await PumpUntil(() => BoundsIn(blue, body).Position == PointOnAxis(.5, 0));
+            Assert.Equal(SKColors.Red, Pixel(.25));
+            Assert.Equal(SKColors.Blue, Pixel(.75));
+
+            tabs.PageTransition = new PageSlide(TimeSpan.FromMilliseconds(20), axis);
+            tabs.SelectedIndex = 1;
+            Layout(window);
+            await PumpUntil(() => hosts.Count(h => h.IsVisible) == 1 && green.IsAttachedToVisualTree());
+            var current = Assert.Single(hosts, h => h.IsVisible);
+            Assert.Same(green, current.Content);
+            Assert.Null(current.RenderTransform);
+            Assert.Null(Assert.Single(hosts, h => !h.IsVisible).Content);
+            Assert.False(blue.IsAttachedToVisualTree());
+            Assert.False(red.IsAttachedToVisualTree());
+            Assert.Equal(SKColors.Lime, Pixel(.25));
+            Assert.Equal(SKColors.Lime, Pixel(.75));
+
+            Point PointOnAxis(double progress, double cross) => axis == PageSlide.SlideAxis.Horizontal
+                ? new Point(body.Bounds.Width * progress, body.Bounds.Height * cross)
+                : new Point(body.Bounds.Width * cross, body.Bounds.Height * progress);
+            SKColor Pixel(double progress) => ReadPixel(window, body, PointOnAxis(progress, .5));
+
+            async Task PumpUntil(Func<bool> ready)
+            {
+                for (var i = 0; i < 100 && !ready(); i++)
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    await Task.Delay(10);
+                    Layout(window);
+                }
+                Assert.True(ready());
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    // Keep the real transition at a known frame until selection cancels it.
+    private sealed class Halfway : Avalonia.Animation.Easings.Easing
+    {
+        public override double Ease(double progress) => .5;
     }
 
     [AvaloniaFact]

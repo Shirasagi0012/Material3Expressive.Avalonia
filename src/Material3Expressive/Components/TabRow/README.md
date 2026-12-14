@@ -242,7 +242,8 @@ Catalog 的 **Standalone indicators** 展示独立绘制和切角行指示器。
 
 原生 TabItem 在指针按下和方向焦点时选择，
 独立 Tab 在激活回调后由应用选择；两者输入时机不同。替换模板时需保留原生页面呈现合约。
-真实文字栅格、桌面触摸/惯性及 PageTransition 的实际画面尚需单独验证。
+本轮在 Windows Headless 窗口渲染并读取了横向、纵向 `PageSlide` 的中途和打断后的像素。
+特定字体栅格、实机触摸和惯性、系统桌面合成需在目标环境单独核验。
 
 Catalog 示例见 [TabRowDemo.axaml](../../../Material3Expressive.Catalog/TabRowDemo.axaml)；
 测量与动画约束、确认依据和测试入口见 [INTERNALS.md](INTERNALS.md)。

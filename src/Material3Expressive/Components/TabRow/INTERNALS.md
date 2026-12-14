@@ -144,7 +144,9 @@ Legacy/新版之间切换对应上游替换组合函数，取消旧子作用域�
 - 六种 Row 用 Primary/Secondary/Legacy × IsScrollable 表达；自定义指标布局使用模板根 TabIndicatorLayout
 - 上下栏共享行几何。左右栏是原生主题的扩展，见 `NativeTabThemeTests.MaterialTabControl_` 方位、换列和状态复接用例
 - headless 检查真实标准字体与基线，visual parity 使用真实槽中的确定几何标记；两者都不证明真实文字栅格一致
-- 桌面触摸/惯性与原生 PageTransition 实际运行画面仍需人工验证
+- `NativeSlidePaintsBothPagesAndDiscardsTheInterruptedTarget` 使用真实 PageSlide，以自定义缓动停在半程，
+  从裁剪面板的两个位置读取新旧页颜色，再由原生选择中断并运行短转场，验证新页像素和旧呈现器清理。
+  覆盖 Windows Headless 底栏横向和侧栏纵向。实机桌面合成、触摸和惯性仍需目标环境。
 
 ## 验证入口
 
