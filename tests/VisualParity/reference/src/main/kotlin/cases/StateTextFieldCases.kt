@@ -18,7 +18,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 
-@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false)
+@Serializable data class StateTextConfig(val outlined: Boolean, val filter: Boolean = false, val changes: Boolean = false, val ime: Boolean = false, val output: Boolean = false, val replaceOutput: Boolean = false, val affixes: Boolean = false, val roboto: Boolean = false)
 
 internal fun editorSemantics(node: Any): SemanticsConfiguration? {
     val own = cachedSemantics(node)
@@ -71,7 +71,8 @@ class StateTextFieldCases {
         var focused = false
         ComposeHost(writer, 360, 144, platform).use { host ->
             host.mount {
-                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive()) {
+                MaterialTheme(colorScheme = lightColorScheme(), motionScheme = MotionScheme.expressive(),
+                    typography = if (c.roboto) Typography(fontFamily = CaseDefaults.font(writer)) else MaterialTheme.typography) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
                         val modifier = (if (c.output) probe.modifier() else Modifier).width(280.dp).focusRequester(requester).onFocusChanged { focused = it.isFocused }
                         if (c.outlined) OutlinedTextField(state = state, inputTransformation = filter, outputTransformation = output, modifier = modifier, lineLimits = TextFieldLineLimits.SingleLine)

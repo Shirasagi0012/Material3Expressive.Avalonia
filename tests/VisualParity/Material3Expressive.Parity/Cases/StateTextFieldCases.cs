@@ -12,7 +12,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false, bool Roboto = false);
 
 [ParitySuite("state-text-field")]
 public sealed partial class StateTextFieldCases
@@ -29,6 +29,8 @@ public sealed partial class StateTextFieldCases
             yield return new(style + ".ime", "Accepted and rejected selection changes through the platform input method", new(outlined, Ime: true));
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
+            yield return new(style + ".filter.roboto", "Chained input filter with the same font", new(outlined, Filter: true, Roboto: true));
+            yield return new(style + ".ime.roboto", "IME selection changes with the same font", new(outlined, Ime: true, Roboto: true));
         }
     }
 
@@ -43,6 +45,7 @@ public sealed partial class StateTextFieldCases
         var editor = new StateTextField { LineLimits = TextFieldLineLimits.SingleLine, EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
+        if (c.Roboto) editor.FontFamily = new FontFamily("fonts:Roboto#Roboto");
         if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLength(4)
             .Then(TextFieldInputTransformation.ByValue((old, next) => next.Contains('!') ? old : next.ToUpperInvariant()));
         string ranges = "";
