@@ -106,7 +106,8 @@ class ModalWideNavigationRailCases {
                 }
                 "scrim" -> {
                     input(1000,"move",Offset(500f,340f)); input(2000,"down",Offset(500f,340f)); sample("scrim-down")
-                    input(5000,"up",Offset(500f,340f)); sample("scrim-up"); times(16000,64000,160000,400000,800000,1200000)
+                    input(5000,"up",Offset(500f,340f)); sample("scrim-up")
+                    times(16000,64000,160000,400000,736000,752000,768000,784000,800000,816000,1200000)
                 }
                 else -> {
                     val direction=if(config.rtl) -1f else 1f
@@ -118,7 +119,10 @@ class ModalWideNavigationRailCases {
                     if(config.action=="fling-return") input(50000,"move",origin+Offset(-120f*direction,0f))
                     val release=if(config.action.startsWith("fling")) 51000L else 90000L
                     val end=origin+Offset(-(if(config.action=="fling-return") 120f else distance)*direction,0f)
-                    input(release,"up",end); sample("drag-up"); times(96000,160000,240000,400000,800000,1200000)
+                    input(release,"up",end); sample("drag-up")
+                    times(96000,160000,240000)
+                    if (config.action=="drag-close") times(272000,288000,304000,320000,336000,352000,368000,384000)
+                    times(400000,800000,1200000)
                 }
             }
         }

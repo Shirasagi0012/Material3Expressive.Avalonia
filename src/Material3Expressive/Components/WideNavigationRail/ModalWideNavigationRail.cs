@@ -252,12 +252,12 @@ public class ModalWideNavigationRail : WideNavigationRail
         }
         if (change.Property == OffsetAnimationProperty && OffsetAnimation.Stiffness > 0)
         {
-            if (_pendingDismiss) { _pendingDismiss = false; DismissFromScrim(); }
+            if (_dismissAtAnchor) DismissFromScrim();
             else if (_pendingDragSettle is { } pending && pending.StateTarget == State.TargetValue && !_dragging)
                 SettleDrag(pending.Target, pending.Velocity);
             else if (!_dragging && HideOnCollapse && _offset is { } offset
                 && offset.TargetValue != (State.TargetValue == WideNavigationRailValue.Collapsed ? -_width : 0))
-            { _pendingDragSettle = null; _ = AnimateOffset(State.TargetValue); }
+            { _pendingDragSettle = null; AnimateOffset(State.TargetValue); }
         }
         if (change.Property == StateProperty)
         {
@@ -316,7 +316,11 @@ public class ModalWideNavigationRail : WideNavigationRail
         base.UpdateExpansion();
         // The channel's anchoredDrag mutation replaces the entire fling, including
         // its finally block awaiting the hoisted state animation.
-        if (HideOnCollapse && !_dragging) _flingCancellation?.Cancel();
+        if (HideOnCollapse && !_dragging)
+        {
+            _dismissAtAnchor = false;
+            _flingCancellation?.Cancel();
+        }
         if (!this.IsAttachedToVisualTree() || _position is null) return;
         var target = State.TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f;
         var effects = EffectsAnimation;
@@ -389,7 +393,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         // ModalWideNavigationRailState remains remembered while hidden content is absent.
         // Keep its anchors/offset across closes so reopening slides from the collapsed anchor.
         if (!HideOnCollapse) { _width = 0; _offset = null; }
-        else if (_offset is not null) _ = AnimateOffset(State.TargetValue);
+        else if (_offset is not null) AnimateOffset(State.TargetValue);
         _overlay.InvalidateMeasure();
     }
     private void MoveItems(WideNavigationRailLayout from, WideNavigationRailLayout to, bool preserveMotion)
@@ -409,7 +413,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private void CancelAnchorInput()
     {
         _anchorCommit?.Dispose(); _anchorCommit = null;
-        _pendingDismiss = false;
+        _dismissAtAnchor = false;
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         var captured = _dragging ? _pointer : null;
@@ -470,7 +474,7 @@ public class ModalWideNavigationRail : WideNavigationRail
             _anchorCommit = null;
             if (!HideOnCollapse || _dragging || !IsModalVisible) return;
             if (_offset is not null && _anchorTarget != State.TargetValue)
-                _ = AnimateOffset(State.TargetValue, directAnchor: true);
+                AnimateOffset(State.TargetValue, directAnchor: true);
             else SetScrimTarget(_anchorTarget == WideNavigationRailValue.Expanded);
         });
     }
@@ -497,28 +501,40 @@ public class ModalWideNavigationRail : WideNavigationRail
         {
             _offset = new Animatable<float>(new FloatConverter(), HideOnCollapse && _anchorTarget == WideNavigationRailValue.Collapsed ? -width : 0, VisibilityThresholds.Float);
             _offsetSubscription = scope.SubscribeValue(_offset, _ => _overlay?.InvalidateArrange());
-            if (HideOnCollapse) _ = AnimateOffset(State.TargetValue);
+            if (HideOnCollapse) AnimateOffset(State.TargetValue);
         }
         else if (!_dragging)
         {
-            if (_offset.IsRunning) _ = AnimateOffset(_anchorTarget);
+            if (_offset.IsRunning) AnimateOffset(_anchorTarget);
             else _ = _offset.SnapToAsync(HideOnCollapse && _anchorTarget == WideNavigationRailValue.Collapsed ? -width : 0);
         }
     }
-    private Task AnimateOffset(WideNavigationRailValue target, bool directAnchor = false)
+    private void AnimateOffset(WideNavigationRailValue target, bool directAnchor = false)
     {
-        if (!this.IsAttachedToVisualTree() || _offset is null || _attachScope is not { } scope
-            || scope.Lifetime.IsCancellationRequested) return Task.CompletedTask;
+        if (!this.IsAttachedToVisualTree() || _offset is not { } track || _attachScope is not { } scope
+            || scope.Lifetime.IsCancellationRequested) return;
         _flingCancellation?.Cancel();
         _anchorTarget = target;
         UpdateScrim(directAnchor);
         var offsetAnimation = OffsetAnimation;
-        if (offsetAnimation.Stiffness <= 0) return Task.CompletedTask;
-        var track = _offset;
+        if (offsetAnimation.Stiffness <= 0) return;
         // Programmatic AnchoredDraggable.animateTo deliberately retains overshoot.
         track.UpdateBounds(default);
-        return scope.Launch(async ct => await track.AnimateToAsync(scope, HideOnCollapse && target == WideNavigationRailValue.Collapsed ? -_width : 0,
-            Spring(offsetAnimation), initialVelocity: track.Velocity, cancellationToken: ct), "Modal rail offset");
+        _ = scope.Launch(async ct =>
+        {
+            Task? collapse = null;
+            await track.AnimateToAsync(scope, HideOnCollapse && target == WideNavigationRailValue.Collapsed ? -_width : 0,
+                Spring(offsetAnimation), initialVelocity: track.Velocity, cancellationToken: ct,
+                block: _dismissAtAnchor ? frame =>
+                {
+                    // A Task continuation can run after frame commit. Only the final
+                    // sample of the current anchor owns the handoff, never an interrupted run.
+                    if (frame.IsRunning || !_dismissAtAnchor) return;
+                    _dismissAtAnchor = false;
+                    collapse = State.CollapseAsync(ct);
+                } : null);
+            if (collapse is not null) await collapse;
+        }, "Modal rail offset");
     }
     private void OnScrimReleased(object? sender, PointerReleasedEventArgs e)
     {
@@ -526,25 +542,18 @@ public class ModalWideNavigationRail : WideNavigationRail
         e.Handled = true;
         DismissFromScrim();
     }
-    private bool _pendingDismiss;
+    private bool _dismissAtAnchor;
     internal void DismissFromScrim()
     {
         if (!this.IsAttachedToVisualTree() || _attachScope is not { } scope
             || scope.Lifetime.IsCancellationRequested) return;
-        if (HideOnCollapse && OffsetAnimation.Stiffness <= 0) { _pendingDismiss = true; return; }
-        _pendingDismiss = false;
-        _ = scope.Launch(async ct =>
+        if (HideOnCollapse)
         {
-            if (HideOnCollapse)
-            {
-                await AnimateOffset(WideNavigationRailValue.Collapsed, directAnchor: true);
-                await CollapseStateFromAnimationAsync(ct);
-            }
-            else await State.CollapseAsync(ct);
-        }, "Modal rail dismiss");
+            _dismissAtAnchor = true;
+            if (OffsetAnimation.Stiffness > 0) AnimateOffset(WideNavigationRailValue.Collapsed, directAnchor: true);
+        }
+        else _ = scope.Launch(State.CollapseAsync, "Modal rail dismiss");
     }
-    private Task CollapseStateFromAnimationAsync(CancellationToken cancellationToken) =>
-        State.CollapseAsync(cancellationToken);
     private void OnModalDismissRequested(object? sender, DismissRequestedEventArgs e)
     {
         // Rail's common Escape path remains independent of its platform Back setting.
@@ -569,6 +578,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         _dragging = true;
+        _dismissAtAnchor = false;
         _anchorCommit?.Dispose(); _anchorCommit = null;
         if (_offset is not null) _ = _offset.StopAsync();
         e.Pointer.Capture(_surface); e.Handled = true;
@@ -618,7 +628,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         _flingCancellation?.Cancel();
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
         _flingCancellation = cancellation;
-        _ = scope.Launch(async ct =>
+        _ = scope.Launch(async lifetime =>
         {
             try
             {
@@ -627,28 +637,25 @@ public class ModalWideNavigationRail : WideNavigationRail
                 var distance = (target == WideNavigationRailValue.Collapsed ? -_width : 0) - track.Value;
                 var consumedUpToNow = 0f;
                 var animation = new AnimationState<float>(new FloatConverter(), 0f, AnimationVector.From([velocity]));
-                try
-                {
-                    await SuspendAnimation.AnimateToAsync(scope, animation, distance,
-                        Spring(offsetAnimation),
-                        sequentialAnimation: velocity != 0, block: frame =>
-                        {
-                            var realValue = distance == 0 ? 0 : distance > 0 ? Math.Min(frame.Value, distance) : Math.Max(frame.Value, distance);
-                            var delta = realValue - consumedUpToNow;
-                            var value = Math.Clamp(track.Value + delta, -_width, 0);
-                            var consumed = value - track.Value;
-                            _ = track.SnapToAsync(value);
-                            _anchorTarget = Math.Abs(value + _width) < Math.Abs(value) ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded;
-                            UpdateScrim(directAnchor: true);
-                            if (Math.Abs(delta - consumed) > .5f || realValue != frame.Value) frame.CancelAnimation();
-                            consumedUpToNow += consumed;
-                        }, cancellationToken: cancellation.Token);
-                }
-                finally
-                {
-                    if (!cancellation.IsCancellationRequested && _anchorTarget == WideNavigationRailValue.Collapsed)
-                        await CollapseStateFromAnimationAsync(cancellation.Token);
-                }
+                var ct = cancellation.Token;
+                Task? collapse = null;
+                await SuspendAnimation.AnimateToAsync(scope, animation, distance,
+                    Spring(offsetAnimation),
+                    sequentialAnimation: velocity != 0, block: frame =>
+                    {
+                        var realValue = distance == 0 ? 0 : distance > 0 ? Math.Min(frame.Value, distance) : Math.Max(frame.Value, distance);
+                        var delta = realValue - consumedUpToNow;
+                        var value = Math.Clamp(track.Value + delta, -_width, 0);
+                        var consumed = value - track.Value;
+                        _ = track.SnapToAsync(value);
+                        _anchorTarget = Math.Abs(value + _width) < Math.Abs(value) ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded;
+                        UpdateScrim(directAnchor: true);
+                        if (Math.Abs(delta - consumed) > .5f || realValue != frame.Value) frame.CancelAnimation();
+                        consumedUpToNow += consumed;
+                        if (!frame.IsRunning && !ct.IsCancellationRequested && _anchorTarget == WideNavigationRailValue.Collapsed)
+                            collapse = State.CollapseAsync(ct);
+                    }, cancellationToken: ct);
+                if (collapse is not null) await collapse;
             }
             finally
             {

@@ -16,6 +16,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
@@ -355,6 +356,76 @@ public class ModalWideNavigationRailTests
             rail.HideOnCollapse = false;
             Frame(112);
             Assert.Equal(0f, rail.ModalOffset);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Normal")]
+    [InlineData("Render")]
+    [InlineData("Input")]
+    public void DismissalForwardsTheOuterTargetInTheFrameThatFinishesTheAnchor(string priority)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var context = priority switch
+            {
+                "Render" => DispatcherPriority.Render,
+                "Input" => DispatcherPriority.Input,
+                _ => DispatcherPriority.Normal
+            };
+            using (AvaloniaSynchronizationContext.Ensure(Dispatcher.UIThread, context))
+                rail.DismissFromScrim();
+            var item = (WideNavigationRailItem)rail.Items[0]!;
+            var layout = Part<WideNavigationRailItemLayout>(item, "PART_Layout");
+            for (var frame = 0; rail.State.TargetValue == WideNavigationRailValue.Expanded && frame < 90; frame++)
+                Advance(clock, window, 1);
+            Assert.Equal(WideNavigationRailValue.Collapsed, rail.State.TargetValue);
+            Assert.Equal(1f, layout.IconPositionProgress);
+            Advance(clock, window, 1);
+            Assert.Equal(1f, layout.IconPositionProgress);
+            Advance(clock, window, 1);
+            Assert.InRange(layout.IconPositionProgress, 0f, .999f);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResizingRetargetsAnActiveScrimDismissButDraggingCancelsIt(bool interrupt)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            Advance(clock, window, 2);
+            rail.DismissFromScrim();
+            Advance(clock, window, 3);
+            Assert.True(rail.ModalOffset < 0);
+            rail.Width = 270;
+            window.UpdateLayout();
+            Advance(clock, window, 1);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            if (interrupt)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                var mouse = new HeadlessMouseInput(window);
+                mouse.Send(100, "down", new(40, 220));
+                mouse.Send(116, "move", new(190, 220));
+                mouse.Send(132, "up", new(190, 220));
+            }
+            Advance(clock, window);
+            Assert.Equal(interrupt, rail.IsModalVisible);
+            Assert.Equal(interrupt ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed, rail.State.TargetValue);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }

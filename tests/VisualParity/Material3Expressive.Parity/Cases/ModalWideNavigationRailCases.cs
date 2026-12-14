@@ -136,7 +136,8 @@ public sealed class ModalWideNavigationRailCases
                 Times(80000, 160000, 400000, 800000); break;
             case "scrim":
                 Input(1000, "move", new Point(500, 340)); Input(2000, "down", new Point(500, 340)); Sample("scrim-down");
-                Input(5000, "up", new Point(500, 340)); Sample("scrim-up"); Times(16000, 64000, 160000, 400000, 800000, 1200000); break;
+                Input(5000, "up", new Point(500, 340)); Sample("scrim-up");
+                Times(16000, 64000, 160000, 400000, 736000, 752000, 768000, 784000, 800000, 816000, 1200000); break;
             default:
                 var direction = config.Rtl ? -1 : 1;
                 var origin = new Point(config.Rtl ? 410 : 110, 300);
@@ -147,7 +148,10 @@ public sealed class ModalWideNavigationRailCases
                 if (config.Action == "fling-return") Input(50000, "move", origin + new Point(-120 * direction, 0));
                 var release = config.Action.StartsWith("fling") ? 51000 : 90000;
                 var end = origin + new Point(-(config.Action == "fling-return" ? 120 : distance) * direction, 0);
-                Input(release, "up", end); Sample("drag-up"); Times(96000, 160000, 240000, 400000, 800000, 1200000); break;
+                Input(release, "up", end); Sample("drag-up");
+                Times(96000, 160000, 240000);
+                if (config.Action == "drag-close") Times(272000, 288000, 304000, 320000, 336000, 352000, 368000, 384000);
+                Times(400000, 800000, 1200000); break;
         }
     }
 

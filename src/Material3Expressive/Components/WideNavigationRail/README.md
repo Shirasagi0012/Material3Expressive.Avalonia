@@ -132,7 +132,8 @@ Modal 与普通 Rail 共用 State 和 Item API。`HideOnCollapse="False"` 保留
 本轮授权调整非活动内容的生命周期。展开栏收起后卸载 ExpandedHeader，隐藏式栏也会卸载内联标题和项目。
 嵌套弹层随所在内容退出窗口，保留原打开请求。需要在关闭期间保存的状态请放在数据或外部 State 中，
 依赖窗口的操作请等到相应控件重新 Loaded 后执行。外部状态收起时，隐藏式栏的水平位移也改为帧末接收目标。
-请等待下一帧读取位移，直接拖动和点击遮罩无需改变。
+请等待下一帧读取位移，直接拖动和点击遮罩无需改变。点击遮罩关闭的过程中，改变栏宽会更新关闭位置，
+重新拖动会接管这次移动。需要观察外部状态时请订阅 State 的属性通知，避免依赖异步续体的先后顺序。
 
 ```xml
 <m3:ModalWideNavigationRail x:Name="ModalRail" HideOnCollapse="True">
