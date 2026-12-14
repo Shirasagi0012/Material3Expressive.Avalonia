@@ -47,7 +47,6 @@ internal sealed partial class ClockFace : Control
     private IDisposable? _selectionCommit, _numbersCommit;
     private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
-    private bool _last24;
     static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
     internal ClockFace(TimeEntryController controller)
     {
@@ -124,6 +123,7 @@ internal sealed partial class ClockFace : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CancelPointer();
+        SetDialFocusable(false);
         _externalTimeCommit?.Dispose();
         _selectionCommit = _numbersCommit = null;
         _scope?.Dispose();_scope=null;_angle=null; ReleaseLabels(); base.OnDetachedFromVisualTree(e);
@@ -166,9 +166,9 @@ internal sealed partial class ClockFace : Control
             _controller.PresentDialNumbers();
 
         var previousSelected = _labels.FindIndex(label => label.Classes.Contains("selected"));
-        var selectionChanged = _lastSelection != _controller.Selection || _last24 != _controller.Is24Hour;
         UpdateLabels();
-        if (_dialFocusable && (selectionChanged || previousSelected != _labels.FindIndex(label => label.Classes.Contains("selected"))))
+        if (_dialFocusable && IsKeyboardFocusWithin && _lastSelection == _controller.Selection
+            && previousSelected != _labels.FindIndex(label => label.Classes.Contains("selected")))
             Activate();
         if (!_pointerUpdating)
         {
@@ -216,6 +216,11 @@ internal sealed partial class ClockFace : Control
     {
         _crossfade?.Arrange(new Rect(size));
         _selectorOverlay.Arrange(new Rect(size));
+        if (_focusOnArrange is { } transfer)
+        {
+            _focusOnArrange = null;
+            if (IsEffectivelyEnabled && IsEffectivelyVisible) transfer();
+        }
         return size;
     }
     public override void Render(DrawingContext context)

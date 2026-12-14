@@ -324,7 +324,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                             if (touchActivation) _clock?.SetDialFocusable(false);
                             Select((TimeSelection)index);
                             // ClockText's canFocus excludes InputMode.Touch.
-                            if (!touchActivation) _clock?.Activate();
+                            if (!touchActivation) _clock?.RequestActivation();
                         };
                         _fields[i] = button;
                         column.Children.Add(button);

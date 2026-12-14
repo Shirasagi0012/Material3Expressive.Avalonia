@@ -36,6 +36,7 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。点击小时完成旋转后再延迟 100ms 自动切到分钟；
 拖动在 release 时切换字段并以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
 24 小时切换内外圈与旋转的调用顺序分别沿用 tap 和 drag 的上游顺序；低优先级旋转被拒绝时不先写离散时间。
+
 ### 表盘输入和显示提交（本轮授权）
 
 按固定两端 `TimePicker.kt/AnalogTimePickerState.rotateTo`，拖动直接 `snapTo`，点击调用弹簧
@@ -77,7 +78,11 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 `ClockFace.Labels.cs` 由 `Crossfade.TargetContent` 提交表盘，使用 DefaultEffects 的 Float 进度。指针旋转使用 DefaultSpatial。
 本轮授权移除单独的父 Transition 和取消循环。旧逻辑延后动画却提前更改节点，反向选择小时的事件当帧出现 48 个标签，固定 Core 仍为 24 个。
 指针和程序写入 Selection 后，AfterFrame 提交才刷新两屏。旧屏保留原数字，两屏都按已提交的字段决定内圈是否存在，内圈数字始终是 12–23。
-键盘进入钟面后需要在原生 Focus 调用前创建标签，故改用立即提交。离开后恢复 AfterFrame。外部若需读取新刻度，等待下一帧布局，读 Selection 无需等待。回退可将两个入口均设置为 BeforeFrame。
+**键盘聚焦（本轮授权复核）** 旧实现为满足原生 Focus 需要已挂载目标，键盘临时切换为立即提交，导致淡入早一帧。
+固定 Core 的 `ClockText` 从活动屏的 `LaunchedEffect` 请求焦点。双端的 `activate-minute-input`
+在输入后、下一帧前采样，参考端未进入刻度，12 小时制只挂载了 12 个标签。本地原先已聚焦且挂载了 24 个。
+现在所有输入都用 AfterFrame。帧提交后等新刻度完成布局，再核对请求字段和焦点归属，用户在此期间移开焦点时
+不进行转交。卸载时撤销请求。回退时可恢复键盘直接激活与 BeforeFrame，代价是提前切换画面。
 文字采用统一未选中色，`ClockFace.Drawing.cs` 以 Skia 的 Clear → 内容 → Xor → 线/中心 → DstOver 绘制手柄和被覆盖文字，
 不再给整个离散刻度套选中前景色。自动化 `ISelectionItemProvider` 的 selected 根据标签矩形是否包含即时 selectorPos 更新，
 与键盘使用的最近离散刻度分开。标签的辅助技术 Invoke 与键盘激活复用 tap 逻辑，使用瞬时角度确认。
@@ -170,7 +175,11 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/140d
 双端用例是 `tests/VisualParity/Material3Expressive.Parity/Cases/TimePickerCases.cs` 与 reference 侧同名 Kotlin。
 `TimePickerKeyboardCases` 使用真实按键，读取实际 focused 语义、时间及字段，覆盖 12/24 小时、LTR/RTL、
 切换动画期间的拒绝和结束后的确认；图像失配和 Core 重复截图不稳定保留在报告中，不作为已接受差异。
-`time-picker-keyboard` 另采快速再激活与静止后的焦点。Core 重复截图的微小边缘差异集中在再激活和随后 Tab 的快速帧，稳定采样比较后继按钮的真实焦点。
+`time-picker-keyboard.24h.ltr.fixed`、`12h.rtl.fixed` 固定相同 Roboto、配色、Standard 动效和后继按钮的单形状内边距。
+每个场景读取 27 帧的时间、聚焦刻度、后继焦点、真实角度、已挂载刻度数和可见数字。
+快速再激活及随后的 Tab 在 Core 同端重复时曾有 60 和 76 个像素的 1 级通道差异，保留原图比较和重复检查。
+`CommonRippleNode` 让上次按压在结束时仍参与绘制，按 `MutableScatterMap` 遍历，未保证重叠边缘的合成顺序。
+不根据波动选择样本，不修改窗口输入和容差。
 
 `ClockPointerTests` 检查 tap 的旋转/延迟顺序、drag、触摸 slop、捕获丢失、内外圈、互斥拒绝、辅助技术 Invoke、反向 Crossfade 与卸载。`TimeDensityTokenTests` 检查字段宽度和宿主方向。
 `TimePickerPointerCases` 双端读取真实角度、时间、字段、当前渲染标签数及 selected 语义，覆盖 LTR/RTL、12/24 小时、

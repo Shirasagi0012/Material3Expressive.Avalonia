@@ -24,8 +24,6 @@ internal sealed partial class ClockFace
     private static readonly object HourScreen = TimeSelection.Hour, MinuteScreen = TimeSelection.Minute;
     private Crossfade? _crossfade;
     private readonly ClockLabels?[] _screens = new ClockLabels?[2];
-    private AnimationCommitPhase LabelCommitPhase =>
-        _dialFocusable ? AnimationCommitPhase.BeforeFrame : AnimationCommitPhase.AfterFrame;
 
     private void UpdateLabels()
     {
@@ -40,7 +38,7 @@ internal sealed partial class ClockFace
             _crossfade = new Crossfade
             {
                 ClipToBounds = false, Label = "Clock labels",
-                Content = target, TargetCommitPhase = LabelCommitPhase,
+                Content = target, TargetCommitPhase = AnimationCommitPhase.AfterFrame,
                 Spec = effects.ToAnimationSpec(useFloatPrecision: true),
                 ContentTemplate = new FuncDataTemplate<TimeSelection>((screen, _) => Screen(screen)),
             };
@@ -64,11 +62,16 @@ internal sealed partial class ClockFace
 
     private void RefreshScreens(TimeSelection selection)
     {
+        if (_dialFocusable && IsKeyboardFocusWithin && _lastSelection != selection)
+            _focusOnArrange = () =>
+            {
+                if (IsKeyboardFocusWithin || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+                    Activate();
+            };
         _labels = Screen(selection).Labels;
         foreach (var screen in _screens.OfType<ClockLabels>()) screen.Refresh(selection);
         _controller.PresentDialSelection(selection);
         _lastSelection = selection;
-        _last24 = _controller.Is24Hour;
         InvalidateMeasure();
     }
 
