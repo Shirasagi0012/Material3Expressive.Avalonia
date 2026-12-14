@@ -10,6 +10,12 @@ internal static class ClockCapture
         Measurement.Text("digits", string.Join(":", picker.GetVisualDescendants().OfType<TimeSelectorButton>()
             .Select(selector => selector.Content)), definition: "time-picker.selector.visible-digits");
 
+    internal static Measurement[] PeriodMotion(MaterialSurface surface) =>
+    [
+        Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation"),
+        AvaloniaMeasurements.ButtonStateLayer(surface)
+    ];
+
     // Opt in only in cases that request a matching palette.
     internal static void SetColors(AvaloniaHost host, bool dark = false)
     {

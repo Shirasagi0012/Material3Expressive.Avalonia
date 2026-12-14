@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.semantics.*
@@ -43,18 +42,8 @@ class TimePickerPointerCases {
             };host.frame(0)
             val clock = ClockProbe(probe)
             val coordinates = clock.coordinates
-            // Observe the same PM toggle used for actual input. Layout order is absolute
-            // even when the surrounding clock is RTL.
-            val pm = if (c.action == "period" || c.action == "period-hover") {
-                fun toggles(layout: Any): List<Any> {
-                    val head = checkNotNull(field(checkNotNull(field(layout, "nodes")), "head"))
-                    val own = generateSequence(head) { field(it, "child") }
-                        .filter { it.javaClass.simpleName == "ToggleableNode" }.toList()
-                    return own + layoutChildren(layout).flatMap(::toggles)
-                }
-                val root = checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))
-                checkNotNull(field(toggles(root).last(), "coordinator")) as LayoutCoordinates
-            } else null
+            val pm = if (c.action == "period" || c.action == "period-hover")
+                periodCoordinates(probe).last() else null
             fun sample(id:String) {
                 val labels = clock.labels
                 val selected=labels.filter { it.getOrElse(SemanticsProperties.Selected){false} }.map { it[SemanticsProperties.TraversalIndex].toInt() }.sorted().joinToString(",")
@@ -70,15 +59,10 @@ class TimePickerPointerCases {
                 val period = pm?.let {
                     val node = checkNotNull(field(it, "layoutNode"))
                     val semantics = checkNotNull(cachedSemantics(node))
-                    val outer = checkNotNull(field(checkNotNull(field(node, "nodes")), "outerCoordinator"))
-                    val elevation = generateSequence(outer) { coordinator -> field(coordinator, "wrapped") }
-                        .mapNotNull { coordinator -> field(coordinator, "layer") }
-                        .maxOf { layer -> ownedGraphicsLayer(layer).shadowElevation.toDouble() }
                     ProbePoint("pm", "toggle-button", "picker", listOf(
                         flag("checked", semantics[SemanticsProperties.ToggleableState] == ToggleableState.On, definition = "toggle-button.checked"),
-                        flag("focused", semantics.getOrElse(SemanticsProperties.Focused) { false }, definition = "button.focused"),
-                        number("shadowElevation", elevation / ComposeHost.RenderScale, category = "motion", definition = "button.shadow-elevation"),
-                        buttonStateLayer(node)))
+                        flag("focused", semantics.getOrElse(SemanticsProperties.Focused) { false }, definition = "button.focused")
+                    ) + periodMotion(node))
                 }
                 writer.submit(host.snapshot(id, id, listOfNotNull(picker, period)))
             }

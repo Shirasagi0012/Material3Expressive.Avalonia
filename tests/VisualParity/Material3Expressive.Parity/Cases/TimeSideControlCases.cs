@@ -37,6 +37,9 @@ public sealed class TimeSideControlCases
             var reverse = kind == "input";
             yield return new($"dynamic.{kind}.remove.{(reverse ? "rtl" : "ltr")}.fixed", "recreate side controls with fixed font and period colors",
                 new(kind, Rtl: reverse, Action: "remove", FixedInputs: true));
+            foreach (var action in new[] { "press", "touch-press" })
+                yield return new($"dynamic.{kind}.{action}.{(reverse ? "rtl" : "ltr")}.fixed",
+                    "period press with matched font, colors and motion", new(kind, Rtl: reverse, Action: action, FixedInputs: true));
             foreach (var action in new[] { "press", "edge", "touch-press", "touch-edge", "remove" })
             foreach (var rtl in new[] { false, true })
                 yield return new($"dynamic.{kind}.{action}.{(rtl ? "rtl" : "ltr")}",
@@ -102,9 +105,11 @@ public sealed class TimeSideControlCases
             for (var i = 0; i < buttons.Length; i++)
             {
                 var surface = buttons[i].GetVisualDescendants().OfType<MaterialSurface>().Single();
-                points.Add(new(i == 0 ? "am" : "pm", "period", "picker",
-                    AvaloniaMeasurements.Geometry(surface, host.Window).Concat([
-                        Measurement.Flag("selected", buttons[i].IsChecked == true, definition: "time-picker.period.selected")]).ToArray()));
+                var motion = c.Action.EndsWith("press", StringComparison.Ordinal) ? ClockCapture.PeriodMotion(surface) : [];
+                points.Add(new(i == 0 ? "am" : "pm", "period", "picker", [
+                    .. AvaloniaMeasurements.Geometry(surface, host.Window),
+                    Measurement.Flag("selected", buttons[i].IsChecked == true, definition: "time-picker.period.selected"),
+                    .. motion]));
             }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
