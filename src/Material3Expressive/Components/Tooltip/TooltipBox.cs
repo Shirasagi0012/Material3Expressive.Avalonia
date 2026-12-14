@@ -1,12 +1,10 @@
 using System.ComponentModel;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -17,7 +15,6 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Rendering;
-using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
 
@@ -58,7 +55,7 @@ public class TooltipBox : ContentControl
     public event EventHandler? DismissRequested;
 
     private readonly TooltipState _implicitState = new(isPersistent: false);
-    private readonly Popup _popup;
+    private readonly TooltipPopup _popup;
     private readonly TooltipPresenter _presenter = new();
     private readonly Border _layer;
     private Grid? _root;
@@ -80,9 +77,6 @@ public class TooltipBox : ContentControl
     private CancellationTokenSource? _press;
     private TaskCompletionSource? _release;
     private bool _longPressed;
-    private Size _lastWindowSize;
-    private readonly TooltipAnchor _anchor;
-    private TooltipAnchorPosition? _caretPosition;
 
     internal bool IsPresented => _popup.IsOpen;
     internal Control Presentation => _layer;
@@ -91,15 +85,11 @@ public class TooltipBox : ContentControl
 
     public TooltipBox()
     {
-        _anchor = new TooltipAnchor(this, () => UpdatePosition());
         _layer = new Border { Child = _presenter, ClipToBounds = false, RenderTransformOrigin = RelativePoint.Center };
         // graphicsLayer alpha applies once to the whole surface, including overlapping children.
         var presentationRoot = new Border { Child = _layer };
         RenderOptions.SetRequiresFullOpacityHandling(presentationRoot, true);
-        _popup = new Popup { Child = presentationRoot, ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
-            TakesFocusFromNativeControl = false, Placement = PlacementMode.Custom,
-            CustomPopupPlacementCallback = PlacePopup };
-        OverlayOverflowStyle.Install(_popup);
+        _popup = new TooltipPopup(this, _presenter, presentationRoot);
         LogicalChildren.Add(_popup);
         _presenter.Bind(ContentPresenter.ContentProperty, this.GetObservable(TooltipProperty));
         _presenter.Bind(ContentPresenter.ContentTemplateProperty, this.GetObservable(TooltipTemplateProperty));
@@ -110,7 +100,6 @@ public class TooltipBox : ContentControl
         AddHandler(LostFocusEvent, OnAnchorLostFocus, RoutingStrategies.Bubble, true);
         AddHandler(KeyDownEvent, OnAnchorKey, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnAnchorKey, RoutingStrategies.Tunnel);
-        LayoutUpdated += (_, _) => UpdatePosition();
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -127,10 +116,9 @@ public class TooltipBox : ContentControl
     {
         base.OnAttachedToVisualTree(e);
         // TooltipScopeImpl is remembered without a positionProvider key in the pinned source.
-        _caretPosition = PositionProvider is null ? AnchorPosition
+        _popup.CaretPosition = PositionProvider is null ? AnchorPosition
             : (PositionProvider as TooltipDefaults.PositionProvider)?.Position;
         _topLevel = TopLevel.GetTopLevel(this);
-        _anchor.Attach();
         _topLevel?.AddHandler(PointerPressedEvent, OnOutsidePressed, RoutingStrategies.Tunnel, true);
         AttachState();
         // The owner's Window template establishes the popup layer during its first layout.
@@ -139,7 +127,6 @@ public class TooltipBox : ContentControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _anchor.Detach();
         _topLevel?.RemoveHandler(PointerPressedEvent, OnOutsidePressed); _topLevel = null;
         ReleasePointer();
         DetachState();
@@ -168,7 +155,7 @@ public class TooltipBox : ContentControl
             _gestureScope?.Dispose(); _gestureScope = null;
         }
         if (change.Property == AnchorPositionProperty || change.Property == SpacingProperty || change.Property == PositionProviderProperty
-            || change.Property == FlowDirectionProperty) UpdatePosition(force: true);
+            || change.Property == FlowDirectionProperty) _popup.UpdatePosition(force: true);
     }
 
     private void AttachState()
@@ -253,11 +240,7 @@ public class TooltipBox : ContentControl
         // BasicTooltipBox composes a popup when it observes the request. The public
         // target can already be true at a timer deadline between composition frames.
         if (_transition.CurrentState || _transition.TargetState)
-        {
-            _popup.PlacementTarget = this;
-            if (!_popup.IsOpen) _popup.Open();
-            UpdatePosition();
-        }
+            _popup.ShowFor(_topLevel);
         else _popup.Close();
     }
 
@@ -265,38 +248,6 @@ public class TooltipBox : ContentControl
     {
         _layer.Opacity = _alpha;
         _layer.RenderTransform = new ScaleTransform(_scale, _scale);
-    }
-
-    private void UpdatePosition(bool force = false)
-    {
-        if (!_popup.IsOpen || _topLevel is null) return;
-        var bounds = TooltipAnchor.BoundsInWindow(this, _topLevel);
-        if (_lastWindowSize != _topLevel.ClientSize) force = true;
-        _lastWindowSize = _topLevel.ClientSize;
-        if (force) _popup.PlacementRect = null;
-        _popup.PlacementRect = bounds;
-    }
-
-    private void PlacePopup(CustomPopupPlacement placement)
-    {
-        var topLevel = _topLevel!;
-        var density = topLevel.RenderScaling;
-        int Pixel(double dip) => (int)MathF.Floor((float)(dip * density) + .5f);
-        var bounds = TooltipAnchor.BoundsInWindow(this, topLevel);
-        var anchor = new PixelRect(Pixel(bounds.Left), Pixel(bounds.Top), Pixel(bounds.Width), Pixel(bounds.Height));
-        var provider = PositionProvider ?? TooltipDefaults.CreatePositionProvider(AnchorPosition, Spacing, density);
-        var point = provider.CalculatePosition(anchor, new(Pixel(topLevel.ClientSize.Width), Pixel(topLevel.ClientSize.Height)),
-            FlowDirection == FlowDirection.RightToLeft, new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)));
-        _presenter.SetValue(TooltipCaret.PlacementProperty, new TooltipCaretPlacement(anchor,
-            new(Pixel(topLevel.ClientSize.Width), Pixel(topLevel.ClientSize.Height)), point,
-            _caretPosition, FlowDirection == FlowDirection.RightToLeft, density));
-        // Avalonia mirrors anchor/gravity after the callback. Undo only that positioning mirror;
-        // tooltip content still inherits the requested layout direction.
-        var rtl = FlowDirection == FlowDirection.RightToLeft;
-        placement.AnchorRectangle = new Rect(point.X / density, point.Y / density, 0, 0);
-        placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
     }
 
     private void OnOutsidePressed(object? sender, PointerPressedEventArgs e)
@@ -405,19 +356,5 @@ public class TooltipBox : ContentControl
     private sealed class TooltipBoxPeer(TooltipBox owner) : ControlAutomationPeer(owner), IInvokeProvider
     {
         public void Invoke() { if (owner.EnableUserInput) owner.ShowFromInput(MutatePriority.Default); }
-    }
-}
-
-internal sealed class TooltipPresenter : ContentPresenter
-{
-    public TooltipPresenter()
-    {
-        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
-        AutomationProperties.SetName(this, "tooltip");
-    }
-    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
-    private sealed class Peer(TooltipPresenter owner) : ControlAutomationPeer(owner)
-    {
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ToolTip;
     }
 }

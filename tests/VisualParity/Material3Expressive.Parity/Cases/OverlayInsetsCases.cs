@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Rendering;
+using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
@@ -61,23 +62,52 @@ public sealed class OverlayInsetsCases
             yield return new($"menu.{(rtl ? "rtl" : "ltr")}", "Menu placement within physical system bars", new(rtl));
     }
 
+    public static IEnumerable<CaseData<OverlayInsetsConfig>> Tooltips()
+    {
+        foreach (var rtl in new[] { false, true })
+            yield return new($"tooltip.{(rtl ? "rtl" : "ltr")}", "Tooltip and caret at system bar edges", new(rtl));
+    }
+
     [ParityScenario("menu", Data = nameof(Menus))]
-    public async Task MenuLayout(CaptureWriter writer)
+    public Task MenuLayout(CaptureWriter writer) => PopupLayout(writer, tooltip: false);
+
+    [ParityScenario("tooltip", Data = nameof(Tooltips))]
+    public Task TooltipLayout(CaptureWriter writer) => PopupLayout(writer, tooltip: true);
+
+    private static async Task PopupLayout(CaptureWriter writer, bool tooltip)
     {
         var config = writer.Metadata.ReadConfig<OverlayInsetsConfig>();
         await using var host = new AvaloniaHost(writer, 360, 260);
         host.UsePopupLayer();
         MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(15.25, 19.75, 31.25, 12.25));
         var anchor = new Border { Width = 24, Height = 24 };
-        Canvas.SetLeft(anchor, config.Rtl ? 324 : 12);
-        Canvas.SetTop(anchor, 80);
-        var content = new Border { Width = 112, Height = 52, Background = Brushes.Blue };
-        var menu = new DropdownMenuPopup
+        var direction = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var page = new Canvas { Background = Brushes.White };
+        Control content;
+        DropdownMenuPopup? menu = null;
+        if (tooltip)
         {
-            PlacementTarget = anchor, FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            IsOpen = true, Items = { content }
-        };
-        host.Mount(new Canvas { Background = Brushes.White, Children = { anchor, menu } });
+            CaseDefaults.SetColorRoles(host, false, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
+            content = new PlainTooltip
+            {
+                CaretSize = new Size(16, 8), Content = new Border { Width = 64, Height = 8, Background = Brushes.Blue }
+            };
+            page.Children.Add(new TooltipBox
+            {
+                FlowDirection = direction, Spacing = 4, Tooltip = content, Content = anchor,
+                State = new(initialIsVisible: true, isPersistent: true, mutatorMutex: new())
+            });
+        }
+        else
+        {
+            content = new Border { Width = 112, Height = 52, Background = Brushes.Blue };
+            menu = new DropdownMenuPopup { PlacementTarget = anchor, FlowDirection = direction, IsOpen = true, Items = { content } };
+            page.Children.Add(anchor);
+            page.Children.Add(menu);
+        }
+        Canvas.SetLeft(page.Children[0], config.Rtl ? 324 : 12);
+        Canvas.SetTop(page.Children[0], 80);
+        host.Mount(page);
         host.Frame(-1000);
         host.Frame(0);
 
@@ -97,8 +127,15 @@ public sealed class OverlayInsetsCases
         host.AdvanceWithFrames(800000);
         Sample("bars");
         Change(801000, "keyboard", () => MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new Thickness(0, 0, 0, 120)));
-        Change(833000, "changed-bars", () => MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(59.5, 9.5, 62.5, 117.5)));
-        Change(865000, "edge-to-edge", () => menu.UsePlatformInsets = false);
-        Change(897000, "restored-bars", () => menu.UsePlatformInsets = true);
+        var changed = new Thickness(59.5, tooltip ? 64 : 9.5, 62.5, 117.5);
+        Change(833000, "changed-bars", () => MaterialWindowInsets.SetSystemBarsOverride(host.Window, changed));
+        Change(865000, "edge-to-edge", () => UseBars(false));
+        Change(897000, "restored-bars", () => UseBars(true));
+
+        void UseBars(bool use)
+        {
+            if (menu is not null) menu.UsePlatformInsets = use;
+            else MaterialWindowInsets.SetSystemBarsOverride(host.Window, use ? changed : default(Thickness));
+        }
     }
 }

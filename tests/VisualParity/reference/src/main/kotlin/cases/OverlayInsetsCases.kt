@@ -1,10 +1,11 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package parity
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.*
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
@@ -68,7 +69,12 @@ class OverlayInsetsCases {
     }
 
     @ParityScenario("menu")
-    suspend fun menuLayout(writer: CaptureWriter) {
+    suspend fun menuLayout(writer: CaptureWriter) = popupLayout(writer, tooltip = false)
+
+    @ParityScenario("tooltip")
+    suspend fun tooltipLayout(writer: CaptureWriter) = popupLayout(writer, tooltip = true)
+
+    private suspend fun popupLayout(writer: CaptureWriter, tooltip: Boolean) {
         val config = writer.readConfig<OverlayInsetsConfig>()
         var bars by mutableStateOf(PlatformInsets(left = 61, top = 79, right = 125, bottom = 49))
         var keyboard by mutableIntStateOf(0)
@@ -85,9 +91,21 @@ class OverlayInsetsCases {
                 CompositionLocalProvider(LocalLayoutDirection provides if (config.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = AbsoluteAlignment.TopLeft) {
                         Box(Modifier.absoluteOffset(if (config.rtl) 324.dp else 12.dp, 80.dp).size(24.dp)) {
-                            DropdownMenuPopup(expanded = true, onDismissRequest = {},
-                                properties = PopupProperties(focusable = true, usePlatformInsets = useBars)) {
-                                Box(content.modifier().size(112.dp, 52.dp).background(Color.Blue))
+                            if (tooltip) {
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above, 4.dp),
+                                    state = rememberTooltipState(initialIsVisible = true, isPersistent = true),
+                                    tooltip = {
+                                        PlainTooltip(modifier = content.modifier(), caretShape = TooltipDefaults.caretShape(DpSize(16.dp, 8.dp))) {
+                                            Box(Modifier.size(64.dp, 8.dp).background(Color.Blue))
+                                        }
+                                    }
+                                ) { Box(Modifier.size(24.dp)) }
+                            } else {
+                                DropdownMenuPopup(expanded = true, onDismissRequest = {},
+                                    properties = PopupProperties(focusable = true, usePlatformInsets = useBars)) {
+                                    Box(content.modifier().size(112.dp, 52.dp).background(Color.Blue))
+                                }
                             }
                         }
                     }
@@ -110,9 +128,10 @@ class OverlayInsetsCases {
             frames.advanceTo(800000)
             sample("bars")
             change(801000, "keyboard") { keyboard = 480 }
-            change(833000, "changed-bars") { bars = PlatformInsets(left = 238, top = 38, right = 250, bottom = 470) }
-            change(865000, "edge-to-edge") { useBars = false }
-            change(897000, "restored-bars") { useBars = true }
+            val changed = PlatformInsets(left = 238, top = if (tooltip) 256 else 38, right = 250, bottom = 470)
+            change(833000, "changed-bars") { bars = changed }
+            change(865000, "edge-to-edge") { if (tooltip) bars = PlatformInsets.Zero else useBars = false }
+            change(897000, "restored-bars") { if (tooltip) bars = changed else useBars = true }
         }
     }
 }

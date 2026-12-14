@@ -19,14 +19,15 @@ internal readonly struct PopupLayout(TopLevel window, Thickness insets)
         new(Pixel(anchor.X) - Pixel(insets.Left), Pixel(anchor.Y) - Pixel(insets.Top),
             Pixel(anchor.Width), Pixel(anchor.Height));
 
-    internal void Place(CustomPopupPlacement placement, PixelPoint position, bool rtl, bool clip)
+    internal PixelPoint Place(CustomPopupPlacement placement, PixelPoint position, bool rtl, bool clip)
     {
         if (clip) position = ClipPosition(position, ToPixels(placement.PopupSize), WindowSize);
-        placement.AnchorRectangle = new Rect((Pixel(insets.Left) + position.X) / window.RenderScaling,
-            (Pixel(insets.Top) + position.Y) / window.RenderScaling, 0, 0);
+        var origin = new PixelPoint(Pixel(insets.Left) + position.X, Pixel(insets.Top) + position.Y);
+        placement.AnchorRectangle = new Rect(origin.X / window.RenderScaling, origin.Y / window.RenderScaling, 0, 0);
         placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
         placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
         placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
+        return origin;
     }
 
     // ComposeSceneLayerMeasurePolicy.kt / preferredDialogWidth.

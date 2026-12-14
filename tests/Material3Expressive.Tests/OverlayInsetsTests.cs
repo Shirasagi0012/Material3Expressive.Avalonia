@@ -207,6 +207,95 @@ public class OverlayInsetsTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void TooltipProviderUsesSafeAreaButCaretUsesScreenCoordinates(bool label, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var tip = new PlainTooltip { Content = new Border { Width = 64, Height = 8 }, CaretSize = TooltipDefaults.CaretSize };
+        ContentControl owner = label
+            ? new TooltipLabel { Label = tip, IsPersistent = true }
+            : new TooltipBox { Tooltip = tip, State = new(initialIsVisible: true, mutatorMutex: new()) };
+        owner.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        owner.Content = new Border { Width = 24, Height = 24 };
+        Canvas.SetLeft(owner, 40);
+        Canvas.SetTop(owner, 42);
+        var page = new Canvas { Children = { owner } };
+        MaterialWindowInsets.SetConsumePadding(page, new Thickness(88));
+        var window = DialogTests.Show(page, height: 300, width: 520);
+        try
+        {
+            Assert.Equal(new Rect(12, 14, 80, 24), Physical(tip, window));
+            window.SetRenderScaling(2);
+            var bars = new Thickness(30, 32, 14, 16);
+            MaterialWindowInsets.SetSystemBarsOverride(window, bars);
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new Thickness(0, 0, 0, 248));
+            Flush(window);
+            Assert.Equal(new Rect(30, 70, 80, 24), Physical(tip, window));
+            var presenter = tip.GetVisualAncestors().OfType<TooltipPresenter>().Single();
+            Assert.Equal(new TooltipCaretPlacement(new(80, 84, 48, 48), new(1040, 600), new(60, 140),
+                TooltipAnchorPosition.Above, rtl, 2), presenter.GetValue(TooltipCaret.PlacementProperty));
+            Assert.Equal(bars, tip.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.Equal(new Thickness(88), owner.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+
+            var replacement = new PlainTooltip { Content = new Border { Width = 96, Height = 8 } };
+            if (owner is TooltipLabel persistent) persistent.Label = replacement;
+            else ((TooltipBox)owner).Tooltip = replacement;
+            Flush(window);
+            Assert.Equal(bars, replacement.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.NotEqual(bars, tip.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            MaterialWindowInsets.SetSystemBarsOverride(window, null);
+            Flush(window);
+            Assert.Equal(new Rect(0, 14, 112, 24), Physical(replacement, window));
+            Assert.Equal(default, replacement.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TooltipUsesCapturedContainerSizeOnlyForTheDirectionalProvider()
+    {
+        using var clock = new MotionTestClockScope();
+        var tip = new PlainTooltip { Content = new Border { Width = 64, Height = 8 } };
+        var owner = new TooltipBox
+        {
+            Tooltip = tip, Content = new Border { Width = 24, Height = 24 },
+            State = new(initialIsVisible: true, mutatorMutex: new())
+        };
+        Canvas.SetLeft(owner, 324);
+        Canvas.SetTop(owner, 80);
+        var window = DialogTests.Show(new Canvas { Children = { owner } }, height: 260, width: 360);
+        try
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(15, 20, 31, 12));
+            Flush(window);
+            // Full-width clamp at 280, then the physical left inset. Core
+            // deliberately does not clip BasicTooltipBox's result a second time.
+            Assert.Equal(new Rect(295, 52, 80, 24), Physical(tip, window));
+            owner.PositionProvider = TooltipDefaults.CreateLegacyPositionProvider(LegacyTooltipPlacement.Rich);
+            Flush(window);
+            Assert.Equal(new Rect(268, 52, 80, 24), Physical(tip, window));
+            var provider = new CheckedTooltipProvider();
+            owner.PositionProvider = provider;
+            Flush(window);
+            Assert.Equal(new Rect(13, 15, 80, 24), Physical(tip, window));
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    private sealed class CheckedTooltipProvider : ITooltipPositionProvider
+    {
+        public PixelPoint CalculatePosition(PixelRect anchorBounds, PixelSize windowSize, bool rightToLeft, PixelSize tooltipSize)
+        {
+            Assert.Equal(new PixelRect(309, 60, 24, 24), anchorBounds);
+            Assert.Equal(new PixelSize(314, 228), windowSize);
+            return new(-2, -5);
+        }
+    }
+
     private sealed class OutsidePosition : IDropdownMenuPositionProvider
     {
         public MenuPositionScope Scope { get; private set; }

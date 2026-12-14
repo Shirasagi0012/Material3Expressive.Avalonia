@@ -70,7 +70,7 @@ Core clippingEnabled=false 的阴影，不应为了匹配截图裁掉显式 shad
 
 位置提供器使用物理窗口像素：居中整数除法截断，先翻边再夹到客户区，超大提示原点夹到 0。
 Start/End 按 FlowDirection 解析。Core BasicTooltipBox 的外层 Box 同时承载 Popup 和 WrappedAnchor，传入的 modifier 仅作用于后者。
-TooltipAnchor 因此从父坐标转换 owner.Bounds 的物理起点，保留祖先变换、排除 owner 自身 RenderTransform，
+TooltipPopup 因此从父坐标转换 owner.Bounds 的物理起点，保留祖先变换、排除 owner 自身 RenderTransform，
 再加未变换的局部尺寸；不使用变换四角后的包围盒。读取原点时撤销祖先的 Avalonia 自动 RTL 镜像。
 祖先 Bounds、RenderTransform、Origin 和可变 Transform.Changed 触发重定位；detach 解除所有监听。
 
@@ -165,3 +165,15 @@ TooltipLabelTests 与 TooltipAnchorTests 覆盖身份、重叠、换源、卸载
 
 TooltipBox 的独立呈现层采用[共享裁剪](../../../../docs/DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 轴心仍由组件决定。富提示框中断的 13 张 4× 截图完全相同。
+
+### 系统栏、定位器与箭头（本轮授权）
+
+原先 Box 与 Label 分别按整个客户区测量和定位，普通桌面窗口的系统栏为零时看不出差别。
+固定 Core 的 BasicTooltip.kt 使用未裁剪的 Popup。Popup.skiko.kt 先限制测量，传入减去系统栏的窗口大小和锚点，再把位置加回左上边距。
+两仓 Tooltip.kt 有两条与此独立的规则。TooltipPositionProviderImpl 使用创建时捕获的 LocalWindowInfo.containerSize 做翻转与夹取，
+旧版提供器读取 calculatePosition 的参数。layoutCaret 使用完整容器宽和屏幕上的相对位置判断箭头朝向。
+因此 360 DIP 宽、左右各 15/31、x=324 的 24 宽锚点上，80 宽提示的默认 x 是 295，旧版 Rich 是 268，边界可能在窗口外。
+
+两类控件共用 TooltipPopup。它只在呈现期间监听祖先、窗口和实际子项，保留 TooltipScope 对方向的首次记忆。
+`OverlayInsetsTests` 验证可替换的内容根、锚点自身的消费、缩放和定位器。双端 `overlay-insets.tooltip.{ltr,rtl}`
+以相同 InverseSurface 角色和实际系统栏验证五个状态，含右侧越界和上下翻转。
