@@ -160,6 +160,11 @@
 | 链接的显式主题和首帧 | `0e6e32ea` 两次预热仍能复现首次颜色差异，换主题还会丢失新前景。改后 13 项验证动态应用、清除和解除订阅。8 组共 76 帧重复稳定且均在原容差内，含旧 42 帧。[依据](../src/Material3Expressive/Components/Text/INTERNALS.md#显式主题与首次交互本轮授权) |
 | 布局回调和链接各自换算字符与可见范围 | `d5878dba` 共享塑形字簇和 UTF-8 比例，`e90a917e` 加入最终段落坐标、词边界、双向光标和选区，链接改用同一可见字素。32 项定向通过。`text-layout-callback.dynamic.geometry*` 七组 28 个样本的读数全等，彩色 emoji 两帧光栅仍超差。原有省略标志保留真实折叠信息。[查询用法](../src/Material3Expressive/Components/Text/README.md) |
 | 只选择连字中的部分字母或半个组合字符 | `a86ea949` 证明光标和背景干扰原前景测试，隔离画刷后保留全部逐像素比较。`caa86a5e` 用显示行字素涂选区，格式化前缀前后共 8 个超差样本修复。9 项定向通过。三组双端 42 样本稳定，37 在原容差内。换格式化器未触摸时不显示拖动手柄，另 5 帧按本轮决定保留。[原因与回退](../src/Material3Expressive/Components/TextField/INTERNALS.md#选区背景与输入方式本轮授权) |
+| 连字光标与删除 | `2d6a11a1` 保留原字形，把独立字素之间的停点接到点击、键盘与删除。原先 office 的光标从 1 跳到 4，Delete 得到 oce。修复后与固定 Core 一样移到 2 并得到 ofice。16 项定向检查和两组 16 帧双端通过，已有 19 个选区样本图像和测量不变。 |
+| 纯文本拖入 | `566c1f3a` 按 AndroidX 的落点选择和过滤顺序接入，固定 Core 桌面入口关闭，故由普通状态框显式启用复制。34 项含原始路由、拒绝、换源、敏感输入和依赖检查及 1 项 Catalog 回归通过。[接收范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#纯文本拖入本轮授权) |
+| 自动化整段替换 | `38288c5a` 修复普通状态框在 MaxLength 为 1 时仍整段写入两个 UTF-16 单元的问题。复用密码框的拒绝、完整前缀与主动清空规则。1 项先失败，修复后 11 项通过。 |
+| 最大长度辅助信息 | `0a73453d` 取顺序组合中最后一个明确声明的长度，提示尊重原生截断与应用覆盖。16 项通过，双端 `state-text-field.dynamic.{filled,outlined}.filter.roboto` 共 28 个样本稳定、原门限内，语义从 4 变为未设置。[验证范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#最大长度语义本轮授权) |
+| 密码显示与导出 | `ef858bd9` 用合成输入复现旧安全主题自动化读取及状态框复制、剪切问题，6 项先失败。旧安全主题固定原生遮蔽，专用编辑器控制显示。58 项定向检查、18 项含重新挂载的复查（两组有重叠）及 2 项 Catalog 检查通过。[迁移旧模板](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权) · [状态框与派生 peer](../src/Material3Expressive/Components/TextField/README.md) |
 
 ### 两条独立修改路径
 
@@ -177,5 +182,5 @@
 - **拖动中换绑抽屉的双端验证。** 单独准备 `navigation-drawer-gesture.dynamic.modal.state.ltr` 可复现固定参考 `fling → settle → requireOffset` 在布局前抛错。保留原用例，参考制品能捕获此状态后复查四种容器与方向组合。本地旧输入隔离已由 [NavigationDrawerTests](../tests/Material3Expressive.Tests/NavigationDrawerTests.cs) 验证。
 - **参考端无法给出稳定结果的场景。** 固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
 - **触屏、笔、触控板及系统返回。** 在目标设备上测试边缘命中、捕获取消和返回手势。嵌套下拉已有首次 Escape／返回先关菜单、再次输入才按模态策略处理的窗口路由回归；需在实际系统输入链验证同一顺序。[嵌套下拉回归](../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs) · [时间输入](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
-- **系统 IME 与辅助技术。** 用实际输入法检查预编辑、候选窗、选区和提交；用屏幕阅读器检查弹层焦点、动作和播报。平台适配器与 automation peer 测试只覆盖程序可观测的部分。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md)
+- **系统 IME 与辅助技术。** 用实际输入法检查预编辑、候选窗、选区和提交。用屏幕阅读器检查弹层焦点、动作、密码保护和长度提示。在目标桌面用第三方应用向 Catalog 的普通多行草稿拖入合成文本，复查只复制、只读拒收及一次撤销。平台适配器与 automation peer 测试只覆盖程序可观测的部分。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md)
 - **跨平台渲染。** 非 Windows 后端、运行中跨屏 DPI 切换、GPU 阴影与复杂文字回退需要相应平台的捕获。Windows raster 的结论和已明确接受的桌面取舍各自限于原范围。[阴影依据](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) · [上游基线](UPSTREAM_BASELINE.md)
