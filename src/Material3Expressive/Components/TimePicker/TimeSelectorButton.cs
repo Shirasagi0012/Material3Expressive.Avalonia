@@ -28,9 +28,10 @@ internal sealed class TimeSelectorButton : Button
         Bind(AutomationProperties.ItemStatusProperty, this.GetObservable(ValueDescriptionProperty), BindingPriority.Template);
     }
 
-    internal void UpdateValue(int value, bool hour, bool clock24)
+    internal void ShowNumber(int value) => Content = DateTimeStrings.FormatNumber(value, 2);
+
+    internal void UpdateDescription(int value, bool hour, bool clock24)
     {
-        Content = DateTimeStrings.FormatNumber(value, 2);
         SetAndRaise(ActionNameProperty, ref _actionName,
             DateTimeStrings.Get(hour ? "TimePickerHourSelection" : "TimePickerMinuteSelection"));
         SetAndRaise(ValueDescriptionProperty, ref _valueDescription, DateTimeStrings.DescribeTimeNumber(value, hour, clock24));

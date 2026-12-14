@@ -36,7 +36,17 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 点击按 5 分钟取整，拖动按 1 分钟写回时间，同时保留连续手柄角度。点击小时完成旋转后再延迟 100ms 自动切到分钟；
 拖动在 release 时切换字段并以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
 24 小时切换内外圈与旋转的调用顺序分别沿用 tap 和 drag 的上游顺序；低优先级旋转被拒绝时不先写离散时间。
-指针保留 `Animatable<float>` 的即时 `SnapToAsync` 与弹簧 `AnimateToAsync`，不改成帧前合并目标的 `AnimatedState`。
+### 表盘输入和显示提交（本轮授权）
+
+按固定两端 `TimePicker.kt/AnalogTimePickerState.rotateTo`，拖动直接 `snapTo`，点击调用弹簧
+`animateTo`，`ClockText` 的按键和无障碍动作调用 `animateTo(SnapSpec)`。原先把最后一种也当作
+同步跳转。固定 Core 的 `time-picker-pointer.dynamic.invoke` 在 33 ms 调用后小时已是 3，
+数字还是 00，指针仍指向 12，48 ms 才显示 03 并选中刻度 3。拖动到 3 时的 49 ms 采样则只有数字稍后更新。
+现在复用 `Animatable<float>` 的首帧和取消语义，在表盘子作用域按帧提交数值文字，读取最新值，
+程序改值和输入模式仍直接显示。自动化字段描述随时间同步，刻度选中信息按实际指针位置发布。
+旧测试把 Invoke 和指针到达合并为一个断言，现分别检查旧刻度、新刻度与首帧。需要回退时，
+将键盘和辅助技术路径换回 `SnapToAsync` 并在更新字段描述时同时呈现数字。
+
 控件通过 `AnimationScope.Get` 取得框架管理的作用域，在独立子作用域中运行、订阅角度和等待切到分钟；运行显式传入作用域。
 分离视觉树时只释放自己的子作用域，立即取消表盘工作；重新附着从当前选中时间建立角度状态。
 祖先作用域重建时通过 `ScopeChanged` 重建子作用域及订阅，从保留的角度重新运行到当前目标。

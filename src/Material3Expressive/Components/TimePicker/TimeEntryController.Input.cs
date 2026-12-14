@@ -266,7 +266,8 @@ internal sealed partial class TimeEntryController
                 selector.Classes.Set("invalid", !draft.IsValid);
                 var value = i == 0 ? HourForDisplay : Value.Minute;
                 if (!draft.IsValid) value = draft.Number;
-                selector.UpdateValue(value, i == 0, Is24Hour);
+                selector.ShowNumber(value);
+                selector.UpdateDescription(value, i == 0, Is24Hour);
             }
             if (_supportingLabels[i] is { } label)
             {

@@ -21,6 +21,46 @@ namespace Material3Expressive.Tests;
 public sealed class ClockPointerTests
 {
     [AvaloniaFact]
+    public void DialUpdatesTheAccessibleTimeBeforeTheDigitsAndAnExternalWriteSupersedesTheCommit()
+    {
+        using var host = new Host();
+        var hour = host.Picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.Name == "PART_HourSelector");
+        var peer = ControlAutomationPeer.CreatePeerForElement(hour)!;
+        host.Input("down", new(128, 27)); host.Input("move", new(229, 128));
+        Assert.Equal(3, host.Picker.SelectedTime.Hour);
+        Assert.Equal(DateTimeStrings.DescribeTimeNumber(3, true, true), peer.GetItemStatus());
+        Assert.Equal("00", hour.Content);
+        host.Advance(16);
+        Assert.Equal("03", hour.Content);
+        host.Input("move", new(128, 229));
+        Assert.Equal(6, host.Picker.SelectedTime.Hour);
+        Assert.Equal("03", hour.Content);
+        host.Picker.SelectedTime = new(7, 35);
+        host.Draw();
+        Assert.Equal("07", hour.Content);
+        host.Advance(48);
+        Assert.Equal("07", hour.Content);
+    }
+
+    [AvaloniaFact]
+    public void KeyUpUsesASnapAnimationWhileDragWritesTheAngleDirectly()
+    {
+        using var host = new Host();
+        host.Dial.Activate();
+        var start = host.Dial.CurrentAngle;
+        Assert.True(host.Dial.Labels[3].Focus(NavigationMethod.Directional));
+        host.Window.KeyPress(Key.Enter, 0, PhysicalKey.None, null);
+        host.Window.KeyRelease(Key.Enter, 0, PhysicalKey.None, null);
+        host.Draw();
+        Assert.Equal(3, host.Picker.SelectedTime.Hour);
+        Assert.Equal(start, host.Dial.CurrentAngle);
+        host.Advance(16);
+        Assert.InRange(Math.Abs(MathF.Sin(host.Dial.CurrentAngle)), 0, .00001);
+        host.Input("down", new(229, 128)); host.Input("move", new(128, 229));
+        Assert.InRange(MathF.Sin(host.Dial.CurrentAngle), .98f, 1);
+    }
+
+    [AvaloniaFact]
     public void HourTapAnimatesBeforeItsDelay_ThenSwitchesToMinute()
     {
         using var host = new Host();
@@ -168,7 +208,13 @@ public sealed class ClockPointerTests
         host.Picker.TouchExplorationEnabled = false;
         MaterialInputMode.For(host.Dial)!.ObserveFocusNavigation(NavigationMethod.Pointer);
         ((IInvokeProvider)right).Invoke(); host.Draw();
-        Assert.Equal(3, host.Picker.SelectedTime.Hour); Assert.True(right.IsSelected);
+        Assert.Equal(3, host.Picker.SelectedTime.Hour);
+        // ClockText's semantics action runs the same animateTo(SnapSpec) as KeyUp.
+        Assert.False(right.IsSelected);
+        Assert.True(((ISelectionItemProvider)bottom).IsSelected);
+        host.Advance(3008);
+        Assert.True(right.IsSelected);
+        Assert.False(((ISelectionItemProvider)bottom).IsSelected);
         host.Advance(3200); Assert.Equal(TimeSelection.Minute, host.Picker.Selection);
     }
 

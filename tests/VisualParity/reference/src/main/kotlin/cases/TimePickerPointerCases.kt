@@ -59,6 +59,14 @@ class TimePickerPointerCases {
             fun input(time:Long,action:String,x:Float,y:Float){frameGrid.advanceTo(time);host.input(action,coordinates.localToWindow(Offset(x,y)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat());host.draw();sample("$action-$time")}
             fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
+            if (c.action == "invoke") {
+                frameGrid.advanceTo(33000)
+                val right = clock.labels.single { it[SemanticsProperties.TraversalIndex] == 4f }
+                check(right[SemanticsActions.OnClick].action!!.invoke())
+                host.draw(); sample("invoke")
+                times(48000, 64000, 144000, 160000, 320000, 640000)
+                return
+            }
             if(c.action=="period") {
                 fun toggles(layout:Any):List<Any> {
                     val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))

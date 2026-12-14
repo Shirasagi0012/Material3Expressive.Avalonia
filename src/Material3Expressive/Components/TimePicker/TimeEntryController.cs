@@ -450,6 +450,12 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
             _fields[i]?.Classes.Set("selected", (int)selection == i);
     }
 
+    internal void PresentDialNumbers()
+    {
+        if (_fields[0] is TimeSelectorButton hour) hour.ShowNumber(HourForDisplay);
+        if (_fields[1] is TimeSelectorButton minute) minute.ShowNumber(Value.Minute);
+    }
+
     private void Update(bool syncInputs = false)
     {
         if (_updating) return;
@@ -465,7 +471,7 @@ internal sealed partial class TimeEntryController(TemplatedControl owner, TimeEn
                         UpdateInput(box, i, n, syncInputs);
                         break;
                     case TimeSelectorButton button:
-                        button.UpdateValue(n, i == 0, Is24Hour);
+                        button.UpdateDescription(n, i == 0, Is24Hour);
                         button.IsSelected = (int)Selection == i;
                         break;
                     case ScrollField:

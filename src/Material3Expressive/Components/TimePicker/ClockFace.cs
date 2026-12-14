@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Interaction;
+using MotionScheme = Material3Expressive.Foundation.Motion.MotionScheme;
 using Spring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
@@ -28,7 +29,7 @@ internal sealed partial class ClockFace : Control
     public double HandleSize { get => GetValue(HandleSizeProperty); set => SetValue(HandleSizeProperty, value); }
     public static readonly StyledProperty<IBrush?> DialBrushProperty=AvaloniaProperty.Register<ClockFace,IBrush?>(nameof(DialBrush));
     public static readonly StyledProperty<IBrush?> SelectorBrushProperty=AvaloniaProperty.Register<ClockFace,IBrush?>(nameof(SelectorBrush));
-    public static readonly StyledProperty<Spring> MotionProperty=AvaloniaProperty.Register<ClockFace,Spring>(nameof(Motion),new(0.9,700));
+    public static readonly StyledProperty<Spring> MotionProperty=AvaloniaProperty.Register<ClockFace,Spring>(nameof(Motion), MotionScheme.Standard.DefaultSpatial);
     public IBrush? DialBrush {get=>GetValue(DialBrushProperty);set=>SetValue(DialBrushProperty,value);}
     public IBrush? SelectorBrush {get=>GetValue(SelectorBrushProperty);set=>SetValue(SelectorBrushProperty,value);}
     public Spring Motion {get=>GetValue(MotionProperty);set=>SetValue(MotionProperty,value);}
@@ -43,7 +44,7 @@ internal sealed partial class ClockFace : Control
     private float _hourAngle, _minuteAngle;
     private TimeOnly _observedTime;
     private TimeSelection _committedSelection;
-    private IDisposable? _selectionCommit;
+    private IDisposable? _selectionCommit, _numbersCommit;
     private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
     private bool _last24;
@@ -116,7 +117,7 @@ internal sealed partial class ClockFace : Control
     {
         _externalTimeCommit?.Dispose();
         _scope?.Dispose();
-        _selectionCommit = null;
+        _selectionCommit = _numbersCommit = null;
         _scope=scope.CreateChild("Clock dial");
         _scope.SubscribeValue(_angle!,v=>{_position=v;UpdateLabelSelection();InvalidateVisual();_selectorOverlay.InvalidateVisual();});
     }
@@ -124,7 +125,7 @@ internal sealed partial class ClockFace : Control
     {
         CancelPointer();
         _externalTimeCommit?.Dispose();
-        _selectionCommit = null;
+        _selectionCommit = _numbersCommit = null;
         _scope?.Dispose();_scope=null;_angle=null; ReleaseLabels(); base.OnDetachedFromVisualTree(e);
     }
     internal void Update()
@@ -153,6 +154,17 @@ internal sealed partial class ClockFace : Control
             }
             _observedTime = _controller.Value;
         }
+        // The dial updates time and accessibility synchronously. TimeSelector's Text reads
+        // the most recent value at recomposition, even if several moves shared one frame.
+        if (_pointerUpdating && _scope is { } inputScope)
+            _numbersCommit ??= inputScope.ScheduleFrameCommit(() =>
+            {
+                _numbersCommit = null;
+                _controller.PresentDialNumbers();
+            });
+        else
+            _controller.PresentDialNumbers();
+
         var previousSelected = _labels.FindIndex(label => label.Classes.Contains("selected"));
         var selectionChanged = _lastSelection != _controller.Selection || _last24 != _controller.Is24Hour;
         UpdateLabels();

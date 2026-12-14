@@ -26,6 +26,7 @@ public sealed class TimePickerPointerCases
         foreach (var rtl in new[] { false, true })
             yield return new($"period.{(vibrant ? "vibrant" : "standard")}.{(horizontal ? "horizontal" : "vertical")}.{(rtl ? "rtl" : "ltr")}",
                 "period toggle press, checked shape, repeated activation", new("period", false, rtl, Vibrant: vibrant, Horizontal: horizontal));
+        yield return new("dynamic.invoke", "Accessible tick activation uses a snap animation", new("invoke"));
         yield return new("dynamic.tap.12h", "12-hour clock tap", new("tap", false));
         yield return new("dynamic.drag.12h", "12-hour clock drag", new("drag", false));
         yield return new("dynamic.drag.default-platform-theme", "platform default typography and remaining color roles", new("drag", FixedInputs: false));
@@ -68,6 +69,14 @@ public sealed class TimePickerPointerCases
         }
         void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
+        if (c.Action == "invoke")
+        {
+            host.AdvanceWithFrames(33000);
+            ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(dial.Labels[3])!).Invoke();
+            host.Draw(); Sample("invoke");
+            Times(48000, 64000, 144000, 160000, 320000, 640000);
+            return;
+        }
         if (c.Action == "period")
         {
             var pm = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
