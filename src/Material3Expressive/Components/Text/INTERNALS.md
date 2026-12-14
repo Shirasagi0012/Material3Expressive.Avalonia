@@ -15,6 +15,10 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 `MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎，完整 `AnnotatedString` 和 Compose 的逐字符 `TextLayoutResult` 读数仍有缺口。
 
+### 文字渲染（本轮授权）
+
+固定 Core 的 `SkikoText.nonAndroid.kt` 在桌面分支都选择 `FontSmoothing.AntiAlias`，`SkikoParagraphBuilder.nonAndroid.kt` 转换为灰度抗锯齿。原生默认值在 Windows raster 上会改变字形边缘。之前按钮自动标签、日期标题、月份与星期、时间分隔符和滚动数字分别设置，直接使用文字控件时还会遗漏。现在 `MaterialTextBlock` 构造时一次设置，调用方之后的设置可覆盖它。原生 TextBox 仍由编辑器决定。回退时应恢复原来调用方上的设置。旧入口的日期标题、表盘拖动和滚动数字 16 张对照图逐字节一致。
+
 ### 字符串内容的默认标签（本轮授权）
 
 [MaterialLabelPresenter](MaterialLabelPresenter.cs) 原位于 Button。Chip、Snackbar、浮动工具栏等已直接使用这一字符串回退，标签本身只需要 MaterialTextBlock 与 Avalonia 的模板查找。现在文字组件维护唯一实现。调用方继续决定文本角色、宽高约束、图标和槽位排列。

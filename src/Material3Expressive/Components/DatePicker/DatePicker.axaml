@@ -48,9 +48,9 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <m3:DateRangeHeadlinePanel>
-                        <m3:MaterialTextBlock TextOptions.TextRenderingMode="Antialias" Name="PART_Start" Text="{TemplateBinding StartText}" TextWrapping="Wrap" />
-                        <m3:MaterialTextBlock TextOptions.TextRenderingMode="Antialias" Name="PART_Delimiter" Text="-" TextWrapping="Wrap" />
-                        <m3:MaterialTextBlock TextOptions.TextRenderingMode="Antialias" Name="PART_End" Text="{TemplateBinding EndText}" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock Name="PART_Start" Text="{TemplateBinding StartText}" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock Name="PART_Delimiter" Text="-" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock Name="PART_End" Text="{TemplateBinding EndText}" TextWrapping="Wrap" />
                     </m3:DateRangeHeadlinePanel>
                 </ControlTemplate>
             </Setter>

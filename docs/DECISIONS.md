@@ -533,7 +533,7 @@ Avalonia 12.1.5 的 `FontCollectionBase.PreferExactKey` 只接受字重完全匹
 
 [FallbackWeights](../src/Material3Expressive/Foundation/Typography/FallbackWeights.cs) 复用原编辑器基于可见区间纠正字形的处理。保留显示字符串、覆盖样式和实际字体家族，只有系统字体向 Skia 请求匹配的物理字重。内嵌字体由各自集合处理，普通纯文本也能按同样的规则重排。外部调用方可显式指定所需字体家族和物理字重。需要保留原生 `MaterialTextBlock` 排版时用 `UseNativeLineMetrics`。回退此批恢复原编辑器专用解析和原生回退规则。
 
-固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。数字启用该选项并将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
+固定 Core 的 `SkikoText.nonAndroid.kt` 采用灰度抗锯齿。灰度抗锯齿现由 [MaterialTextBlock](../src/Material3Expressive/Components/Text/INTERNALS.md#文字渲染本轮授权) 在构造时统一设置。数字额外将整行记入绘图区，防止 `GlyphRunImpl` 用未缩放、不同抗锯齿的边界更新画面时漏掉缩小前的顶部墨迹。验证采用真实窗口的 Headless 渲染前后像素一致性和原双端阈值。
 
 ## 53. Pager 的自动位置保存（本轮授权）
 

@@ -11,6 +11,18 @@ namespace Material3Expressive.Tests;
 public class MaterialTextBlockTests
 {
     [AvaloniaFact]
+    public void MaterialTextUsesDesktopSmoothingUnlessTheCallerChoosesAnotherMode()
+    {
+        var text = new MaterialTextBlock { Text = "Reading", FontSize = 16 };
+        Assert.Equal(TextRenderingMode.Antialias, TextOptions.GetTextRenderingMode(text));
+        TextOptions.SetTextRenderingMode(text, TextRenderingMode.Alias);
+        text.Measure(Size.Infinity);
+        text.Arrange(new Rect(text.DesiredSize));
+        Assert.Equal(TextRenderingMode.Alias, TextOptions.GetTextRenderingMode(text));
+        Assert.Equal(TextRenderingMode.Unspecified, TextOptions.GetTextRenderingMode(new TextBlock()));
+    }
+
+    [AvaloniaFact]
     public void TrimmedEdgesKeepEveryLineOnArrangeAndNativeMetricsAreReversible()
     {
         var block = new MaterialTextBlock
