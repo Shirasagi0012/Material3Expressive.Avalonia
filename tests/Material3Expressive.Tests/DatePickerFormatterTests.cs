@@ -46,6 +46,32 @@ public class DatePickerFormatterTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public void FormattingSkipsRecycledMonthsEvenWhenADayButtonIsRetained(bool range)
+    {
+        using var clock = new MotionTestClockScope();
+        TemplatedControl picker = range ? new DateRangePicker() : new DatePicker();
+        picker.SetValue(DatePicker.DisplayedMonthProperty, new DateOnly(2024, 2, 1));
+        picker.SetValue(DatePicker.DateFormatterProperty, new Formatter("First"));
+        var window = Show(picker);
+        try
+        {
+            var oldDay = Day(2);
+            picker.SetValue(DatePicker.DisplayedMonthProperty, new DateOnly(2024, 9, 1));
+            Flush(window);
+            Assert.False(oldDay.IsAttachedToVisualTree());
+            picker.SetValue(DatePicker.DateFormatterProperty, new Formatter("Second"));
+            Flush(window);
+            Assert.Equal("Second-description-10", AutomationProperties.GetName(Day(9)));
+            Assert.Equal("First-description-10", AutomationProperties.GetName(oldDay));
+        }
+        finally { window.Close(); }
+
+        Button Day(int month) => picker.GetVisualDescendants().OfType<Button>()
+            .Single(button => Equals(button.Tag, new DateOnly(2024, month, 10)));
+    }
+
     [AvaloniaFact]
     public void NullFormatterResultsUsePlaceholdersButEmptyStringsRemainEmpty()
     {

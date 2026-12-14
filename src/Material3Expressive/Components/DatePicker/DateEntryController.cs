@@ -60,13 +60,17 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
     private Button? _toggle;
     private bool _updating, _years;
     private DateOnly _month;
-    private readonly List<WeakReference<DateMonthPanel>> _months = [];
     private StackPanel? _calendar;
     private DateMonthStrip? _monthStrip;
     private Button? _previousMonth, _nextMonth;
     private Button? _monthButton;
     private DatePickerLazyColumn? _yearRows;
     private AnimatedVisibility? _yearPane;
+
+    // Use the live hosts, including any pinned row. A recycled month may still
+    // be reachable through an automation peer or a delayed focus request.
+    private IEnumerable<Control> MonthContent => _monthStrip is { } strip ? strip.Children :
+        _rangeList?.Children.OfType<StackPanel>().SelectMany(row => row.Children) ?? [];
 
     private DateRange Selection => owner switch {
         DateRangePicker picker => picker.SelectedRange,
@@ -133,11 +137,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             NormalizeSelection();
             UpdateHeader();
 
-            foreach (WeakReference<DateMonthPanel> reference in _months)
-            {
-                if (reference.TryGetTarget(out DateMonthPanel? month))
-                    month.UpdateSelection(Selection);
-            }
+            foreach (var month in MonthContent.OfType<DateMonthPanel>())
+                month.UpdateSelection(Selection);
 
             UpdateInputs();
         }
@@ -167,11 +168,11 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             // Formatting is presentation only: preserve the editor draft, focus, month strip and scroll position.
             UpdateHeader();
             if (_monthButton is not null) _monthButton.Content = FormatMonth(_month);
-            foreach (var reference in _months)
-                if (reference.TryGetTarget(out var month)) month.UpdateDescriptions(date => FormatDate(date, true) ?? "");
-            if (_rangeList is not null)
-                foreach (var label in _rangeList.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("date-month-title")))
-                    if (label.Tag is DateOnly month) label.Text = FormatMonth(month);
+            foreach (var item in MonthContent)
+            {
+                if (item is DateMonthPanel panel) panel.UpdateDescriptions(date => FormatDate(date, true) ?? "");
+                if (item is DateRangeMonthHeading { Tag: DateOnly month } label) label.Text = FormatMonth(month);
+            }
             UpdateInputs(revalidate: true);
         }
         else if (property == DatePicker.CultureProperty
@@ -293,7 +294,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             _yearPane = null;
             _monthStrip = null;
             _calendar = null;
-            _months.Clear();
             // AnimatedContent keeps the outgoing editor attached during exit.
             _inputs.FirstOrDefault()?.CancelPendingFocus();
             _inputs.Clear();
@@ -648,8 +648,6 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             range ? null : () => _monthStrip?.IsScrollInProgress == true,
             date => FormatDate(date, true) ?? "");
         panel.UpdateSelection(Selection);
-        _months.RemoveAll(reference => !reference.TryGetTarget(out _));
-        _months.Add(new WeakReference<DateMonthPanel>(panel));
         return panel;
     }
 
