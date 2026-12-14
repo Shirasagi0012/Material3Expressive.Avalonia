@@ -107,13 +107,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// Defines the <see cref="HorizontalAnchorRatio"/> property.
     /// </summary>
     public static readonly StyledProperty<double> HorizontalAnchorRatioProperty =
-        ScrollView.HorizontalAnchorRatioProperty.AddOwner<ScrollPresenter>();
+        ScrollView.HorizontalAnchorRatioProperty.AddOwner<ScrollPresenter>(new(coerce: ScrollView.CoerceAnchorRatio));
 
     /// <summary>
     /// Defines the <see cref="VerticalAnchorRatio"/> property.
     /// </summary>
     public static readonly StyledProperty<double> VerticalAnchorRatioProperty =
-        ScrollView.VerticalAnchorRatioProperty.AddOwner<ScrollPresenter>();
+        ScrollView.VerticalAnchorRatioProperty.AddOwner<ScrollPresenter>(new(coerce: ScrollView.CoerceAnchorRatio));
 
     /// <summary>
     /// Defines the <see cref="GestureBindings"/> property.
@@ -121,31 +121,21 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     public static readonly StyledProperty<ScrollGestureBindings> GestureBindingsProperty =
         AvaloniaProperty.Register<ScrollPresenter, ScrollGestureBindings>(nameof(GestureBindings));
 
-    public static readonly StyledProperty<double> ScrollInputMultiplierProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(ScrollInputMultiplier), 1);
+    public static readonly StyledProperty<double> ScrollInputMultiplierProperty;
 
-    public static readonly StyledProperty<double> ZoomInputMultiplierProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(ZoomInputMultiplier), 1);
+    public static readonly StyledProperty<double> ZoomInputMultiplierProperty;
 
     public static readonly StyledProperty<double?> VerticalTouchSlopProperty =
         AvaloniaProperty.Register<ScrollPresenter, double?>(nameof(VerticalTouchSlop),
             validate: value => value is null || double.IsFinite(value.Value) && value.Value >= 0);
 
-    public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(
-            nameof(ScrollInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate);
+    public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty;
 
-    public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(
-            nameof(ZoomInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate);
+    public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty;
 
-    public static readonly StyledProperty<double> OverscrollElasticityProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(OverscrollElasticity), 0.5);
+    public static readonly StyledProperty<double> OverscrollElasticityProperty;
 
-    public static readonly StyledProperty<double> OverscrollBounceRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(OverscrollBounceRate), 1);
+    public static readonly StyledProperty<double> OverscrollBounceRateProperty;
 
     /// <summary>
     /// Defines the <see cref="IsBringIntoViewAnimationEnabled"/> property.
@@ -200,6 +190,22 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// </summary>
     static ScrollPresenter()
     {
+        // Keep distinct property identities for existing change observers. AddOwner alone
+        // would use Avalonia's type-safe fallback metadata, which omits coercion.
+        static StyledProperty<double> RegisterMotionSetting(StyledProperty<double> property)
+        {
+            var metadata = property.GetMetadata(typeof(ScrollView));
+            return AvaloniaProperty.Register<ScrollPresenter, double>(
+                property.Name, metadata.DefaultValue, coerce: metadata.CoerceValue);
+        }
+
+        ScrollInputMultiplierProperty = RegisterMotionSetting(ScrollView.ScrollInputMultiplierProperty);
+        ZoomInputMultiplierProperty = RegisterMotionSetting(ScrollView.ZoomInputMultiplierProperty);
+        ScrollInertiaDecayRateProperty = RegisterMotionSetting(ScrollView.ScrollInertiaDecayRateProperty);
+        ZoomInertiaDecayRateProperty = RegisterMotionSetting(ScrollView.ZoomInertiaDecayRateProperty);
+        OverscrollElasticityProperty = RegisterMotionSetting(ScrollView.OverscrollElasticityProperty);
+        OverscrollBounceRateProperty = RegisterMotionSetting(ScrollView.OverscrollBounceRateProperty);
+
         ClipToBoundsProperty.OverrideDefaultValue(typeof(ScrollPresenter), true);
         AffectsMeasure<ScrollPresenter>(
             CanHorizontallyScrollProperty,

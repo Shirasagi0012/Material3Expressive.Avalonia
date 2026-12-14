@@ -24,6 +24,8 @@ namespace SmoothScroll.Avalonia.Controls;
 public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnchorProvider
 {
     private const double ScrollBarSmallChange = 16;
+    // The legacy wheel and zoom handlers used an 80 ms velocity half-life.
+    private const double LegacyWheelAndZoomInertiaDecayRate = 0.865536561006143;
 
     /// <summary>
     /// Defines the <see cref="Extent"/> property.
@@ -245,7 +247,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty =
         AvaloniaProperty.Register<ScrollView, double>(
             nameof(ScrollInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate,
+            LegacyWheelAndZoomInertiaDecayRate,
             coerce: CoerceDecayRate);
 
     /// <summary>
@@ -254,7 +256,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty =
         AvaloniaProperty.Register<ScrollView, double>(
             nameof(ZoomInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate,
+            LegacyWheelAndZoomInertiaDecayRate,
             coerce: CoerceDecayRate);
 
     /// <summary>
@@ -1329,14 +1331,14 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
 
     private static double CoerceNonNegative(AvaloniaObject sender, double value) => FiniteNonNegative(value);
 
-    private static double CoerceAnchorRatio(AvaloniaObject sender, double value) =>
+    internal static double CoerceAnchorRatio(AvaloniaObject sender, double value) =>
         double.IsNaN(value) ? value : Math.Clamp(value, 0, 1);
 
     internal static double CoercePositive(AvaloniaObject sender, double value) =>
         double.IsFinite(value) && value > 0 ? value : 1;
 
     private static double CoerceDecayRate(AvaloniaObject sender, double value) =>
-        double.IsFinite(value) ? Math.Clamp(value, 0.01, 0.9999) : ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate;
+        double.IsFinite(value) ? Math.Clamp(value, 0.01, 0.9999) : LegacyWheelAndZoomInertiaDecayRate;
 
     private static double CoerceUnitInterval(AvaloniaObject sender, double value) =>
         double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0.5;

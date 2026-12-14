@@ -62,6 +62,22 @@ public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
 `TryUpdateScale`。需要更大范围的应用请显式放宽边界，依赖 0 判断初始化的应用请独立记录状态。
 回退需同步恢复两端初值与各状态的截取逻辑。验证见 [ScrollMovementTests](tests/SmoothScroll.Avalonia.Tests/ScrollMovementTests.cs)。
 
+### 运动参数和触摸回弹（本轮授权）
+
+原先独立呈现器注册了与视图同名的六个数值，却没有复制校验。向 `ScrollPresenter` 直接设置
+`ScrollInputMultiplier`、`ZoomInputMultiplier`、两个 `InertiaDecayRate`、`OverscrollElasticity`
+和 `OverscrollBounceRate` 现在沿用 `ScrollView` 的默认值和校验。原有独立属性及订阅范围保留。
+两个锚点比率仍是共享属性，现明确继承校验，NaN 仍表示禁用对应轴。
+Avalonia 12.1.5 的 `StyledPropertyMetadata.GenerateTypeSafeMetadata` 会移除其他所有者的校验回调。
+应用请传入非负输入倍率、0.01 至 0.9999 的衰减率、0 至 1 的弹性和正有限回弹倍率。
+自定义方向请在输入层转换，不能再用负倍率反向。回退只需恢复独立呈现器原注册。
+
+边界移动时按当前弹性反算触点距离；旧反算固定为 0.5，导致非默认值的位移突变。
+松手回弹沿用原来的临界阻尼方程。当每帧的阻尼项会反转速度时，用该方程的解析解，
+避免低帧率或大倍率把正文推过边界。普通帧长沿用已有采样。回退校验和物理积分可分别进行。
+相关回归见 [ScrollViewHeadlessTests](tests/SmoothScroll.Avalonia.Tests/ScrollViewHeadlessTests.cs)
+和 [ScrollMovementRegressionTests](tests/SmoothScroll.Avalonia.Tests/ScrollMovementRegressionTests.cs)。
+
 ### 手势与释放
 
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。

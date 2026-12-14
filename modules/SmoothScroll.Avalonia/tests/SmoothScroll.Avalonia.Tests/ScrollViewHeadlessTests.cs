@@ -299,6 +299,31 @@ public sealed class ScrollViewHeadlessTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(-2, 0, .01, 0, 1)]
+    [InlineData(2, 2, .9999, 1, 2)]
+    [InlineData(.6, .6, .6, .6, .6)]
+    [InlineData(double.NaN, 0, .865536561006143, .5, 1)]
+    [InlineData(double.PositiveInfinity, 0, .865536561006143, .5, 1)]
+    public void StandalonePresenterHonorsTheViewsInputAndMotionLimits(
+        double value, double multiplier, double decay, double elasticity, double bounce)
+    {
+        var view = new ScrollView();
+        var presenter = new ScrollPresenter();
+        view.ScrollInputMultiplier = presenter.ScrollInputMultiplier = value;
+        view.ZoomInputMultiplier = presenter.ZoomInputMultiplier = value;
+        view.ScrollInertiaDecayRate = presenter.ScrollInertiaDecayRate = value;
+        view.ZoomInertiaDecayRate = presenter.ZoomInertiaDecayRate = value;
+        view.OverscrollElasticity = presenter.OverscrollElasticity = value;
+        view.OverscrollBounceRate = presenter.OverscrollBounceRate = value;
+        Assert.Equal((multiplier, multiplier, decay, decay, elasticity, bounce),
+            (view.ScrollInputMultiplier, view.ZoomInputMultiplier, view.ScrollInertiaDecayRate,
+             view.ZoomInertiaDecayRate, view.OverscrollElasticity, view.OverscrollBounceRate));
+        Assert.Equal((multiplier, multiplier, decay, decay, elasticity, bounce),
+            (presenter.ScrollInputMultiplier, presenter.ZoomInputMultiplier, presenter.ScrollInertiaDecayRate,
+             presenter.ZoomInertiaDecayRate, presenter.OverscrollElasticity, presenter.OverscrollBounceRate));
+    }
+
     [AvaloniaFact]
     public void DefaultInertiaRatesMatchLegacyWheelAndZoomHalfLife()
     {
@@ -1042,6 +1067,13 @@ public sealed class ScrollViewHeadlessTests
 
         Assert.True(double.IsNaN(view.HorizontalAnchorRatio));
         Assert.Equal(1, view.VerticalAnchorRatio);
+
+        var presenter = new ScrollPresenter { HorizontalAnchorRatio = -1, VerticalAnchorRatio = 2 };
+        Assert.Equal(0, presenter.HorizontalAnchorRatio);
+        Assert.Equal(1, presenter.VerticalAnchorRatio);
+        presenter.VerticalAnchorRatio = double.NaN;
+        Assert.True(double.IsNaN(presenter.VerticalAnchorRatio));
+        Assert.Equal(0, presenter.HorizontalAnchorRatio);
     }
 
     [AvaloniaFact]
