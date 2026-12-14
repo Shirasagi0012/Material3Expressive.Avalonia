@@ -773,3 +773,9 @@ Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延�
 - [WindowInsetsExtension](../src/Material3Expressive/Foundation/Rendering/WindowInsetsDefaults.cs) 只用于需要平台默认值的主题 Setter。各组件在自己的模板选择边，Start 由消费控件的流向决定。Safe 逐边取系统栏和输入法较大者。显式物理值保持原方向。
 - 兼容已有 Thickness Token 和非零资源覆盖。基线零 Token 启用自动选边，过去用零 Token 强制无边距的调用方改在控件属性或应用 Style 设 `0`。窗口统一关闭可用 `MaterialWindowInsets.SetSystemBarsOverride(window, default(Thickness))`，键盘单独使用 `SetSoftwareKeyboardOverride`。传 null 恢复平台读取。无平台读数时仍为零。
 - [主题与消费测试](../tests/Material3Expressive.Tests/WindowInsetsDefaultsTests.cs) 验证应用栏、搜索、Scaffold、导航栏、轨道和抽屉的选边，跨窗口换挂、缩放及显式覆盖。导航正文保留独立的消费规则。内层最小高度在扣除未消费边距后套用 `defaultMinSize`，规则见[导航栏实现说明](../src/Material3Expressive/Components/NavigationBar/INTERNALS.md#外层最小高度与边距本轮授权)。
+
+## 73. 已消费边距沿实际布局传播（本轮授权）
+
+§4 使用逻辑父级支持挂载前的继承。直接内容控件的逻辑父级可能跨过若干模板层。新回归中，普通与模态面板里的嵌套留白控件都重复请求了整组 (13,7,5,11)。固定 Foundation 的 `InsetsConsumingModifierNode` 沿布局祖先寻找消费节点。`PaddingScope` 因此在有视觉父级时先从该父级取值，未挂载时回退到逻辑关系，卸载时断开。独立弹层消费根仍有效。
+
+模板内已经处理边距的调用方可删除手工抵扣。需要恢复原来独立计算的内容，可把第二段额外间距明确放到普通 Padding，避免把它作为同一组安全区再次请求。[模板换挂和嵌套测试](../tests/Material3Expressive.Tests/WindowInsetsPaddingTests.cs)

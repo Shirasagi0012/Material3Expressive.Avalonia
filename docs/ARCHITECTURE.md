@@ -80,6 +80,7 @@ Token 系统采用对象引用作为唯一身份标识，支持动态解析与�
 
 ## 窗口 Insets 消费
 
+已消费的窗口边距沿实际布局父级传播，见[决定 73](DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
 `MaterialWindowInsets.ConsumePadding` 把逻辑 Padding 累加到祖先消费；`ConsumeInsets` 对物理四边取并集。
 两者只传播事实。`MaterialWindowInsetsPadding` 实际应用祖先尚未消费的 Insets，再向子树发布消费，
 对应 Foundation windowInsetsPadding。Scaffold / AppBar 读取同一环境；普通/Flexible BottomAppBar 也向内容发布自身消费；NavigationBar、ShortNavigationBar、普通 NavigationRail、普通 WideNavigationRail

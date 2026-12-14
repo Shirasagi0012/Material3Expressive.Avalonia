@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -54,6 +56,41 @@ public class WindowInsetsPaddingTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaFact]
+    public void ADirectContentRootSeesItsPresentersLayoutInsteadOfSkippingToTheOwner()
+    {
+        var slot = new MaterialWindowInsetsPadding { Insets = new Thickness(30), Child = new Border() };
+        MaterialWindowInsetsPadding? layer = null;
+        var host = new ContentControl
+        {
+            Content = slot,
+            Template = new FuncControlTemplate<ContentControl>((owner, scope) =>
+            {
+                var presenter = new ContentPresenter { Name = "PART_ContentPresenter" };
+                scope.Register(presenter.Name, presenter);
+                presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
+                return layer = new MaterialWindowInsetsPadding { Insets = new Thickness(20), Child = presenter };
+            })
+        };
+        MaterialWindowInsets.SetConsumePadding(host, new Thickness(5));
+        var window = Show(host);
+        try
+        {
+            Assert.Same(host, slot.Parent);
+            Assert.Equal(new Thickness(10), slot.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
+            layer!.Insets = new Thickness(25);
+            Flush(window);
+            Assert.Equal(new Thickness(5), slot.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
+            host.Content = null;
+            Flush(window);
+            Assert.Equal(new Thickness(30), slot.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
+            host.Content = slot;
+            Flush(window);
+            Assert.Equal(new Thickness(5), slot.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void AppBarInsidePaddingDoesNotApplyTheSamePhysicalInsetsAgain()
     {

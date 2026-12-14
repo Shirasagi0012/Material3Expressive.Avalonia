@@ -102,8 +102,10 @@ public sealed partial class MaterialWindowInsets : AvaloniaObject
         {
             var parent = _detached || owner.GetValue(SceneInsetsProperty) is not null
                 ? null
-                : owner.GetValue(ConsumptionParentProperty) ?? owner.Parent
-                    ?? owner.GetVisualParent() as StyledElement ?? owner.TemplatedParent as StyledElement;
+                // WindowInsetsPadding.kt walks layout ancestors. A content
+                // control may own its child logically across several layouts.
+                : owner.GetValue(ConsumptionParentProperty) ?? owner.GetVisualParent() as StyledElement
+                    ?? owner.Parent ?? owner.TemplatedParent as StyledElement;
             if (!ReferenceEquals(parent, _parent))
             {
                 if (_parent is not null) _parent.PropertyChanged -= ParentChanged;
