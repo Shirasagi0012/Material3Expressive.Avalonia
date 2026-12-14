@@ -48,6 +48,17 @@ public class FloatingActionButtonTests
         Assert.Equal(Color.FromUInt32(expected), ToggleFloatingActionButtonDefaults.IconColor(start, stop)(progress));
     }
 
+    // JVM Float.floatToRawIntBits(MathHelpersKt.lerp(76f, 52f, t)).
+    [Theory]
+    [InlineData(.01f, 0x4297851e)]
+    [InlineData(.55f, 0x427b3334)]
+    [InlineData(1.5f, 0x42200000)]
+    public void SizeEndpointsFollowDesktopFloatOrder(float t, int bits)
+    {
+        var size = ToggleFloatingActionButtonDefaults.ContainerSize(76, 52);
+        Assert.Equal((double)BitConverter.Int32BitsToSingle(bits), size(t));
+    }
+
     [Fact]
     public void CustomEndpointFunctionsExtrapolateLengthsAndClampPerceptualColors()
     {

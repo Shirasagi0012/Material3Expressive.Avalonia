@@ -8,7 +8,7 @@ namespace Material3Expressive.Components;
 public static class ToggleFloatingActionButtonDefaults
 {
     public static Func<float, double> ContainerSize(double initialSize, double finalSize) =>
-        progress => MathUtils.Lerp((float)initialSize, (float)finalSize, progress);
+        progress => MathUtils.Lerp((float)initialSize, (float)finalSize, progress) + 0f; // Dp.kt normalizes negative zero.
 
     public static Func<float, double> ContainerCornerRadius(double initialRadius, double finalRadius) =>
         ContainerSize(initialRadius, finalRadius);

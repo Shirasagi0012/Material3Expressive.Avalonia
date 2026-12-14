@@ -145,6 +145,16 @@
 此处只调整按进度混色，动画终值仍遵守本节的原值规则。
 [桌面读数](../tests/Material3Expressive.Tests/FloatingActionButtonTests.cs) · [普通与合成像素](../tests/Material3Expressive.Tests/AppBarCompositionTests.cs)
 
+### 长度和整数插值（本轮授权）
+
+旧实现把有些 Float 标量和文字字重都按差值计算后取最终值。
+固定 `MathHelpers.kt` 的 Float 与颜色分量共用加权公式，但允许外推。
+例如 76 到 52 的 1% 从 75.760002 改为桌面实测的 75.759995。
+`FontWeight.kt` 的 Int 路径先用 Double 计算并舍入偏移量，再加起点并限制到 1–1000。
+[浮动标签](../tests/Material3Expressive.Tests/TextFieldTypographyTests.cs) 从 400 到 700 取 0.5% 时从 402 改为 401。
+这只影响舍入边界及依赖它的后续取整。原生 Double 计算保留精度。
+调用方式不变。需要旧值可继续用自定义端点函数，标签可直接指定本地字重。
+
 ---
 
 <a id="共享交互反馈与键盘激活职责"></a>

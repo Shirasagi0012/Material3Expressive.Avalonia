@@ -42,6 +42,20 @@ public class TextFieldTypographyTests
         Assert.NotNull(TopLevel.GetTopLevel(fixture.Layout));
     }
 
+    // FontWeight.kt uses MathHelpersKt.lerp(Int, Int, Float). These are
+    // actual desktop results either side of half-integer weight deltas.
+    [AvaloniaTheory]
+    [InlineData(.005f, 401, 699)]
+    [InlineData(.015f, 404, 696)]
+    [InlineData(.025f, 408, 692)]
+    public void LabelWeightsRoundTheDeltaBeforeAddingTheOrigin(float progress, int up, int down)
+    {
+        var normal = new ContentPresenter { FontWeight = FontWeight.Normal };
+        var bold = new ContentPresenter { FontWeight = FontWeight.Bold };
+        Assert.Equal((FontWeight)up, TextFieldLabelPresenter.InterpolateStyle(normal, bold, progress)!.FontWeight);
+        Assert.Equal((FontWeight)down, TextFieldLabelPresenter.InterpolateStyle(bold, normal, progress)!.FontWeight);
+    }
+
     [AvaloniaTheory]
     [InlineData(0f)] [InlineData(.49f)] [InlineData(.5f)] [InlineData(1f)]
     public void DiscreteTypography_ReachesBothEffectiveEndpoints_AndNativeOverridesClearToCurrentProgress(float progress)
