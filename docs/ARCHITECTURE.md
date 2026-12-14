@@ -126,6 +126,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 - **颜色算法**：通过接入颜色工具算法生成调色板，`ColorScheme` 将算法计算结果桥接到系统 Token。
 - **可变字体图标**：由底层图标库提供字体轴支持，`MaterialSymbol` 作为统一控件入口。`MaterialSymbol.DefaultSize` 作为可继承的尺寸提示属性，由各组件在呈现位置提供默认值，显式宽高优先。
+- **返回进度与前台弹层**　Material3 组件共用 [PredictiveBack.Transform](../src/Material3Expressive/Foundation/Input/PredictiveBack.cs) 的范围校验与固定 BackHandler.kt 曲线。各组件持有其位移、缩放和取消语义。自适应导航的比例和曲线属于独立的 ThreePaneScaffoldScene.kt。窗口返回的优先级由 [OverlayBack](../src/Material3Expressive/Foundation/Overlays/OverlayBack.cs) 读取实际宿主顺序，控件无需登记全局栈。
 - **窗口内弹层溢出**　呈现阴影或弹簧放大的 Popup 用 `OverlayOverflowStyle.Install(popup)`，XAML 内的 Popup.Styles 直接放 `<m3:OverlayOverflowStyle />`。仅开放 OverlayPopupHost 和模板 LayoutTransformControl 两处包装的裁剪，显式调用方样式优先。见[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 - **缩放与整体透明度**　对于布局已对齐像素、逐帧替换 ScaleTransform 的专用层，在父级启用整体透明度，并以 `ScaledLayerClip.Bind(scope, layer)` 接入离屏边界。保持组件的轴心和生命周期。适用条件及回退见[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 - **阴影绘制**：基于 Skia 图元绘制阴影，支持平面的线段、二次曲线与局部轮廓；Surface 传入 DIP 几何，MaterialSkiaShadow renderer 统一生成物理像素路径并从 CTM 消去 density。固定原生曲线分支、blur fallback 与平台验证范围见 [决定 §20](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支)。

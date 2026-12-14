@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Material3Expressive.Components;
@@ -44,6 +45,64 @@ public class OverlayBackTests
             else Assert.Empty(requests);
             Assert.True(dialog.IsOpen);
             Assert.True(menu.IsOpen);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SceneBehindFocusablePopupWaitsForTheNextSystemBack()
+    {
+        using var clock = new MotionTestClockScope();
+        var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail) { ShouldHandleSinglePaneLayout = true };
+        PaneSceneEntry Entry(int id, ThreePaneScaffoldRole role) =>
+            new(id, () => new Border()) { ListDetailPane = new(role, "work") };
+        var host = new PaneSceneHost { Scene = strategy.CalculateScene(
+            [Entry(1, ThreePaneScaffoldRole.Secondary), Entry(2, ThreePaneScaffoldRole.Primary)]) };
+        var menu = new DropdownMenuPopup { IsOpen = true, PlacementTarget = host,
+            Items = { new Border { Width = 120, Height = 48 } } };
+        var pops = 0;
+        host.PopEntryRequested += (_, _) => pops++;
+        menu.DismissRequested += (_, _) => menu.IsOpen = false;
+        var window = DialogTests.Show(new Grid { Children = { host, menu } });
+        try
+        {
+            Advance(clock, window);
+            Assert.True(menu.IsPresented);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Assert.False(menu.IsOpen);
+            Assert.Equal(0, pops);
+            Advance(clock, window);
+            Assert.False(menu.IsPresented);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Assert.Equal(1, pops);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ModalSheetPreviewYieldsToItsChildMenu()
+    {
+        using var clock = new MotionTestClockScope();
+        var anchor = new Button { Content = "Open" };
+        var menu = new DropdownMenuPopup { PlacementTarget = anchor,
+            Items = { new Border { Width = 112, Height = 52 } } };
+        var sheet = new ModalBottomSheet { State = new(SheetValue.Expanded),
+            Content = new Grid { Height = 300, Children = { anchor, menu } } };
+        var window = DialogTests.Show(new Grid { Children = { sheet } }, 600);
+        try
+        {
+            sheet.IsOpen = true;
+            Advance(clock, window, 75);
+            menu.IsOpen = true;
+            Advance(clock, window);
+            Assert.True(menu.IsPresented);
+            Assert.False(sheet.TryUpdateBackProgress(.4f));
+            menu.IsOpen = false;
+            Advance(clock, window);
+            Assert.True(sheet.TryUpdateBackProgress(.4f));
+            _ = sheet.CancelBackProgressAsync();
+            Advance(clock, window);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }

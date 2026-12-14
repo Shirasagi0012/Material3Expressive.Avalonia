@@ -28,6 +28,9 @@ internal static class OverlayBack
     internal static Visual? Layer(TopLevel window) =>
         window.GetVisualDescendants().OfType<OverlayPopupHost>().FirstOrDefault()?.GetVisualParent();
 
+    internal static Popup? ActivePopup(TopLevel window) =>
+        Layer(window) is { } layer ? TopHost(layer, forBack: true)?.Parent as Popup : null;
+
     internal static bool HasPriorityOver(Visual content)
     {
         var host = content.GetVisualAncestors().OfType<OverlayPopupHost>().FirstOrDefault();

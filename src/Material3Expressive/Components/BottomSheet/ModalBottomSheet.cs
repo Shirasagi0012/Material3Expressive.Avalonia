@@ -261,6 +261,6 @@ public class ModalBottomSheet : ContentControl
 
 internal sealed class ModalBottomSheetPresenter : ModalPresenter
 {
-    internal bool IsTopModal => IsActiveModal();
+    internal bool IsTopModal => IsActiveModal() && !OverlayBack.HasPriorityOver(this);
     public ModalBottomSheetPresenter() => EscapeOnKeyDown = true;
 }
