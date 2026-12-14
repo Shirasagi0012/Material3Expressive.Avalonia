@@ -176,6 +176,7 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 动画系统统一接入底层动画引擎：
 
 - **作用域生命周期**：普通窗口按需建立唯一根时钟，自定义时钟通过 `AnimationScope.Initialize(topLevel, source)` 在首次使用前注入；控件通过 `AnimationScope.Get(owner)` 接入，并通过 `CreateChild(...)` 为独立动效派生子作用域。
+- 应用持有的状态需要跟随多个视图时，`StateAnimationHost` 持有挂载视图及窗口子作用域。默认仅接受同一窗口。允许转交的状态用 `Detach` 返回值识别旧时钟已释放，重置自己的运行资源。局部呈现、手势和回调仍由视图管理。见决定 74。
 - **属性输出**：`scope.BindAnimatedValue(target, property, source)` 以 Animation 优先级贡献采样；源/目标类型不同时使用带纯 `project` 的重载。释放恢复底层值。`SubscribeValue` 适用于绘制失效或普通运行时字段，不用它直接覆写动画目标的 Avalonia 属性。
 - **重组消费的显示值**：`BindFrameCommittedValue` 与 `ScheduleFrameCommit` 共用现有帧末队列，先捕获本批显示值，再执行配置 effect；effect 的写入进入下一批。FAB 高度使用它区分运行时 snap 与已提交显示值，普通直接绘制消费不迁移。不是完整重组或渲染完成屏障。
 - **规格转换**：Token 中的弹簧参数通过规格引用在消费点转换为求值器，支持平滑中断与重定向。

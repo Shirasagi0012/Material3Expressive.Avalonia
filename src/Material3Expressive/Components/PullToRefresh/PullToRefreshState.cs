@@ -3,7 +3,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
@@ -18,9 +17,7 @@ public class PullToRefreshState : AvaloniaObject, IPullToRefreshState
         AvaloniaProperty.RegisterDirect<PullToRefreshState, bool>(nameof(IsAnimating), state => state.IsAnimating);
 
     private readonly Animatable<float> _animation;
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
-    private TopLevel? _topLevel;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Pull-to-refresh state");
     private float _distanceFraction;
     private bool _isAnimating;
 
@@ -57,7 +54,7 @@ public class PullToRefreshState : AvaloniaObject, IPullToRefreshState
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
-        var scope = _scope is { } active && !active.Lifetime.IsCancellationRequested ? active
+        var scope = _host.Scope is { } active && !active.Lifetime.IsCancellationRequested ? active
             : throw new InvalidOperationException("Mount a pull-to-refresh host or indicator before animating its state. Use SnapToAsync to set an initial distance.");
         // Animatable reports interruption as data. This suspend-style API returns
         // Task, so dropping the result would acknowledge a canceled pre-fling.
@@ -66,23 +63,8 @@ public class PullToRefreshState : AvaloniaObject, IPullToRefreshState
             throw new OperationCanceledException(cancellationToken);
     }
 
-    internal void Attach(Control owner)
-    {
-        var topLevel = TopLevel.GetTopLevel(owner) ?? throw new InvalidOperationException("The pull-to-refresh consumer must be mounted.");
-        if (_topLevel is not null && !ReferenceEquals(_topLevel, topLevel))
-            throw new InvalidOperationException("A PullToRefreshState cannot animate in multiple windows at the same time.");
-        if (!_owners.Add(owner)) return;
-        _topLevel = topLevel;
-        _scope ??= AnimationScope.GetRoot(topLevel).CreateChild("Pull-to-refresh state");
-    }
-
-    internal void Detach(Control owner)
-    {
-        if (!_owners.Remove(owner) || _owners.Count != 0) return;
-        _scope?.Dispose();
-        _scope = null;
-        _topLevel = null;
-    }
+    internal void Attach(Control owner) => _host.Attach(owner);
+    internal void Detach(Control owner) => _host.Detach(owner);
 
     private void AnimationChanged(object? sender, PropertyChangedEventArgs e)
     {

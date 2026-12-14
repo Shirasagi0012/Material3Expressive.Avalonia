@@ -3,7 +3,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
@@ -32,9 +31,7 @@ public sealed class NavigationSuiteScaffoldState : AvaloniaObject, INavigationSu
         AvaloniaProperty.RegisterDirect<NavigationSuiteScaffoldState, NavigationSuiteScaffoldValue>(nameof(TargetValue), s => s.TargetValue);
 
     private readonly Animatable<float> _animation;
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
-    private TopLevel? _window;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Navigation suite state");
     private NavigationSuiteScaffoldValue _current, _target;
     private bool _animating;
     public NavigationSuiteScaffoldValue CurrentValue => _current;
@@ -73,24 +70,10 @@ public sealed class NavigationSuiteScaffoldState : AvaloniaObject, INavigationSu
     {
         Dispatcher.UIThread.VerifyAccess();
         token.ThrowIfCancellationRequested();
-        var scope = _scope ?? throw new InvalidOperationException("Mount a NavigationSuiteScaffoldLayout before animating its state.");
+        var scope = _host.Scope ?? throw new InvalidOperationException("Mount a NavigationSuiteScaffoldLayout before animating its state.");
         return _animation.AnimateToAsync(scope, target, AnimationSpec, cancellationToken: token);
     }
 
-    internal void Attach(Control owner)
-    {
-        var window = TopLevel.GetTopLevel(owner) ?? throw new InvalidOperationException("A mounted layout is required.");
-        if (_window is not null && _window != window) throw new InvalidOperationException("A navigation suite state requires a single window clock.");
-        _owners.Add(owner);
-        _window = window;
-        _scope ??= AnimationScope.GetRoot(window).CreateChild("Navigation suite state");
-    }
-
-    internal void Detach(Control owner)
-    {
-        if (!_owners.Remove(owner) || _owners.Count > 0) return;
-        _scope?.Dispose();
-        _scope = null;
-        _window = null;
-    }
+    internal void Attach(Control owner) => _host.Attach(owner);
+    internal void Detach(Control owner) => _host.Detach(owner);
 }

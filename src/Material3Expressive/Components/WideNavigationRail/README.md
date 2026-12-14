@@ -58,7 +58,9 @@ await Rail.State.CollapseAsync();
 原先编译的调用方需重新构建。
 
 默认状态的构造器或未挂载时的 SnapToAsync 可设置初值。State 可绑定到 ViewModel；同一宿主中多个 Rail 可共享状态，
-最后一个消费者卸载时取消动画，重挂载从保存的目标恢复。方法接受 CancellationToken，反向操作可取消旧任务。
+最后一个消费者卸载时取消动画，重挂载从保存的目标恢复。
+本轮授权后，同一 UI 线程内其他窗口还有消费者时，时钟随之转交，原操作结束，剩余窗口恢复保存的目标。
+若需独立的动画或主题，为每个窗口分配自己的状态。方法接受 CancellationToken，反向操作可取消旧任务。
 布局跟随 `TargetValue`；`CurrentValue` 不是稳定的“当前宽/窄”指示器，弹簧过冲时也可能返回 Collapsed。
 
 ```xml

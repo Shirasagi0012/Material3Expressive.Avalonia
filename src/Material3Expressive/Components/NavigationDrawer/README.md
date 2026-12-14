@@ -122,6 +122,9 @@ Sheet 会把完整消费继续传给后代；内部的 Insets 容器或 Scaffold
 
 ## 使用边界
 
+本轮授权后，同一 UI 线程共用状态时，当前窗口仍有消费者就保持动画。最后一个离开时旧操作结束，
+剩余窗口可继续发起操作。首个挂载视图的开合规格随时钟选取。需要独立行为时，给每个实例分配各自的状态。
+
 `NavigationDrawerItem.InteractionSource` 可连接共享交互源，null 使用内部源。例如现有视图中的 item 与 TooltipLabel：
 
 ```csharp

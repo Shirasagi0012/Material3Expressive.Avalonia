@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Input;
 
@@ -24,9 +23,7 @@ public sealed class DrawerState : AvaloniaObject
     private bool _running, _dragging;
     private HorizontalDrag? _input;
     private static readonly IDecayAnimationSpec<float> Decay = DecayAnimationSpec.ExponentialDecay<float>();
-    private Control? _owner;
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Drawer state", allowWindowTransfer: true);
     private CancellationTokenSource? _mutation, _restart;
     private DrawerValue? _animationTarget;
     private float _offset = float.NaN, _closed = float.NaN, _velocity;
@@ -78,24 +75,18 @@ public sealed class DrawerState : AvaloniaObject
     internal bool Confirm(DrawerValue value) => _confirm(value);
     internal float OffsetPx => _offset;
     internal float ClosedPx => _closed;
-    internal void Attach(Control owner)
-    {
-        if (!_owners.Add(owner)) return;
-        _owner = owner;
-        _scope ??= AnimationScope.GetRoot(TopLevel.GetTopLevel(owner)!).CreateChild("Drawer state");
-    }
+    internal void Attach(Control owner) => _host.Attach(owner);
+
     internal void Detach(Control owner)
     {
-        if (!_owners.Remove(owner)) return;
-        if (_owners.Count != 0) { _owner = _owners.First(); return; }
+        if (!_host.Detach(owner)) return;
         CancelMutation();
         _pendingAnchors = null;
-        _scope?.Dispose(); _scope = null; _owner = null;
-        Refresh();
     }
+
     internal void UpdateAnchors(double width, double density)
     {
-        if (_mutation is null || _scope is not { } scope)
+        if (_mutation is null || _host.Scope is not { } scope)
         {
             _pendingAnchors = null;
             ApplyAnchors(width, density);
@@ -187,7 +178,7 @@ public sealed class DrawerState : AvaloniaObject
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
-        if (_scope is not { } scope || scope.Lifetime.IsCancellationRequested)
+        if (_host.Scope is not { } scope || scope.Lifetime.IsCancellationRequested)
             throw new InvalidOperationException("Mount a drawer before animating. Use the constructor or SnapToAsync to seed its state.");
         CancelMutation();
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
@@ -248,7 +239,7 @@ public sealed class DrawerState : AvaloniaObject
     }
     private IAnimationSpec<float> Spring(DrawerValue value)
     {
-        var owner = (NavigationDrawer)_owner!;
+        var owner = (NavigationDrawer)_host.Primary!;
         var spec = value == DrawerValue.Open ? owner.OpenAnimation : owner.CloseAnimation;
         if (spec.Stiffness <= 0)
             throw new InvalidOperationException("NavigationDrawer motion configuration is not ready. Provide the requested open/close animation before changing its state.");

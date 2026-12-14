@@ -3,7 +3,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Input;
 
@@ -29,8 +28,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     private readonly float _legacyVelocityThreshold;
     // Insertion order is significant for ties in DraggableAnchors.closestAnchor.
     private (SwipeToDismissBoxValue Value, float Position)[] _anchors = [];
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Swipe to dismiss state", allowWindowTransfer: true);
     private CancellationTokenSource? _mutation, _restart;
     private SwipeToDismissBoxValue? _dragTarget;
     private bool _dragging;
@@ -94,17 +92,12 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     internal float OffsetPx => _offset;
     internal bool IsAnimationRunning => _dragTarget is not null;
     internal bool IsSettlingAnimation => _mutation is not null;
-    internal void Attach(Control owner)
-    {
-        if (!_owners.Add(owner)) return;
-        _scope ??= AnimationScope.GetRoot(TopLevel.GetTopLevel(owner)!).CreateChild("Swipe to dismiss state");
-    }
+    internal void Attach(Control owner) => _host.Attach(owner);
+
     internal void Detach(Control owner)
     {
-        if (!_owners.Remove(owner) || _owners.Count != 0) return;
+        if (!_host.Detach(owner)) return;
         CancelMutation();
-        _scope?.Dispose();
-        _scope = null;
         _pendingAnchors = null;
     }
 
@@ -113,7 +106,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         var same = _density == density && _anchors.Length == 1 + (startToEnd ? 1 : 0) + (endToStart ? 1 : 0)
             && (!startToEnd || Position(SwipeToDismissBoxValue.StartToEnd) == (float)(width * density))
             && (!endToStart || Position(SwipeToDismissBoxValue.EndToStart) == -(float)(width * density));
-        if (_mutation is null || _scope is not { } scope)
+        if (_mutation is null || _host.Scope is not { } scope)
         {
             _pendingAnchors = null;
             ApplyAnchors(width, density, startToEnd, endToStart);
@@ -227,7 +220,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
             Refresh();
             return Task.CompletedTask;
         }
-        if (_scope is not { } scope || scope.Lifetime.IsCancellationRequested)
+        if (_host.Scope is not { } scope || scope.Lifetime.IsCancellationRequested)
             throw new InvalidOperationException("Mount a SwipeToDismissBox before animating its measured state.");
         CancelMutation();
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);

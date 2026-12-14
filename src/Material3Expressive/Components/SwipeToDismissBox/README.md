@@ -72,6 +72,9 @@ box.State = new SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled,
 
 ## 使用限制与注意事项
 
+本轮授权后，同一 UI 线程共用状态时，当前窗口仍有消费者就保持动画。最后一个离开时旧操作结束，
+剩余窗口可继续发起操作。每个视图独立派发自己的 Dismissed。需要独立行为时，给每个实例分配各自的状态。
+
 动画操作应在控件挂载和布局后调用。首次布局前 CurrentOffset 为 NaN，RequireOffset 会报告未初始化。
 消除动画进行中关闭目标方向会从当前位置回到 `Settled`，不会发出 `Dismissed`。
 该操作的 Task 在回弹完成后结束；需要判断是否实际消除时读取 `SettledValue` 或处理 `Dismissed`。
