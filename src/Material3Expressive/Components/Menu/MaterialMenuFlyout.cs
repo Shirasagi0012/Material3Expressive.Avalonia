@@ -50,7 +50,6 @@ public class MaterialMenuFlyout : MenuFlyout
             base.OnOpening(opening);
             if (opening.Cancel) return false;
             SetTarget(true);
-            _motion?.QueueTarget();
             return true;
         }
         if (IsPresented) CompleteClose();
@@ -77,7 +76,7 @@ public class MaterialMenuFlyout : MenuFlyout
     protected override void OnOpened()
     {
         IsPresented = true;
-        _motion = new NativeMenuMotion(Target!, _presenter!, () => _targetOpen, CompleteClose);
+        _motion = new NativeMenuMotion(Target!, Popup, () => _targetOpen, CompleteClose);
         base.OnOpened();
     }
 
@@ -99,7 +98,10 @@ public class MaterialMenuFlyout : MenuFlyout
             if (closing.Cancel) return false;
         }
         SetTarget(false);
-        _motion?.QueueTarget();
+        // The stock presenter closes its children on detach. Our visual tree
+        // remains alive until the exit ends, so finish their logical dismissal now.
+        foreach (var item in _presenter!.GetRealizedContainers().OfType<MenuItem>().Where(i => i.IsSubMenuOpen).ToArray())
+            item.Close();
         return true;
     }
 
@@ -118,6 +120,7 @@ public class MaterialMenuFlyout : MenuFlyout
     private void SetTarget(bool open)
     {
         _targetOpen = open;
+        _motion?.RequestChanged();
         _changingTarget = true;
         try { SetCurrentValue(IsOpenProperty, open); }
         finally { _changingTarget = false; }

@@ -70,7 +70,9 @@ private void Copy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 
 后续片段沿用基础示例命名空间。Baseline 的资源名为 MaterialBaselineMenuTheme，默认 Vertical 为 MaterialVerticalMenuTheme。
 `MaterialMenuFlyout` 继承 `MenuFlyout`，可继续使用 `Button.Flyout`、`ContextFlyout`、`ShowAt(anchor)`、
-`Hide()` 和 `IsOpen` 绑定。`IsOpen` 表达目标状态；只读 `IsPresented` 在退出完成前保持 true。
+`Hide()` 和 `IsOpen` 绑定。`IsOpen` 表达目标状态，只读 `IsPresented` 在退出完成前保持 true。
+
+本轮授权将交互结束时机与关闭请求对齐。接受关闭后，退出层不会再次响应点击或 Enter，已展开的子菜单也开始关闭。需要继续交互的应用可取消 Closing 或重新打开菜单。
 退出中向同一锚点 `ShowAt` 或将 `IsOpen` 设为 true 会反向进入；向另一个锚点 `ShowAt` 会结束旧呈现，
 再从新锚点进入。`Closing` 可取消关闭，`Closed` 在退出完成后触发；锚点卸载立即释放弹层。
 无需修改菜单项目、命令或选择模型。从原生 `MenuFlyout` 迁移仅需更换 flyout 类型。

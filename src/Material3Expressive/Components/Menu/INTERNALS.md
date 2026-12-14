@@ -269,3 +269,9 @@ Avalonia 12.1.5 的 DefaultMenuInteractionHandler.Open 在 Open 后立即 MoveSe
 [NativeGroupedMenuPanel](NativeGroupedMenuPanel.cs) 的 Children 仍是完整的项目表。Slot 只在视觉树承载原有菜单项，DropdownMenuGroup 负责分组背景、裁剪、内边距、真实悬停和 FastSpatial。原生弹层继续关闭阴影。两端形状和组间距都来自 MenuDefaults。可见性、标题和集合变化后按下次测量合并更新，保留同位置的组和未移动的项。首尾项圆角使用可撤销的样式触发优先级，局部值和显式路径优先。容器移除立即撤销圆角和视觉挂载。
 
 NativeMenuMotionTests.NativeGroups 覆盖两种分隔符、命令和互斥选择、动态数据及主题切换。双端 `native-menu-motion.dynamic.grouped[.rtl].hover` 复现两个组间往返。4× 图像在原门限内，进入缩放期间的原始 box 存在 Float 和 Double 的末位差异。原生子菜单没有直接的 Core 级联键盘参照。
+
+### 退出时的输入（本轮授权）
+
+原生 MenuFlyoutPresenter 在脱离视觉树时关闭各子菜单。为了保留退出动画而延后拆卸，使已接受关闭的层仍可执行命令。真实输入复现中，根和子项在 Hide 后收到点击或 Enter，四条路径都执行了一次。固定 Menu.kt 未给 Avalonia 的原生命令定义延迟交互契约。本轮按 IsOpen 请求隔离退出层，优先防止重复执行。
+
+NativeMenuMotion 在接受关闭后停止 Popup 命中，同时拦截可能到达已获焦或捕获控件的激活输入，保留 Tab 和 Escape 的路由。被消费的 Enter 不发 Press，已经开始的按压仍可配对结束。MaterialMenuFlyout 同步关闭展开的子项。取消关闭不触发隔离，中途重开和拆卸均撤销临时贡献。回退可撤销 RequestChanged 的输入处理及同步的子菜单关闭，恢复旧的可交互退出层。复查用例为 AcceptedDismissalPreventsLateActivationUntilReopened。

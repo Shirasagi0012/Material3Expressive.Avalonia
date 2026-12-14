@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -29,6 +30,7 @@ internal sealed class NativeMenuMotion : IDisposable
     public static MaterialSpring? GetAlphaAnimation(Control owner) => owner.GetValue(AlphaAnimationProperty);
     public static void SetAlphaAnimation(Control owner, MaterialSpring? value) => owner.SetValue(AlphaAnimationProperty, value);
 
+    private readonly Popup _popup;
     private readonly Control _anchor, _layer;
     private readonly Func<bool> _expanded;
     private readonly Action _close;
@@ -36,18 +38,19 @@ internal sealed class NativeMenuMotion : IDisposable
     private readonly MutableTransitionState<bool> _state = new(false);
     private AnimationChildScope? _appearance;
     private InputElement? _interruptedFocus;
-    private IDisposable? _initialOpacity, _hidden;
+    private IDisposable? _initialOpacity, _hidden, _ignorePointer;
     private bool? _previousHandling;
     private bool _pending;
 
-    internal NativeMenuMotion(Control anchor, Control layer, Func<bool> expanded, Action close, bool nativePlacement = true)
+    internal NativeMenuMotion(Control anchor, Popup popup, Func<bool> expanded, Action close, bool nativePlacement = true)
     {
         _anchor = anchor;
-        _layer = layer;
+        _popup = popup;
+        _layer = popup.Child!;
         _expanded = expanded;
         _close = close;
         _scope = AnimationScope.Get(anchor).CreateChild("Native menu");
-        _initialOpacity = layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
+        _initialOpacity = _layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
         if (nativePlacement)
         {
             _layer.LayoutUpdated += UpdateOrigin;
@@ -58,17 +61,45 @@ internal sealed class NativeMenuMotion : IDisposable
         QueueTarget();
     }
 
-    // DefaultMenuInteractionHandler.Open moves selection synchronously,
-    // before the next frame can recreate a just-disposed appearance.
-    internal void PrepareForSelection()
+    internal void RequestChanged()
     {
-        if (_hidden is null) return;
-        _initialOpacity ??= _layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
-        _hidden.Dispose();
-        _hidden = null;
+        if (_expanded())
+        {
+            RestoreInput();
+            // DefaultMenuInteractionHandler.Open moves selection synchronously,
+            // before the next frame can recreate a just-disposed appearance.
+            if (_anchor is MenuItem && _hidden is not null)
+            {
+                _initialOpacity ??= _layer.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Animation);
+                _hidden.Dispose();
+                _hidden = null;
+            }
+        }
+        else if (_ignorePointer is null)
+        {
+            // Hit testing alone does not stop a focused or captured command.
+            _ignorePointer = _popup.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation);
+            _layer.AddHandler(InputElement.KeyDownEvent, BlockActivation, RoutingStrategies.Tunnel);
+            _layer.AddHandler(InputElement.PointerReleasedEvent, BlockActivation, RoutingStrategies.Tunnel);
+        }
+        QueueTarget();
     }
 
-    internal void QueueTarget()
+    private static void BlockActivation(object? sender, RoutedEventArgs e)
+    {
+        if (e is not KeyEventArgs { Key: Key.Escape or Key.Tab }) e.Handled = true;
+    }
+
+    private void RestoreInput()
+    {
+        if (_ignorePointer is null) return;
+        _ignorePointer.Dispose();
+        _ignorePointer = null;
+        _layer.RemoveHandler(InputElement.KeyDownEvent, BlockActivation);
+        _layer.RemoveHandler(InputElement.PointerReleasedEvent, BlockActivation);
+    }
+
+    private void QueueTarget()
     {
         if (_pending || _scope.Lifetime.IsCancellationRequested) return;
         _pending = true;
@@ -185,6 +216,7 @@ internal sealed class NativeMenuMotion : IDisposable
         _layer.LayoutUpdated -= UpdateOrigin;
         _layer.PropertyChanged -= LayerChanged;
         _state.PropertyChanged -= TransitionChanged;
+        RestoreInput();
         _scope.Dispose();
         _initialOpacity?.Dispose();
         _hidden?.Dispose();

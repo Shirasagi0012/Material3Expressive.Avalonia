@@ -19,7 +19,6 @@ internal class NativeMenuPopup : Popup
     protected override Type StyleKeyOverride => typeof(Popup);
 
     private NativeMenuMotion? _motion;
-    private IDisposable? _ignorePointer;
     private bool _closing;
 
     protected virtual bool Animate => TemplatedParent is MenuItem item && MenuAppearance.GetAnimateSubmenus(item);
@@ -51,27 +50,16 @@ internal class NativeMenuPopup : Popup
             return;
         }
 
-        // MenuItem clears selection immediately. Do not let a painted exit
-        // intercept sibling input or activate a command after dismissal.
-        if (RequestedOpen)
-        {
-            RestorePointer();
-            if (TemplatedParent is MenuItem) _motion.PrepareForSelection();
-        }
-        else
-        {
-            _ignorePointer ??= SetValue(IsHitTestVisibleProperty, false, BindingPriority.Animation);
-            if (TemplatedParent is MenuItem parent && Child is { IsKeyboardFocusWithin: true })
-                parent.Focus();
-        }
-        _motion?.QueueTarget();
+        _motion.RequestChanged();
+        if (!RequestedOpen && TemplatedParent is MenuItem parent && Child is { IsKeyboardFocusWithin: true })
+            parent.Focus();
     }
 
     private void OnOpened(object? sender, EventArgs e)
     {
         if (!RequestedOpen) SetCurrentValue(RequestedOpenProperty, true);
-        if (Animate && TemplatedParent is Control anchor && Child is { } layer)
-            _motion = new NativeMenuMotion(anchor, layer, () => RequestedOpen, FinishClose,
+        if (Animate && TemplatedParent is Control anchor && Child is not null)
+            _motion = new NativeMenuMotion(anchor, this, () => RequestedOpen, FinishClose,
                 nativePlacement: Placement != PlacementMode.Custom);
     }
 
@@ -81,7 +69,6 @@ internal class NativeMenuPopup : Popup
         e.Cancel = true;
         if (!IsOpen) SetCurrentValue(IsOpenProperty, true);
         SetCurrentValue(RequestedOpenProperty, false);
-        _motion?.QueueTarget();
     }
 
     private void FinishClose()
@@ -95,14 +82,7 @@ internal class NativeMenuPopup : Popup
     {
         _motion?.Dispose();
         _motion = null;
-        RestorePointer();
         if (RequestedOpen) SetCurrentValue(RequestedOpenProperty, false);
-    }
-
-    private void RestorePointer()
-    {
-        _ignorePointer?.Dispose();
-        _ignorePointer = null;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

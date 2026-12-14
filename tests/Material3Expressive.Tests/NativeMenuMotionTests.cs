@@ -13,6 +13,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Styles;
 using Xunit;
 
@@ -595,6 +596,75 @@ public class NativeMenuMotionTests
             Assert.Empty(Groups());
             Assert.True(last.IsAttachedToVisualTree());
             Assert.Same(presenter, last.Parent);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, "click")]
+    [InlineData(false, "key")]
+    [InlineData(false, "release")]
+    [InlineData(true, "click")]
+    [InlineData(true, "key")]
+    [InlineData(true, "release")]
+    public void AcceptedDismissalPreventsLateActivationUntilReopened(bool nested, string input)
+    {
+        using var clock = new MotionTestClockScope();
+        var command = new CountingCommand();
+        var action = new MenuItem { Header = "Execute", Command = command };
+        var source = new MaterialInteractionSource();
+        var presses = 0;
+        source.Interaction += e => { if (e is MaterialInteractionEvent.Press) presses++; };
+        MenuAppearance.SetInteractionSource(action, source);
+        var root = nested ? new MenuItem { Header = "More", Items = { action } } : action;
+        var flyout = new MaterialMenuFlyout { Items = { root } };
+        MenuAppearance.SetAnimateSubmenus(flyout, true);
+        var (window, anchor) = Show(flyout);
+        try
+        {
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 40);
+            if (nested) { root.Open(); Frames(clock, window, 40); }
+            Assert.True(action.Focus());
+            var center = action.TranslatePoint(new Rect(action.Bounds.Size).Center, window)!.Value;
+            if (input == "release")
+            {
+                window.MouseMove(center);
+                window.MouseDown(center, MouseButton.Left);
+            }
+            flyout.Hide();
+            Flush(window);
+            Assert.False(flyout.IsOpen);
+            Assert.True(flyout.IsPresented);
+            presses = 0;
+            if (input == "key")
+            {
+                window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+                window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            }
+            else
+            {
+                if (input == "click")
+                {
+                    window.MouseMove(center);
+                    window.MouseDown(center, MouseButton.Left);
+                }
+                window.MouseUp(center, MouseButton.Left);
+            }
+            Assert.Equal(0, command.Calls);
+            Assert.Equal(0, presses);
+            Assert.False(root.IsSubMenuOpen);
+            Frames(clock, window, 3);
+            flyout.ShowAt(anchor);
+            Frames(clock, window, 40);
+            if (nested) { root.Open(); Frames(clock, window, 40); }
+            Assert.False(MaterialInteraction.GetOrCreate(action).Interaction.HasFlag(InteractionState.Pressed));
+            Click(window, action);
+            Assert.Equal(1, command.Calls);
+            Frames(clock, window, 40);
+            Assert.False(flyout.IsPresented);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
