@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Foundation.Overlays;
 
@@ -29,6 +30,8 @@ public class Dialog : ContentControl
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(DismissOnPointerOutside), true);
     public static readonly StyledProperty<bool> AnimateTransitionProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(AnimateTransition), true);
     public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(UsePlatformDefaultWidth), true);
+    public static readonly StyledProperty<bool> UsePlatformInsetsProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(UsePlatformInsets), true);
+    public static readonly StyledProperty<bool> UseSoftwareKeyboardInsetProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(UseSoftwareKeyboardInset), true);
     public static readonly StyledProperty<IBrush?> ScrimBrushProperty = AvaloniaProperty.Register<Dialog, IBrush?>(nameof(ScrimBrush), new SolidColorBrush(Color.FromArgb(153, 0, 0, 0)).ToImmutable());
 
     public bool IsOpen { get => GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
@@ -38,12 +41,17 @@ public class Dialog : ContentControl
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool AnimateTransition { get => GetValue(AnimateTransitionProperty); set => SetValue(AnimateTransitionProperty, value); }
     public bool UsePlatformDefaultWidth { get => GetValue(UsePlatformDefaultWidthProperty); set => SetValue(UsePlatformDefaultWidthProperty, value); }
+    /// <summary>Constrain and center the dialog within the system safe area.</summary>
+    public bool UsePlatformInsets { get => GetValue(UsePlatformInsetsProperty); set => SetValue(UsePlatformInsetsProperty, value); }
+    /// <summary>Exclude the docked software keyboard from the dialog viewport.</summary>
+    public bool UseSoftwareKeyboardInset { get => GetValue(UseSoftwareKeyboardInsetProperty); set => SetValue(UseSoftwareKeyboardInsetProperty, value); }
     public IBrush? ScrimBrush { get => GetValue(ScrimBrushProperty); set => SetValue(ScrimBrushProperty, value); }
     public event EventHandler<DismissRequestedEventArgs>? DismissRequested;
 
     private readonly Popup _popup = new();
     private Grid? _templateRoot, _surface;
     private DialogPresenter? _modal;
+    private PlatformWindowInsets? _insets;
     private Control? _contentPresenter;
     private DialogScrim? _scrim;
     private AnimationChildScope? _entrance;
@@ -112,7 +120,16 @@ public class Dialog : ContentControl
         base.OnPropertyChanged(change);
         if (change.Property == AutomationProperties.NameProperty && _modal is not null)
             OverlayStrings.NotifyPaneNameChanged(_modal, AutomationProperties.GetName(_modal), change.GetOldValue<string?>(), "Dialog");
+        if (change.Property == UsePlatformInsetsProperty || change.Property == UseSoftwareKeyboardInsetProperty) UpdateInsets();
         if (change.Property == IsOpenProperty || change.Property == AnimateTransitionProperty) UpdatePresentation();
+    }
+
+    private void UpdateInsets()
+    {
+        if (_insets is null || _modal is null) return;
+        var padding = _insets.Read(UsePlatformInsets, UseSoftwareKeyboardInset);
+        MaterialWindowInsets.SetSceneInsets(this, padding);
+        _modal.SetInsets(padding);
     }
 
     private void UpdatePresentation()
@@ -131,6 +148,8 @@ public class Dialog : ContentControl
             {
                 _templateRoot.Children.Remove(_modal);
                 _modal.IsVisible = true;
+                _insets = new PlatformWindowInsets(TopLevel.GetTopLevel(this)!, UpdateInsets, observeKeyboard: true);
+                UpdateInsets();
                 _modal.Open(_popup, this, focusContent: true);
                 IsPresented = true;
             }
@@ -217,10 +236,12 @@ public class Dialog : ContentControl
         var content = new DialogSnapshot(bitmap, size, bypassMirror: !mirrored) { Name = "PART_Snapshot" };
         var scrim = new DialogScrim { Background = ScrimBrush is ISolidColorBrush solid
             ? new ImmutableSolidColorBrush(solid.Color, solid.Opacity) : ScrimBrush };
-        var layer = new Grid { IsHitTestVisible = false, Children = { scrim, content } };
-        var exit = new ExitPresentation(layer, content, scrim, scope.CreateChild("Dialog exit"), _progress);
+        scrim.IsHitTestVisible = content.IsHitTestVisible = false;
+        var exit = new ExitPresentation(content, scrim, scope.CreateChild("Dialog exit"), _progress);
         ApplyAppearance(content, scrim, _progress);
-        _modal!.Children.Insert(_modal.Children.Count - 2, layer);
+        var children = _modal!.Children;
+        children.Insert(children.Count - 2, scrim);
+        children.Insert(children.Count - 2, content);
         _exits.Add(exit);
         return exit;
     }
@@ -228,7 +249,8 @@ public class Dialog : ContentControl
     private void RemoveExit(ExitPresentation exit)
     {
         _exits.Remove(exit);
-        _modal?.Children.Remove(exit.Layer);
+        _modal?.Children.Remove(exit.Scrim);
+        _modal?.Children.Remove(exit.Content);
         exit.Scope.Dispose();
         exit.Content.Dispose();
     }
@@ -245,6 +267,9 @@ public class Dialog : ContentControl
 
     private void OnPresentationClosed(object? sender, EventArgs e)
     {
+        _insets?.Dispose();
+        _insets = null;
+        MaterialWindowInsets.SetSceneInsets(this, null);
         _entrance?.Dispose(); _entrance = null;
         foreach (var exit in _exits.ToArray()) RemoveExit(exit);
         IsPresented = false;
@@ -282,7 +307,7 @@ public class Dialog : ContentControl
         public override double Ease(double progress) { var p = (float)progress; return -p * (p - 2f); }
     }
 
-    private sealed record ExitPresentation(Grid Layer, DialogSnapshot Content, DialogScrim Scrim,
+    private sealed record ExitPresentation(DialogSnapshot Content, DialogScrim Scrim,
         AnimationChildScope Scope, float InitialProgress);
 }
 
@@ -295,6 +320,52 @@ internal sealed class DialogPresenter : ModalPresenter
         base.OnPropertyChanged(change);
         if (change.Property == AutomationProperties.NameProperty)
             OverlayStrings.NotifyPaneNameChanged(this, change.GetOldValue<string?>(), DeclarationName, "Dialog");
+    }
+
+    private Thickness _insets;
+
+    internal void SetInsets(Thickness value)
+    {
+        if (_insets == value) return;
+        _insets = value;
+        InvalidateMeasure();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var contentSize = availableSize.Deflate(_insets);
+        var desired = default(Size);
+        foreach (var child in Children)
+        {
+            child.Measure(child is DialogScrim ? availableSize : contentSize);
+            desired = new Size(Math.Max(desired.Width, child.DesiredSize.Width), Math.Max(desired.Height, child.DesiredSize.Height));
+        }
+        return desired;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var viewport = new Rect(finalSize).Deflate(_insets);
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var mirrored = this.HasMirroredCoordinates();
+        foreach (var child in Children)
+        {
+            if (child is DialogScrim)
+            {
+                child.Arrange(new Rect(finalSize));
+                continue;
+            }
+            // Dialog.skiko.kt subtracts the two IntSize centers, each
+            // truncated independently, including for the frozen exit layer.
+            var size = child.DesiredSize.Constrain(viewport.Size);
+            var x = viewport.X + Center(viewport.Width, size.Width);
+            var y = viewport.Y + Center(viewport.Height, size.Height);
+            child.Arrange(new Rect(mirrored ? finalSize.Width - x - size.Width : x, y, size.Width, size.Height));
+        }
+        return finalSize;
+
+        double Center(double space, double content) =>
+            (MathUtils.DipToPx(space, scale) / 2 - MathUtils.DipToPx(content, scale) / 2) / scale;
     }
 
     public DialogPresenter() => EscapeOnKeyDown = true;

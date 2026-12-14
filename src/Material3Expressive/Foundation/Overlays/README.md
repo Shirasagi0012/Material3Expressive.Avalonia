@@ -37,6 +37,8 @@ private void OnDismissRequested(object? sender, DismissRequestedEventArgs e)
 | DismissOnEscape / DismissOnBack / DismissOnPointerOutside | 分别控制上述请求，默认 true |
 | AnimateTransition | 默认 true；false 在下一次状态切换直接到终点 |
 | UsePlatformDefaultWidth | 默认 true；客户区短边 <480 / 480–599 / ≥600 DIP 时，上限分别为 320 / 440 / 580 DIP，仍受客户区宽度限制 |
+| UsePlatformInsets | 默认 true，按系统安全区限制内容并居中，遮罩始终铺满客户区 |
+| UseSoftwareKeyboardInset | 默认 true，与系统安全区逐边取较大值，避免累加底部导航栏 |
 | ScrimBrush | 默认黑色、alpha 0.6；动画 alpha 另行叠加 |
 | Width / Height / MinWidth / MaxWidth / MinHeight / MaxHeight | 约束居中的内容区域 |
 
@@ -79,9 +81,23 @@ DialogPresenter 局部提供整层透明度合成选项：Avalonia 在子视觉�
 重开创建新的入场作用域，旧冻结层和遮罩继续独立退出。卸载或替换模板立即释放全部任务和位图。
 不要把基础 Dialog 的桌面动画套到 Rail：Rail 的遮罩、水平运动和拖动仍使用自己的上游逻辑。
 
+## 系统安全区与软件键盘（本轮授权）
+
+Dialog、BasicAlertDialog、AlertDialog 及日期、时间对话框自动读取 TopLevel 的 InsetsManager.SafeAreaPadding 和 InputPane。平台没有上报的边距按零处理。软件键盘停靠在底部时，按实际遮挡区域顶端避让。浮动键盘不生成底部边距。原有自行留白的模板可将 UsePlatformInsets 和 UseSoftwareKeyboardInset 分别设为 False，恢复原来的客户区布局。
+
+自定义宿主可直接传入窗口的物理左、上、右、下边距，单位 DIP。软件键盘的底边距包括下方的系统栏。窗口变化时更新对应值，设置为 null 恢复平台读数。
+
+```csharp
+MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(12, 24, 8, 16));
+MaterialWindowInsets.SetSoftwareKeyboardOverride(window, new Thickness(0, 0, 0, 208));
+MaterialWindowInsets.SetSoftwareKeyboardOverride(window, null);
+```
+
+弹层在完整客户区选择平台宽度档位，随后受安全区内剩余尺寸约束。缩放、边距和键盘变化会重新测量，已呈现的退出快照随之移动。固定 Core 在实际像素下分别截断视口和内容的半宽半高再相减，奇数尺寸可能比原生居中偏移一个设备像素。用例及适用范围见[决定 68](../../../../docs/DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权)。
+
 ## 当前边界
 
-- 尚未实现：系统/IME inset 策略、predictive back、平台安全窗口选项。
+- 尚未实现：predictive back、平台安全窗口选项。
   Material [BasicAlertDialog / AlertDialog](../../Components/AlertDialog/README.md) 已接入此宿主。
 - 已接受的宿主适配：限定当前客户区的 PopupOverlayLayer，不创建独立 Window，不设中央管理器。
 - 未经验证：真实 OS 输入法组合、原生 popup 窗口混用、屏幕阅读器的模态隔离、触屏、

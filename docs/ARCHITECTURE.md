@@ -91,7 +91,7 @@ ModalNavigationDrawer 的内联 Sheet 继承祖先消费。搜索顶栏发布完
 ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹层从零消费根开始；
 调用方直接设在栏上的 ConsumePadding/ConsumeInsets 在两处各自执行。Header 与移动项目的实际内容根
 使用现有 BindConsumptionParent 关联各自呈现作用域，detach/移出释放绑定，避免内容重用时保留旧来源。
-宿主仍负责 OS/IME Insets 来源。用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
+内联内容由宿主提供 OS/IME Insets。窗口内对话框从 [PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅 TopLevel，窗口的 SystemBarsOverride 与 SoftwareKeyboardOverride 可分别覆盖平台值。弹层声明用 SetSceneInsets 在呈现期间切换消费根，关闭时恢复继承。参见[决定 68](DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权)。内联用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
 
 ## 物理坐标与镜像
 

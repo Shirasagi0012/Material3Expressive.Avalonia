@@ -725,3 +725,11 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 4× 的 RTL Baseline 在 160 ms 放大到 1.017953 时有 4164 个像素的通道差超过 4，开放两层包装后归零。
 [OverlayOverflowStyle](../src/Material3Expressive/Foundation/Overlays/OverlayOverflowStyle.cs) 供 XAML 与 C# 共同使用，
 只改窗口内弹层，不改变系统 PopupRoot 的窗口边界。回退时可以在 Popup.Styles 单独恢复所需的裁剪。
+
+## 68. 弹层的系统边距与物理坐标（本轮授权）
+
+§7 保留窗口内宿主。过去只按客户区布局，宿主没有传递平台边距的入口。固定 Core 的 Dialog.skiko.kt 将 systemBars 和 ime 按边取并集，ComposeSceneLayerMeasurePolicy.kt 先用完整窗口确定平台宽度档位，再与扣除边距的约束求交。Dialog 将视口与内容的两个 IntSize.center 相减，遮罩不缩小。实际位置使用物理坐标，RTL 只抵消原生镜像，不调换系统读数。
+
+[PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 在挂载期间订阅实际窗口。按 Avalonia 12.1.5 的 AndroidInsetsManager 源码，OccludedRect 已排除导航栏的高度。以客户区底边减矩形的顶边能覆盖整块遮挡。关闭状态、浮动和无交集时无额外避让。宿主覆盖值优先，边距按设备像素取整。弹层建立独立消费根，重新应用自身的 ConsumePadding 和 ConsumeInsets，关闭时解除。§38 的内联消费和显式宿主留白仍有效。
+
+原生零边距下保留原尺寸规则。奇数物理尺寸的中心按上述算法定位。若应用已经自行避让，可按[迁移说明](../src/Material3Expressive/Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)单独关闭对应开关。需要回退整体修改时可恢复原 DialogLayout 宽度约束和快照 Grid。两个 overlay-insets.dialog 场景的 10 帧双端测量和图像完全相同。Headless 覆盖非对称边距、键盘开关、冻结层和 1×、1.25×、2× 布局，真实设备输入法过渡另验。

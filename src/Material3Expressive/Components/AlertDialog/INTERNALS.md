@@ -70,7 +70,7 @@ DialogTokens.ContainerElevation 保留 Level3，但固定 AlertDialogContent
 
 ## 一致性边界与验证
 
-尚未实现系统/IME inset、平台安全窗口选项；Foundation 的其他缺口见
+系统安全区和软键盘由 Foundation 的 DialogPresenter 在平台宽度约束和 Material 内容布局之间处理。平台保护选项及实机边界见
 [Overlays 当前边界](../../Foundation/Overlays/README.md#当前边界)。
 未经验证的范围包括文字像素、真实 OS IME、屏幕阅读器隔离、触屏、多显示器 DPI 切换和跨平台冻结。
 Headless 和离屏双端结果不构成真实桌面验收。
