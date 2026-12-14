@@ -437,6 +437,42 @@ public sealed class SecureTextObfuscationTests
         Assert.Equal("ab", scene.Field.Text);
     }
 
+    [AvaloniaTheory]
+    [InlineData(Key.Left, RawInputModifiers.None)]
+    [InlineData(Key.Left, RawInputModifiers.Shift)]
+    [InlineData(Key.A, RawInputModifiers.Control)]
+    public void UserSelectionHidesTheTypedUnitEvenWithoutAnApplicationFilter(Key key, RawInputModifiers modifiers)
+    {
+        using var scene = new Scene();
+        scene.Field.EditingState = new TextFieldState("AB");
+        scene.Type("i");
+        Assert.Equal("••i", scene.Display);
+        scene.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        scene.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        Assert.NotEqual(new TextSelection(3, 3), scene.Field.EditingState.Selection);
+        Assert.Equal("•••", scene.Display);
+        Assert.Equal("ABi", scene.Field.Text);
+        scene.Advance(1500);
+        Assert.Equal("•••", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public void SelectionByPointerHidesTheTypedUnitButProgrammaticSelectionKeepsItsDeadline()
+    {
+        using var scene = new Scene();
+        var state = new TextFieldState("AB");
+        scene.Field.EditingState = state;
+        scene.Type("i");
+        state.Edit(b => b.Selection = new(0, 1));
+        Assert.Equal("••i", scene.Display);
+        var presenter = scene.Field.FindDescendantOfType<SecureTextPresenter>()!;
+        var point = presenter.TranslatePoint(new Point(1, presenter.Bounds.Center.Y), scene.Window)!.Value;
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Assert.Equal(new TextSelection(0, 0), state.Selection);
+        Assert.Equal("•••", scene.Display);
+    }
+
     [AvaloniaFact]
     public void ReplacementAtSameIndexKeepsDeadlineWhileSelectionAloneKeepsReveal()
     {

@@ -144,8 +144,8 @@ public partial class SecureTextField : TextBox
             return;
         }
         base.OnKeyDown(e);
-        // Deletion is an input transformation. Upstream undo/redo restores state directly;
-        // navigation and selection also must not hide an otherwise live reveal.
+        // Deletions and user selection changes run the password filter.
+        // Undo and redo restore state directly.
         if (Text != before && !undoOrRedo) HideRevealedCharacter();
         else if (!undoOrRedo && (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End
             or Key.PageUp or Key.PageDown || keys?.SelectAll.Any(key => key.Matches(e)) == true))

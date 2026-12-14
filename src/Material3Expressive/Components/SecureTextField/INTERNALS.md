@@ -34,7 +34,10 @@ fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占�
 普通输入和单字符预编辑都在失效当下撤销，后续编辑会使用新作用域，详见
 `EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit`。旧版本应在主动重建作用域前切到 Hidden。
 失焦、Hidden/Visible、卸载取消并隐藏；System 与 RevealLastTyped 互换保持已揭示位置，下一次 System 用户编辑隐藏。
-程序替换和撤销重做不走 input transformation。直接更新 Text 或从状态拉取新文字时立即隐藏。原生快捷键撤销重做在原截止时间内只允许显示同位置的原输入单元。键盘删除隐藏，导航与选区变化本身不隐藏。
+程序替换和撤销重做不走 input transformation。直接更新 Text 或从状态拉取新文字时立即隐藏。原生快捷键撤销重做在原截止时间内只允许显示同位置的原输入单元。键盘删除隐藏。
+本轮授权修订“导航与选区变化不隐藏”。固定两仓的 `TransformedTextFieldState.selectCharsIn` 经 `editAsUser` 应用过滤器。
+`BasicSecureTextField.kt` 的 `PasswordInputTransformation` 在没有单次插入时结束揭示。`secure-mask.bidi` 用方向键验证了这一点，`paired-ligature` 则验证直接写选区保留揭示。
+旧实现仅在应用提供过滤器时处理用户选区变更。现在没有应用过滤器也会隐藏，点击、拖选和键盘移动都复用 `FilterSelection`。应用直接设置选区或调用 `SelectAll()` 仍保留原截止时间。
 粘贴拦截后重新进入同一原生 OnTextInput，保留首行、最大长度和选区替换，并让单字符粘贴采用相同显示规则。
 拦截位于公开 PastingFromClipboardEvent.RouteFinished，先允许控件及祖先处理器取消，再接管原生 Paste 后续动作；
 进程级订阅仅根据事件 Source 分派，不持有控件实例。
