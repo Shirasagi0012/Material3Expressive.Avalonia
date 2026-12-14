@@ -37,7 +37,7 @@ internal sealed partial class MaterialInteractionController
         _previousIndicationStarts.UnionWith(_sourceInteractions);
         ResetIndicationObservers();
         if (_motion is null || _motion.Lifetime.IsCancellationRequested)
-            _motion = ComposeAnimation.AnimationScope.Get(_owner).CreateChild("Interaction motion");
+            _motion = ComposeAnimation.AnimationScope.CreateAttachment(_owner, "Interaction motion");
         _presenter?.OnInteractionFrame();
     }
 

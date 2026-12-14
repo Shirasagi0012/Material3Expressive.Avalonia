@@ -66,7 +66,7 @@ public class Card : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Card");
+        _attachScope = AnimationScope.CreateAttachment(this, "Card");
         _passiveElevation = null;
         ConnectSource();
         Refresh();

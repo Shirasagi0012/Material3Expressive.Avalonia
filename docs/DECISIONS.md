@@ -871,3 +871,19 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 固定两端的 `Card.kt`、`Chip.kt` 只将按压、聚焦、悬停、控件拖动计入高度，`Button.kt` 不观察拖动，`Slider.kt` 的拇指不观察悬停。`Label.kt` 不观察聚焦。按压布尔值仍按 `PressInteraction.kt` 对每条事件重新求值，换源时的记忆归各调用方。
 
 共享事件只按开始对象的身份配对，每次结束移除一个实例，保留重叠顺序。文本拖入和离开仍发给订阅者，不会打断这些反馈。现有发布者无须改动。需要驱动控件拖动时发出 `DragStart` 及其 `DragStop` 或 `DragCancel`。回退到旧版本时将文本拖放与控件反馈分配给不同来源。回归入口为 `SharedSource_DragOrderingAndSourceReplacement_PreserveElevationWithoutActivation`、`ExternalSource_OrdersOverlappingInteractions_AndPreservesCollectorAcrossReplacement` 和 `ThumbDoesNotRetainDropTargetsOrHoverAsActiveStarts`。
+
+## 77. 随视觉挂载存活的动画（本轮授权）
+
+原先 `Get(owner).CreateChild()` 的好处是父作用域结束时自动回收所有工作。但视觉树移动时，
+旧作用域按约定延迟到帧前重建。已在新容器创建的动效也会被一起结束。移走 Card 后卸掉旧容器，
+再悬停会访问已释放的子作用域。Chip 的阴影也可能丢失。普通子任务仍需要这种随父级取消的规则。
+
+每次挂载重新建立的动画用 [AnimationScope.CreateAttachment](../modules/ComposeAnimation/docs/usage/animation-scope.md#一次视觉挂载本轮授权)。
+该子作用域在离树、显式释放或关窗时结束。清理旧祖先时按每个控件的实际挂载位置确认归属，
+在同一时钟内暂时交给目标窗口，控件作用域重建后重新继承其策略。窗口之间移动只在新挂载创建新任务。
+需要等待坐标稳定、恢复旧值或重新采样的宿主继续使用原有作用域和重建通知。
+
+仅提交一次且已经随模板或订阅释放的操作（按钮选中色、交互源换绑）直接用当前窗口的帧队列。
+回退时恢复普通子作用域，在各宿主的 `ScopeChanged` 中重建动效并补交待处理的操作。
+验证见 [AnimationScopeRebuildTest](../modules/ComposeAnimation/ComposeAnimation.Test/AnimationScopeRebuildTest.cs)
+与 [FrameInteractionSourceTests](../tests/Material3Expressive.Tests/FrameInteractionSourceTests.cs)。

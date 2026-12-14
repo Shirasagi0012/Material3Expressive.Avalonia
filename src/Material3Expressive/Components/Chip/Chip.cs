@@ -109,7 +109,7 @@ public abstract partial class Chip : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Chip");
+        _attachScope = AnimationScope.CreateAttachment(this, "Chip");
         (_source ??= new(this, InteractionSourceProperty, ReceiveInteraction, SourceReplaced)).Attach();
         InitializeMotion();
         Refresh();

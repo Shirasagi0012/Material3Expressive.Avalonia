@@ -53,6 +53,29 @@ AnimationScope.AddScopeChangedHandler(button, (_, e) =>
 
 `Animatable`、`Transition`、`InfiniteTransition` 只是状态，不持有时钟、生命周期或 Scope（D19）。每次运行在调用处指定 Scope：`AnimateToAsync(scope, …)`、`AnimateDecayAsync(scope, …)`、`RunAsync(scope, …)`、`SeekableTransitionState.AnimateToAsync(scope, …)`；Scope 提供帧、生命周期和时长倍率。Scope 结束时其中的运行被取消，之后在该 Scope 上启动运行会抛 `ObjectDisposedException`；状态对象本身不受影响，可以在新 Scope 中从停下的值继续。不带 Scope 的成员（`SnapToAsync`、`UpdateTarget`、`Stop` 等）只在对象自身 `Dispose` 之后抛错。同一对象的第二次运行接管第一次：旧运行的清理完成后新运行才采样。
 
+### 一次视觉挂载（本轮授权）
+
+若控件在每次进入视觉树时重新创建动效，离开时立即停掉，用 `CreateAttachment`。
+移动到另一个容器时，旧的挂载在卸载事件结束，新挂载跟随目标窗口的时钟。
+这也适用于目标窗口已经接收控件、旧窗口还没有排空的情况。
+
+```csharp
+// 在挂载回调里创建，字段类型为 AnimationChildScope?
+_motion = AnimationScope.CreateAttachment(this, "Card");
+// 在卸载回调里清除引用。也可在模板被替换时提前释放。
+_motion?.Dispose();
+_motion = null;
+```
+
+以前在挂载回调调用 `Get(this).CreateChild()`，同一轮移动后仍可取得即将结束的旧作用域。
+旧作用域在帧前重建时会连同刚创建的子作用域一起清理。现在，挂载未结束时，重建保留
+当前挂载的任务、提交与绑定。新宿主作用域安装后，挂载继承其时长倍率和无限动画策略。
+离树前启动的旧挂载任务不会恢复，跨窗口也不转移已有帧等待者。
+
+已有 `Get`、`CreateChild` 和 `ScopeChanged` 契约保持不变。需要在移动时重新测量、
+从旧状态恢复，或明确要求随父级重建而结束的调用方继续使用这些入口。
+旧版本要覆盖相同场景，需在 `ScopeChanged` 里按当前挂载重新创建绑定并提交尚未处理的目标。
+
 ## 消费动画值后提交新目标
 
 当一个动画的采样结果驱动另一个动画目标时，可在拥有的 `AnimationScope` 上使用：

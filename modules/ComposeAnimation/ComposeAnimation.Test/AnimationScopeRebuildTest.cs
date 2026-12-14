@@ -41,6 +41,95 @@ public sealed class AnimationScopeRebuildTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task AttachmentKeepsNewWorkThroughOwnerOrAncestorRebuild(bool nested, bool discardOldContainer) => OnUi(() =>
+    {
+        using var clock = new ManualFrameSource();
+        var leaf = new Border();
+        var moved = nested ? new Border { Child = leaf } : leaf;
+        var left = new Decorator { Child = moved };
+        var right = new Decorator();
+        var panel = new StackPanel { Children = { left, right } };
+        var window = Show(panel, clock);
+        try
+        {
+            _ = AnimationScope.Get(left);
+            var destination = AnimationScope.Get(right);
+            destination.DurationScale = 3;
+            destination.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
+            _ = AnimationScope.Get(moved);
+            var owner = AnimationScope.Get(leaf);
+            var ended = AnimationScope.CreateAttachment(leaf);
+            var commits = new List<int>();
+            ended.ScheduleFrameCommit(() => commits.Add(0));
+
+            if (discardOldContainer) panel.Children.Remove(left);
+            left.Child = null;
+            Assert.True(ended.Lifetime.IsCancellationRequested);
+            Assert.Throws<InvalidOperationException>(() => AnimationScope.CreateAttachment(leaf));
+            right.Child = moved;
+            using var attachment = AnimationScope.CreateAttachment(leaf);
+            using var ordinary = AnimationScope.Get(leaf).CreateChild();
+            using var effect = attachment.CreateChild();
+            effect.ScheduleFrameCommit(() => commits.Add(1));
+            ordinary.ScheduleFrameCommit(() => commits.Add(2));
+            Assert.Same(owner, AnimationScope.Get(leaf));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(ordinary.Lifetime.IsCancellationRequested);
+            Assert.NotSame(owner, AnimationScope.Get(leaf));
+            Assert.Same(AnimationScope.Get(leaf), attachment.Diagnostics.Parent);
+            Assert.Same(destination.InfiniteAnimationPolicy, effect.InfiniteAnimationPolicy);
+            Assert.Equal(3, effect.DurationScale);
+            Assert.Equal(0, owner.Diagnostics.ActiveChildCount);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([1], commits);
+            attachment.Dispose();
+            Assert.True(effect.Lifetime.IsCancellationRequested);
+            Assert.False(AnimationScope.Get(leaf).Lifetime.IsCancellationRequested);
+            Assert.Null(window.AnimationRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    });
+
+    [Fact]
+    public Task AttachmentUsesDestinationClockBeforeOldWindowDrains() => OnUi(() =>
+    {
+        using var oldClock = new ManualFrameSource();
+        using var newClock = new ManualFrameSource();
+        var control = new Border();
+        var left = new Decorator { Child = control };
+        var right = new Decorator();
+        var first = Show(left, oldClock);
+        var second = Show(right, newClock);
+        try
+        {
+            _ = AnimationScope.Get(control);
+            left.Child = null;
+            right.Child = control;
+            var current = AnimationScope.CreateAttachment(control);
+            var committed = false;
+            current.ScheduleFrameCommit(() => committed = true);
+            Assert.Equal(0, oldClock.PendingFrameCount);
+            Assert.Equal(1, newClock.PendingFrameCount);
+            oldClock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(committed);
+            Assert.Same(AnimationScope.Get(control), current.Diagnostics.Parent);
+            first.Close();
+            newClock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(committed);
+            second.Close();
+            Assert.True(current.Lifetime.IsCancellationRequested);
+        }
+        finally { first.Close(); second.Close(); }
+    });
+
     [Fact]
     public Task NestedControl_ParentsToNearestAncestorScope_OrFallsBackToRoot() => OnUi(() =>
     {

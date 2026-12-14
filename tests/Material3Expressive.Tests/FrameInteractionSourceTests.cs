@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
@@ -13,6 +14,86 @@ namespace Material3Expressive.Tests;
 
 public class FrameInteractionSourceTests
 {
+    [AvaloniaTheory]
+    [InlineData("button")]
+    [InlineData("toggle")]
+    [InlineData("card")]
+    [InlineData("chip")]
+    [InlineData("icon")]
+    [InlineData("fab")]
+    public void ReplacementOnTheNewParentSurvivesThePendingScopeRebuild(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var button = Create(kind);
+        var old = new MaterialInteractionSource();
+        var replacement = new MaterialInteractionSource();
+        SetSource(button, old);
+        var left = new Grid { Children = { button } };
+        var right = new Grid();
+        var window = DialogTests.Show(new StackPanel { Children = { left, right } });
+        void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        try
+        {
+            var initial = AnimationScope.Get(button);
+            _ = AnimationScope.Get(right);
+            Frame();
+            left.Children.Remove(button);
+            right.Children.Add(button);
+            window.UpdateLayout();
+            SetSource(button, replacement);
+            Frame();
+            Assert.NotSame(initial, AnimationScope.Get(button));
+            var controller = MaterialInteraction.GetOrCreate(button);
+            old.Emit(new MaterialInteractionEvent.HoverEnter());
+            Assert.Equal(InteractionState.None, controller.Interaction);
+            replacement.Emit(new MaterialInteractionEvent.HoverEnter());
+            Assert.Equal(InteractionState.Hovered, controller.Interaction);
+            Frame();
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("card")]
+    [InlineData("chip")]
+    public void ElevationStillRespondsAfterMovingToAnotherScope(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var button = Create(kind);
+        if (button is Card card)
+            card.Elevation = new() { Default = 2, Hovered = 5 };
+        else
+            ((Chip)button).Elevation = new(2, 3, 4, 5, 9, 1);
+        var source = new MaterialInteractionSource();
+        SetSource(button, source);
+        var left = new Grid { Children = { button } };
+        var right = new Grid();
+        var window = DialogTests.Show(new StackPanel { Children = { left, right } });
+        void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        try
+        {
+            var initial = AnimationScope.Get(button);
+            _ = AnimationScope.Get(right);
+            Frame();
+            left.Children.Remove(button);
+            right.Children.Add(button);
+            window.UpdateLayout();
+            Frame();
+            Assert.NotSame(initial, AnimationScope.Get(button));
+            source.Emit(new MaterialInteractionEvent.HoverEnter());
+            Frame();
+            Frame();
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(450));
+            Frame();
+            Assert.Equal(5, Assert.Single(button.GetVisualDescendants().OfType<MaterialSurface>()).ShadowElevation);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaFact]
     public void CancellingAnEarlierEffectCannotMoveAHoverAheadOfTheSourceChange()
     {
