@@ -5,7 +5,8 @@ namespace Material3Expressive.Foundation.Typography;
 
 // SkikoParagraph and SkParagraph distinguish line metrics from the rounded
 // baseline used for painting. Keep both and the source line top for hit testing.
-internal readonly record struct ParagraphLine(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline)
+internal readonly record struct ParagraphLine(double NativeTop, double Top, double Height, double Baseline, double DrawBaseline,
+    double Ascent, double Descent)
 {
     internal double Bottom => Top + Height;
 
@@ -54,42 +55,50 @@ internal readonly record struct ParagraphLine(double NativeTop, double Top, doub
             // SkParagraph draws at the rounded alphabetic baseline. Its public
             // line metric is rounded height minus descent, which can differ by a pixel.
             var drawBaseline = centeredHeight ? MathUtils.RoundToInt(ascent) : baseline;
-            boxes[i] = new ParagraphLine(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale);
+            boxes[i] = new ParagraphLine(nativeTop, top, height / scale, baseline / scale, drawBaseline / scale,
+                ascent / scale, descent / scale);
             top += height / scale;
             nativeTop += line.Height;
 
             bool Include(SkiaTypefaceMetrics metrics, float size)
             {
                 if (metrics.Ascent <= 0 || size <= 0) return false;
-                var a = (float)metrics.Ascent * size;
-                var d = (float)metrics.Descent * size;
-                var leading = (float)metrics.Leading * size;
-                var naturalA = a + leading / 2;
-                var naturalD = d + leading / 2;
-                var hasHeight = requested > 0 && float.IsFinite(requested);
-                var trim = !centered || !hasHeight || requested <= size;
-                float runA = naturalA, runD = naturalD;
-                if (hasHeight)
-                {
-                    var h = requested / size * size;
-                    if (centered)
-                    {
-                        var half = (h - a - d) / 2;
-                        runA = a + half;
-                        runD = d + half;
-                    }
-                    else
-                    {
-                        var multiplier = h / (a + d);
-                        runA = a * multiplier;
-                        runD = d * multiplier;
-                    }
-                }
-                ascent = Math.Max(ascent, trim && i == 0 ? naturalA : runA);
-                descent = Math.Max(descent, trim && i == boxes.Length - 1 ? naturalD : runD);
+                var (runA, runD) = MeasureRun(metrics, size, requested, centered, i == 0, i == boxes.Length - 1);
+                ascent = Math.Max(ascent, runA);
+                descent = Math.Max(descent, runD);
                 return true;
             }
         }
         return boxes;
+    }
+
+    internal static (float Ascent, float Descent) MeasureRun(SkiaTypefaceMetrics metrics, float size,
+        float requested, bool centered, bool first, bool last)
+    {
+        var a = (float)metrics.Ascent * size;
+        var d = (float)metrics.Descent * size;
+        var leading = (float)metrics.Leading * size;
+        var naturalA = a + leading / 2;
+        var naturalD = d + leading / 2;
+        var hasHeight = requested > 0 && float.IsFinite(requested);
+        var trim = !centered || !hasHeight || requested <= size;
+        float runA = naturalA, runD = naturalD;
+        if (hasHeight)
+        {
+            var h = requested / size * size;
+            if (centered)
+            {
+                var half = (h - a - d) / 2;
+                runA = a + half;
+                runD = d + half;
+            }
+            else
+            {
+                var multiplier = h / (a + d);
+                runA = a * multiplier;
+                runD = d * multiplier;
+            }
+        }
+        return (trim && first ? naturalA : runA, trim && last ? naturalD : runD);
     }
 }

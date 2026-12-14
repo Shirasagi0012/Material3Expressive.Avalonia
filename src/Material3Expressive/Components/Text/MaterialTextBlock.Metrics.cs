@@ -20,7 +20,7 @@ public partial class MaterialTextBlock
     }
 
     // TypographyTokens use Center / Trim.None. A standalone TextStyle defaults to Proportional / Trim.Both.
-    private bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
+    internal bool Centered => LineHeight == GetValue(MaterialText.ProjectedLineHeightProperty);
     private ParagraphLine[]? _boxes;
     private double _minLinesOffset;
     private (double First, double Last)? DisplayBaselines => _boxes is { Length: > 0 } lines
@@ -167,21 +167,8 @@ public partial class MaterialTextBlock
         }
     }
 
-    internal Rect ToDisplayBounds(Rect nativeBounds)
-    {
-        if (_boxes is null) return nativeBounds;
-        // HitTestTextRange returns the exact accumulated native line top, including bidi fragments.
-        var start = 0;
-        var end = _boxes.Length - 1;
-        while (start < end)
-        {
-            var middle = (start + end) / 2;
-            if (_boxes[middle].NativeTop < nativeBounds.Top) start = middle + 1;
-            else end = middle;
-        }
-        var box = _boxes[start];
-        return new Rect(nativeBounds.X, box.Top + _minLinesOffset, nativeBounds.Width, box.Height);
-    }
+    internal MaterialTextLayoutEventArgs ArrangedLayout() =>
+        new(this, Bounds.Size, _boxes, _minLinesOffset);
 
     (int First, int Last) IMaterialTextBaselineProvider.ReadTextBaselines(double scale, double top)
     {

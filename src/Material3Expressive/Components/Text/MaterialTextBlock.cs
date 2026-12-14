@@ -11,31 +11,6 @@ using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
-/// <summary>Results of the final text measure. Dimensions and baselines are in content-local DIP.</summary>
-public sealed class MaterialTextLayoutEventArgs : EventArgs
-{
-    internal MaterialTextLayoutEventArgs(TextLayout layout, Size size, (double First, double Last)? baselines = null)
-    {
-        Layout = layout;
-        Size = size;
-        var lines = layout.TextLines;
-        LineCount = lines.Count;
-        if (LineCount == 0) return;
-        (FirstBaseline, LastBaseline) = baselines ??
-            (lines[0].Baseline, lines.Take(LineCount - 1).Sum(line => line.Height) + lines[^1].Baseline);
-        IsLastLineEllipsized = lines[^1].HasCollapsed;
-    }
-
-    /// <summary>The native layout for synchronous line, glyph and hit-test queries during the callback.
-    /// Avalonia owns this instance and may dispose it on its next layout pass.</summary>
-    public TextLayout Layout { get; }
-    public Size Size { get; }
-    public int LineCount { get; }
-    public double FirstBaseline { get; }
-    public double LastBaseline { get; }
-    public bool IsLastLineEllipsized { get; }
-}
-
 /// <summary>Material text with a minimum number of lines reserved in layout.</summary>
 public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>, IMaterialTextBaselineProvider
 {
@@ -235,7 +210,7 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
             {
                 _reportedLayout = layout;
                 _reportedSize = size;
-                changed(this, new MaterialTextLayoutEventArgs(layout, size, DisplayBaselines));
+                changed(this, new MaterialTextLayoutEventArgs(this, size, _boxes));
             }
         }
         return measured;
@@ -268,12 +243,10 @@ public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<Avaloni
             ? availableSize.WithHeight(double.PositiveInfinity) : availableSize);
         var lines = TextLayout.TextLines;
         var sourceLength = _textRuns?.Sum(run => run.Length) ?? Text?.Length ?? 0;
-        var collapsed = lines.Count > 0 && lines[^1].HasCollapsed;
-        // A collapsed line can retain the full source length, including characters hidden
-        // behind its ellipsis. Its displayed width alone cannot establish a successful fit.
-        var omitted = collapsed || lines.Count > 0 && lines[^1].FirstTextSourceIndex + lines[^1].Length < sourceLength;
+        var last = lines.LastOrDefault();
+        var omitted = MaterialTextLayoutEventArgs.OmitsText(last, sourceLength);
         return new(ApplyMinLines(availableSize, measured).Constrain(availableSize), lines.Count, measured.Width > availableSize.Width,
-            measured.Height > availableSize.Height || omitted, collapsed);
+            measured.Height > availableSize.Height || omitted, last?.HasCollapsed == true);
     }
 
     private Size ApplyMinLines(Size availableSize, Size size)

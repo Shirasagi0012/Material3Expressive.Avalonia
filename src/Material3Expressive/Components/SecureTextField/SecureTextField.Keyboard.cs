@@ -62,6 +62,6 @@ public partial class SecureTextField
         if (layout == _reportedLayout && size == _reportedSize) return;
         _reportedLayout = layout;
         _reportedSize = size;
-        changed(this, new MaterialTextLayoutEventArgs(layout, size));
+        changed(this, new MaterialTextLayoutEventArgs(layout, size, presenter.FlowDirection));
     }
 }

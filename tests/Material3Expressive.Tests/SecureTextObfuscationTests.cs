@@ -258,6 +258,14 @@ public sealed class SecureTextObfuscationTests
             Assert.True(args.Size.Width > 0 && args.FirstBaseline > 0);
             ++count;
             projected = string.Concat(args.Layout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+            if (projected == "••••")
+            {
+                Assert.Equal(4, args.TextLength);
+                Assert.Empty(args.GetRangeBounds(2, 3));
+                Assert.Single(args.GetRangeBounds(2, 4));
+                Assert.Equal(args.GetBoundingBox(2), args.GetBoundingBox(3));
+                Assert.Equal(1, args.GetWordBoundary(0).End);
+            }
         }
         field.TextLayoutChanged += Layout;
         scene.Type("ab");

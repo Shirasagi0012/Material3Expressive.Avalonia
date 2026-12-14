@@ -122,6 +122,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **默认值级联**：容器上的 `MaterialText.Style` 只为有值的字段提供原生继承属性。部分样式可覆盖单个字段，清空字段后恢复祖先值。见[排版优先级](../src/Material3Expressive/Foundation/Typography/README.md#选择合并和优先级)。
 - **单位换算**：排版配置统一以设备独立像素存储，比例缩放与相对单位在解析消费点执行换算，不替换原生文本排版引擎。
 - **段落度量**　[ParagraphLine](../src/Material3Expressive/Foundation/Typography/ParagraphLine.cs) 在物理像素下计算塑形段的原生行位置、目标行框和绘制基线。文字控件负责测量、绘制和交互，编辑器负责把需要的行框写入原生布局。角色行高及独立行高的范围见 [§54](DECISIONS.md#54-排版角色的行距继承本轮授权)。
+- **字形与字素**　[GlyphCluster](../src/Material3Expressive/Foundation/Typography/GlyphCluster.cs) 保留塑形后原有的字形顺序和字节比例，供编辑器着色和段落查询共用。[GraphemeBounds](../src/Material3Expressive/Foundation/Typography/GraphemeBounds.cs) 按 UTF-16 来源组合可见的完整字素。密码投影只传显示字形，不向排版层提供原文。
 - **文字基线**：自定义槽根通过 `MaterialTextBaseline.First/Last` 发布相对自身顶边、排除 Margin 的 DIP 基线，供 Snackbar / RichTooltip 消费；属性不继承，变化使祖先重新测量。共享读取器处理显式值、原生文字、内容呈现器及内部可选提供接口；BadgedBox 通过该接口仅转发锚点的测量基线。显式覆盖优先，不推断任意容器内部布局。用法见 [Typography](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
 
 ---

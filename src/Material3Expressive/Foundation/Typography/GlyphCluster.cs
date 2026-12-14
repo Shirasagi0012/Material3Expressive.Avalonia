@@ -47,10 +47,15 @@ internal readonly record struct GlyphCluster(int Start, int End, int FirstGlyph,
     {
         if (offset == Start) return rtl ? Right : Left;
         if (offset == End) return rtl ? Left : Right;
-        // SkParagraph Cluster::sizeToChar/sizeFromChar divides the advance by UTF-8 bytes.
-        var before = Encoding.UTF8.GetByteCount(text.AsSpan(Start, offset - Start));
-        var total = Encoding.UTF8.GetByteCount(text.AsSpan(Start, End - Start));
-        var partial = (Right - Left) * before / total;
+        var partial = WidthOf(text, Start, offset);
         return rtl ? Right - partial : Left + partial;
+    }
+
+    // SkParagraph Cluster::sizeToChar/sizeFromChar divides the advance by UTF-8 bytes.
+    internal double WidthOf(string text, int from, int to)
+    {
+        var bytes = Encoding.UTF8.GetByteCount(text.AsSpan(from, to - from));
+        var total = Encoding.UTF8.GetByteCount(text.AsSpan(Start, End - Start));
+        return (Right - Left) * bytes / total;
     }
 }

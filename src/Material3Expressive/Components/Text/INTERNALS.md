@@ -13,7 +13,7 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 
 ## 3. 已确认决定与已知差异
 
-`MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎，完整 `AnnotatedString` 和 Compose 的逐字符 `TextLayoutResult` 读数仍有缺口。
+`MaterialTextBlock` 派生自原生 `TextBlock` 并参与最终测量，TimeInput 的提示通过 `MinLines=2` 保留两行。原生控件仍可直接使用 `MaterialText.Style`。文字与换行依赖实际字体及 Avalonia 文本引擎。`AnnotatedString` 的样式、对象和链接由原生内联表示。字符、选区和光标的查询见下文。
 
 ### 文字渲染（本轮授权）
 
@@ -64,14 +64,22 @@ Avalonia 12.1.5 的 `TextLayout.CollapseForTruncation` 按原行宽强制给省�
 
 ## 最终布局通知
 
-`Text.kt` 和 `TextAnnotatedStringNode.kt` 在最终测量完成时通知布局。`MaterialTextBlock` 以布局对象与最终尺寸去重，候选试排不会触发 `TextLayoutChanged`。同一约束与策略可复用最终字号；文本、约束或策略变化时重新选择。同步回调提供控件拥有的原生布局及可在后续测量后读取的独立度量。字符索引、字形和命中测试遵循 Avalonia 的布局语义。
+`Text.kt` 和 `TextAnnotatedStringNode.kt` 在最终测量完成时通知布局。`MaterialTextBlock` 以布局对象与最终尺寸去重，候选试排不会触发 `TextLayoutChanged`。同一约束与策略可复用最终字号；文本、约束或策略变化时重新选择。同步回调提供控件拥有的原生布局及可在后续测量后读取的独立度量。原生 `Layout` 保留 Avalonia 的布局语义。
+
+### 字符、选区和链接的范围（本轮授权）
+
+固定两仓 `TextLayoutResult.kt` 的查询契约一致。桌面细节按 Core 的 `SkikoParagraph.nonAndroid.kt` 核对。[MaterialTextLayoutEventArgs](MaterialTextLayoutEventArgs.cs) 在最终测量中读取同一组段落度量，补上原生 TextBlock 在 Arrange 才设置的居中、起止和右对齐。原有接口只能取原生行，使用者还要手动把纵坐标转换到裁剪过行距的段落。现在实际行框按物理像素向下取整，文字框按字体段取升降部，选区和光标按行读取。链接沿用整行热区和外部居中偏移，统一截掉合成省略号与不可见行。
+
+`GlyphCluster` 按逻辑顺序记录双向塑形后的坐标。`GraphemeBounds` 只在实际查询的行上展开字素。连字内按 UTF-8 字节数分别计算两侧缩进，如 16 DIP Roboto 的 `office`，首个 f 右界为 13.677083015，第 2 个 f 左界为 13.677083969。组合字符和代理对内部的选区只取完整字素，查询字符框则前探到下一个完整字素，找不到时退回最后一个。空格右边界按固定 Core 的处理取前词或空区间。Avalonia 的 Unicode 词边界与 ICU 词典分词仍可能不同。内联控件占用 U+FFFC 的一个位置。密码投影仅可用实际显示的字形和投影索引。
+
+`text-layout-callback.dynamic.geometry*` 的换行、居中、显式行高、RTL、双向混排、组合字符及连字共 28 个样本。重复捕获稳定，布局读数全部相同。彩色 emoji 的编辑和空闲两帧有原生后端的像素差异，仍保留原门槛。回退可恢复 `TextLinkHost` 中的原生范围换算，应用改回在回调中直接读 `Layout`。
 
 ## 内联链接
 
 固定 AndroidX 与 Core 的 Material3 `Text.kt`、Foundation `TextLinkScope.kt` 在两端分别相同。
 前者只为未提供样式的链接填入 primary 与下划线；后者使用最终可见文本范围的路径裁剪每个独立焦点目标，同一链接可跨多行。按压无涟漪。默认 URL 走平台服务，自定义点击回调接管激活。
 
-`TextLink` 是原生 Span。TextBlock 安排嵌入控件时会清空自身可视子项，因此 `TextLinkHost` 将链接目标放在段落同级。宿主按 UTF-16 索引读 `TextLayout.HitTestTextRange`，裁剪并转换每段坐标。每个可见链接对应独立的键盘与自动化目标；换宽、换行和同尺寸文本替换时更新。省略、显式换行、空范围、RTL 与内边距均以最终排版为准。
+`TextLink` 是原生 Span。TextBlock 安排嵌入控件时会清空自身可视子项，因此 `TextLinkHost` 将链接目标放在段落同级。宿主按 UTF-16 索引读 `GetLinkBounds`，裁剪并转换每段坐标。每个可见链接对应独立的键盘与自动化目标；换宽、换行和同尺寸文本替换时更新。省略、显式换行、空范围、RTL 与内边距均以最终排版为准。
 
 默认下划线和颜色通过 MaterialTheme 作用于 Span。显式 ControlTheme 可按 focus、pointerover、pressed 顺序覆盖各自的属性。自动化以 Hyperlink 类型提供 Invoke，名称来自完整链接文字。URL 启动委托给 TopLevel.Launcher；实际操作系统应用启动与真实读屏器未做端到端验证。
 
