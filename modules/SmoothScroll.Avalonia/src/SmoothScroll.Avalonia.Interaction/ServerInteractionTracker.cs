@@ -272,9 +272,17 @@ internal partial class ServerInteractionTracker : IDisposable
                 case ScrollParticipantUpdateRequest update:
                     if (_movementParticipant is { } participant)
                     {
+                        var oldY = Math.Clamp(Position.Y, _minimumPosition.Y, _maximumPosition.Y);
+                        var stretched = participant.SupportsOverscroll && oldY != Position.Y &&
+                            State is InteractingState or InertiaState;
                         update.Update(participant);
-                        SetPosition(ClampPosition(Position), update.RequestId, notifyParticipant: false);
-                        participant.OnPositionChanged(Position.Y);
+                        var body = ClampPosition(Position);
+                        // Appearance updates should not end a pull. Disable or a changed edge
+                        // does invalidate it. Never mirror the elastic projection as body motion.
+                        var visible = stretched && participant.SupportsOverscroll && body.Y == oldY
+                            ? new Vector3D(body.X, Position.Y, body.Z) : body;
+                        SetPosition(visible, update.RequestId, notifyParticipant: false);
+                        participant.OnPositionChanged(body.Y);
                         EnsureParticipantFrames();
                     }
                     break;

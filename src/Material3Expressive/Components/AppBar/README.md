@@ -288,7 +288,19 @@ if (viewer.Presenter is SmoothScroll.Avalonia.Controls.ScrollViewerPresenter pre
 缩放只移动正文，应用栏仍按实际滚动量折叠。Ctrl 加滚轮或双指缩放遵从呈现器的手势映射。
 同一视口上的参与者都支持时才可用。内置的下拉刷新、底部面板和浮动工具栏可以共同使用。
 仅需调整正文比例时可直接调用 `ZoomTo`，`IsZoomEnabled` 只控制用户手势。要恢复原来固定比例的使用方式，先缩回 1，再关闭
-`IsZoomEnabled` 并移除程序缩放调用。纵向越界回弹仍由物理滚动协议限定。
+`IsZoomEnabled` 并移除程序缩放调用。
+
+本轮授权为标准 Scaffold 的主物理正文增加可选的触摸和笔回弹。默认关闭，与固定版桌面行为一致。
+可以在主视口设置 `m3:AppBarScrollScope.IsOverscrollEnabled="True"`，或在运行时调用
+
+```csharp
+AppBarScrollScope.SetIsOverscrollEnabled(viewer, true);
+```
+
+上下栏和正文都处理后仍然剩下的外拉距离才产生拉伸。反向先收回，松手回弹，
+`ScrollViewer.Offset` 和栏目状态不计入这段距离。原生滚轮、键盘和程序定位保持边界约束。
+需要恢复旧行为时清除附加属性或传 false，正在拉出的正文也会归位。
+参与同一视口的处理器均需支持该行为，避免与下拉刷新或底部面板的手势重复。
 
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。
 合成标题在极小非零透明度下仍有原生剔除差异。硬件触摸、真实文字与屏幕阅读器需要另行验收。

@@ -42,7 +42,8 @@ internal readonly record struct AppBarScrollConfiguration(
     double ExpandedViewport,
     bool Search = false,
     bool ReverseSearch = false,
-    double? TopAnimationScale = null);
+    double? TopAnimationScale = null,
+    bool OverscrollEnabled = false);
 
 internal readonly record struct AppBarScrollSnapshot(
     long Generation,
@@ -168,6 +169,7 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
     }
 
     public bool SupportsZoom => true;
+    public bool SupportsOverscroll => _config.OverscrollEnabled;
 
     public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
         context.ScaledExtent is { } height

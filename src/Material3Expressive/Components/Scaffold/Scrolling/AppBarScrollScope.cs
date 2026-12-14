@@ -9,6 +9,15 @@ namespace Material3Expressive.Components;
 /// <summary>Connects a screen's main SmoothScroll viewport to its AppBars. Embedded viewports scroll independently.</summary>
 public partial class AppBarScrollScope : Decorator, IAppBarDragScope
 {
+    /// <summary>Enables the physical main viewer's touch/pen boundary effect after AppBar consumption.
+    /// Disabled by default, matching the desktop Compose overscroll factory.</summary>
+    public static readonly AttachedProperty<bool> IsOverscrollEnabledProperty =
+        AvaloniaProperty.RegisterAttached<AppBarScrollScope, ScrollViewer, bool>("IsOverscrollEnabled");
+
+    public static bool GetIsOverscrollEnabled(ScrollViewer viewer) => viewer.GetValue(IsOverscrollEnabledProperty);
+    public static void SetIsOverscrollEnabled(ScrollViewer viewer, bool value) =>
+        viewer.SetValue(IsOverscrollEnabledProperty, value);
+
     public static readonly StyledProperty<TopAppBarScrollBehavior?> TopScrollBehaviorProperty =
         AvaloniaProperty.Register<AppBarScrollScope, TopAppBarScrollBehavior?>(nameof(TopScrollBehavior));
 

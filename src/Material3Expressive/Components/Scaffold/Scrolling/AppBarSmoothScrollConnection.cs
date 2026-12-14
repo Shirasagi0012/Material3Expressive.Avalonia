@@ -194,11 +194,9 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
 
     private void ViewerChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == ScrollViewer.OffsetProperty)
-        {
-            _topBehavior?.UpdateContentAtStart(Viewer.Offset.Y == 0);
+        if (change.Property == ScrollViewer.OffsetProperty ||
+            change.Property == AppBarScrollScope.IsOverscrollEnabledProperty)
             UpdateConfiguration();
-        }
     }
 
     private bool CanConsumeAtBoundary(double delta)
@@ -284,7 +282,8 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
                 : _configuration.Value.ExpandedViewport,
             _searchBehavior is not null,
             _searchBehavior?.ReverseLayout ?? false,
-            _searchBehavior?.SnapAnimationSpec is not null ? 1 : density);
+            _searchBehavior?.SnapAnimationSpec is not null ? 1 : density,
+            AppBarScrollScope.GetIsOverscrollEnabled(Viewer));
     }
 
     private double TopHidden(double density) => _searchState is { } search

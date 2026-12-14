@@ -301,6 +301,17 @@ BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、F
 双端 `top-app-bar-insets` 使用真实 TopAppBar / TwoRowsTopAppBar 和嵌套 windowInsetsPadding。
 底栏消费由 `navigation-insets` 检查。`appbar` 的 `interrupt.bottom/medium` 还须对照中断时的速度和任务状态，本地 `SettleAsync` 被中断时可返回速度。
 
+## 触摸越界和正文范围（本轮授权）
+
+固定 Core 的 `foundation/src/desktopMain/kotlin/androidx/compose/foundation/Overscroll.desktop.kt`
+中，平台效果与默认工厂均返回 null。物理主正文保留该默认值。以前参与者与正文共用位置，
+放开弹性会让顶栏把回弹误读为反向滚动。现由合成器区分视觉位置和
+[正文消费量](../../../../modules/SmoothScroll.Avalonia/README.md#参与者的触摸越界本轮授权)，
+应用栏镜像始终接收有效正文位置。改变外观不能中止拉伸，关闭开关或改变所在边界时才归位。
+
+`AppBarSmoothScrollTests` 用实际模板采样正文上缘，核对拉出和归位像素、公开偏移、
+栏状态和运行中的设置切换。此项是桌面可选能力，由 Headless 原始输入验证。硬件触摸仍需设备。
+
 ## 自定义滚动正文
 
 `AppBarScrollScope.DispatchScroll` 与 `DispatchFlingAsync` 对应固定 AppBar.kt 和 NestedScrollNode.kt 的嵌套滚动协议。前置消费由外向内，正文取得剩余量，后置消费由内向外。
