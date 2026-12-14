@@ -127,6 +127,7 @@ AlertDialog 默认自带 24 DIP 容器留白。图标居中；有图标时标题
 ## 使用边界
 
 本轮授权默认避让系统安全区及停靠的软键盘。自管留白的应用可分别将 `UsePlatformInsets` 和 `UseSoftwareKeyboardInset` 关闭。窗口级覆盖及平台保护选项见 [Dialog 宿主](../../Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)。
+宿主可转发[连续返回](../../Foundation/Overlays/README.md#连续返回本轮授权)。Catalog 中打开自定义基本对话框，拖动返回进度后可用 Reset 撤销预览，或选 Go back 沿正常关闭路径返回。
 真实输入法、屏幕阅读器模态隔离、触屏、多显示器 DPI 切换与跨平台冻结行为尚未完成验收。
 Catalog 的 [AlertDialogDemo](../../../Material3Expressive.Catalog/AlertDialogDemo.axaml) 提供带完整
 打开、确认、取消和关闭请求处理的例子；测试范围见 [INTERNALS](INTERNALS.md#一致性边界与验证)。

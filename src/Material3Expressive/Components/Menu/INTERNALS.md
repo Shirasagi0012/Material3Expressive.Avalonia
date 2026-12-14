@@ -118,7 +118,7 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
   原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
   回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
-- 独立菜单的预测返回尚未接入。
+- [本轮授权的连续返回](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)沿用 .8 缩放端点，在当前入场帧与端点间插值。透明度轨道独立，提交后保留预览比例，退出时自然抵达同一端点。关闭、重开和宿主替换会使旧手势失效。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。
 

@@ -21,7 +21,7 @@ namespace Material3Expressive.Foundation.Overlays;
 /// Window-local modal content. Dismissal requests do not change IsOpen; exit retains a frozen
 /// presentation until its animation completes. This primitive supplies no Material dialog surface.
 /// </summary>
-public class Dialog : ContentControl
+public class Dialog : ContentControl, IOverlayBackTarget
 {
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<Dialog, bool>(nameof(IsOpen), defaultBindingMode: BindingMode.TwoWay);
     public static readonly DirectProperty<Dialog, bool> IsPresentedProperty = AvaloniaProperty.RegisterDirect<Dialog, bool>(nameof(IsPresented), d => d.IsPresented);
@@ -56,14 +56,26 @@ public class Dialog : ContentControl
     private DialogScrim? _scrim;
     private AnimationChildScope? _entrance;
     private readonly List<ExitPresentation> _exits = [];
-    private float _progress;
+    private float _progress, _backProgress;
     private bool _isPresented, _closing;
 
     internal Popup Popup => _popup;
-    internal float AppearanceProgress => _progress;
+    internal float AppearanceProgress => _progress * (1f - _backProgress);
     internal int ExitingPresentationCount => _exits.Count;
 
-    public Dialog() => LogicalChildren.Add(_popup);
+    public Dialog()
+    {
+        _popup.SetValue(OverlayBack.TargetProperty, this);
+        LogicalChildren.Add(_popup);
+    }
+
+    bool IOverlayBackTarget.HandlesBack => true;
+    bool IOverlayBackTarget.CanPreviewBack => IsOpen && IsPresented && DismissOnBack && AnimateTransition;
+    void IOverlayBackTarget.PreviewBack(float fraction)
+    {
+        _backProgress = fraction;
+        UpdateAppearance(_progress);
+    }
 
     protected override Size MeasureCore(Size availableSize)
     {
@@ -122,6 +134,8 @@ public class Dialog : ContentControl
             OverlayStrings.NotifyPaneNameChanged(_modal, AutomationProperties.GetName(_modal), change.GetOldValue<string?>(), "Dialog");
         if (change.Property == UsePlatformInsetsProperty || change.Property == UseSoftwareKeyboardInsetProperty) UpdateInsets();
         if (change.Property == IsOpenProperty || change.Property == AnimateTransitionProperty) UpdatePresentation();
+        if (change.Property == IsOpenProperty || change.Property == AnimateTransitionProperty || change.Property == DismissOnBackProperty)
+            OverlayBackGesture.CancelFor(_popup);
     }
 
     private void UpdateInsets()
@@ -169,6 +183,7 @@ public class Dialog : ContentControl
             _closing = true;
             if (!AnimateTransition) { ClosePresentation(true); return; }
             var entrance = _entrance;
+            var backProgress = _backProgress;
             var exit = FreezeContent(scope);
             _surface.IsVisible = _scrim.IsVisible = false;
             _modal.Focus();
@@ -180,7 +195,7 @@ public class Dialog : ContentControl
                 var initialProgress = exit.InitialProgress;
                 if (ReferenceEquals(_entrance, entrance))
                 {
-                    initialProgress = _progress;
+                    initialProgress = _progress * (1f - backProgress);
                     entrance?.Dispose(); _entrance = null;
                 }
                 ApplyAppearance(exit.Content, exit.Scrim, initialProgress);
@@ -208,7 +223,7 @@ public class Dialog : ContentControl
     {
         _progress = progress;
         if (_surface is null || _scrim is null) return;
-        ApplyAppearance(_surface, _scrim, progress);
+        ApplyAppearance(_surface, _scrim, AppearanceProgress);
     }
 
     private static void ApplyAppearance(Control surface, DialogScrim scrim, float progress)
@@ -237,8 +252,8 @@ public class Dialog : ContentControl
         var scrim = new DialogScrim { Background = ScrimBrush is ISolidColorBrush solid
             ? new ImmutableSolidColorBrush(solid.Color, solid.Opacity) : ScrimBrush };
         scrim.IsHitTestVisible = content.IsHitTestVisible = false;
-        var exit = new ExitPresentation(content, scrim, scope.CreateChild("Dialog exit"), _progress);
-        ApplyAppearance(content, scrim, _progress);
+        var exit = new ExitPresentation(content, scrim, scope.CreateChild("Dialog exit"), AppearanceProgress);
+        ApplyAppearance(content, scrim, AppearanceProgress);
         var children = _modal!.Children;
         children.Insert(children.Count - 2, scrim);
         children.Insert(children.Count - 2, content);

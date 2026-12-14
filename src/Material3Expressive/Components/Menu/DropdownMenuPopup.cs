@@ -71,6 +71,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     private Transition<bool>? _transition;
     private AnimationChildScope? _attachScope, _presentationScope;
     private bool _isPresented, _redirectingFocus;
+    private float _backProgress;
     private IInputElement? _previousFocus;
     private Control? _lastFocus;
     private Rect? _lastAnchor;
@@ -135,8 +136,13 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == IsOpenProperty || change.Property == IsPopupFocusableProperty || change.Property == DismissOnBackProperty)
+            OverlayBackGesture.CancelFor(_popup);
         if (change.Property == IsOpenProperty && _presentation is not null && this.IsAttachedToVisualTree())
+        {
+            if (IsOpen && _backProgress != 0) { _backProgress = 0; UpdateAppearance(); }
             QueuePresentation();
+        }
         if (change.Property == ScaleAnimationProperty || change.Property == AlphaAnimationProperty)
             UpdatePresentation();
         if (change.Property == PlacementTargetProperty)
@@ -244,7 +250,8 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
     {
         if (_layer is null) return;
         _layer.Opacity = Math.Clamp(AppearanceAlpha, 0, 1);
-        _layer.RenderTransform = new ScaleTransform(AppearanceScale, AppearanceScale);
+        var scale = AppearanceScale + (.8f - AppearanceScale) * _backProgress;
+        _layer.RenderTransform = new ScaleTransform(scale, scale);
     }
 
     private void ClosePresentation(bool restoreFocus, bool preserveState = false)
@@ -270,6 +277,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
         }
         _shieldLayer?.Children.Remove(_inputShield); _shieldLayer = null;
         _popup.Close(); _host = null; IsPresented = false;
+        _backProgress = 0;
         _insets?.Dispose();
         _insets = null;
         MaterialWindowInsets.SetSceneInsets(this, null);
@@ -281,6 +289,15 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
 
     internal virtual bool HandlesBack => IsPopupFocusable;
     bool IOverlayBackTarget.HandlesBack => HandlesBack;
+    bool IOverlayBackTarget.CanPreviewBack => HandlesBack && IsOpen && IsPresented && DismissOnBack;
+    void IOverlayBackTarget.PreviewBack(float fraction)
+    {
+        // Keep the committed scale through the asynchronous exit. The normal
+        // scale track still ends at .8 and the opacity track stays independent.
+        if (!IsOpen) return;
+        _backProgress = fraction;
+        UpdateAppearance();
+    }
 
     internal bool IsTopmost() => IsPresented && _host?.GetVisualParent() is { } layer &&
         OverlayBack.TopHost(layer) == _host;

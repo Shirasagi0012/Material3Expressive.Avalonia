@@ -97,9 +97,32 @@ MaterialWindowInsets.SetSoftwareKeyboardOverride(window, null);
 
 弹层在完整客户区选择平台宽度档位，随后受安全区内剩余尺寸约束。缩放、边距和键盘变化会重新测量，已呈现的退出快照随之移动。固定 Core 在实际像素下分别截断视口和内容的半宽半高再相减，奇数尺寸可能比原生居中偏移一个设备像素。用例及适用范围见[决定 68](../../../../docs/DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权)。
 
+## 连续返回（本轮授权）
+
+Avalonia 的 `TopLevel.BackRequested` 只报告完成。宿主已经有连续手势时，可在 UI 线程调用 `OverlayBackGesture`。按住期间保留同一个实例。示例中的 `window` 是当前 TopLevel。
+
+```csharp
+if (OverlayBackGesture.TryBegin(window, out var gesture))
+{
+    using (gesture)
+    {
+        gesture.Update(0.25f);
+        gesture.Update(0.5f);
+        gesture.Commit();
+    }
+}
+```
+
+- `Update` 接收原始 0 到 1 进度，失去前台或已结束返回 false。越界或非有限值会抛出参数异常。取消用 `Cancel()` 或释放实例。
+- `Commit()` 只发送一次窗口返回。true 表示事件已处理，应用仍自行决定是否更新 IsOpen。若平台已发送 BackRequested，只转发进度与取消，完成时由该事件结束预览，避免再发送一次。
+- 支持 Dialog 派生控件以及独立菜单和展开菜单。无法预览时 `TryBegin` 返回 false，请继续使用窗口原有返回路径。焦点、遮罩和弹层结构不被进度接管。关闭 DismissOnBack 或对话框 AnimateTransition 可禁用相应预览。
+- 新的可处理返回的弹层覆盖旧目标后，旧手势立即取消。不同窗口可分别跟踪。抽屉、底部面板、内联搜索和窗格导航继续使用各自带方向或导航语义的进度 API。
+
+有关退出帧和上游差异见[决定 69](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)。
+
 ## 当前边界
 
-- 尚未实现：predictive back、平台安全窗口选项。
+- 尚未实现平台安全窗口选项。
   Material [BasicAlertDialog / AlertDialog](../../Components/AlertDialog/README.md) 已接入此宿主。
 - 已接受的宿主适配：限定当前客户区的 PopupOverlayLayer，不创建独立 Window，不设中央管理器。
 - 未经验证：真实 OS 输入法组合、原生 popup 窗口混用、屏幕阅读器的模态隔离、触屏、

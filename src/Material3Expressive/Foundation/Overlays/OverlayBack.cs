@@ -10,6 +10,8 @@ namespace Material3Expressive.Foundation.Overlays;
 internal interface IOverlayBackTarget
 {
     bool HandlesBack { get; }
+    bool CanPreviewBack { get; }
+    void PreviewBack(float fraction);
 }
 
 internal static class OverlayBack

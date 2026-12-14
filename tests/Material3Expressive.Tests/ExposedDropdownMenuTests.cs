@@ -120,6 +120,39 @@ public class ExposedDropdownMenuTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PreviewOnExposedMenuKeepsItsAnchorAndCommitsOnlyOneChange(bool editable)
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(editable);
+        field.Text = "draft";
+        var dialog = new AlertDialog { Content = box, IsOpen = true, ConfirmButton = new Button { Content = "Save" } };
+        var window = DialogTests.Show(new Grid { Children = { dialog } }, height: 480);
+        var changes = new List<bool>();
+        box.ExpandedChangeRequested += (_, e) => { changes.Add(e.Expanded); box.IsExpanded = e.Expanded; };
+        try
+        {
+            Advance(clock, window);
+            box.IsExpanded = true;
+            Advance(clock, window);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+            Assert.True(gesture.Update(1));
+            Assert.Equal(.8, menu.Presentation!.RenderTransform!.Value.M11, 5);
+            Assert.Equal(1, dialog.AppearanceProgress);
+            Assert.Equal(editable, field.IsFocused);
+            Assert.True(gesture.Commit());
+            Assert.False(gesture.Commit());
+            Assert.Equal([false], changes);
+            Advance(clock, window);
+            Assert.True(field.IsFocused);
+            Assert.True(dialog.IsOpen);
+            Assert.Equal("draft", field.Text);
+        }
+        finally { CloseMenuAndDialog(clock, window, box, dialog); }
+    }
+
     [AvaloniaFact]
     public void SystemBackTargetsTheActiveDialogAboveAnOpenBackgroundMenu()
     {

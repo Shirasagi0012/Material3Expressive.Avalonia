@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using Xunit;
@@ -106,6 +107,170 @@ public class OverlayBackTests
             Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DialogBackPreviewCancelsVetoesAndFreezesOnlyTheCommittedFrame(bool nativeCompletion)
+    {
+        using var clock = new MotionTestClockScope();
+        var content = new Button { Content = "Save" };
+        var dialog = new Dialog { Content = content };
+        var window = DialogTests.Show(new Grid { Children = { dialog } });
+        var requests = new List<DismissReason>();
+        var accept = false;
+        dialog.DismissRequested += (_, e) => { requests.Add(e.Reason); if (accept) dialog.IsOpen = false; };
+        try
+        {
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            dialog.IsOpen = true;
+            Advance(clock, window);
+            var surface = window.GetVisualDescendants().OfType<DialogLayout>().Single();
+            Assert.True(OverlayBackGesture.TryBegin(window, out var first));
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            Assert.Throws<ArgumentOutOfRangeException>(() => first.Update(float.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => first.Update(1.01f));
+            Assert.True(first.Update(1));
+            Assert.Equal(.95, surface.RenderTransform!.Value.M11, 5);
+            Assert.Equal(10, surface.RenderTransform.Value.M32);
+            Assert.Equal(.2, surface.Opacity, 5);
+            Assert.True(first.Update(.5f));
+            Assert.InRange(dialog.AppearanceProgress, 0.01f, .5f);
+            first.Cancel();
+            Assert.False(first.Commit());
+            Assert.Equal(1, surface.Opacity);
+            Assert.True(content.IsFocused);
+            Assert.Empty(requests);
+
+            Assert.True(OverlayBackGesture.TryBegin(window, out var veto));
+            Assert.True(veto.Update(.6f));
+            Assert.True(veto.Commit());
+            Assert.False(veto.Update(0));
+            Assert.True(dialog.IsOpen);
+            Assert.Equal(1, dialog.AppearanceProgress);
+            Assert.Equal([DismissReason.Back], requests);
+
+            accept = true;
+            Assert.True(OverlayBackGesture.TryBegin(window, out var last));
+            Assert.True(last.Update(.25f));
+            var opacity = surface.Opacity;
+            if (nativeCompletion) window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            else Assert.True(last.Commit());
+            Assert.False(last.Commit());
+            Assert.Equal([DismissReason.Back, DismissReason.Back], requests);
+            Assert.False(dialog.IsOpen);
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            Advance(clock, window, 1);
+            var exit = window.GetVisualDescendants().OfType<DialogSnapshot>().Single();
+            Assert.Equal(opacity, exit.Opacity, 5);
+            Advance(clock, window);
+            Assert.False(dialog.IsPresented);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OverlayBackNeverTransfersAcrossNestedHostsPolicyChangesOrReopen()
+    {
+        using var clock = new MotionTestClockScope();
+        var anchor = new Button { Content = "Options" };
+        var menu = new DropdownMenuPopup { PlacementTarget = anchor,
+            Items = { new Border { Width = 112, Height = 52 } } };
+        var dialog = new Dialog { IsOpen = true, Content = new Grid { Children = { anchor, menu } } };
+        var window = DialogTests.Show(new Grid { Children = { dialog } });
+        var dismissed = 0;
+        dialog.DismissRequested += (_, _) => dismissed++;
+        menu.DismissRequested += (_, e) => { Assert.Equal(DismissReason.Back, e.Reason); menu.IsOpen = false; };
+        try
+        {
+            Advance(clock, window);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var original));
+            Assert.True(original.Update(.3f));
+            menu.IsOpen = true;
+            Advance(clock, window);
+            Assert.Equal(1, dialog.AppearanceProgress);
+            Assert.False(original.Commit());
+            var layer = menu.Presentation!;
+            var pivot = layer.RenderTransformOrigin;
+            Assert.True(OverlayBackGesture.TryBegin(window, out var nested));
+            Assert.True(nested.Update(1));
+            Assert.Equal(.8, layer.RenderTransform!.Value.M11, 5);
+            Assert.Equal(pivot, layer.RenderTransformOrigin);
+            Assert.Equal(1, layer.Opacity);
+            menu.DismissOnBack = false;
+            Assert.Equal(1, layer.RenderTransform.Value.M11, 5);
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            menu.DismissOnBack = true;
+            Assert.False(nested.Commit());
+
+            Assert.True(OverlayBackGesture.TryBegin(window, out var finish));
+            Assert.True(finish.Update(.5f));
+            var scale = layer.RenderTransform.Value.M11;
+            Assert.True(finish.Commit());
+            Assert.False(menu.IsOpen);
+            Assert.Equal(scale, layer.RenderTransform.Value.M11);
+            Advance(clock, window, 2);
+            menu.IsOpen = true;
+            Advance(clock, window);
+            Assert.Equal(1, layer.RenderTransform.Value.M11, 5);
+            Assert.False(finish.Commit());
+            menu.IsOpen = false;
+            Advance(clock, window);
+
+            Assert.True(OverlayBackGesture.TryBegin(window, out var closing));
+            Assert.True(closing.Update(.2f));
+            dialog.IsOpen = false;
+            dialog.IsOpen = true;
+            Advance(clock, window);
+            Assert.False(closing.Commit());
+            dialog.AnimateTransition = false;
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            dialog.AnimateTransition = true;
+            dialog.DismissOnBack = false;
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            dialog.DismissOnBack = true;
+            Assert.True(OverlayBackGesture.TryBegin(window, out var detached));
+            Assert.True(detached.Update(.2f));
+            window.Content = null;
+            Advance(clock, window);
+            Assert.False(detached.Update(.5f));
+            Assert.False(detached.Commit());
+            Assert.Equal(0, dismissed);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SimultaneousWindowPreviewsDoNotShareLifetimeOrBackRequests()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new Dialog { Content = new Button { Content = "One" }, IsOpen = true };
+        var second = new Dialog { Content = new Button { Content = "Two" }, IsOpen = true };
+        var one = DialogTests.Show(new Grid { Children = { first } });
+        var two = DialogTests.Show(new Grid { Children = { second } });
+        var requests = new List<object?>();
+        first.DismissRequested += (sender, _) => requests.Add(sender);
+        second.DismissRequested += (sender, _) => requests.Add(sender);
+        try
+        {
+            Advance(clock, one);
+            Advance(clock, two);
+            Assert.True(OverlayBackGesture.TryBegin(one, out var left));
+            Assert.True(OverlayBackGesture.TryBegin(two, out var right));
+            Assert.True(left.Update(1));
+            Assert.True(right.Update(.5f));
+            Assert.Equal(0, first.AppearanceProgress);
+            Assert.True(second.AppearanceProgress > 0);
+            left.Dispose();
+            Assert.Equal(1, first.AppearanceProgress);
+            Assert.False(left.Commit());
+            Assert.True(right.Commit());
+            Assert.Equal([second], requests);
+        }
+        finally { two.Close(); one.Close(); }
     }
 
     private static void Advance(MotionTestClockScope clock, Window window, int frames = 40)

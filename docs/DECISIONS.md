@@ -735,3 +735,13 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 原生零边距下保留原尺寸规则。奇数物理尺寸的中心按上述算法定位。若应用已经自行避让，可按[迁移说明](../src/Material3Expressive/Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)单独关闭对应开关。需要回退整体修改时可恢复原 DialogLayout 宽度约束和快照 Grid。两个 overlay-insets.dialog 场景的 10 帧双端测量和图像完全相同。Headless 覆盖非对称边距、键盘开关、冻结层和 1×、1.25×、2× 布局，真实设备输入法过渡另验。
 
 固定 Core 的 Popup.skiko.kt 只读取系统栏。PopupLayout 将锚点转到安全区坐标，候选算法在此计算，最终可选裁剪后平移回客户区，系统栏与输入遮挡层仍按物理方位。之前独立菜单把完整窗口直接交给提供器，在带系统栏的窗口会越界。由 `UsePlatformInsets` 控制，可[恢复原坐标系](../src/Material3Expressive/Components/Menu/README.md)。overlay-insets.menu 两例各 5 帧验证边距变化和键盘独立性。
+
+## 69. 窗口返回与可选连续预览（本轮授权）
+
+固定 AndroidX 的 AndroidDialog.android.kt 通过始终注册的回调等待应用决定关闭，源码明确排除了系统接管的预测动画。固定 Core 的 Dialog.skiko.kt 与 Popup.skiko.kt 使用 OnBackClickEventHandler。Avalonia 12.1.5 的 TopLevel 把系统完成、平台快捷键和 XButton1Down 转成 BackRequested，没有连续输入。
+
+原先依赖窗口订阅先后，父 Dialog 会先于普通前台菜单处理返回，背景抽屉也会先于 Dialog 处理。改为从实际 OverlayPopupHost 的顺序选择接收者。可聚焦的菜单挡住父层，禁止关闭时只消费事件。非聚焦编辑锚点和展开首帧继续由所属 Box 处理。应用要一次收起多层时，应在子层请求中显式更新其他目标。
+
+[OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
+
+[定向检查](../tests/Material3Expressive.Tests/OverlayBackTests.cs) 覆盖嵌套、拒绝、取消、双窗口、重开、系统或宿主完成和卸载。实际设备进度来源仍由平台宿主提供。

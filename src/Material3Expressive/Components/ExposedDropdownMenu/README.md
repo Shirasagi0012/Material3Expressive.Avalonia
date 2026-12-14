@@ -82,6 +82,7 @@ Box 管理其 Menu 的 PlacementTarget、IsOpen 和 IsPopupFocusable；其他菜
 
 菜单在当前窗口内呈现。它会随锚点移动/改宽和窗口尺寸变化重新计算可用空间。
 在对话框内展开时，未被编辑器处理的 Escape 或宿主返回会先请求收起菜单，保留文本和选区。下一次返回再按对话框的关闭策略处理。
+可编辑和只读两种锚点均可接入[连续返回](../../Foundation/Overlays/README.md#连续返回本轮授权)，预览不会更换输入焦点。
 容器提供 ExpandCollapse 自动化操作，文本框继续提供原生编辑语义。
 这不是原生 ComboBox 的新主题；原生 ComboBox 的选择与关闭行为仍保持原有契约。
 Catalog 的 [MenuDemo](../../../Material3Expressive.Catalog/MenuDemo.axaml) 提供可编辑、只读示例。
