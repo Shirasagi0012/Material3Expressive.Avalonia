@@ -81,8 +81,7 @@ public sealed partial class PaneSceneHost
     private bool IsActiveBackHost()
     {
         if (!CanHandleBack || _window is null) return false;
-        var modal = _window.GetVisualDescendants().OfType<ModalPresenter>().LastOrDefault(m => m.IsPresented);
-        var scope = (Visual?)modal ?? _window;
+        var scope = (Visual?)OverlayBack.ActivePopup(_window)?.Child ?? _window;
         return scope.GetVisualDescendants().OfType<PaneSceneHost>().LastOrDefault(host => host.CanHandleBack) == this;
     }
 

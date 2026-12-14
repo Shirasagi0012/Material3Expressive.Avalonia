@@ -26,6 +26,9 @@
 
 ### 场景返回手势与端点
 
+本轮授权将系统返回及 Escape 的场景搜索范围缩到前台弹层。过去只查找对话框等 ModalPresenter，独立菜单覆盖场景时可能同时弹出应用页面。
+自适应导航按固定 ThreePaneScaffoldScene.kt 独立定义返回进度曲线，当前四个参数与 Material3 BackHandler.kt 相同。
+
 固定 ThreePaneScaffoldScene.kt 在场景内处理 NavigationBackHandler。按展开数将同一三次贝塞尔缓动的进度分别乘 0.1、0.15、0.2，并直接传给普通 seekTo。进入空闲状态后按场景最新目标恢复。每次完成按开始返回时计算的记录数逐条通知应用。Avalonia 的场景按键与布局持有自己的可观察过渡状态，手势更新在两个事件之间保留栈；取消或完成后的动画在帧提交阶段启动。窗口的 Escape 与 BackRequested 只交给当前活动的宿主，模态层优先。
 
 双端 `pane-scene-back` 用真实导航事件比较弹栈次数、条目、动效进度及整图。实体设备的系统手势上报尚未经验证。

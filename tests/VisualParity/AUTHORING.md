@@ -13,6 +13,10 @@
 ComposeHost 同时向默认平台 WindowInfo 提供实际窗口像素尺寸；仅设置 scene.size 不会更新
 WindowInfo，Core 的桌面阴影光照会单独读取后者。显式非零窗口环境由用例负责，宿主保留它。
 
+捕获窗口内弹层时，在 Mount 前使用 `host.UsePopupLayer()` 让窗口模板提供 PART_VisualLayerManager。
+默认注册 PART_ContentPresenter。需要保留匿名呈现器的场景传 `registerPresenter: false`，
+需要窗口背景随模板绘制时传 `bindBackground: true`。场景自己选择窗口尺寸、定位及输入。
+
 要读取已提交的 Core 语义，用 `semanticsUnder(probe.coordinates)` 取得当前节点及其后代的缓存，
 按布局树前序排列。需要节点身份、祖先条件或短路查找时，使用
 [layoutChildren 和 cachedSemantics](reference/src/main/kotlin/capture/LayoutInspection.kt)。

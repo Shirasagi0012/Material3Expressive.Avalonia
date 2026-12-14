@@ -9,7 +9,7 @@ public enum TooltipAnchorPosition { Above, Below, Left, Right, Start, End }
 /// <summary>Horizontal preference of the original above-or-below tooltip providers.</summary>
 public enum LegacyTooltipPlacement { Plain, Rich, Centered }
 
-/// <summary>Calculates a popup's top-left position in physical window pixels.</summary>
+/// <summary>All coordinates use physical pixels relative to the window's system bar safe area.</summary>
 public interface ITooltipPositionProvider
 {
     PixelPoint CalculatePosition(PixelRect anchorBounds, PixelSize windowSize, bool rightToLeft, PixelSize tooltipSize);
@@ -67,7 +67,7 @@ public static class TooltipDefaults
     {
         internal TooltipAnchorPosition Position => position;
         public PixelPoint CalculatePosition(PixelRect anchorBounds, PixelSize windowSize, bool rightToLeft, PixelSize tooltipSize) =>
-            TooltipPosition.Calculate(anchorBounds, windowSize, tooltipSize, (TooltipSide)position,
+            TooltipPosition.Calculate(anchorBounds, windowSize, tooltipSize, position,
                 (int)MathF.Floor((float)(spacing * scaling) + .5f), rightToLeft);
     }
 }

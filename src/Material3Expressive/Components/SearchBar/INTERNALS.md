@@ -74,7 +74,7 @@
 ## 3. 已确认决定与已知差异
 
 `EffectiveInteractionSource` 发布 TextField 模板实际使用的源。状态式输入订阅同一 Release 流，配合窗口 `MaterialInputMode` 区分键盘聚焦和指针展开。换源不重放事件，setter 后同帧投递的新事件可能早于输入订阅。
-- **平台边界**：停靠弹层采用可聚焦模式。任意 PopupProperties 的 focusable、平台 Insets 选项及移动端 IME Insets 仍未接入；收起表面的平台输入拦截见下文。
+- **平台边界**：停靠弹层默认可聚焦，可显式保留页面的键盘所有权。系统栏与键盘见下文。触屏设备的系统事件仍需实机验证。
 - **停靠窗口宽度和定位**：普通和间隙变体在下一重组对应帧提交宽度与定位选项。平台宽度复用固定 Core `preferredDialogWidth` 的窗口短边分支；全屏 `BasicEdgeToEdgeDialog` 强制关闭平台限宽。有色遮罩以窗口为 Popup，遮罩先限宽，Box.offset 子内容可画到边界外；无遮罩时以实际面板尺寸和物理锚点逐轴钳制。见 `search-popup-width`、`search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
 - **共享适配**：动画尺寸沿用 ComposeAnimation 的 DIP/double 计算，Compose 的 IntSize 中间帧可能在像素取整上不同；不将检测到的视觉差异登记为新批准的近似。
@@ -165,7 +165,7 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 `search-bar-restore` 检查运行中恢复两个进度后再次开闭。间隙结果槽有独立的滑入和滑出，其位置差异也会出现在恢复轨迹。
 
-固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会立即更新命中区域。
+固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会在下个组合帧更新命中区域。
 
 `search-popup-wheel` 与停靠弹层的穿透用例同时观察实际底层按钮、滚轮次数和展开状态。
 
@@ -209,3 +209,27 @@ RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](http
 或移除占位文字，改变高度 1.5 DIP。Core 在下一帧重组时才更新。为保持输入、命中和编辑状态同步，
 保留即时测量。两端查询及呈现行数一致。整图仍有图标与文本栅格差异，Catalog 使用 Material Symbols，
 Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产品图标以迎合试件。
+
+### 停靠系统栏与 IME（本轮授权）
+
+原来的全窗口布局按桌面零边距实现。固定 Core Popup.skiko.kt 的平台宽度取完整窗口短边，再与系统栏内的可用尺寸相交。
+两仓 ExpandedDockedSearchBarImpl 的提供器原样返回 collapsedBounds.topLeft，平台层随后加回物理左上边距。
+有遮罩时提供器返回零，遮罩内部才执行相对 TopStart 的偏移。两种无遮罩形式共用最外层的测量、裁剪和外部命中边界。
+
+两仓 DockedSearchBarLayoutImpl 在 Surface 外侧追加 imePadding。键盘占位参与最外层夹取，
+不会改变内部最大高度的窗口基数，也不会扩大有色表面。以 225 DIP 键盘和 240 DIP 表面为例，
+原逻辑只测得 240，新版与 Core 的 modifier 同为 465。弹层仅在挂载期间监听系统输入，待提交选项遇 AnimationScope 更换会在新时钟续排。
+`ExpandedDockedSearchBarTests.DockedInsetsArePhysicalAndSurviveAClockReplacement` 覆盖换绑、消费及关闭。
+`search-popup-clipping.insets` 对比 LTR/RTL、可见及透明遮罩、运行时开关与系统栏重设。
+
+### 停靠搜索的键盘归属（本轮授权）
+
+过去只提供固定可聚焦弹层。Core CanvasLayersComposeScene 与 PopupProperties 区分键盘归属、外部指针消费和返回处理。固定两仓 DockedSearchBarLayoutImpl 在内容中另设 BackHandler。保持原默认；显式关闭 IsPopupFocusable 后，ModalPresenter 退出键盘循环，允许外层对话框继续保持焦点。未消费的 Escape 仍交给最上层的停靠搜索。恢复默认值可回到原键盘归属。全屏 Dialog 不读取该停靠选项。
+
+`popup-focus` 的普通与间隙两个双端场景分别把五次按键分给页面三次、弹层两次，再验证 Escape 收起。SearchDismissalPolicyTests 另验页面按钮穿透、强制拦截、输入框主动聚焦、外层 Dialog 和已处理的 Escape。
+
+### 全屏安全区（本轮授权）
+
+过去假定桌面没有系统边距，沿用了页面的消费值。固定 Core 的 BasicEdgeToEdgeDialog.skiko.kt 同时关闭 Dialog 自带的 systemBars 和 ime 避让，在独立场景中把布局交给 FullScreenSearchBarLayout。SearchBarDefaults.fullScreenWindowInsets 使用 safeDrawing，Core 的 PlatformWindowInsets 对 systemBars、displayCutout、ime 逐边取最大值。Avalonia 的 SafeAreaPadding 提供平台安全区，InputPane 补充键盘遮挡。窗口观察与停靠搜索共用，PaddingScope 单独从零开始，并处理本层声明的消费。布局只读 UnconsumedInsets。
+
+以 full-screen-search-bar.static.parent-consumption 为依据，页面消费 (4,8,6,10)、弹层显式边距 (12,20,24,16) 时，Core 输入位置为 (12,28)，原断言 (8,20) 仅在弹层自身消费时成立。两种位置及超额消费都保留回归。动态 safe-drawing 另验键盘收起与系统栏变化。显式属性值（含零）优先级高于主题，清除后重新跟随。迁移及兼容设置见[用法](README.md)。

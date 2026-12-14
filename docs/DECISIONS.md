@@ -725,3 +725,43 @@ Core 的 `SkikoGraphicsLayer.nonAndroid.kt` 只在需要整体合成时分配离
 4× 的 RTL Baseline 在 160 ms 放大到 1.017953 时有 4164 个像素的通道差超过 4，开放两层包装后归零。
 [OverlayOverflowStyle](../src/Material3Expressive/Foundation/Overlays/OverlayOverflowStyle.cs) 供 XAML 与 C# 共同使用，
 只改窗口内弹层，不改变系统 PopupRoot 的窗口边界。回退时可以在 Popup.Styles 单独恢复所需的裁剪。
+
+## 68. 弹层的系统边距与物理坐标（本轮授权）
+
+§7 保留窗口内宿主。过去只按客户区布局，宿主没有传递平台边距的入口。固定 Core 的 Dialog.skiko.kt 将 systemBars 和 ime 按边取并集，ComposeSceneLayerMeasurePolicy.kt 先用完整窗口确定平台宽度档位，再与扣除边距的约束求交。Dialog 将视口与内容的两个 IntSize.center 相减，遮罩不缩小。实际位置使用物理坐标，RTL 只抵消原生镜像，不调换系统读数。
+
+[PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 在挂载期间订阅实际窗口。按 Avalonia 12.1.5 的 AndroidInsetsManager 源码，OccludedRect 已排除导航栏的高度。以客户区底边减矩形的顶边能覆盖整块遮挡。关闭状态、浮动和无交集时无额外避让。宿主覆盖值优先，边距按设备像素取整。弹层建立独立消费根，重新应用自身的 ConsumePadding 和 ConsumeInsets，关闭时解除。§38 的内联消费和显式宿主留白仍有效。
+
+原生零边距下保留原尺寸规则。奇数物理尺寸的中心按上述算法定位。若应用已经自行避让，可按[迁移说明](../src/Material3Expressive/Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)单独关闭对应开关。需要回退整体修改时可恢复原 DialogLayout 宽度约束和快照 Grid。两个 overlay-insets.dialog 场景的 10 帧双端测量和图像完全相同。Headless 覆盖非对称边距、键盘开关、冻结层和 1×、1.25×、2× 布局，真实设备输入法过渡另验。
+
+固定 Core 的 Popup.skiko.kt 只读取系统栏。PopupLayout 将锚点转到安全区坐标，候选算法在此计算，最终可选裁剪后平移回客户区，系统栏与输入遮挡层仍按物理方位。之前独立菜单把完整窗口直接交给提供器，在带系统栏的窗口会越界。由 `UsePlatformInsets` 控制，可[恢复原坐标系](../src/Material3Expressive/Components/Menu/README.md)。overlay-insets.menu 两例各 5 帧验证边距变化和键盘独立性。
+
+停靠搜索和全屏搜索也由该观察器提供窗口读数。停靠搜索按 Popup 的规则使用系统栏，独立的 imePadding 另计。全屏搜索直接消耗 safeDrawing，窗口外的页面消费不跨越独立场景。两种结果由各自组件布局使用，同一平台输入不能在基础层统一相加或取最大值。[搜索验证和迁移依据](../src/Material3Expressive/Components/SearchBar/INTERNALS.md#全屏安全区本轮授权)
+
+## 69. 窗口返回与可选连续预览（本轮授权）
+
+固定 AndroidX 的 AndroidDialog.android.kt 通过始终注册的回调等待应用决定关闭，源码明确排除了系统接管的预测动画。固定 Core 的 Dialog.skiko.kt 与 Popup.skiko.kt 使用 OnBackClickEventHandler。Avalonia 12.1.5 的 TopLevel 把系统完成、平台快捷键和 XButton1Down 转成 BackRequested，没有连续输入。
+
+原先依赖窗口订阅先后，父 Dialog 会先于普通前台菜单处理返回，背景抽屉也会先于 Dialog 处理。改为从实际 OverlayPopupHost 的顺序选择接收者。可聚焦的菜单挡住父层，禁止关闭时只消费事件。非聚焦编辑锚点和展开首帧继续由所属 Box 处理。应用要一次收起多层时，应在子层请求中显式更新其他目标。
+
+[OverlayBackGesture](../src/Material3Expressive/Foundation/Overlays/OverlayBackGesture.cs) 为宿主主动提供的连续进度增加可取消预览，单个手势绑定单个实际弹层。复用固定 Material3 返回曲线和已有退出端点。Dialog 的可视进度为当前入场进度乘以一减去变换后的手势进度。关闭时冻结当前可见帧。菜单保留可读性，只向原缩放端点靠近。取消或拒绝关闭时立即恢复当前入场状态。这两种连续效果是本轮产品决定，未声称为桌面上游动画。未提供手势的宿主无需迁移，回退可移除手势转发并继续使用原来的 BackRequested 和 Escape。
+
+[定向检查](../tests/Material3Expressive.Tests/OverlayBackTests.cs) 覆盖嵌套、拒绝、取消、双窗口、重开、系统或宿主完成和卸载。实际设备进度来源仍由平台宿主提供。
+
+## 70. 窗口级捕获保护（本轮授权）
+
+固定 AndroidX 的 AndroidDialog.android.kt 和 AndroidPopup.android.kt 能在单独的原生窗口上设置 SecureFlagPolicy。Core 桌面没有该属性。这里的 Dialog 和独立下拉菜单共用当前客户区，单个弹层没有可独立保护的原生窗口。Avalonia 12.1.5 未提供跨平台保护接口。
+
+默认继承宿主策略。显式 RequireCaptureProtection 要求在打开前确认整个 TopLevel 的保护。只允许增加限制。窗口可能承载多个弹层，移除控件也不代表显示器已合成下一帧，因此不提供 SecureOff，也不在最后一个弹层退出时还原窗口标志。通过本库申请成功的窗口不再为新退出的 Dialog 创建 RenderTargetBitmap。需要隔离影响时应使用专门的窗口。撤回本轮选择可在新窗口保留默认值。[接入、失败和回退](../src/Material3Expressive/Foundation/Overlays/README.md#窗口捕获保护本轮授权)
+
+内置实现检查 [GetWindowDisplayAffinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowdisplayaffinity) 的返回值，保留 WDA_MONITOR 和 WDA_EXCLUDEFROMCAPTURE。没有既有限制时请求 [SetWindowDisplayAffinity](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity) 的 WDA_EXCLUDEFROMCAPTURE 并读回确认。旧版系统可能按 WDA_MONITOR 生效。未知标志、无法读取和设置失败均不能用作已生效的证据。该能力依赖系统合成，适用范围为系统支持的一部分捕获路径。
+
+[回归](../tests/Material3Expressive.Tests/WindowCaptureProtectionTests.cs) 包含自有隐藏窗口的系统标志读回，Headless 覆盖拒绝、重试、嵌套、异常和回调撤销请求。另在本机两个未显示的真实 Avalonia 12.1.5 Window 上调用两次公开接口，目标读回 0x11，另一窗口仍为 0。未读取屏幕，未验收第三方工具、非 Windows 系统和真实设备回调。
+
+## 71. 嵌套弹层的挂载与释放（本轮授权）
+
+§7 允许在同一窗口叠放弹层。原先每个声明在建立模板时立即打开。Avalonia 12.1.5 的 PopupOverlayLayer.MeasureOverride 直接遍历实时子项，外层首次测量期间打开内层会改变该集合，导致首次呈现抛出异常。
+
+[OverlayMount](../src/Material3Expressive/Foundation/Overlays/OverlayMount.cs) 只延后位于 OverlayPopupHost 内且尚未 Loaded 的首次打开。每个声明最多保留一次待处理更新。Loaded 重新读取请求，卸载撤销等待。已加载的连续操作及独立弹层不插入额外帧。
+
+Dialog 关闭时把呈现树留在窗口外。过去为了支持换模板而延迟回挂，即使隐藏也会使内部弹层重新挂载。TemplatedControl.ApplyTemplate 清理原模板根的 TemplatedParent 时，Dialog 同步释放该模板移到窗口外的槽位，避免显式控件在下一模板与旧模板间有两个可视父级。改变模板不撤销 IsOpen，关闭保留调用方的内容。回退时可恢复独立声明的旧打开路径，让应用在外层 Loaded 后自行打开内层。回归见 [OverlayMountTests](../tests/Material3Expressive.Tests/OverlayMountTests.cs)。

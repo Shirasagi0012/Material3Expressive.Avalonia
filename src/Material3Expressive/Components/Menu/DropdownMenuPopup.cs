@@ -23,7 +23,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>A controlled menu popup with composable content and Material appearance motion.</summary>
 /// <remarks>Like Compose, clicking an item does not implicitly dismiss the menu.</remarks>
-public class DropdownMenuPopup : ItemsControl
+public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
 {
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(IsOpen), defaultBindingMode: BindingMode.TwoWay);
     public static readonly StyledProperty<Control?> PlacementTargetProperty = AvaloniaProperty.Register<DropdownMenuPopup, Control?>(nameof(PlacementTarget));
@@ -31,10 +31,14 @@ public class DropdownMenuPopup : ItemsControl
     public static readonly StyledProperty<MenuAnchorPosition> AnchorPositionProperty = AvaloniaProperty.Register<DropdownMenuPopup, MenuAnchorPosition>(nameof(AnchorPosition), MenuAnchorPosition.Below);
     public static readonly StyledProperty<IDropdownMenuPositionProvider?> PositionProviderProperty = AvaloniaProperty.Register<DropdownMenuPopup, IDropdownMenuPositionProvider?>(nameof(PositionProvider));
     public static readonly StyledProperty<bool> IsPopupFocusableProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(IsPopupFocusable), true);
+    public static readonly StyledProperty<bool> RequireCaptureProtectionProperty = Dialog.RequireCaptureProtectionProperty.AddOwner<DropdownMenuPopup>();
+    public static readonly DirectProperty<DropdownMenuPopup, bool> IsCaptureBlockedProperty =
+        AvaloniaProperty.RegisterDirect<DropdownMenuPopup, bool>(nameof(IsCaptureBlocked), o => o.IsCaptureBlocked);
     public static readonly StyledProperty<bool> DismissOnBackProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(DismissOnBack), true);
     public static readonly StyledProperty<bool> DismissOnPointerOutsideProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(DismissOnPointerOutside), true);
     public static readonly StyledProperty<bool?> ConsumePointerInputOutsideProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool?>(nameof(ConsumePointerInputOutside));
     public static readonly StyledProperty<bool> ClippingEnabledProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(ClippingEnabled), true);
+    public static readonly StyledProperty<bool> UsePlatformInsetsProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(UsePlatformInsets), true);
     public static readonly StyledProperty<bool> UsePlatformDefaultWidthProperty = AvaloniaProperty.Register<DropdownMenuPopup, bool>(nameof(UsePlatformDefaultWidth));
     public static readonly DirectProperty<DropdownMenuPopup, bool> IsPresentedProperty = AvaloniaProperty.RegisterDirect<DropdownMenuPopup, bool>(nameof(IsPresented), o => o.IsPresented);
     internal static readonly StyledProperty<MaterialSpring?> ScaleAnimationProperty = AvaloniaProperty.Register<DropdownMenuPopup, MaterialSpring?>(nameof(ScaleAnimation));
@@ -45,10 +49,16 @@ public class DropdownMenuPopup : ItemsControl
     public MenuAnchorPosition AnchorPosition { get => GetValue(AnchorPositionProperty); set => SetValue(AnchorPositionProperty, value); }
     public IDropdownMenuPositionProvider? PositionProvider { get => GetValue(PositionProviderProperty); set => SetValue(PositionProviderProperty, value); }
     public bool IsPopupFocusable { get => GetValue(IsPopupFocusableProperty); set => SetValue(IsPopupFocusableProperty, value); }
+    /// <summary>Require window-lifetime platform capture protection before showing content. Defaults to false.</summary>
+    public bool RequireCaptureProtection { get => GetValue(RequireCaptureProtectionProperty); set => SetValue(RequireCaptureProtectionProperty, value); }
+    /// <summary>True while a requested presentation is withheld because protection could not be applied.</summary>
+    public bool IsCaptureBlocked { get => _isCaptureBlocked; private set => SetAndRaise(IsCaptureBlockedProperty, ref _isCaptureBlocked, value); }
     public bool DismissOnBack { get => GetValue(DismissOnBackProperty); set => SetValue(DismissOnBackProperty, value); }
     public bool DismissOnPointerOutside { get => GetValue(DismissOnPointerOutsideProperty); set => SetValue(DismissOnPointerOutsideProperty, value); }
     public bool? ConsumePointerInputOutside { get => GetValue(ConsumePointerInputOutsideProperty); set => SetValue(ConsumePointerInputOutsideProperty, value); }
     public bool ClippingEnabled { get => GetValue(ClippingEnabledProperty); set => SetValue(ClippingEnabledProperty, value); }
+    /// <summary>Positions and measures within the system bars. The keyboard does not inset a popup.</summary>
+    public bool UsePlatformInsets { get => GetValue(UsePlatformInsetsProperty); set => SetValue(UsePlatformInsetsProperty, value); }
     public bool UsePlatformDefaultWidth { get => GetValue(UsePlatformDefaultWidthProperty); set => SetValue(UsePlatformDefaultWidthProperty, value); }
     public bool IsPresented { get => _isPresented; private set => SetAndRaise(IsPresentedProperty, ref _isPresented, value); }
     internal MaterialSpring? ScaleAnimation { get => GetValue(ScaleAnimationProperty); set => SetValue(ScaleAnimationProperty, value); }
@@ -61,11 +71,15 @@ public class DropdownMenuPopup : ItemsControl
     private Border? _presentation;
     private Control? _layer;
     private TopLevel? _topLevel;
+    private PlatformWindowInsets? _insets;
+    private Thickness _padding;
     private bool _recomposePending;
     private MutableTransitionState<bool>? _state;
     private Transition<bool>? _transition;
     private AnimationChildScope? _attachScope, _presentationScope;
+    private bool _isCaptureBlocked;
     private bool _isPresented, _redirectingFocus;
+    private float _backProgress;
     private IInputElement? _previousFocus;
     private Control? _lastFocus;
     private Rect? _lastAnchor;
@@ -82,6 +96,7 @@ public class DropdownMenuPopup : ItemsControl
         _popup = new Popup { ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
             WindowManagerAddShadowHint = false, Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = PlacePopup };
+        _popup.SetValue(OverlayBack.TargetProperty, this);
         OverlayOverflowStyle.Install(_popup);
         LogicalChildren.Add(_popup);
         // Items retain their logical owner after the presenter moves into Popup.
@@ -122,15 +137,38 @@ public class DropdownMenuPopup : ItemsControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ClosePresentation(true);
+        IsCaptureBlocked = false;
         _attachScope?.Dispose(); _attachScope = null;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void BlockCapture()
+    {
+        ClosePresentation(true);
+        IsCaptureBlocked = IsOpen;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == IsOpenProperty && !IsOpen) IsCaptureBlocked = false;
+        if (change.Property == RequireCaptureProtectionProperty)
+        {
+            if (RequireCaptureProtection && IsPresented && TopLevel.GetTopLevel(this) is { } window)
+                WindowCaptureProtection.Require(window, BlockCapture);
+            else if (!RequireCaptureProtection && IsCaptureBlocked)
+            {
+                IsCaptureBlocked = false;
+                UpdatePresentation();
+            }
+        }
+        if (change.Property == IsOpenProperty || change.Property == IsPopupFocusableProperty || change.Property == DismissOnBackProperty)
+            OverlayBackGesture.CancelFor(_popup);
         if (change.Property == IsOpenProperty && _presentation is not null && this.IsAttachedToVisualTree())
+        {
+            if (IsOpen && _backProgress != 0) { _backProgress = 0; UpdateAppearance(); }
             QueuePresentation();
+        }
         if (change.Property == ScaleAnimationProperty || change.Property == AlphaAnimationProperty)
             UpdatePresentation();
         if (change.Property == PlacementTargetProperty)
@@ -151,7 +189,7 @@ public class DropdownMenuPopup : ItemsControl
             UpdateInputShield();
         if (change.Property == OffsetProperty || change.Property == AnchorPositionProperty || change.Property == PositionProviderProperty
             || change.Property == FlowDirectionProperty || change.Property == ClippingEnabledProperty
-            || change.Property == UsePlatformDefaultWidthProperty) UpdatePosition(true);
+            || change.Property == UsePlatformInsetsProperty || change.Property == UsePlatformDefaultWidthProperty) UpdatePosition(true);
     }
 
     private void QueuePresentation()
@@ -185,13 +223,22 @@ public class DropdownMenuPopup : ItemsControl
             return;
         }
         _state.TargetState = IsOpen;
-        if (_transition is not null) return;
+        if (_transition is not null || OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         var anchor = PlacementTarget ?? this.GetVisualParent() as Control;
         if (anchor is null || !anchor.IsAttachedToVisualTree()) return;
         if (_attachScope is not { } attachScope || attachScope.Lifetime.IsCancellationRequested) return;
-        _topLevel = TopLevel.GetTopLevel(anchor);
-        if (_topLevel is null || _topLevel != TopLevel.GetTopLevel(this)) return;
-        _previousFocus = _topLevel.FocusManager?.GetFocusedElement();
+        var window = TopLevel.GetTopLevel(anchor);
+        if (window is null || window != TopLevel.GetTopLevel(this)) return;
+        if (RequireCaptureProtection)
+        {
+            var state = _state;
+            if (IsCaptureBlocked || !WindowCaptureProtection.Require(window, BlockCapture)) return;
+            // Leave a replacement presentation or a newly queued close to its own frame.
+            if (state != _state || state.TargetState != IsOpen || _transition is not null ||
+                window != TopLevel.GetTopLevel(this) || window != TopLevel.GetTopLevel(anchor)) return;
+        }
+        _topLevel = window;
+        _previousFocus = window.FocusManager?.GetFocusedElement();
         _popup.PlacementTarget = anchor;
         _popup.TakesFocusFromNativeControl = IsPopupFocusable;
         _presentation.Focusable = IsPopupFocusable;
@@ -212,6 +259,8 @@ public class DropdownMenuPopup : ItemsControl
         AppearanceScale = _state.CurrentState ? 1 : .8f;
         AppearanceAlpha = _state.CurrentState ? 1 : 0; UpdateAppearance();
         _state.PropertyChanged += OnTransitionChanged;
+        _insets = new PlatformWindowInsets(_topLevel, () => UpdatePosition(true));
+        ConfigureViewport(AnchorBounds());
         _popup.Open();
         // Popup.Show attaches the host immediately, but during Window's initial layout
         // its template may not have attached Child yet. Find the host by the logical
@@ -236,7 +285,8 @@ public class DropdownMenuPopup : ItemsControl
     {
         if (_layer is null) return;
         _layer.Opacity = Math.Clamp(AppearanceAlpha, 0, 1);
-        _layer.RenderTransform = new ScaleTransform(AppearanceScale, AppearanceScale);
+        var scale = AppearanceScale + (.8f - AppearanceScale) * _backProgress;
+        _layer.RenderTransform = new ScaleTransform(scale, scale);
     }
 
     private void ClosePresentation(bool restoreFocus, bool preserveState = false)
@@ -262,19 +312,30 @@ public class DropdownMenuPopup : ItemsControl
         }
         _shieldLayer?.Children.Remove(_inputShield); _shieldLayer = null;
         _popup.Close(); _host = null; IsPresented = false;
+        _backProgress = 0;
+        _insets?.Dispose();
+        _insets = null;
+        MaterialWindowInsets.SetSceneInsets(this, null);
         _topLevel = null; _lastFocus = null; _lastAnchor = null;
         if (restoreFocus && ownedFocus && _previousFocus is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } previous
             && previous.IsAttachedToVisualTree()) previous.Focus();
         _previousFocus = null;
     }
 
-    internal bool IsTopmost()
+    internal virtual bool HandlesBack => IsPopupFocusable;
+    bool IOverlayBackTarget.HandlesBack => HandlesBack;
+    bool IOverlayBackTarget.CanPreviewBack => HandlesBack && IsOpen && IsPresented && DismissOnBack;
+    void IOverlayBackTarget.PreviewBack(float fraction)
     {
-        if (!IsPresented) return false;
-        var host = _host;
-        return host is not null && host.GetVisualParent()?.GetVisualChildren().OfType<OverlayPopupHost>()
-            .OrderBy(h => h.ZIndex).LastOrDefault() == host;
+        // Keep the committed scale through the asynchronous exit. The normal
+        // scale track still ends at .8 and the opacity track stays independent.
+        if (!IsOpen) return;
+        _backProgress = fraction;
+        UpdateAppearance();
     }
+
+    internal bool IsTopmost() => IsPresented && _host?.GetVisualParent() is { } layer &&
+        OverlayBack.TopHost(layer) == _host;
     private void UpdateInputShield()
     {
         if (!IsPresented || !(ConsumePointerInputOutside ?? IsPopupFocusable))
@@ -337,11 +398,12 @@ public class DropdownMenuPopup : ItemsControl
             e.Handled = true;
         }
     }
-    internal void OnBackRequested(object? sender, RoutedEventArgs e)
+    private void OnBackRequested(object? sender, RoutedEventArgs e)
     {
-        if (e.Handled || !IsPopupFocusable || !IsTopmost()) return;
+        if (e.Handled || !IsPopupFocusable || !IsPresented || _host?.GetVisualParent() is not { } layer ||
+            OverlayBack.TopHost(layer, forBack: true) != _host) return;
         e.Handled = true;
-        if (DismissOnBack) DismissRequested?.Invoke(this, new(DismissReason.Back));
+        if (IsOpen && DismissOnBack) DismissRequested?.Invoke(this, new(DismissReason.Back));
     }
     private void OnWindowLayout(object? sender, EventArgs e) => UpdatePosition();
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -364,37 +426,26 @@ public class DropdownMenuPopup : ItemsControl
         if (!force && _lastAnchor == bounds && _lastWindowSize == _topLevel.ClientSize) return;
         _lastAnchor = bounds; _lastWindowSize = _topLevel.ClientSize;
         UpdateInputShield();
-        _popup.MaxWidth = UsePlatformDefaultWidth ? PopupLayout.PlatformWidth(_topLevel.ClientSize) : _topLevel.ClientSize.Width;
-        _popup.MaxHeight = _topLevel.ClientSize.Height;
-        ConfigurePopupConstraints(_popup, bounds, _topLevel.ClientSize, _topLevel.RenderScaling);
+        ConfigureViewport(bounds);
         _popup.PlacementRect = null; _popup.PlacementRect = bounds;
+    }
+    private void ConfigureViewport(Rect bounds)
+    {
+        var client = _topLevel!.ClientSize;
+        _padding = _insets!.Read(UsePlatformInsets);
+        MaterialWindowInsets.SetSceneInsets(this, _padding);
+        var viewport = client.Deflate(_padding);
+        _popup.MaxWidth = UsePlatformDefaultWidth ? Math.Min(viewport.Width, PopupLayout.PlatformWidth(client)) : viewport.Width;
+        _popup.MaxHeight = viewport.Height;
+        ConfigurePopupConstraints(_popup, bounds, client, _topLevel.RenderScaling);
     }
     internal virtual void ConfigurePopupConstraints(Popup popup, Rect anchor, Size window, double density) { }
     internal virtual IDropdownMenuPositionProvider CreatePositionProvider(double density) =>
         new DropdownMenuPositionProvider(AnchorPosition, Offset, density, horizontalMargin: this is DropdownMenu ? 0 : 8);
-    private void PlacePopup(CustomPopupPlacement placement)
-    {
-        var density = _topLevel!.RenderScaling;
-        int Pixel(double dip) => MathUtils.DipToPx((float)dip, (float)density);
-        var bounds = AnchorBounds();
-        var provider = PositionProvider ?? CreatePositionProvider(density);
-        var rtl = FlowDirection == FlowDirection.RightToLeft;
-        var point = provider.CalculatePosition(new(Pixel(bounds.X), Pixel(bounds.Y), Pixel(bounds.Width), Pixel(bounds.Height)),
-            new(Pixel(_topLevel.ClientSize.Width), Pixel(_topLevel.ClientSize.Height)), rtl,
-            new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)));
-        // The provider's pivot is physical; Avalonia reflects the popup's RTL subtree.
-        if (_layer is not null) _layer.RenderTransformOrigin = rtl
-            ? new RelativePoint(1 - provider.TransformOrigin.Point.X, provider.TransformOrigin.Point.Y, RelativeUnit.Relative)
-            : provider.TransformOrigin;
-        // Popup.skiko.kt clips after asking the provider (and calculating its pivot).
-        if (ClippingEnabled)
-            point = PopupLayout.ClipPosition(point, new(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)),
-                new(Pixel(_topLevel.ClientSize.Width), Pixel(_topLevel.ClientSize.Height)));
-        placement.AnchorRectangle = new Rect(point.X / density, point.Y / density, 0, 0);
-        placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
-    }
+    private void PlacePopup(CustomPopupPlacement placement) =>
+        MenuPlacement.Place(placement, new PopupLayout(_topLevel!, _padding), AnchorBounds(),
+            PositionProvider ?? CreatePositionProvider(_topLevel!.RenderScaling), _layer,
+            FlowDirection == FlowDirection.RightToLeft, ClippingEnabled);
 }
 
 /// <summary>Baseline Material dropdown: surface, intrinsic-width column and vertical scrolling.</summary>
@@ -414,6 +465,12 @@ public class DropdownMenu : DropdownMenuPopup
 // The peer belongs to the presented popup subtree, not the zero-sized declaration.
 internal sealed class DropdownMenuPresenter : Border
 {
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        ChildConstraints.Apply(Child, availableSize);
+        return base.MeasureOverride(availableSize);
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
     private sealed class Peer(DropdownMenuPresenter owner) : ControlAutomationPeer(owner)
     {

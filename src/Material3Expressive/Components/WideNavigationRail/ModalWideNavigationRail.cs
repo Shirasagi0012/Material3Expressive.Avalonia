@@ -346,6 +346,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private void OpenOverlay()
     {
         if (_templateRoot is null || _overlay is null || _presenter is null || RailLayout is null || _modalLayout is null) return;
+        if (OverlayMount.DeferNestedOpen(this, RefreshPresentation)) return;
         if (Header is Control && HeaderTemplate is null && ExpandedHeader is null && ExpandedHeaderTemplate is null)
             throw new InvalidOperationException("A Control header needs a separate ExpandedHeader. Use HeaderTemplate to create both instances from data.");
         if (Header is Control && ReferenceEquals(Header, ExpandedHeader))

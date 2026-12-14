@@ -42,7 +42,7 @@ public class TooltipBoxTests
         });
         // BasicTooltipBox's outer Box excludes the WrappedAnchor modifier and uses
         // the physical layout origin even when the anchor content is mirrored.
-        var anchorOrigin = TooltipAnchor.BoundsInWindow(box, window).Position;
+        var anchorOrigin = TooltipPopup.BoundsInWindow(box, window).Position;
         var first = tooltip.TranslatePoint(default, window)!.Value;
         var last = tooltip.TranslatePoint(new Point(tooltip.Bounds.Width, 0), window)!.Value;
         var tooltipOrigin = new Point(Math.Min(first.X, last.X), first.Y);

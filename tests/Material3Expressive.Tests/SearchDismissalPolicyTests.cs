@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Styles;
 using Xunit;
 
@@ -86,6 +87,96 @@ public class SearchDismissalPolicyTests
             window.MouseUp(new(550, 550), MouseButton.Right);
         }
         Frames(clock, window); window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void NonfocusableSearchLeavesKeyboardAndOutsideClicksWithThePage(int variant)
+    {
+        using var clock = new MotionTestClockScope();
+        var (state, popup, root, input) = Create(variant);
+        if (popup is ExpandedDockedSearchBarWithGap gap) gap.DropdownScrimColor = Colors.Transparent;
+        popup.DismissOnPointerOutside = false;
+        popup.IsPopupFocusable = false;
+        var behind = new Button { Width = 100, Height = 50, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
+        var clicks = 0;
+        behind.Click += (_, _) => clicks++;
+        root.Children.Insert(0, behind);
+        var window = Show(root);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            Assert.True(behind.Focus());
+            Assert.False(input.Focus());
+            Assert.True(behind.IsFocused);
+            ClickOutside();
+            Assert.Equal(1, clicks);
+            popup.IsPopupFocusable = true;
+            Assert.True(behind.IsFocused);
+            Frame(16);
+            Assert.True(input.IsFocused);
+            ClickOutside();
+            Assert.Equal(1, clicks);
+            popup.IsPopupFocusable = false;
+            popup.ConsumePointerInputOutside = true;
+            Frame(32);
+            Assert.True(behind.IsFocused);
+            ClickOutside();
+            Assert.Equal(1, clicks);
+
+            behind.KeyDown += ConsumeEscape;
+            PressEscape(window);
+            Assert.Equal(SearchBarValue.Expanded, state.TargetValue);
+            behind.KeyDown -= ConsumeEscape;
+            PressEscape(window);
+            Assert.Equal(SearchBarValue.Collapsed, state.TargetValue);
+            Assert.True(behind.IsFocused);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+
+            static void ConsumeEscape(object? sender, KeyEventArgs e) => e.Handled = e.Key == Key.Escape;
+            void Frame(int ms) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Flush(window); }
+            void ClickOutside()
+            {
+                window.MouseDown(new(550, 550), MouseButton.Left);
+                window.MouseUp(new(550, 550), MouseButton.Left);
+                Flush(window);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void NonfocusableSearchKeepsOuterDialogFocusButOwnsTheNextBack()
+    {
+        using var clock = new MotionTestClockScope();
+        var (state, popup, root, input) = Create(0);
+        popup.IsPopupFocusable = false;
+        var editor = new TextBox { Width = 80, Height = 48 };
+        root.Children.Insert(0, editor);
+        var requests = 0;
+        var dialog = new Dialog { Content = root, IsOpen = true, AnimateTransition = false };
+        dialog.DismissRequested += (_, _) => requests++;
+        var outside = new Button();
+        var window = Show(new Grid { Children = { outside, dialog } });
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            Assert.True(popup.IsPresented);
+            Assert.True(editor.Focus());
+            Assert.False(input.Focus());
+            outside.Focus();
+            Assert.True(editor.IsFocused);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Assert.Equal(SearchBarValue.Collapsed, state.TargetValue);
+            Assert.Equal(0, requests);
+            Frames(clock, window);
+            Assert.False(popup.IsPresented);
+            Assert.True(editor.IsFocused);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Assert.Equal(1, requests);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

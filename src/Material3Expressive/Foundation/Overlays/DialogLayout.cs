@@ -16,7 +16,8 @@ internal class DialogLayout : Grid
     protected Size PlatformSize(Size availableSize)
     {
         if (!UsePlatformDefaultWidth) return availableSize;
-        return availableSize.WithWidth(PopupLayout.PlatformWidth(availableSize));
+        var client = TopLevel.GetTopLevel(this)?.ClientSize ?? availableSize;
+        return availableSize.WithWidth(Math.Min(availableSize.Width, PopupLayout.PlatformWidth(client)));
     }
 
     protected override Size MeasureCore(Size availableSize) => base.MeasureCore(PlatformSize(availableSize));

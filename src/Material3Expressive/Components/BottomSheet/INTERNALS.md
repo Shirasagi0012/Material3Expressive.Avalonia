@@ -137,3 +137,7 @@ BottomSheetScaffold.kt 额外要求 anchors.size > 1，并仅在 !skipHiddenStat
 固定 Core 的 Skiko handler 将导航事件交给 Compose 导航分发器。Avalonia 的窗口按键只提供完成事件，连续进度由掌握手势的宿主提供；未在真实移动系统导航上验证。
 
 `bottom-sheet-back` 对照连续进度、取消和完成的状态、锚点、关闭请求和过渡几何。
+
+### 子菜单与连续返回（本轮授权）
+
+ModalBottomSheet 在前台且没有接受返回的子菜单时才跟踪连续手势。由 OverlayBack 查询同层宿主优先级。与抽屉和内联搜索共用 PredictiveBack.Transform，仍按 BottomSheet.kt 独立计算整体和内容缩放。

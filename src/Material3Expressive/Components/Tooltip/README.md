@@ -24,7 +24,7 @@
 - 原生 ToolTip 使用原生显隐、延迟和定位属性。默认最大宽度 200 DIP，最小尺寸 40×24 DIP，锚点默认 Top、VerticalOffset=-4，并使用窗口内覆盖层。
 - PlainTooltip 提供简单提示表面，默认最大宽度 200 DIP、Padding 为 8×4 DIP，使用 BodySmall。
 - RichTooltip 提供标题、正文和动作，默认最大宽度 320 DIP、水平 Padding 16 DIP、圆角 Medium、阴影 3 DIP。显式尺寸可覆盖两类提示的软尺寸限制。
-- TooltipBox 的 `AnchorPosition` 支持 Above / Below / Left / Right / Start / End，Spacing 默认 4 DIP。PositionProvider 可定制定位，输入输出使用物理窗口像素。
+- TooltipBox 的 `AnchorPosition` 支持 Above / Below / Left / Right / Start / End，Spacing 默认 4 DIP。PositionProvider 可定制定位，坐标用物理像素，以系统栏安全区左上角为原点。
 - PlainTooltip 和 RichTooltip 的 `CaretSize="16,8"` 显示指向锚点的三角箭头；null（默认）不显示。可以调整宽高，箭头不增加布局尺寸，背景、内容裁剪和阴影使用同一外形。
 
 TooltipBox 未指定 State 时使用独立非持续状态，直接 `new TooltipState()` 则默认持续显示。每个 Box 使用独立实例。
@@ -113,7 +113,7 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 
 `TooltipLabel` 为锚点提供跟随交互显示的标签，与 Avalonia 原生文字 `Label` 不同。
 `Content` / `ContentTemplate` 是锚点，`Label` / `LabelTemplate` 是标签槽；默认在锚点上方，
-空间不足时翻到下方，并约束到窗口边界。标签不增加锚点的布局尺寸，显隐没有动画。
+上方不足时翻到下方。六方向定位器的边界规则见下文。标签不增加锚点的布局尺寸，显隐没有动画。
 
 本轮授权调整了交互显隐和换源时机。标签在下一次组合帧打开或关闭。
 同帧悬停后立即按下不会误关尚未打开的标签。先绑定交互源再挂载，运行时换源后需等下一帧再向新源发送事件。
@@ -167,3 +167,11 @@ Plain 将提示居中于锚点；Rich 优先对齐物理左边，越过窗口右
 
 本轮授权修正了 TooltipBox 淡入淡出时的像素边界。需要始终显示的阴影或装饰应在内容内留出空间。
 完全不透明时撤销这层临时裁剪。已有自定义 Clip 仍生效。
+
+### 系统栏与定位器迁移（本轮授权）
+
+TooltipBox 和 TooltipLabel 在系统栏变化时重新测量。软键盘不单独压缩提示框。
+默认六方向定位器按完整客户区大小夹取安全区内的相对坐标，靠右或靠下时可能伸出安全区。
+旧版与自定义定位器接收安全区尺寸。自定义实现若以前自行扣除系统栏，请删除该步骤。
+若应用已把整个窗口内容放在独立安全区域内，要恢复旧坐标，可在宿主统一设置
+`MaterialWindowInsets.SetSystemBarsOverride(window, default(Thickness))`。它也影响同窗其他 Material 弹层，传 `null` 恢复系统值。

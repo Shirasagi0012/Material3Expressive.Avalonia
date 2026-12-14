@@ -144,7 +144,7 @@ Catalog 的 Tooltip 示例包含此接入。
 可以在动画中替换 `State`，例如 `Drawer.State = new DrawerState(DrawerValue.Open)`。
 Sheet 应继续绑定同一实例。旧状态失去最后一个容器时取消动画并保留最后位置。
 打开完成后请求抽屉内焦点，关闭时退出命中和 Tab 遍历；当前没有焦点陷阱，也不恢复关闭前焦点。
-抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested。能提供连续返回手势的宿主可在 ModalDrawerSheet 或 DismissibleDrawerSheet 上投递物理起始边和 0–1 的进度。Catalog 的 Modal 页提供进度滑块、右边缘开关以及取消和完成按钮。
+抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested。有可处理返回的上层弹窗时先交给弹窗。能提供连续返回手势的宿主可在 ModalDrawerSheet 或 DismissibleDrawerSheet 上投递物理起始边和 0–1 的进度。Catalog 的 Modal 页提供进度滑块、右边缘开关以及取消和完成按钮。
 
 ```csharp
 sheet.TryUpdateBackProgress(progress, fromLeftEdge: true);

@@ -50,7 +50,8 @@ TrailingIcon 使用固定 ArrowDropDown 向量、24×24 viewport 与立即 180°
 独立 Box 与 Menu 分离输入、选择和展开请求。原生 ComboBox 的关闭与选择由框架管理，因此提供另一种组合入口。两种独立菜单复用同一弹层动画、滚动和输入宿主。
 
 桌面 Core 的 accessibility service state 恒为 false，所以 PrimaryEditable / SecondaryEditable
-默认非 focusable，PrimaryNotEditable 可聚焦。移动端 IME/inset、平台弹层安全选项未实现。
+默认非 focusable，PrimaryNotEditable 可聚焦。本轮授权按固定 Core 的 WindowBoundsCalculator 以完整客户区求上下空隙，再受 Popup 的系统安全区约束。
+保留可编辑锚点的输入焦点与菜单的系统栏策略，未在桌面路径再扣一次 IME 高度。窗口捕获保护由 DropdownMenuPopup 统一处理。移动端输入法与真实平台保护回调另验。
 容器的自动化节点提供 ComboBox 和 ExpandCollapse，原生 TextBox 保留编辑接口；
 不是在每个锚点注入 Compose semantics。所有锚点禁用时容器不发布操作，不隐藏字段子节点。
 真实 OS 辅助技术、触屏、多屏 DPI 和输入法仍需实机验证。容器 Shape 由继承的 DropdownMenu 和 Surface 处理。

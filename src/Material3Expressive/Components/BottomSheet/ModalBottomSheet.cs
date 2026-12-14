@@ -138,6 +138,7 @@ public class ModalBottomSheet : ContentControl
     {
         if (!IsOpen) { Close(); return; }
         if (!this.IsAttachedToVisualTree() || _presenter is null || _sheet is null || IsPresented) return;
+        if (OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         _observedState = State; _observedState.PropertyChanged += StateChanged;
         _effects = AnimationScope.Get(this).CreateChild("Modal bottom sheet");
         _alpha = new Animatable<float>(new FloatConverter(), State.TargetValue == SheetValue.Hidden ? 0f : 1f, VisibilityThresholds.Float, "Bottom sheet scrim");
@@ -261,6 +262,6 @@ public class ModalBottomSheet : ContentControl
 
 internal sealed class ModalBottomSheetPresenter : ModalPresenter
 {
-    internal bool IsTopModal => IsActiveModal();
+    internal bool IsTopModal => IsActiveModal() && !OverlayBack.HasPriorityOver(this);
     public ModalBottomSheetPresenter() => EscapeOnKeyDown = true;
 }

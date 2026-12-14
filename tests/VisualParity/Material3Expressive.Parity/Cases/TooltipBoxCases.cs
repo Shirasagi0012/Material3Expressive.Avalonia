@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -81,14 +79,7 @@ public sealed class TooltipBoxCases
     {
         var config = writer.Metadata.ReadConfig<TooltipBoxConfig>();
         await using var host = new AvaloniaHost(writer, 256, 192, new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess));
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var presenter = new ContentPresenter();
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer(registerPresenter: false, bindBackground: true);
         CaseDefaults.SetThemeColors(host, config.Dark);
         CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         host.Window.Resources[Sys.Color.Shadow] = Colors.Black;

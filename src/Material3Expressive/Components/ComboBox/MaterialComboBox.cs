@@ -54,6 +54,12 @@ public static class MaterialComboBox
     public static double GetMenuTonalElevation(ComboBox owner) => owner.GetValue(MenuTonalElevationProperty);
     public static void SetMenuTonalElevation(ComboBox owner, double value) => owner.SetValue(MenuTonalElevationProperty, value);
 
+    /// <summary>Measure and position the menu within the system bars.</summary>
+    public static readonly AttachedProperty<bool> UsePlatformInsetsProperty =
+        AvaloniaProperty.RegisterAttached<ComboBox, bool>("UsePlatformInsets", typeof(MaterialComboBox), true);
+    public static bool GetUsePlatformInsets(ComboBox owner) => owner.GetValue(UsePlatformInsetsProperty);
+    public static void SetUsePlatformInsets(ComboBox owner, bool value) => owner.SetValue(UsePlatformInsetsProperty, value);
+
     /// <summary>Constrain the menu to the field width. Set false on the ComboBox for intrinsic item sizing.</summary>
     public static readonly AttachedProperty<bool> MatchAnchorWidthProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("MatchAnchorWidth", typeof(MaterialComboBox), true, inherits: true);

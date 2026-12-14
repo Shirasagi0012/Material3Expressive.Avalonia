@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -38,14 +36,7 @@ public sealed class NativeMenuMotionCases
     {
         var config = writer.Metadata.ReadConfig<NativeMenuMotionConfig>();
         await using var host = new AvaloniaHost(writer, 320, 240);
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var content = new ContentPresenter { Name = "PART_ContentPresenter" };
-            content.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            names.Register(content.Name, content);
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = content };
-            names.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer();
         MenuCases.SetColors(host, false);
         var grouped = config.Action == "group-hover";
         var anchor = new Border { Width = 24, Height = 24, Background = Brushes.Blue, FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };

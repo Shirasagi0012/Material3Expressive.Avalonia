@@ -7,17 +7,15 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Overlays;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
-using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
 
@@ -46,7 +44,7 @@ public class TooltipLabel : ContentControl
     public bool IsPersistent { get => GetValue(IsPersistentProperty); set => SetValue(IsPersistentProperty, value); }
 
     private readonly TooltipPresenter _presenter = new();
-    private readonly Popup _popup;
+    private readonly TooltipPopup _popup;
     private readonly List<MaterialInteractionEvent> _activeInteractions = [];
     private MaterialInteractionSource? _source;
     private Grid? _root;
@@ -54,25 +52,15 @@ public class TooltipLabel : ContentControl
     private bool _wasVisible, _targetVisible, _visible, _persistent;
     private bool _deferVisibility;
     private IDisposable? _presentation;
-    private Size _lastWindowSize;
-    private readonly TooltipAnchor _anchor;
 
     internal bool IsPresented => _popup.IsOpen;
 
     public TooltipLabel()
     {
-        _anchor = new TooltipAnchor(this, () => UpdatePosition());
-        _popup = new Popup
-        {
-            Child = _presenter, ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
-            TakesFocusFromNativeControl = false, Placement = PlacementMode.Custom,
-            CustomPopupPlacementCallback = PlacePopup
-        };
-        OverlayOverflowStyle.Install(_popup);
+        _popup = new TooltipPopup(this, _presenter, _presenter);
         LogicalChildren.Add(_popup);
         _presenter.Bind(ContentPresenter.ContentProperty, this.GetObservable(LabelProperty));
         _presenter.Bind(ContentPresenter.ContentTemplateProperty, this.GetObservable(LabelTemplateProperty));
-        LayoutUpdated += (_, _) => UpdatePosition();
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -89,7 +77,6 @@ public class TooltipLabel : ContentControl
     {
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
-        _anchor.Attach();
         _topLevel?.AddHandler(PointerPressedEvent, OnOutsidePressed, RoutingStrategies.Tunnel, true);
         AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
         CommitPresentation();
@@ -102,7 +89,6 @@ public class TooltipLabel : ContentControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _anchor.Detach();
         _topLevel?.RemoveHandler(PointerPressedEvent, OnOutsidePressed);
         AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         _presentation?.Dispose();
@@ -126,7 +112,7 @@ public class TooltipLabel : ContentControl
             && this.IsAttachedToVisualTree())
             SchedulePresentation();
         if (change.Property == FlowDirectionProperty)
-            UpdatePosition(force: true);
+            _popup.UpdatePosition(force: true);
     }
 
     // Label.kt changes BasicTooltipState immediately. BasicTooltipBox reads
@@ -201,42 +187,9 @@ public class TooltipLabel : ContentControl
         if (_root is null || _topLevel is null) return;
         if (_visible)
         {
-            _popup.PlacementTarget = this;
-            if (!_popup.IsOpen) _popup.Open();
-            UpdatePosition();
+            if (_popup.IsOpen || !OverlayMount.DeferNestedOpen(this, UpdatePresentation)) _popup.ShowFor(_topLevel);
         }
         else _popup.Close();
-    }
-
-    private void UpdatePosition(bool force = false)
-    {
-        if (!_popup.IsOpen || _topLevel is null) return;
-        if (_lastWindowSize != _topLevel.ClientSize) force = true;
-        _lastWindowSize = _topLevel.ClientSize;
-        if (force) _popup.PlacementRect = null;
-        _popup.PlacementRect = TooltipAnchor.BoundsInWindow(this, _topLevel);
-    }
-
-    private void PlacePopup(CustomPopupPlacement placement)
-    {
-        var topLevel = _topLevel!;
-        var density = topLevel.RenderScaling;
-        int Pixel(double dip) => (int)MathF.Floor((float)(dip * density) + .5f);
-        var bounds = TooltipAnchor.BoundsInWindow(this, topLevel);
-        var point = TooltipDefaults.CreatePositionProvider(renderScaling: density).CalculatePosition(
-            new PixelRect(Pixel(bounds.Left), Pixel(bounds.Top), Pixel(bounds.Width), Pixel(bounds.Height)),
-            new PixelSize(Pixel(topLevel.ClientSize.Width), Pixel(topLevel.ClientSize.Height)),
-            FlowDirection == FlowDirection.RightToLeft,
-            new PixelSize(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)));
-        _presenter.SetValue(TooltipCaret.PlacementProperty, new TooltipCaretPlacement(
-            new(Pixel(bounds.Left), Pixel(bounds.Top), Pixel(bounds.Width), Pixel(bounds.Height)),
-            new(Pixel(topLevel.ClientSize.Width), Pixel(topLevel.ClientSize.Height)), point,
-            TooltipAnchorPosition.Above, FlowDirection == FlowDirection.RightToLeft, density));
-        var rtl = FlowDirection == FlowDirection.RightToLeft;
-        placement.AnchorRectangle = new Rect(point.X / density, point.Y / density, 0, 0);
-        placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
     }
 
     private void OnOutsidePressed(object? sender, PointerPressedEventArgs e)

@@ -26,10 +26,12 @@ Material3 路径为 `compose/material3/material3/src/commonMain/kotlin/androidx/
 控件声明本身为零布局，模板呈现内容迁入各自持有的窗口内 Popup，Items 的逻辑归属留在原 ItemsControl。
 宿主局部解除阴影裁剪。需要阻止外部输入时，在自己的 host 下方加入透明命中层，关闭时释放。
 请求关闭与 IsOpen 目标分离，项目激活使用 Button 的执行能力，Enter 在释放时执行。外部任意鼠标按钮按下可请求关闭。
+本轮授权使用 [OverlayBack](../../Foundation/Overlays/OverlayBack.cs) 统一窗口返回的优先级，消除仅为可聚焦 ExposedDropdownMenu 转发的特例。退出中的可聚焦菜单继续拦截返回，避免重复请求和穿透。弹层卸载后交回父层。
 Popup 可视内容按 TabIndex 遍历启用目标，使用原生 Tab Focus 保留反馈与 BringIntoView。窗口激活完成后恢复顶层菜单焦点。
 
 scale 从 .8、alpha 从 0 入场，分别使用 FastSpatial / FastEffects。外层 MutableTransitionState 与内部 Transition 分属不同生命周期。
 入场中关闭保留固定上游的移除、onDisposed 提交和下一重组帧重建退出顺序。alpha < 1 时按层边界裁剪，达到 1 时恢复外溢阴影。
+本轮授权按 [§68](../../../../docs/DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权) 让 PopupLayout 统一处理安全区与物理坐标，MenuPlacement 负责把位置提供器的轴心投影到绘制层。弹层视口是最外层约束，测量时通过 ChildConstraints 同时约束模板层，避免 ArrangeCore 将声明的最小尺寸放回视口外。独立菜单和 ComboBox 共用上述定位顺序，仍分别持有生命周期与候选算法。
 定位先求候选和 pivot，再应用最终 clipPosition。普通菜单 / 组合 Popup 的默认水平边距分别为 0 / 8 DIP，垂直边距为 48 DIP。
 固定上游的 Left / Start、Right / End 使用相同可执行候选。RTL 的物理动画原点转换为逻辑 X 后接入镜像子树。
 
@@ -116,7 +118,8 @@ Menu.ItemContainerTheme 只应用于顶层，后代样式按父 ItemsControl 的
   单窗口中第二条 Menu 会根据固定 Avalonia Menu.OnAttachedToVisualTree 取代前一条的 AccessKeyHandler.MainMenu。
   原示例按 Alt 时焦点落在另一 MenuItem。示例现只有一个主菜单，保留全部命令，用开关切换外观。
   回退可清除 Theme 并直接设置背景、圆角和内边距。MenuBarThemeTests 与 Catalog 的 MenuBarDemoTests 分别覆盖 Token 和 Alt。
-- 独立菜单的系统平台 Insets、预测返回也尚未接入。
+- [窗口保护](../../Foundation/Overlays/README.md#窗口捕获保护本轮授权)在附加输入处理和打开 Popup 之前申请。保护回调可能撤回请求、换锚点或换窗，回到原流程时需重新核对状态和窗口。原生外部菜单窗口不在此范围。
+- [本轮授权的连续返回](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)沿用 .8 缩放端点，在当前入场帧与端点间插值。透明度轨道独立，提交后保留预览比例，退出时自然抵达同一端点。关闭、重开和宿主替换会使旧手势失效。
 - `menu-source` 在部分 Core 重复和额外截图中存在轻微像素变化。两端画面差异与单端重复采集稳定性分别判读。
 - 真实桌面后端、DPI 切换、文字栅格、全部原生定位边界、打开中的整套主题替换及 Baseline 完整弹层双端一致性未经验证。Headless 原生 Popup 回退测试仅覆盖 overlay 路径。
 

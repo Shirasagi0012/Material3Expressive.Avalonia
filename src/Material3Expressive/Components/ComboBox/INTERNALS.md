@@ -39,7 +39,7 @@ Compose Material3 没有 ComboBox。本主题对应的是 `ExposedDropdownMenuBo
 
 ## 菜单项
 
-`ComboBoxPopupChrome` 在容器准备、序号变化、项数变化和菜单打开时调用 `MenuDefaults.ItemShape`。
+本轮授权由 `ComboBoxPopup` 统一管理菜单在窗口中实际呈现期间的订阅。打开和数量变化时更新分组，容器准备或序号变化时只为该容器调用 `MenuDefaults.ItemShape`。原子面板重复了 Avalonia 12.1.5 Layoutable 的测量、排列和同一 owner 的生命周期，已换成普通 Panel。
 虚拟化面板在 `ContainerPrepared` 期间还不能通过 `ContainerFromIndex` 找到当前容器，因此事件参数上的容器要直接写入。
 单项保持 null，圆角回退到 `Menu.ItemShape` / `Menu.SelectedItemShape`。多项的首尾圆角与独立菜单相同。
 只有一组：没有组间距、组 hover 形变，也没有把分隔线解释成组。
@@ -115,11 +115,15 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 双端 `combo-box-selection` 隔离真实 ComboBoxItem，覆盖选中/普通、启用/禁用、明暗、LTR/RTL、
 进入及中途反向。使用真实上游 Check 向量，内容为矩形标记，验证不包含文字栅格。
-`combo-box` 的空字段按自然高度测量。Core 与本地原生编辑行度量不同，聚焦中间帧的标签位置也可有小幅差异。菜单中的已选值由原生选择框呈现；参考夹具的空 `TextFieldState` 没有对应探针。`combo-box-selection` 单独覆盖菜单项。
+`combo-box` 的空字段按自然高度测量。Core 与本地原生编辑行度量不同，聚焦中间帧的标签位置也可有小幅差异。原 `items-3.selected` 保留空 `TextFieldState` 与原生选择框的差异。新增 `selected-content.{ltr,rtl}` 通过固定 `TextFieldDefaults.decorator` 在内层槽显示与选项相同的内容，非空状态由实际选择索引产生。选中模板的 48×16 DIP 探针两端坐标和大小一致，图像落在原容差内。`combo-box-selection` 单独覆盖菜单项。
 
 真实输入法、无障碍树、多屏 DPI 与原生文字栅格仍需桌面核验。
 
 ## 菜单宽度
+
+本轮授权将原先分散在子面板和 Popup 的窗口约束收回 ComboBoxPopup。过去只读窗口高度，系统栏平移时无法触发位置更新。
+打开到退出帧结束只用一份 PlatformWindowInsets，字段与辅助文字仍共用整个锚点。用 MenuPlacement 复用独立菜单的坐标、候选与轴心顺序，按原有完整窗口求上下空隙，再受安全区与调用方上限约束。
+等宽、固有宽度及 MaxDropDownHeight 继续使用原绑定。恢复兼容行为见[用法](README.md)。
 
 固定 `exposedDropdownSize` 在等宽模式下将最小和最大宽度设为同一受约束锚点宽度。`MatchAnchorWidth=false` 时弹层按项目固有宽度测量。需要长项撑宽菜单的调用方可选择此模式。
 

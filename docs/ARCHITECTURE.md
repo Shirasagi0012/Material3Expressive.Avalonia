@@ -91,7 +91,7 @@ ModalNavigationDrawer 的内联 Sheet 继承祖先消费。搜索顶栏发布完
 ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹层从零消费根开始；
 调用方直接设在栏上的 ConsumePadding/ConsumeInsets 在两处各自执行。Header 与移动项目的实际内容根
 使用现有 BindConsumptionParent 关联各自呈现作用域，detach/移出释放绑定，避免内容重用时保留旧来源。
-宿主仍负责 OS/IME Insets 来源。用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
+内联内容由宿主提供 OS/IME Insets。窗口内对话框、菜单、Tooltip、自动补全与停靠搜索从 [PlatformWindowInsets](../src/Material3Expressive/Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅 TopLevel，窗口的 SystemBarsOverride 与 SoftwareKeyboardOverride 可分别覆盖平台值。弹层声明用 SetSceneInsets 在呈现期间切换消费根，关闭时恢复继承。参见[决定 68](DECISIONS.md#68-弹层的系统边距与物理坐标本轮授权)。内联用法与验证见 [Scaffold](../src/Material3Expressive/Components/Scaffold/README.md#自动应用窗口-insets)。
 
 ## 物理坐标与镜像
 
@@ -126,6 +126,8 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 
 - **颜色算法**：通过接入颜色工具算法生成调色板，`ColorScheme` 将算法计算结果桥接到系统 Token。
 - **可变字体图标**：由底层图标库提供字体轴支持，`MaterialSymbol` 作为统一控件入口。`MaterialSymbol.DefaultSize` 作为可继承的尺寸提示属性，由各组件在呈现位置提供默认值，显式宽高优先。
+- **窗口捕获保护**　需要系统捕获限制的 Dialog 或独立菜单在打开前显式申请，由 [WindowCaptureProtection](../src/Material3Expressive/Foundation/Overlays/WindowCaptureProtection.cs) 处理平台读回及宿主接入。保护作用于整个窗口，失败时不挂载弹层，见[决定 70](DECISIONS.md#70-窗口级捕获保护本轮授权)。
+- **返回进度与前台弹层**　Material3 组件共用 [PredictiveBack.Transform](../src/Material3Expressive/Foundation/Input/PredictiveBack.cs) 的范围校验与固定 BackHandler.kt 曲线。各组件持有其位移、缩放和取消语义。自适应导航的比例和曲线属于独立的 ThreePaneScaffoldScene.kt。窗口返回的优先级由 [OverlayBack](../src/Material3Expressive/Foundation/Overlays/OverlayBack.cs) 读取实际宿主顺序，控件无需登记全局栈。
 - **窗口内弹层溢出**　呈现阴影或弹簧放大的 Popup 用 `OverlayOverflowStyle.Install(popup)`，XAML 内的 Popup.Styles 直接放 `<m3:OverlayOverflowStyle />`。仅开放 OverlayPopupHost 和模板 LayoutTransformControl 两处包装的裁剪，显式调用方样式优先。见[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 - **缩放与整体透明度**　对于布局已对齐像素、逐帧替换 ScaleTransform 的专用层，在父级启用整体透明度，并以 `ScaledLayerClip.Bind(scope, layer)` 接入离屏边界。保持组件的轴心和生命周期。适用条件及回退见[决定 §67](DECISIONS.md#67-缩放与半透明层的像素边界本轮授权)。
 - **阴影绘制**：基于 Skia 图元绘制阴影，支持平面的线段、二次曲线与局部轮廓；Surface 传入 DIP 几何，MaterialSkiaShadow renderer 统一生成物理像素路径并从 CTM 消去 density。固定原生曲线分支、blur fallback 与平台验证范围见 [决定 §20](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支)。
@@ -194,6 +196,6 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 
 ## 弹层与滚动体系
 
-- **弹层宿主**：模态弹窗通过顶层窗口的 `PART_VisualLayerManager` 接入统一的覆盖图层，共享遮罩与输入阻挡行为。
+- **弹层宿主**：模态弹窗通过顶层窗口的 `PART_VisualLayerManager` 接入统一的覆盖图层，共享遮罩与输入阻挡行为。可能嵌在其他弹层内的声明在新建宿主前调用 `OverlayMount.DeferNestedOpen(this, UpdatePresentation)`，回调重新读取当前请求。见[决定 71](DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权)。
 - **平滑滚动**：为滚动容器提供物理惯性支持，滚动条与视口测量保留原生行为，通过统一的增量接入点处理位移积分。
 - **视口联动**：应用栏和搜索顶栏通过同一滚动作用域与主物理滚动视口协同，共享动态范围和合成输出。搜索保留整笔预滚动消费与反向布局分支，普通应用栏沿用实际位移消费；Scaffold 只连接正文中唯一的主视口。具体接入范围见决定 18。

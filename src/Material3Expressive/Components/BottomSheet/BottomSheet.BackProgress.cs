@@ -1,12 +1,12 @@
 // BottomSheet.kt / PredictiveBackHandler and internal/BackHandler.kt at the pinned baseline.
 using System.ComponentModel;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
 public partial class BottomSheet
 {
-    private static readonly CubicBezierEasing BackEasing = new(.1f, .1f, 0f, 1f);
     private Animatable<float>? _backProgress;
     private bool _trackingBack;
     internal float BackProgress => _backProgress?.Value ?? 0f;
@@ -15,8 +15,7 @@ public partial class BottomSheet
     /// cannot handle back. The physical swipe edge does not affect a bottom sheet.</summary>
     public bool TryUpdateBackProgress(float progress)
     {
-        if (!float.IsFinite(progress) || progress is < 0 or > 1)
-            throw new ArgumentOutOfRangeException(nameof(progress));
+        var eased = PredictiveBack.Transform(progress);
         if (_effects is null || StandardPeekHeight is not null || !State.IsVisible ||
             !(TemplatedParent is ModalBottomSheet modal ? modal.CanTrackBack : BackHandlerEnabled)) return false;
         if (_backProgress is null)
@@ -25,7 +24,7 @@ public partial class BottomSheet
             _backProgress.PropertyChanged += BackProgressChanged;
         }
         _trackingBack = true;
-        _ = _backProgress.SnapToAsync((float)BackEasing.Ease(progress));
+        _ = _backProgress.SnapToAsync(eased);
         return true;
     }
 

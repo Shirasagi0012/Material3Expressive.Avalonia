@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Rendering;
@@ -10,6 +11,15 @@ namespace Material3Expressive.Components;
 
 internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
 {
+    public static readonly AttachedProperty<Thickness> SafeDrawingProperty =
+        AvaloniaProperty.RegisterAttached<FullScreenSearchBarLayout, ExpandedFullScreenSearchBar, Thickness>("SafeDrawing");
+    public static Thickness GetSafeDrawing(ExpandedFullScreenSearchBar owner) => owner.GetValue(SafeDrawingProperty);
+
+    // Only the theme default falls back to safeDrawing. A local WindowInsets
+    // (including zero) or a later style still overrides this entire binding.
+    public static IMultiValueConverter DefaultInsets { get; } = new FuncMultiValueConverter<object?, Thickness>(values =>
+        values.OfType<Thickness>().FirstOrDefault(value => value != default));
+
     public static readonly StyledProperty<double> DefaultInputWidthProperty = AvaloniaProperty.Register<FullScreenSearchBarLayout, double>(nameof(DefaultInputWidth));
     public static readonly StyledProperty<double> DefaultInputHeightProperty = AvaloniaProperty.Register<FullScreenSearchBarLayout, double>(nameof(DefaultInputHeight));
     public static readonly StyledProperty<double> VerticalPaddingProperty = AvaloniaProperty.Register<FullScreenSearchBarLayout, double>(nameof(VerticalPadding));
@@ -44,12 +54,11 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         var height = contained ? windowHeight : Math.Clamp(MathUtils.LerpRoundToInt(collapsedHeight, windowHeight, progress), 0, windowHeight);
         // Raw progress intentionally permits input-width overshoot while the surface uses clamped progress.
         var inputWidth = MathUtils.LerpRoundToInt(collapsedWidth, width - 2 * Px(InputHorizontalPadding), Inputs.Progress);
-        var insets = owner.WindowInsets;
-        var consumed = owner.GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
-        var left = Math.Max(0, Px(insets.Left) - Px(consumed.Left));
-        var top = Math.Max(0, Px(insets.Top) - Px(consumed.Top));
-        var right = Math.Max(0, Px(insets.Right) - Px(consumed.Right));
-        var bottom = Math.Max(0, Px(insets.Bottom) - Px(consumed.Bottom));
+        var insets = owner.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty);
+        var left = Px(insets.Left);
+        var top = Px(insets.Top);
+        var right = Px(insets.Right);
+        var bottom = Px(insets.Bottom);
         var topPadding = MathUtils.LerpRoundToInt(0, top + Px(InputTopPadding), progress);
         var bottomPadding = contained ? Px(VerticalPadding) : MathUtils.LerpRoundToInt(0, Px(VerticalPadding), progress);
         var contentHeight = Math.Max(0, height - collapsedHeight - topPadding - bottomPadding);
@@ -60,7 +69,6 @@ internal sealed class FullScreenSearchBarLayout : ExpandedSearchBarLayout
         var rtl = owner.FlowDirection == Avalonia.Media.FlowDirection.RightToLeft;
         input.Padding = new Thickness((rtl ? right : left) / scale, 0, (rtl ? left : right) / scale, 0);
         content.Padding = new Thickness((rtl ? right : left) / scale, 0, (rtl ? left : right) / scale, bottom / scale);
-        MaterialWindowInsets.SetConsumePadding(this, new Thickness((rtl ? right : left) / scale, top / scale, (rtl ? left : right) / scale, bottom / scale));
         surface.Measure(new Size(width / scale, height / scale));
         input.Measure(new Size(inputWidth / scale, collapsedHeight / scale));
         content.Measure(new Size(width / scale, contentHeight / scale));

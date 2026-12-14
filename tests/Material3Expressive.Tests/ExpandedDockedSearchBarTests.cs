@@ -9,8 +9,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -106,6 +108,66 @@ public class ExpandedDockedSearchBarTests
             clock.SendFrame(TimeSpan.FromMilliseconds(16));
             Flush(window);
             Assert.Equal(640, popup.Presentation.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DockedInsetsArePhysicalAndSurviveAClockReplacement(bool gap)
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new SearchBarState(SearchBarValue.Expanded);
+        var (bar, popup, root) = Create(state);
+        if (gap)
+        {
+            root.Children.Remove(popup);
+            popup = new ExpandedDockedSearchBarWithGap
+            {
+                State = state, DropdownScrimColor = Colors.Transparent,
+                InputField = new Border { Width = 360, Height = 56 }, Content = new Marker(40)
+            };
+            root.Children.Add(popup);
+        }
+        MaterialWindowInsets.SetConsumePadding(root, new Thickness(90));
+        var window = Show(root);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var padding = new Thickness(40, 28, 36, 16);
+            MaterialWindowInsets.SetSystemBarsOverride(window, padding);
+            Flush(window);
+            Assert.Equal(new Point(56, 52), Origin());
+            Assert.Equal(new Thickness(90), bar.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.Equal(padding, ((Control)popup.InputField!).GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            popup.UsePlatformInsets = false;
+            var scope = AnimationScope.Get(popup);
+            await scope.Diagnostics.EndAsync();
+            Assert.NotSame(scope, AnimationScope.Get(popup));
+            Assert.Equal(new Point(56, 52), Origin());
+            Frames(clock, window, 16, 16);
+            Assert.Equal(new Point(16, 24), Origin());
+            Assert.Equal(default, popup.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            popup.UsePlatformInsets = true;
+            Frames(clock, window, 32, 32);
+            Assert.Equal(new Point(56, 52), Origin());
+            var keyboard = new Thickness(0, 0, 0, 225);
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(window, keyboard);
+            Flush(window);
+            // The caller's modifier encloses imePadding, the colored surface does not.
+            Assert.Equal(240, popup.Presentation!.Bounds.Height);
+            Assert.Equal(465, popup.PresentationLayout!.Bounds.Height);
+            Assert.Equal(padding + keyboard, ((Control)popup.InputField!).GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            popup.UseSoftwareKeyboardInset = false;
+            Frames(clock, window, 48, 48);
+            Assert.Equal(240, popup.PresentationLayout.Bounds.Height);
+            await state.SnapToAsync(0);
+            Flush(window);
+            Assert.False(popup.IsPresented);
+            Assert.Equal(new Thickness(90), popup.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+
+            Point Origin() => popup.Presentation!.TranslatePoint(default, window)!.Value;
         }
         finally { window.Close(); }
     }

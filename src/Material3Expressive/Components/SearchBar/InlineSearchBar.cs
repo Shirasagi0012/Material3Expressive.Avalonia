@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -34,7 +35,6 @@ public class InlineSearchBar : DockedSearchBar
     private IDisposable? _commit;
     private bool _committedExpanded;
 
-    private static readonly CubicBezierEasing BackEasing = new(.1f, .1f, 0f, 1f);
     private double? _firstTouchY;
     private double _currentTouchY;
     private float _finalBackProgress = float.NaN;
@@ -48,7 +48,7 @@ public class InlineSearchBar : DockedSearchBar
     /// and touchY is the window-relative position in device-independent pixels.</summary>
     public bool TryUpdateBackProgress(float progress, bool fromLeftEdge, double touchY)
     {
-        if (!float.IsFinite(progress) || progress is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(progress));
+        var eased = PredictiveBack.Transform(progress);
         if (!double.IsFinite(touchY)) throw new ArgumentOutOfRangeException(nameof(touchY));
         if (!IsExpanded || _animation is null) return false;
         _trackingBack = true;
@@ -56,7 +56,7 @@ public class InlineSearchBar : DockedSearchBar
         _firstTouchY ??= touchY;
         _currentTouchY = touchY;
         FromLeftEdge = fromLeftEdge;
-        _ = _animation.SnapToAsync(1f - (float)BackEasing.Ease(progress));
+        _ = _animation.SnapToAsync(1f - eased);
         _layout?.InvalidateMeasure();
         return true;
     }
