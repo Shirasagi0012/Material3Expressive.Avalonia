@@ -55,6 +55,13 @@ public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
 如需回退业务行为，在调用前显式把无效目标改为 1。相关渲染和事件用例见
 [ScrollViewHeadlessTests](tests/SmoothScroll.Avalonia.Tests/ScrollViewHeadlessTests.cs)。
 
+直接使用 `InteractionTracker` 时，原先客户端读到的初值 0 与合成端的 1 不同。
+两端现均从 1 开始，默认范围为 0.1 到 10。捏合、动画和惯性均使用 `InteractionTracker.ClampScale`。
+直接写入 `Scale`、`MinScale` 或 `MaxScale` 必须使用正有限值，非法配置或非有限中心会在入队前抛出
+`ArgumentOutOfRangeException`。写入 `Scale` 仍是底层直接赋值，需按范围及中心变换时调用
+`TryUpdateScale`。需要更大范围的应用请显式放宽边界，依赖 0 判断初始化的应用请独立记录状态。
+回退需同步恢复两端初值与各状态的截取逻辑。验证见 [ScrollMovementTests](tests/SmoothScroll.Avalonia.Tests/ScrollMovementTests.cs)。
+
 ### 手势与释放
 
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。

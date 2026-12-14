@@ -9,6 +9,9 @@ namespace SmoothScroll.Avalonia.Interaction;
 
 public partial class InteractionTracker : CompositionObject, IDisposable
 {
+    public const double DefaultMinScale = .1;
+    public const double DefaultMaxScale = 10;
+
     private int _requestId = 0;
 
     private readonly List<InteractionTrackerRequest> _pendingRequests = [];
@@ -30,6 +33,9 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         ServerInteractionTracker server) : base(compositor, server)
     {
         Server = server;
+        _scale = 1;
+        _minScale = DefaultMinScale;
+        _maxScale = DefaultMaxScale;
         RunOnServerThread(serverTracker => serverTracker.AttachClient(this));
     }
 
@@ -246,8 +252,37 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     public int TryUpdatePositionBy(Vector3D amount, InteractionTrackerClampingOption option)
         => TryUpdatePosition(Position + amount, option);
 
+    /// <summary>Clamps a target between positive limits, including while bindings cross.
+    /// Invalid limits fall back to one. NaN requests the identity scale. Infinite targets saturate at the corresponding limit.</summary>
+    public static double ClampScale(double value, double minimum, double maximum)
+    {
+        if (!IsValidScale(minimum)) minimum = 1;
+        if (!IsValidScale(maximum)) maximum = 1;
+        if (minimum > maximum) (minimum, maximum) = (maximum, minimum);
+        return Math.Clamp(double.IsNaN(value) ? 1 : value, minimum, maximum);
+    }
+
+    partial void ValidateMinScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MinScale));
+    partial void ValidateMaxScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MaxScale));
+    partial void ValidateScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(Scale));
+
+    private static bool IsValidScale(double value) => double.IsFinite(value) && value > 0;
+
+    private static void ValidateScale(double value, string name)
+    {
+        if (!IsValidScale(value))
+            throw new ArgumentOutOfRangeException(name, value, "Scale must be positive and finite.");
+    }
+
+    private static void ValidateCenter(Vector3D centerPoint)
+    {
+        if (!double.IsFinite(centerPoint.X) || !double.IsFinite(centerPoint.Y))
+            throw new ArgumentOutOfRangeException(nameof(centerPoint), centerPoint, "The zoom center must be finite.");
+    }
+
     public int TryUpdateScale(double scale, Vector3D centerPoint)
     {
+        ValidateCenter(centerPoint);
         var id = NextRequestId();
         QueueRequest(new TryUpdateScaleRequest(id, scale, centerPoint));
         return id;
@@ -273,6 +308,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
             throw new ArgumentException("Only DoubleKeyFrameAnimation and ExpressionAnimation are supported.", nameof(animation));
         }
 
+        ValidateCenter(centerPoint);
         animation.Target = nameof(Server.Scale);
         var id = NextRequestId();
         QueueRequest(new StartAnimationRequest(id, animation, centerPoint));

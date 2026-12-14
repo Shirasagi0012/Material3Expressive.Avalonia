@@ -49,12 +49,8 @@ internal abstract class InteractionTrackerState
         }
         else
         {
-            var scale = Math.Clamp(
-                _interactionTracker.Scale * delta,
-                _interactionTracker.MinScale,
-                _interactionTracker.MaxScale);
             _interactionTracker.SetScale(
-                scale,
+                _interactionTracker.Scale * delta,
                 new Vector3D(origin.X, origin.Y, 0),
                 InteractionTrackerValuesChangedArgs.UserRequestId);
         }

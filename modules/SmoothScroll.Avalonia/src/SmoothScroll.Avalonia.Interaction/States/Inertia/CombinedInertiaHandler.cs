@@ -63,7 +63,7 @@ internal sealed class CombinedInertiaHandler(
     }
 
     public double ModifiedRestingScale =>
-        Math.Clamp(NaturalRestingScale, interactionTracker.MinScale, interactionTracker.MaxScale);
+        InteractionTracker.ClampScale(NaturalRestingScale, interactionTracker.MinScale, interactionTracker.MaxScale);
 
     public void Start()
     {
@@ -142,12 +142,8 @@ internal sealed class CombinedInertiaHandler(
     public void ApplyScaleDelta(Point origin, double delta)
     {
         ScaleVelocity = 0;
-        var scale = Math.Clamp(
-            interactionTracker.Scale * delta,
-            interactionTracker.MinScale,
-            interactionTracker.MaxScale);
         interactionTracker.SetScale(
-            scale,
+            interactionTracker.Scale * delta,
             new Vector3D(origin.X, origin.Y, 0),
             InteractionTrackerValuesChangedArgs.UserRequestId);
     }
@@ -218,8 +214,7 @@ internal sealed class CombinedInertiaHandler(
             interactionTracker.ScaleInertiaDecayRate,
             elapsed);
         var requestedScale = currentScale * Math.Exp(scaleLogDelta);
-        var scale = Math.Clamp(requestedScale, interactionTracker.MinScale, interactionTracker.MaxScale);
-        interactionTracker.SetScale(scale, new Vector3D(_scaleOrigin.X, _scaleOrigin.Y, 0), requestId);
+        var scale = interactionTracker.SetScale(requestedScale, new Vector3D(_scaleOrigin.X, _scaleOrigin.Y, 0), requestId);
 
         if (!MathUtilities.AreClose(scale, requestedScale))
             ScaleVelocity = 0;

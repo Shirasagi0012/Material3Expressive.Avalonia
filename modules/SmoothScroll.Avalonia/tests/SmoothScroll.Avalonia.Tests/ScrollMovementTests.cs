@@ -219,6 +219,49 @@ public sealed class ScrollMovementTests
     }
 
     [AvaloniaFact]
+    public void DirectTrackerUsesTheSamePositiveScaleAndClampedTargetsAsItsPresenter()
+    {
+        using var host = new Host();
+        var tracker = host.Tracker;
+        Assert.Equal(1, tracker.Scale);
+        Assert.Equal(.1, tracker.MinScale);
+        Assert.Equal(10, tracker.MaxScale);
+        tracker.MaxScale = .5;
+        tracker.MinScale = 2;
+        tracker.TryUpdateScale(4, new Vector3D(0, 20, 0));
+        host.Render();
+        Assert.Equal(2, tracker.Scale);
+        Assert.Equal(20, tracker.Position.Y);
+        tracker.TryUpdateScale(double.NaN, default);
+        host.Render();
+        Assert.Equal(1, tracker.Scale);
+        Assert.Equal(10, tracker.Position.Y);
+        tracker.AddScaleVelocity(default, .25, false);
+        host.Render();
+        Assert.Equal(.5, tracker.Scale);
+        Assert.Equal(5, tracker.Position.Y);
+    }
+
+    [AvaloniaFact]
+    public void InvalidDirectScaleSettingsFailBeforeTheCompositorOrCenterIsChanged()
+    {
+        using var host = new Host();
+        var tracker = host.Tracker;
+        Assert.Equal(1, InteractionTracker.ClampScale(0, double.NaN, 2));
+        Assert.Equal(1, InteractionTracker.ClampScale(4, .5, double.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.MinScale = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.MaxScale = double.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.Scale = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tracker.TryUpdateScale(2, new Vector3D(double.NaN, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tracker.TryUpdateScaleWithAnimation(host.Compositor.CreateDoubleKeyFrameAnimation(),
+                new Vector3D(0, double.PositiveInfinity, 0)));
+        host.Render();
+        Assert.Equal(1, tracker.Scale);
+        Assert.Equal(default, tracker.Position);
+    }
+
+    [AvaloniaFact]
     public void CompositionObserversFollowBothAxesAndScaleWithoutTakingOverMovement()
     {
         using var host = new Host();

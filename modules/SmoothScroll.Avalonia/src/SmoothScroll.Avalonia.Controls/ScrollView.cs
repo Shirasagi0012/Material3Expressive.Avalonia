@@ -159,13 +159,13 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     /// Defines the <see cref="MinZoomFactor"/> property.
     /// </summary>
     public static readonly StyledProperty<double> MinZoomFactorProperty =
-        AvaloniaProperty.Register<ScrollView, double>(nameof(MinZoomFactor), 0.1, coerce: CoercePositive);
+        AvaloniaProperty.Register<ScrollView, double>(nameof(MinZoomFactor), InteractionTracker.DefaultMinScale, coerce: CoercePositive);
 
     /// <summary>
     /// Defines the <see cref="MaxZoomFactor"/> property.
     /// </summary>
     public static readonly StyledProperty<double> MaxZoomFactorProperty =
-        AvaloniaProperty.Register<ScrollView, double>(nameof(MaxZoomFactor), 10, coerce: CoercePositive);
+        AvaloniaProperty.Register<ScrollView, double>(nameof(MaxZoomFactor), InteractionTracker.DefaultMaxScale, coerce: CoercePositive);
 
     /// <summary>
     /// Defines the <see cref="ZoomFactor"/> property.
@@ -1123,7 +1123,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
 
     private int SetZoomFactor(double zoomFactor, ScrollChangeSource source)
     {
-        zoomFactor = ScrollGeometry.ConstrainZoom(zoomFactor, MinZoomFactor, MaxZoomFactor);
+        zoomFactor = InteractionTracker.ClampScale(zoomFactor, MinZoomFactor, MaxZoomFactor);
         if (MathUtilities.AreClose(ZoomFactor, zoomFactor)
             || State is ScrollingInteractionState.Interaction)
             return NoCorrelationId;

@@ -33,6 +33,8 @@ internal partial class ServerInteractionTracker : IDisposable
     partial void Initialize()
     {
         _scale = 1;
+        _minScale = InteractionTracker.DefaultMinScale;
+        _maxScale = InteractionTracker.DefaultMaxScale;
         _positionInertiaDecayRate = new Vector3D(0.95, 0.95, 0.95);
         _scaleInertiaDecayRate = 0.95;
     }
@@ -78,13 +80,14 @@ internal partial class ServerInteractionTracker : IDisposable
             _movementParticipant?.OnPositionChanged(newPosition.Y);
     }
 
-    internal void SetScale(double newScale, Vector3D centerPoint, int requestId, bool forceNotify = false)
+    internal double SetScale(double requested, Vector3D centerPoint, int requestId, bool forceNotify = false)
     {
+        var newScale = InteractionTracker.ClampScale(requested, MinScale, MaxScale);
         if (MathUtilities.AreClose(Scale, newScale))
         {
             if (forceNotify)
                 NotifyValuesChanged(Position, Scale, requestId);
-            return;
+            return Scale;
         }
 
         var scaleRatio = newScale / Scale;
@@ -113,6 +116,7 @@ internal partial class ServerInteractionTracker : IDisposable
         // Scale, bounds and position agree before inertia or rendering observes them.
         if (_contentBounds is not null)
             State.ReceiveBoundsUpdate();
+        return Scale;
     }
 
     private void ConfigureContentBounds(InteractionTrackerContentBounds? bounds)

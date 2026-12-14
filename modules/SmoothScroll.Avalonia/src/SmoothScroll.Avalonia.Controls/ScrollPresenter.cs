@@ -395,13 +395,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// <summary>
     /// Gets or sets the minimum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(0.1, Coerce = nameof(CoerceZoomLimit))]
+    [GeneratedStyledProperty(InteractionTracker.DefaultMinScale, Coerce = nameof(CoerceZoomLimit))]
     public partial double MinZoomFactor { get; set; }
 
     /// <summary>
     /// Gets or sets the maximum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(10, Coerce = nameof(CoerceZoomLimit))]
+    [GeneratedStyledProperty(InteractionTracker.DefaultMaxScale, Coerce = nameof(CoerceZoomLimit))]
     public partial double MaxZoomFactor { get; set; }
 
     /// <summary>
@@ -669,13 +669,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private static double CoerceZoomFactor(AvaloniaObject sender, double value)
     {
         var presenter = (ScrollPresenter)sender;
-        return ScrollGeometry.ConstrainZoom(value, presenter.MinZoomFactor, presenter.MaxZoomFactor);
+        return InteractionTracker.ClampScale(value, presenter.MinZoomFactor, presenter.MaxZoomFactor);
     }
 
     private void UpdateZoomLimits()
     {
         if (_interactionTracker is not null)
-            (_interactionTracker.MinScale, _interactionTracker.MaxScale) = ScrollGeometry.ZoomLimits(MinZoomFactor, MaxZoomFactor);
+            (_interactionTracker.MinScale, _interactionTracker.MaxScale) = (MinZoomFactor, MaxZoomFactor);
     }
 
     private void InitializeInteractionTracker()
@@ -1447,7 +1447,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return;
         }
 
-        var scale = ScrollGeometry.ConstrainZoom(
+        var scale = InteractionTracker.ClampScale(
             args.ModifiedRestingScale ?? args.NaturalRestingScale,
             MinZoomFactor,
             MaxZoomFactor);
