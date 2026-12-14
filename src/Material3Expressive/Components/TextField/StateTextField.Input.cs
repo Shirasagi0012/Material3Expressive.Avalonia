@@ -32,7 +32,7 @@ public partial class StateTextField
         if (string.IsNullOrEmpty(text)) return;
         var start = Math.Min(SelectionStart, SelectionEnd);
         var end = Math.Max(SelectionStart, SelectionEnd);
-        if (MaxLength > 0) text = text[..Math.Clamp(MaxLength - (EditingState.Text.Length - (end - start)), 0, text.Length)];
+        text = MaterialTextField.LimitInputLength(text, EditingState.Text.Length - (end - start), MaxLength);
         if (text.Length != 0) ReplaceAsUser(start, end, text, allowMerge);
     }
 

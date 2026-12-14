@@ -101,25 +101,11 @@ public partial class SecureTextField : TextBox
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
+        if (e.Handled) return;
+        e.Handled = true;
+        if (IsReadOnly || !IsEffectivelyEnabled) return;
         using var edit = new NativeEdit(this);
-        if (InputTransformation is not null && !e.Handled)
-        {
-            e.Handled = true;
-            if (!IsReadOnly && IsEffectivelyEnabled)
-                FilterReplacement(e.Text, Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
-            return;
-        }
-        var before = Text ?? string.Empty;
-        var insertion = Math.Min(SelectionStart, SelectionEnd);
-        var removed = Math.Abs(SelectionEnd - SelectionStart);
-        var handled = e.Handled;
-        var input = MaterialTextField.SanitizeInputText(this, e.Text);
-        base.OnTextInput(e);
-        if (handled || IsReadOnly || (Text == before && (removed == 0 || SelectionStart != SelectionEnd))) return;
-        var inserted = (Text?.Length ?? 0) - before.Length + removed;
-        if (inserted == 1 && SelectionStart == SelectionEnd && !string.IsNullOrEmpty(input))
-            ApplyUserChange(insertion, input[0]);
-        else HideRevealedCharacter();
+        ReplaceInput(e.Text, Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -208,18 +194,7 @@ public partial class SecureTextField : TextBox
         {
             if (IsReadOnly || !owner.IsEffectivelyEnabled) return;
             using var edit = new NativeEdit(owner, allowMerge: false);
-            if (owner.InputTransformation is not null)
-            {
-                owner.FilterReplacement(value, 0, owner.Text?.Length ?? 0, allowEmpty: true);
-                return;
-            }
-            owner.SelectAll();
-            if (string.IsNullOrEmpty(value))
-            {
-                owner.SelectedText = string.Empty;
-                owner.HideRevealedCharacter();
-            }
-            else owner.OnTextInput(new TextInputEventArgs { Text = value, RoutedEvent = TextInputEvent });
+            owner.ReplaceInput(value, 0, owner.Text?.Length ?? 0, allowEmpty: true);
         }
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Edit;
         protected override string? GetPlaceholderTextCore() => owner.PlaceholderText;
