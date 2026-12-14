@@ -33,6 +33,11 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea`；Core
 - `TextFieldLayout` 在 attach 时连接 owner、presenter 与内容槽，并创建动画作用域；detach 时释放作用域、订阅和无障碍绑定
 - `LeadingIcon` / `TrailingIcon` 及模板接入 Compose 的前后图标槽；任一新值非 null 时使用新槽，
   两者均 null 时回退到原生 `InnerLeftContent` / `InnerRightContent`，SecureTextField 共享同一规则
+- **本轮授权的卸载顺序。** 原先监听所有槽的内容变化，释放图标时又同步触发
+  `UpdateSlots`，导致旧模板继续占用控件。在动画退出时，交互图标甚至可能在父控件
+  已脱离窗口后重新挂载。现在由 owner 单向提供两侧图标，在解除订阅、清空 owner 后
+  再释放图标。普通模板切换、原生左右内容及图标回退无需迁移。自定义模板应在 owner
+  上设置图标，避免覆写内部 presenter。回归见 `DetachingReleasesIconPresentersBeforeTheNextTemplate`。
 - 图标 presenter 外部保留 48 DIP 槽，内部按子控件测得的 DesiredSize 居中排列，避免 ContentPresenter
   将默认 24 DIP MaterialSymbol 拉伸到整槽；按钮等本身首选尺寸为 48 DIP 的内容继续占满交互空间
 - [TextFieldTransition](TextFieldTransition.cs) 根据聚焦、未聚焦空值、未聚焦非空值三态决定目标与占位符的过渡规格。字段和 ComboBox 分别判定焦点与内容。label / placeholder / affix 独立动画，目标在下一共享帧合并；不要用一个 opacity 或仅一张静态截图替代状态转换

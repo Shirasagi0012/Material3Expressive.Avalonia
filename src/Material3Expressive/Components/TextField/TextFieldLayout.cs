@@ -79,7 +79,7 @@ internal sealed partial class TextFieldLayout : Panel
         _text = (TextPresenter)((ScrollViewer)_editor.Child!).Content!;
         _owner.PropertyChanged += OwnerChanged;
         _text.PropertyChanged += PresenterChanged;
-        foreach (var slot in new[] { _leading, _trailing, _prefix, _suffix, _supporting, _placeholder })
+        foreach (var slot in new[] { _prefix, _suffix, _supporting, _placeholder })
             slot.PropertyChanged += SlotChanged;
         _expandedLabelStyle.PropertyChanged += LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged += LabelEndpointChanged;
@@ -109,10 +109,6 @@ internal sealed partial class TextFieldLayout : Panel
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        // Release icon controls so a replacement template (e.g. a Theme change) can host them;
-        // UpdateSlots assigns them again on attach.
-        if (_leading != null) { _leading.Content = null; _leading.ContentTemplate = null; }
-        if (_trailing != null) { _trailing.Content = null; _trailing.ContentTemplate = null; }
         _pending = false;
         _pendingIndicatorUpdate = false;
         _attachScope?.Dispose(); _attachScope = null;
@@ -121,12 +117,16 @@ internal sealed partial class TextFieldLayout : Panel
         if (_owner != null) _owner.PropertyChanged -= OwnerChanged;
         DetachInteractions();
         if (_text != null) _text.PropertyChanged -= PresenterChanged;
-        foreach (var slot in new[] { _leading, _trailing, _prefix, _suffix, _supporting, _placeholder })
+        foreach (var slot in new[] { _prefix, _suffix, _supporting, _placeholder })
             if (slot is not null) slot.PropertyChanged -= SlotChanged;
         _label.ClearValue(MaterialTextField.LabelMinimizedProgressProperty);
         _expandedLabelStyle.PropertyChanged -= LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged -= LabelEndpointChanged;
         _owner = null;
+        // Icon presenters are outputs of UpdateSlots. Clearing a slot must never repopulate
+        // it in the middle of a detach, when the parent is already outside its TopLevel.
+        _leading.Content = _trailing.Content = null;
+        _leading.ContentTemplate = _trailing.ContentTemplate = null;
         _containerMotion = null;
         base.OnDetachedFromVisualTree(e);
     }

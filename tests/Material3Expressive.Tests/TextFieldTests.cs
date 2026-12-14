@@ -359,6 +359,50 @@ public class TextFieldTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DetachingReleasesIconPresentersBeforeTheNextTemplate(bool native)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            var panel = Assert.IsType<StackPanel>(window.Content);
+            var leading = new Panel { Children = { new IconButton() } };
+            var trailing = new IconButton();
+            if (native)
+            {
+                box.InnerLeftContent = leading;
+                box.InnerRightContent = trailing;
+            }
+            else
+            {
+                MaterialTextField.SetLeadingIcon(box, leading);
+                MaterialTextField.SetTrailingIcon(box, trailing);
+            }
+            window.UpdateLayout();
+            var first = Part<ContentPresenter>(box, "Leading");
+            var last = Part<ContentPresenter>(box, "Trailing");
+            Assert.Same(leading, first.Content);
+            Assert.Same(trailing, last.Content);
+            var attachments = 0;
+            leading.AttachedToVisualTree += (_, _) => attachments++;
+            panel.Children.Remove(box);
+            Assert.Null(first.Content);
+            Assert.Null(last.Content);
+            Assert.Equal(0, attachments);
+            box.Theme = (ControlTheme)window.FindResource("MaterialOutlinedTextFieldTheme")!;
+            panel.Children.Add(box);
+            window.UpdateLayout();
+            Assert.Same(leading, Part<ContentPresenter>(box, "Leading").Content);
+            Assert.Same(trailing, Part<ContentPresenter>(box, "Trailing").Content);
+            Assert.True(trailing.Focus());
+            Assert.Equal(1, attachments);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ReturnFromTrailingControlDoesNotSubmitTheEditor()
     {
