@@ -50,6 +50,20 @@ report/                     # 独立 Vue 3 + TypeScript + Vite 应用
 `Execution/BuildSnapshot.cs` 固定执行二进制。比较器仅消费捕获证据，不控制场景执行。
 `ResultFiles.Write` 返回已发布路径对应的事实，`Read` 用于独立回读；`RunResults` 只保留累计计数和计时。
 
+### 核对 Compose 默认主题色
+
+使用 `lightColorScheme()` 或 `darkColorScheme()` 的场景在 Avalonia 端调用
+[`CaseDefaults.SetThemeColors`](Material3Expressive.Parity/Cases/CaseDefaults.cs)，为当前窗口提供
+Compose 的 48 个颜色角色。窗口和控件显式设置的资源优先，未调用此方法的场景保留原配色。
+
+升级时按 [固定提交](../../docs/upstream-baseline.json) 分别读取 AndroidX 和 Core 的
+`compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`。
+从 `ColorScheme.kt` 中首个 `lightColorScheme` 与 `darkColorScheme` 的参数默认值出发，
+逐项沿 `tokens/ColorLightTokens.kt`、`tokens/ColorDarkTokens.kt` 查到 `tokens/PaletteTokens.kt`，
+将 RGB 与 `ComposeColors` 对照。`surfaceTint` 默认引用 `primary`。同步角色后运行
+[`CaseDefaultsTests`](Material3Expressive.Parity.Tests/Cases/CaseDefaultsTests.cs)，检查明暗切换和局部覆盖，
+避免遗漏角色后回退到 Material Color Utilities 生成的颜色。
+
 ## 输出与阅读
 
 ```text
