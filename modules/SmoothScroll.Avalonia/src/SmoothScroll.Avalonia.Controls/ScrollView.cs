@@ -24,6 +24,8 @@ namespace SmoothScroll.Avalonia.Controls;
 public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnchorProvider
 {
     private const double ScrollBarSmallChange = 16;
+    // The legacy wheel and zoom handlers used an 80 ms velocity half-life.
+    private const double LegacyWheelAndZoomInertiaDecayRate = 0.865536561006143;
 
     /// <summary>
     /// Defines the <see cref="Extent"/> property.
@@ -159,13 +161,13 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     /// Defines the <see cref="MinZoomFactor"/> property.
     /// </summary>
     public static readonly StyledProperty<double> MinZoomFactorProperty =
-        AvaloniaProperty.Register<ScrollView, double>(nameof(MinZoomFactor), 0.1, coerce: CoercePositive);
+        AvaloniaProperty.Register<ScrollView, double>(nameof(MinZoomFactor), InteractionTracker.DefaultMinScale, coerce: CoercePositive);
 
     /// <summary>
     /// Defines the <see cref="MaxZoomFactor"/> property.
     /// </summary>
     public static readonly StyledProperty<double> MaxZoomFactorProperty =
-        AvaloniaProperty.Register<ScrollView, double>(nameof(MaxZoomFactor), 10, coerce: CoercePositive);
+        AvaloniaProperty.Register<ScrollView, double>(nameof(MaxZoomFactor), InteractionTracker.DefaultMaxScale, coerce: CoercePositive);
 
     /// <summary>
     /// Defines the <see cref="ZoomFactor"/> property.
@@ -245,7 +247,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty =
         AvaloniaProperty.Register<ScrollView, double>(
             nameof(ScrollInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate,
+            LegacyWheelAndZoomInertiaDecayRate,
             coerce: CoerceDecayRate);
 
     /// <summary>
@@ -254,7 +256,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
     public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty =
         AvaloniaProperty.Register<ScrollView, double>(
             nameof(ZoomInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate,
+            LegacyWheelAndZoomInertiaDecayRate,
             coerce: CoerceDecayRate);
 
     /// <summary>
@@ -1035,7 +1037,10 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
         }
         else if (change.Property == GestureBindingsProperty || IsInteractionConfigurationProperty(change.Property))
         {
-            ScrollPresenter?.UpdateOwnerConfiguration(this);
+            if (ScrollPresenter is { } presenter)
+                presenter.UpdateOwnerConfiguration(this);
+            else if (change.Property == MinZoomFactorProperty || change.Property == MaxZoomFactorProperty)
+                SetZoomFactor(ZoomFactor, ScrollChangeSource.Programmatic);
             if (IsScrollModeProperty(change.Property))
             {
                 UpdateCalculatedProperties();
@@ -1120,7 +1125,7 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
 
     private int SetZoomFactor(double zoomFactor, ScrollChangeSource source)
     {
-        zoomFactor = CoerceZoomFactor(zoomFactor);
+        zoomFactor = InteractionTracker.ClampScale(zoomFactor, MinZoomFactor, MaxZoomFactor);
         if (MathUtilities.AreClose(ZoomFactor, zoomFactor)
             || State is ScrollingInteractionState.Interaction)
             return NoCorrelationId;
@@ -1326,22 +1331,14 @@ public sealed partial class ScrollView : ContentControl, IScrollable, IScrollAnc
 
     private static double CoerceNonNegative(AvaloniaObject sender, double value) => FiniteNonNegative(value);
 
-    private static double CoerceAnchorRatio(AvaloniaObject sender, double value) =>
+    internal static double CoerceAnchorRatio(AvaloniaObject sender, double value) =>
         double.IsNaN(value) ? value : Math.Clamp(value, 0, 1);
 
-    private static double CoercePositive(AvaloniaObject sender, double value) =>
+    internal static double CoercePositive(AvaloniaObject sender, double value) =>
         double.IsFinite(value) && value > 0 ? value : 1;
 
-    private double CoerceZoomFactor(double value)
-    {
-        var minimum = Math.Min(MinZoomFactor, MaxZoomFactor);
-        var maximum = Math.Max(MinZoomFactor, MaxZoomFactor);
-        var finitePositiveValue = double.IsFinite(value) && value > 0 ? value : 1;
-        return Math.Clamp(finitePositiveValue, minimum, maximum);
-    }
-
     private static double CoerceDecayRate(AvaloniaObject sender, double value) =>
-        double.IsFinite(value) ? Math.Clamp(value, 0.01, 0.9999) : ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate;
+        double.IsFinite(value) ? InteractionTracker.ClampInertiaDecayRate(value) : LegacyWheelAndZoomInertiaDecayRate;
 
     private static double CoerceUnitInterval(AvaloniaObject sender, double value) =>
         double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0.5;

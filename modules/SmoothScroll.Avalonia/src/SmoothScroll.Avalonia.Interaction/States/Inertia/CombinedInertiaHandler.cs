@@ -63,7 +63,7 @@ internal sealed class CombinedInertiaHandler(
     }
 
     public double ModifiedRestingScale =>
-        Math.Clamp(NaturalRestingScale, interactionTracker.MinScale, interactionTracker.MaxScale);
+        InteractionTracker.ClampScale(NaturalRestingScale, interactionTracker.MinScale, interactionTracker.MaxScale);
 
     public void Start()
     {
@@ -142,12 +142,8 @@ internal sealed class CombinedInertiaHandler(
     public void ApplyScaleDelta(Point origin, double delta)
     {
         ScaleVelocity = 0;
-        var scale = Math.Clamp(
-            interactionTracker.Scale * delta,
-            interactionTracker.MinScale,
-            interactionTracker.MaxScale);
         interactionTracker.SetScale(
-            scale,
+            interactionTracker.Scale * delta,
             new Vector3D(origin.X, origin.Y, 0),
             InteractionTrackerValuesChangedArgs.UserRequestId);
     }
@@ -218,8 +214,7 @@ internal sealed class CombinedInertiaHandler(
             interactionTracker.ScaleInertiaDecayRate,
             elapsed);
         var requestedScale = currentScale * Math.Exp(scaleLogDelta);
-        var scale = Math.Clamp(requestedScale, interactionTracker.MinScale, interactionTracker.MaxScale);
-        interactionTracker.SetScale(scale, new Vector3D(_scaleOrigin.X, _scaleOrigin.Y, 0), requestId);
+        var scale = interactionTracker.SetScale(requestedScale, new Vector3D(_scaleOrigin.X, _scaleOrigin.Y, 0), requestId);
 
         if (!MathUtilities.AreClose(scale, requestedScale))
             ScaleVelocity = 0;
@@ -287,7 +282,7 @@ internal sealed class CombinedInertiaHandler(
     }
 
     private static double GetFrameDecay(double rate, double elapsed) =>
-        Math.Pow(Math.Clamp(rate, 0.01, 0.9999), elapsed * 60);
+        Math.Pow(InteractionTracker.ClampInertiaDecayRate(rate), elapsed * 60);
 
     // Integrate exponential decay over the entire compositor interval so travel is frame-rate independent.
     private static double GetDecayedDisplacement(double velocity, double rate, double elapsed)
@@ -303,7 +298,7 @@ internal sealed class CombinedInertiaHandler(
             GetDecayConstant(rate.Z));
 
     private static double GetDecayConstant(double rate) =>
-        -Math.Log(Math.Clamp(rate, 0.01, 0.9999)) * 60;
+        -Math.Log(InteractionTracker.ClampInertiaDecayRate(rate)) * 60;
 
     private static double GetNaturalRestingValue(double value, double velocity, double decay) =>
         decay > 0 ? value + (velocity / decay) : value;

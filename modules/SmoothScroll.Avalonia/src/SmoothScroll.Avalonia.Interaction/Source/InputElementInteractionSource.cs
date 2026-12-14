@@ -30,14 +30,30 @@ public sealed class InputElementInteractionSource : IDisposable
 
     public ScrollGestureBindings GestureBindings { get; set; } = ScrollGestureBindings.CreateDefault();
 
-    public double ScrollInputMultiplier { get; set; } = 1;
+    public double ScrollInputMultiplier
+    {
+        get;
+        set => field = NonNegative(value, nameof(ScrollInputMultiplier));
+    } = 1;
 
-    public double ZoomInputMultiplier { get; set; } = 1;
+    public double ZoomInputMultiplier
+    {
+        get;
+        set => field = NonNegative(value, nameof(ZoomInputMultiplier));
+    } = 1;
 
     /// <summary>Optional vertical touch/pen slop in DIP. With the horizontal axis disabled,
     /// the first recognized movement consumes only this slop and dispatches its remainder.
     /// Null retains the native manipulation threshold and first-move behavior.</summary>
-    public double? VerticalTouchSlop { get; set; }
+    public double? VerticalTouchSlop
+    {
+        get;
+        set => field = value is { } slop ? NonNegative(slop, nameof(VerticalTouchSlop)) : null;
+    }
+
+    private static double NonNegative(double value, string name) =>
+        double.IsFinite(value) && value >= 0
+            ? value : throw new ArgumentOutOfRangeException(name, value, "Must be finite and non-negative.");
 
     private readonly InteractionTracker _tracker;
     private readonly InputElement _inputElement;
@@ -662,7 +678,7 @@ public sealed class InputElementInteractionSource : IDisposable
     }
 
     private bool UsesVerticalTouchSlop(PointerType pointerType) =>
-        VerticalTouchSlop is { } slop && double.IsFinite(slop) && slop >= 0 &&
+        VerticalTouchSlop.HasValue &&
         pointerType is PointerType.Touch or PointerType.Pen &&
         PositionXSourceMode == InteractionSourceMode.Disabled &&
         PositionYSourceMode != InteractionSourceMode.Disabled && _activeDragAction != ScrollGestureAction.Zoom;

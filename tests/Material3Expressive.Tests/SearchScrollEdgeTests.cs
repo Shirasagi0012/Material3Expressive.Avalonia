@@ -104,7 +104,7 @@ public class SearchScrollEdgeTests
         {
             var config = new AppBarScrollConfiguration(TopAppBarScrollMode.EnterAlways, 64, 64, initialDensity,
                 true, true, false, true, false, Colors.Transparent, Colors.Transparent,
-                new AppBarSpring(1, 200, .01f), new AppBarSpring(1, 200, .01f), new AppBarSpring(1, 1600, .01f), 400, 1200,
+                new AppBarSpring(1, 200, .01f), new AppBarSpring(1, 200, .01f), new AppBarSpring(1, 1600, .01f), 400,
                 Search: search, TopAnimationScale: search ? customSpec ? 1 : initialDensity : null);
             tracker.ConfigureVerticalScroll(new DensityChangeFactory(config, nextDensity, customSpec, offsets.Writer, appearance.Writer, colors.Writer,
                 value => tracker.DispatchToUI(() => observed = value)));

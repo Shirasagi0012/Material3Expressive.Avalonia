@@ -21,6 +21,85 @@ Material3Expressive 使用的物理滚动、漫游、缩放与合成线程交互
 
 本轮授权增加 `InteractionTracker.ObserveComposition((position, scale) => ...)`。注册和释放在 UI 线程，初次取值和后续变化在同一合成器的锁内执行。只传入不可变数据或合成器输出句柄，回调中不要访问控件、阻塞或把错误抛到呈现循环。返回的订阅按服务器任务的顺序解除，随后释放输出。它允许多个被动观察者同时工作，不占用纵向滚动参与者，也不改变缩放或边界行为。原调用方无需修改。
 
+### 滚动参与者与缩放（本轮授权）
+
+旧协议直接拒绝挂载参与者后的所有缩放，避免使用滞后的布局范围。现在合成线程已有原始内容尺寸和当前比例，
+可以让 `IScrollMovementParticipant` 实现选择 `public bool SupportsZoom => true;`。默认仍为 false。
+普通参与者沿用默认的 `GetVerticalBounds` 即可。需要自己调整视口时可这样计算。
+
+```csharp
+public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) =>
+    context.ScaledExtent is { } height
+        ? new ScrollBounds(0, Math.Max(0, height - CurrentViewport))
+        : new ScrollBounds(context.Minimum, context.Maximum);
+```
+
+`ScaledExtent` 是合成线程按当前比例换算的内容高度，单位 DIP。只配置了显式上下限时为 null。
+该值也参与上下文记录的相等比较，原构造和解构参数不变。自定义视口必须和内容一样来自合成线程的状态。
+收放以指定中心修正位置，不占用滚动消费量。双指平移仍走原位移协议。
+松手时先采集缩放速度，若有纵向释放回调，仅由它决定纵向剩余速度。
+回退时移除实现的选择加入属性即可。未适配的实现、原生吸附终点重定向保持原约束。
+回归见 [滚动范围](tests/SmoothScroll.Avalonia.Tests/ScrollMovementTests.cs) 和 [松手接力](tests/SmoothScroll.Avalonia.Tests/ScrollReleaseTests.cs)。
+
+### 缩放范围（本轮授权）
+
+原文档要求缩放受上下限约束。原先模板创建前非正目标回到 1，创建后按范围截取，
+从 0.75 倍继续缩小时反而可能放大。挂载后还可能把 NaN 写入布局。
+现在 `ScrollView`、`ScrollPresenter` 的 `ZoomFactor`、`ZoomTo` 和 `ZoomBy` 共用同一规则。
+负值和负无穷停在下限，正无穷停在上限，NaN 按 1 再截取。缩放中心仍要求有限坐标。
+配置时使用正有限上下限。分两步更新造成上下限暂时交叉时，按较小和较大值解释。
+不合规的单个界限沿用视图的 1 倍回退。收紧界限同步约束已有值。
+
+呈现器属性赋值现与视图一样立即生效。原先依赖呈现器隐式动画的代码改为
+`presenter.ZoomTo(target, isAnimated: true)`。原先传 0 来重置的代码改传 1。
+如需回退业务行为，在调用前显式把无效目标改为 1。相关渲染和事件用例见
+[ScrollViewHeadlessTests](tests/SmoothScroll.Avalonia.Tests/ScrollViewHeadlessTests.cs)。
+
+直接使用 `InteractionTracker` 时，原先客户端读到的初值 0 与合成端的 1 不同。
+两端现均从 1 开始，默认范围为 0.1 到 10。捏合、动画和惯性均使用 `InteractionTracker.ClampScale`。
+直接写入 `Scale`、`MinScale` 或 `MaxScale` 必须使用正有限值，非法配置或非有限中心会在入队前抛出
+`ArgumentOutOfRangeException`。写入 `Scale` 仍是底层直接赋值，需按范围及中心变换时调用
+`TryUpdateScale`。需要更大范围的应用请显式放宽边界，依赖 0 判断初始化的应用请独立记录状态。
+回退需同步恢复两端初值与各状态的截取逻辑。验证见 [ScrollMovementTests](tests/SmoothScroll.Avalonia.Tests/ScrollMovementTests.cs)。
+
+### 运动参数和触摸回弹（本轮授权）
+
+原先独立呈现器注册了与视图同名的六个数值，却没有复制校验。向 `ScrollPresenter` 直接设置
+`ScrollInputMultiplier`、`ZoomInputMultiplier`、两个 `InertiaDecayRate`、`OverscrollElasticity`
+和 `OverscrollBounceRate` 现在沿用 `ScrollView` 的默认值和校验。原有独立属性及订阅范围保留。
+两个锚点比率仍是共享属性，现明确继承校验，NaN 仍表示禁用对应轴。
+Avalonia 12.1.5 的 `StyledPropertyMetadata.GenerateTypeSafeMetadata` 会移除其他所有者的校验回调。
+应用请传入非负输入倍率、0.01 至 0.9999 的衰减率、0 至 1 的弹性和正有限回弹倍率。
+自定义方向请在输入层转换，不能再用负倍率反向。回退只需恢复独立呈现器原注册。
+
+直接使用 `InteractionTracker` 时，两个惯性衰减率的读数现与首帧实际采用的 0.95 一致。
+原来读到的 0 不能用于推算轨迹。控件仍使用 80 毫秒半衰期。可用 `InteractionTracker.ClampInertiaDecayRate`
+计算生效范围。直写衰减率及 `ConfigurePhysics` 的参数必须有限。
+`InputElementInteractionSource` 的两种输入倍率和可选的 `VerticalTouchSlop` 必须非负、有限。
+非法设置将抛出 `ArgumentOutOfRangeException` 并保留旧值。要关闭自定义阈值请传 null。
+回退时应一同恢复输入校验及旧的读取规则。没有依赖非法配置的调用方不需迁移。
+
+边界移动时按当前弹性反算触点距离；旧反算固定为 0.5，导致非默认值的位移突变。
+松手回弹沿用原来的临界阻尼方程。当每帧的阻尼项会反转速度时，用该方程的解析解，
+避免低帧率或大倍率把正文推过边界。普通帧长沿用已有采样。回退校验和物理积分可分别进行。
+相关回归见 [ScrollViewHeadlessTests](tests/SmoothScroll.Avalonia.Tests/ScrollViewHeadlessTests.cs)
+和 [ScrollMovementRegressionTests](tests/SmoothScroll.Avalonia.Tests/ScrollMovementRegressionTests.cs)。
+
+### 参与者的触摸越界（本轮授权）
+
+`IScrollMovementParticipant.SupportsOverscroll` 默认返回 false。实现显式返回 true 后，
+触摸或笔拖出上下边界时，先执行前置消费、正文、后置消费，最后仅把 `Remaining` 中朝向边界外的
+距离用于拉伸。同一方向的后续样本按未压缩距离累计。反向先收回已拉出的距离，余量才作为下一笔
+`Requested` 进入分发。纯收回、释放回弹、取消归位都不向参与者伪造滚动。
+
+跟踪器的 `Position` 包含视觉拉伸。参与者收到的正文位置及视图的 `Offset` 保持在范围内。
+在已拉出时松手按回弹方程处理，速度足够反向越过边界时才把进入正文的部分交给参与者。
+从范围内发起的自定义惯性轨迹、鼠标、滚轮和程序滚动保持原有的边界行为。
+取消或把弹性设为零会立即归位，下一笔拖动无需抵消旧拉伸。
+原有参与者不需迁移。回退可关闭参与者开关或将呈现器的 `OverscrollElasticity` 设为 0。
+验证见 [指针、位移和释放](tests/SmoothScroll.Avalonia.Tests/ScrollMovementRegressionTests.cs)。
+
+### 手势与释放
 
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。
 

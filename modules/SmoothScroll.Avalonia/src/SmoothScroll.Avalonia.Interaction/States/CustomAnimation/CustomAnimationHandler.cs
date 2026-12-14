@@ -86,14 +86,8 @@ internal sealed class ScaleAnimationHandler : CustomAnimationHandler
 
     protected override ExpressionVariant GetCurrentValue() => InteractionTracker.Scale;
 
-    protected override void Evaluate(ExpressionVariant animationValue)
-    {
-        var scale = Math.Clamp(
-            animationValue.Double,
-            InteractionTracker.MinScale,
-            InteractionTracker.MaxScale);
-        InteractionTracker.SetScale(scale, _centerPoint, RequestId);
-    }
+    protected override void Evaluate(ExpressionVariant animationValue) =>
+        InteractionTracker.SetScale(animationValue.Double, _centerPoint, RequestId);
 }
 
 internal sealed class PositionAnimationHandler : CustomAnimationHandler

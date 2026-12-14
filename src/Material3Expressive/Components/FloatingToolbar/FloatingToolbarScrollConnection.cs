@@ -79,6 +79,7 @@ internal sealed class FloatingToolbarScrollConnection : IDisposable
     private sealed class Participant(Action<float?> dispatch) : IScrollMovementParticipant
     {
         private float _consumed;
+        public bool SupportsZoom => true;
         public double PreScroll(in ScrollMovementContext context) => 0;
         public double PostScroll(in ScrollMovementContext context, double selfConsumed)
         { _consumed = -(float)selfConsumed; return 0; }

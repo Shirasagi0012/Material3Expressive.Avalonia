@@ -54,7 +54,7 @@ internal sealed class InertiaState : InteractionTrackerState
         base.CancelMovement();
     }
 
-    protected override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
+    internal override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
         if (useInertia)
         {
@@ -71,7 +71,7 @@ internal sealed class InertiaState : InteractionTrackerState
     {
     }
 
-    internal override void StartInertia(Vector linearVelocity, bool includeScaleVelocity)
+    internal override void StartInertia(Vector linearVelocity, double? scaleVelocity)
     {
         _handler.AddTranslationImpulse(new Vector3D(linearVelocity.X, linearVelocity.Y, 0));
         NotifyStateEntered();

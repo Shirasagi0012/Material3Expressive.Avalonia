@@ -82,6 +82,13 @@ public sealed class FloatingToolbarScrollTests
             viewer.Offset = new Vector(0, 150); Render(window);
             Assert.Equal(0, toolbar.ScrollBehavior!.State.Offset);
             Assert.Equal(0, toolbar.ScrollBehavior.State.ContentOffset);
+            var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+            presenter.ZoomTo(1.5, new Point(0, 0), isAnimated: false);
+            Render(window);
+            Assert.Equal(1.5, presenter.ZoomFactor);
+            Assert.Equal(225, viewer.Offset.Y);
+            Assert.Equal(0, toolbar.ScrollBehavior.State.Offset);
+            Assert.Equal(0, toolbar.ScrollBehavior.State.ContentOffset);
         }
         finally { window.Close(); }
     }

@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using MaterialSymbols;
+using SmoothScroll.Avalonia.Controls;
 using System.Linq;
 
 namespace Material3Expressive.Catalog;
@@ -37,7 +38,21 @@ public sealed class AppBarDemo : Window
         body.Bind(Border.PaddingProperty, _screen.GetObservable(Scaffold.ContentPaddingProperty));
         body.Bind(MaterialWindowInsets.ConsumePaddingProperty, _screen.GetObservable(Scaffold.ContentPaddingProperty));
         _screen.Content = body;
-        var options = new WrapPanel { Margin = new Thickness(12), Children = { _variant, _behavior, _flexible, _arrangement, _custom, _rtl, _nested } };
+        var overscroll = new CheckBox { Content = "Touch overscroll" };
+        overscroll.IsCheckedChanged += (_, _) =>
+            AppBarScrollScope.SetIsOverscrollEnabled(_bodyScroll, overscroll.IsChecked == true);
+        var zoom = new CheckBox { Content = "Zoom (Ctrl + wheel)" };
+        zoom.IsCheckedChanged += (_, _) =>
+        {
+            if (_bodyScroll.Presenter is not ScrollViewerPresenter presenter) return;
+            presenter.IsZoomEnabled = zoom.IsChecked == true;
+            if (!presenter.IsZoomEnabled) presenter.ZoomTo(1, isAnimated: false);
+        };
+        var options = new WrapPanel
+        {
+            Margin = new Thickness(12),
+            Children = { _variant, _behavior, _flexible, _arrangement, _custom, _rtl, _nested, overscroll, zoom },
+        };
         var viewportDemo = new Button { Content = "Custom scrolling viewport" };
         viewportDemo.Click += (_, _) => new AppBarViewportDemo().Show(this);
         options.Children.Add(viewportDemo);

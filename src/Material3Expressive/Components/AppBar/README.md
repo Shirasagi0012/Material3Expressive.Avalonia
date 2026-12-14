@@ -275,13 +275,39 @@ Scope 不替换调用方的 ScrollViewer 主题或模板；替换 Scaffold 模�
 正文惯性来自 SmoothScroll，栏在正文结束后独立 spring 吸附，不承诺与 Compose decay 曲线相同。
 直接设置 Offset、键盘定位、BringIntoView、滚动条定位和定位动画不进入 pre/post 位移消费协议。
 UI 忙碌时只能合成移动已呈现内容；公开状态、命中测试、辅助功能与虚拟化新内容仍依赖 UI 更新。
-AppBar 参与者路径不支持缩放及 overscroll。
+本轮授权接入平滑物理正文缩放。默认不启用缩放手势。已加载后可这样开启。
+
+```csharp
+if (viewer.Presenter is SmoothScroll.Avalonia.Controls.ScrollViewerPresenter presenter)
+{
+    presenter.IsZoomEnabled = true;
+    presenter.ZoomTo(1.5, new Avalonia.Point(0, 80), isAnimated: false);
+}
+```
+
+缩放只移动正文，应用栏仍按实际滚动量折叠。Ctrl 加滚轮或双指缩放遵从呈现器的手势映射。
+同一视口上的参与者都支持时才可用。内置的下拉刷新、底部面板和浮动工具栏可以共同使用。
+仅需调整正文比例时可直接调用 `ZoomTo`，`IsZoomEnabled` 只控制用户手势。要恢复原来固定比例的使用方式，先缩回 1，再关闭
+`IsZoomEnabled` 并移除程序缩放调用。
+
+本轮授权为标准 Scaffold 的主物理正文增加可选的触摸和笔回弹。默认关闭，与固定版桌面行为一致。
+可以在主视口设置 `m3:AppBarScrollScope.IsOverscrollEnabled="True"`，或在运行时调用
+
+```csharp
+AppBarScrollScope.SetIsOverscrollEnabled(viewer, true);
+```
+
+上下栏和正文都处理后仍然剩下的外拉距离才产生拉伸。反向先收回，松手回弹，
+`ScrollViewer.Offset` 和栏目状态不计入这段距离。原生滚轮、键盘和程序定位保持边界约束。
+需要恢复旧行为时清除附加属性或传 false，正在拉出的正文也会归位。
+参与同一视口的处理器均需支持该行为，避免与下拉刷新或底部面板的手势重复。
 
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。
 合成标题在极小非零透明度下仍有原生剔除差异。硬件触摸、真实文字与屏幕阅读器需要另行验收。
 
 Catalog 的 [AppBarDemo](../../../Material3Expressive.Catalog/AppBarDemo.cs) 可通过 `--app-bars` 打开，
-Nested scrolling 展示独立内层列表/编辑区；切换该选项会重置正文和栏位置。
+Nested scrolling 展示独立内层列表/编辑区，切换该选项会重置正文和栏位置。
+Touch overscroll 控制主视口的边界拉伸。Zoom (Ctrl + wheel) 单独开启正文缩放，关闭时回到 1 倍。
 源码职责、未决问题和验证入口见 [INTERNALS.md](INTERNALS.md)。
 
 ## 底栏内容的 Insets 消费

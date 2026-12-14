@@ -107,13 +107,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// Defines the <see cref="HorizontalAnchorRatio"/> property.
     /// </summary>
     public static readonly StyledProperty<double> HorizontalAnchorRatioProperty =
-        ScrollView.HorizontalAnchorRatioProperty.AddOwner<ScrollPresenter>();
+        ScrollView.HorizontalAnchorRatioProperty.AddOwner<ScrollPresenter>(new(coerce: ScrollView.CoerceAnchorRatio));
 
     /// <summary>
     /// Defines the <see cref="VerticalAnchorRatio"/> property.
     /// </summary>
     public static readonly StyledProperty<double> VerticalAnchorRatioProperty =
-        ScrollView.VerticalAnchorRatioProperty.AddOwner<ScrollPresenter>();
+        ScrollView.VerticalAnchorRatioProperty.AddOwner<ScrollPresenter>(new(coerce: ScrollView.CoerceAnchorRatio));
 
     /// <summary>
     /// Defines the <see cref="GestureBindings"/> property.
@@ -121,31 +121,21 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     public static readonly StyledProperty<ScrollGestureBindings> GestureBindingsProperty =
         AvaloniaProperty.Register<ScrollPresenter, ScrollGestureBindings>(nameof(GestureBindings));
 
-    public static readonly StyledProperty<double> ScrollInputMultiplierProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(ScrollInputMultiplier), 1);
+    public static readonly StyledProperty<double> ScrollInputMultiplierProperty;
 
-    public static readonly StyledProperty<double> ZoomInputMultiplierProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(ZoomInputMultiplier), 1);
+    public static readonly StyledProperty<double> ZoomInputMultiplierProperty;
 
     public static readonly StyledProperty<double?> VerticalTouchSlopProperty =
         AvaloniaProperty.Register<ScrollPresenter, double?>(nameof(VerticalTouchSlop),
             validate: value => value is null || double.IsFinite(value.Value) && value.Value >= 0);
 
-    public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(
-            nameof(ScrollInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate);
+    public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty;
 
-    public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(
-            nameof(ZoomInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate);
+    public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty;
 
-    public static readonly StyledProperty<double> OverscrollElasticityProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(OverscrollElasticity), 0.5);
+    public static readonly StyledProperty<double> OverscrollElasticityProperty;
 
-    public static readonly StyledProperty<double> OverscrollBounceRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(OverscrollBounceRate), 1);
+    public static readonly StyledProperty<double> OverscrollBounceRateProperty;
 
     /// <summary>
     /// Defines the <see cref="IsBringIntoViewAnimationEnabled"/> property.
@@ -200,6 +190,22 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// </summary>
     static ScrollPresenter()
     {
+        // Keep distinct property identities for existing change observers. AddOwner alone
+        // would use Avalonia's type-safe fallback metadata, which omits coercion.
+        static StyledProperty<double> RegisterMotionSetting(StyledProperty<double> property)
+        {
+            var metadata = property.GetMetadata(typeof(ScrollView));
+            return AvaloniaProperty.Register<ScrollPresenter, double>(
+                property.Name, metadata.DefaultValue, coerce: metadata.CoerceValue);
+        }
+
+        ScrollInputMultiplierProperty = RegisterMotionSetting(ScrollView.ScrollInputMultiplierProperty);
+        ZoomInputMultiplierProperty = RegisterMotionSetting(ScrollView.ZoomInputMultiplierProperty);
+        ScrollInertiaDecayRateProperty = RegisterMotionSetting(ScrollView.ScrollInertiaDecayRateProperty);
+        ZoomInertiaDecayRateProperty = RegisterMotionSetting(ScrollView.ZoomInertiaDecayRateProperty);
+        OverscrollElasticityProperty = RegisterMotionSetting(ScrollView.OverscrollElasticityProperty);
+        OverscrollBounceRateProperty = RegisterMotionSetting(ScrollView.OverscrollBounceRateProperty);
+
         ClipToBoundsProperty.OverrideDefaultValue(typeof(ScrollPresenter), true);
         AffectsMeasure<ScrollPresenter>(
             CanHorizontallyScrollProperty,
@@ -395,19 +401,20 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// <summary>
     /// Gets or sets the minimum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(0.1)]
+    [GeneratedStyledProperty(InteractionTracker.DefaultMinScale, Coerce = nameof(CoerceZoomLimit))]
     public partial double MinZoomFactor { get; set; }
 
     /// <summary>
     /// Gets or sets the maximum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(10)]
+    [GeneratedStyledProperty(InteractionTracker.DefaultMaxScale, Coerce = nameof(CoerceZoomLimit))]
     public partial double MaxZoomFactor { get; set; }
 
     /// <summary>
-    /// Gets or sets the current zoom factor.
+    /// Gets or sets the current zoom factor without animation.
+    /// Use <see cref="ZoomTo(double, bool)"/> for an animated change.
     /// </summary>
-    [GeneratedStyledProperty(1)]
+    [GeneratedStyledProperty(1, Coerce = nameof(CoerceZoomFactor))]
     public partial double ZoomFactor { get; set; }
 
     /// <summary>
@@ -662,6 +669,21 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         UpdateVerticalScrollAttachment();
     }
 
+    private static double CoerceZoomLimit(AvaloniaObject sender, double value) =>
+        ScrollView.CoercePositive(sender, value);
+
+    private static double CoerceZoomFactor(AvaloniaObject sender, double value)
+    {
+        var presenter = (ScrollPresenter)sender;
+        return InteractionTracker.ClampScale(value, presenter.MinZoomFactor, presenter.MaxZoomFactor);
+    }
+
+    private void UpdateZoomLimits()
+    {
+        if (_interactionTracker is not null)
+            (_interactionTracker.MinScale, _interactionTracker.MaxScale) = (MinZoomFactor, MaxZoomFactor);
+    }
+
     private void InitializeInteractionTracker()
     {
         var compositionVisual = GetCompositionVisual();
@@ -678,8 +700,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
             else
             {
-                _interactionTracker.MinScale = MinZoomFactor;
-                _interactionTracker.MaxScale = MaxZoomFactor;
+                UpdateZoomLimits();
                 return;
             }
         }
@@ -692,8 +713,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         _interactionTracker = compositionVisual.Compositor.CreateInteractionTracker(this);
         _interactionTracker.Position = initialPosition;
         _interactionTracker.Scale = ZoomFactor;
-        _interactionTracker.MinScale = MinZoomFactor;
-        _interactionTracker.MaxScale = MaxZoomFactor;
+        UpdateZoomLimits();
         _interactionSource = new InputElementInteractionSource(this, _interactionTracker);
     }
 
@@ -1105,16 +1125,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             if (!_compositionUpdate && _interactionTracker is not null)
             {
                 var scale = change.GetNewValue<double>();
-                _ = ZoomTo(scale);
+                _ = ZoomTo(scale, isAnimated: false);
             }
         }
-        else if (change.Property == MinZoomFactorProperty)
+        else if (change.Property == MinZoomFactorProperty || change.Property == MaxZoomFactorProperty)
         {
-            _interactionTracker?.MinScale = change.GetNewValue<double>();
-        }
-        else if (change.Property == MaxZoomFactorProperty)
-        {
-            _interactionTracker?.MaxScale = change.GetNewValue<double>();
+            UpdateZoomLimits();
+            CoerceValue(ZoomFactorProperty);
         }
 
         base.OnPropertyChanged(change);
@@ -1436,7 +1453,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return;
         }
 
-        var scale = Math.Clamp(
+        var scale = InteractionTracker.ClampScale(
             args.ModifiedRestingScale ?? args.NaturalRestingScale,
             MinZoomFactor,
             MaxZoomFactor);

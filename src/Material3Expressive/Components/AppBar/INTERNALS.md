@@ -241,7 +241,14 @@ CanScroll 和起点覆盖不打断正文惯性或直接拖动。
 主题分别提供 DefaultCollapsedHeight / DefaultExpandedHeight，布局只消费归一化值，不写回公开配置。
 资源覆盖继续更新默认值，有限性与展开不小于折叠的检查在归一化后进行；负无穷不作为默认值。
 
-合成层只能移动已呈现内容，缺少 zoom/overscroll；极小非零标题透明度的剔除见[槽、标题与布局不变量](#槽标题与布局不变量)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
+本轮授权接入合成缩放。以往 `AppBarScrollConfiguration` 保存 UI 侧换算的 Extent，
+正文先缩放、后折叠时，过时长度会让正文提前触底。现在内容高度只取合成线程
+`ScrollMovementContext.ScaledExtent`，应用栏只计算与槽布局同步的实际视口。
+缩放中心造成的位置修正走 `OnPositionChanged`，无 pre/post 消费。
+没有内容尺寸的独立跟踪器沿用显式上下限。验证见 `ZoomAndAppBarMotionUseOneLiveBodyRangeWithoutConsumingTheZoomAnchor`。
+不支持缩放的第三方参与者保持原约束，见 [SmoothScroll](../../../../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)。
+
+合成层只能移动已呈现内容。极小非零标题透明度的剔除见[槽、标题与布局不变量](#槽标题与布局不变量)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
 
 RawTouch 测试不证明系统或硬件触摸投递；真实文字 glyph/hinting、屏幕阅读器、
 UI 阻塞时辅助功能与命中测试仍需专项验收。组件 parity 不评价 SmoothScroll 正文惯性与 Compose 曲线一致性。
@@ -293,6 +300,17 @@ BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、F
 `TopAppBarInsetsTests` 覆盖直接/模板内容、两行/RTL、父级变化、重挂与模板替换；
 双端 `top-app-bar-insets` 使用真实 TopAppBar / TwoRowsTopAppBar 和嵌套 windowInsetsPadding。
 底栏消费由 `navigation-insets` 检查。`appbar` 的 `interrupt.bottom/medium` 还须对照中断时的速度和任务状态，本地 `SettleAsync` 被中断时可返回速度。
+
+## 触摸越界和正文范围（本轮授权）
+
+固定 Core 的 `foundation/src/desktopMain/kotlin/androidx/compose/foundation/Overscroll.desktop.kt`
+中，平台效果与默认工厂均返回 null。物理主正文保留该默认值。以前参与者与正文共用位置，
+放开弹性会让顶栏把回弹误读为反向滚动。现由合成器区分视觉位置和
+[正文消费量](../../../../modules/SmoothScroll.Avalonia/README.md#参与者的触摸越界本轮授权)，
+应用栏镜像始终接收有效正文位置。改变外观不能中止拉伸，关闭开关或改变所在边界时才归位。
+
+`AppBarSmoothScrollTests` 用实际模板采样正文上缘，核对拉出和归位像素、公开偏移、
+栏状态和运行中的设置切换。此项是桌面可选能力，由 Headless 原始输入验证。硬件触摸仍需设备。
 
 ## 自定义滚动正文
 

@@ -31,19 +31,12 @@ internal abstract class InteractionTrackerState
     internal abstract void BeginUserManipulation(Point position, IPointer pointer);
     internal abstract void CompleteUserManipulation();
     internal abstract void ApplyManipulationDelta(Vector translationDelta);
-    internal abstract void StartInertia(Vector linearVelocity, bool includeScaleVelocity);
+    internal abstract void StartInertia(Vector linearVelocity, double? scaleVelocity);
     internal abstract void ReceiveBoundsUpdate();
     internal abstract void TryUpdatePosition(Vector3D value, InteractionTrackerClampingOption option, int requestId);
     internal abstract void TryUpdateScale(double scale, Vector3D centerPoint, int requestId);
 
-    internal void AddScaleVelocity(Point origin, double delta, bool useInertia)
-    {
-        // Ignore invalid input before a state can stop an animation or begin inertia.
-        if (delta > 0 && double.IsFinite(delta))
-            ApplyScaleDelta(origin, delta, useInertia);
-    }
-
-    protected virtual void ApplyScaleDelta(Point origin, double delta, bool useInertia)
+    internal virtual void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
         if (useInertia)
         {
@@ -56,12 +49,8 @@ internal abstract class InteractionTrackerState
         }
         else
         {
-            var scale = Math.Clamp(
-                _interactionTracker.Scale * delta,
-                _interactionTracker.MinScale,
-                _interactionTracker.MaxScale);
             _interactionTracker.SetScale(
-                scale,
+                _interactionTracker.Scale * delta,
                 new Vector3D(origin.X, origin.Y, 0),
                 InteractionTrackerValuesChangedArgs.UserRequestId);
         }
@@ -85,8 +74,13 @@ internal abstract class InteractionTrackerState
             ScrollMovementSource.Wheel, InteractionTrackerValuesChangedArgs.UserRequestId);
     }
 
-    internal virtual void CancelMovement() =>
+    internal virtual void CancelMovement()
+    {
+        // Cancellation skips the inertia clock that would normally return an elastic pull.
+        if (this is InteractingState or InertiaState)
+            _interactionTracker.SetPosition(_interactionTracker.ClampPosition(_interactionTracker.Position), 0);
         _interactionTracker.ChangeState(new IdleState(_interactionTracker, requestId: 0));
+    }
 
     internal virtual void UpdateInertiaRestingPosition(Vector3D position, int requestId) =>
         _interactionTracker.NotifyRequestIgnored(requestId);

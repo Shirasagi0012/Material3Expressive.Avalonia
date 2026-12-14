@@ -327,6 +327,33 @@ public sealed class ScrollReleaseTests
         finally { pointer.Capture(null); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PinchReleaseKeepsItsScaleVelocityAcrossVerticalHandoff(bool withHandoff)
+    {
+        using var host = new Host();
+        var participant = new Participant { SupportsZoom = true };
+        var gate = new TaskCompletionSource<double>();
+        var tracker = host.Tracker;
+        tracker.MaxScale = 4;
+        tracker.ConfigureVerticalScroll(new Factory(participant), null, withHandoff ? (_, _) => gate.Task : null);
+        host.Render();
+        tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        tracker.AddScaleVelocity(new Point(40, 60), 1.1, true);
+        tracker.StartInertia(new Point(0, 100), includeScaleVelocity: true);
+        host.Render();
+        if (withHandoff)
+        {
+            Assert.Empty(host.Owner.InertiaVelocities);
+            gate.SetResult(25);
+            host.Render();
+        }
+        Assert.Equal(withHandoff ? 75 : 100, Assert.Single(host.Owner.InertiaVelocities).Y);
+        Assert.True(host.Owner.ScaleVelocity > 0);
+        Assert.Equal(0, participant.ReleaseSpeed);
+    }
+
     [AvaloniaFact]
     public void ReleaseWaitsForPriorSnapshotsAndResumesOnlyRemainingVelocity()
     {
@@ -517,6 +544,7 @@ public sealed class ScrollReleaseTests
         internal Action? Publish;
         internal TimeProvider? Clock;
         internal double ReleaseSpeed;
+        public bool SupportsZoom { get; init; }
         public VerticalScrollFling? CreateVerticalFling(double velocity)
         {
             ReleaseSpeed = velocity;
@@ -542,8 +570,12 @@ public sealed class ScrollReleaseTests
         public void InteractingStateEntered(InteractionTracker sender, InteractionTrackerInteractingStateEnteredArgs args) { }
         public void RequestIgnored(InteractionTracker sender, InteractionTrackerRequestIgnoredArgs args) { }
         public void ValuesChanged(InteractionTracker sender, InteractionTrackerValuesChangedArgs args) { }
-        public void InertiaStateEntered(InteractionTracker sender, InteractionTrackerInertiaStateEnteredArgs args) =>
+        internal float ScaleVelocity { get; private set; }
+        public void InertiaStateEntered(InteractionTracker sender, InteractionTrackerInertiaStateEnteredArgs args)
+        {
+            ScaleVelocity = args.ScaleVelocityInPercentPerSecond;
             InertiaVelocities.Add(args.PositionVelocityInPixelsPerSecond);
+        }
     }
 
     private sealed class Host : IDisposable

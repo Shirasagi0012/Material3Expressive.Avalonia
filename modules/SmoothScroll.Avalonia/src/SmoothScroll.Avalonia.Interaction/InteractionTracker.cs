@@ -9,6 +9,12 @@ namespace SmoothScroll.Avalonia.Interaction;
 
 public partial class InteractionTracker : CompositionObject, IDisposable
 {
+    public const double DefaultMinScale = .1;
+    public const double DefaultMaxScale = 10;
+    internal const double DefaultInertiaDecayRate = .95;
+    internal static readonly Vector3D DefaultPositionDecayRate =
+        new(DefaultInertiaDecayRate, DefaultInertiaDecayRate, DefaultInertiaDecayRate);
+
     private int _requestId = 0;
 
     private readonly List<InteractionTrackerRequest> _pendingRequests = [];
@@ -30,6 +36,11 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         ServerInteractionTracker server) : base(compositor, server)
     {
         Server = server;
+        _scale = 1;
+        _minScale = DefaultMinScale;
+        _maxScale = DefaultMaxScale;
+        _positionInertiaDecayRate = DefaultPositionDecayRate;
+        _scaleInertiaDecayRate = DefaultInertiaDecayRate;
         RunOnServerThread(serverTracker => serverTracker.AttachClient(this));
     }
 
@@ -67,8 +78,9 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
     /// <summary>
     /// Installs a vertical scroll participant through the ordered request queue. Passing null
-    /// cancels movement and detaches it. An attached participant clamps the body and excludes zoom,
-    /// overscroll and inertia resting-value overrides. Absolute position updates bypass consumption.
+    /// cancels movement and detaches it. An attached participant clamps the body, excludes inertia
+    /// resting-value overrides and must opt into zoom via <see cref="IScrollMovementParticipant.SupportsZoom"/>.
+    /// Absolute position updates and zoom corrections bypass consumption.
     /// </summary>
     /// <param name="canConsumeAtBoundary">Optional UI-thread query for consumption outside the body.
     /// Positive DIP delta increases Offset. The query must not mutate state. Null or false preserves
@@ -245,8 +257,57 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     public int TryUpdatePositionBy(Vector3D amount, InteractionTrackerClampingOption option)
         => TryUpdatePosition(Position + amount, option);
 
+    /// <summary>Clamps a target between positive limits, including while bindings cross.
+    /// Invalid limits fall back to one. NaN requests the identity scale. Infinite targets saturate at the corresponding limit.</summary>
+    public static double ClampScale(double value, double minimum, double maximum)
+    {
+        if (!IsValidScale(minimum)) minimum = 1;
+        if (!IsValidScale(maximum)) maximum = 1;
+        if (minimum > maximum) (minimum, maximum) = (maximum, minimum);
+        return Math.Clamp(double.IsNaN(value) ? 1 : value, minimum, maximum);
+    }
+
+    partial void ValidateMinScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MinScale));
+    partial void ValidateMaxScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MaxScale));
+    partial void ValidateScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(Scale));
+
+    /// <summary>Returns the usable decay per 60 Hz frame, including for animated values.</summary>
+    public static double ClampInertiaDecayRate(double rate) =>
+        double.IsFinite(rate) ? Math.Clamp(rate, .01, .9999) : DefaultInertiaDecayRate;
+
+    partial void ValidateScaleInertiaDecayRateChange(double oldValue, double newValue) =>
+        ValidateFinite(newValue, nameof(ScaleInertiaDecayRate));
+
+    partial void ValidatePositionInertiaDecayRateChange(Vector3D oldValue, Vector3D newValue)
+    {
+        ValidateFinite(newValue.X, nameof(PositionInertiaDecayRate));
+        ValidateFinite(newValue.Y, nameof(PositionInertiaDecayRate));
+        ValidateFinite(newValue.Z, nameof(PositionInertiaDecayRate));
+    }
+
+    private static void ValidateFinite(double value, string name)
+    {
+        if (!double.IsFinite(value))
+            throw new ArgumentOutOfRangeException(name, value, "Motion parameters must be finite.");
+    }
+
+    private static bool IsValidScale(double value) => double.IsFinite(value) && value > 0;
+
+    private static void ValidateScale(double value, string name)
+    {
+        if (!IsValidScale(value))
+            throw new ArgumentOutOfRangeException(name, value, "Scale must be positive and finite.");
+    }
+
+    private static void ValidateCenter(Vector3D centerPoint)
+    {
+        if (!double.IsFinite(centerPoint.X) || !double.IsFinite(centerPoint.Y))
+            throw new ArgumentOutOfRangeException(nameof(centerPoint), centerPoint, "The zoom center must be finite.");
+    }
+
     public int TryUpdateScale(double scale, Vector3D centerPoint)
     {
+        ValidateCenter(centerPoint);
         var id = NextRequestId();
         QueueRequest(new TryUpdateScaleRequest(id, scale, centerPoint));
         return id;
@@ -272,6 +333,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
             throw new ArgumentException("Only DoubleKeyFrameAnimation and ExpressionAnimation are supported.", nameof(animation));
         }
 
+        ValidateCenter(centerPoint);
         animation.Target = nameof(Server.Scale);
         var id = NextRequestId();
         QueueRequest(new StartAnimationRequest(id, animation, centerPoint));
@@ -332,6 +394,8 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
     public void ConfigurePhysics(double overscrollElasticity, double overscrollBounceRate)
     {
+        ValidateFinite(overscrollElasticity, nameof(overscrollElasticity));
+        ValidateFinite(overscrollBounceRate, nameof(overscrollBounceRate));
         var id = NextRequestId();
         QueueRequest(new ConfigurePhysicsRequest(
             id,

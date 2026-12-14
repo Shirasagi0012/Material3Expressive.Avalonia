@@ -307,6 +307,55 @@ public class AppBarSmoothScrollTests
     }
 
     [AvaloniaFact]
+    public void ZoomAndAppBarMotionUseOneLiveBodyRangeWithoutConsumingTheZoomAnchor()
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show(1200);
+        try
+        {
+            var connection = Assert.IsType<AppBarSmoothScrollConnection>(scene.Scope.Connection);
+            var presenter = Assert.IsType<ScrollViewerPresenter>(scene.Viewer.Presenter);
+            presenter.IsZoomEnabled = true;
+            presenter.MaxZoomFactor = 4;
+            Render(scene.Window);
+            presenter.ZoomTo(2, new Point(0, 70), isAnimated: false);
+            Render(scene.Window);
+            Assert.Equal(2, presenter.ZoomFactor);
+            Assert.Equal(2400, scene.Viewer.Extent.Height);
+            Assert.Equal(70, scene.Viewer.Offset.Y);
+            Assert.Equal(70, connection.LastSnapshot.BodyOffset);
+            Assert.Equal(0, scene.Top.HeightOffset);
+            Assert.Equal(0, scene.Bottom.HeightOffset);
+            Assert.Equal(0, scene.Top.ContentOffset);
+            Assert.Equal(0, scene.Bottom.ContentOffset);
+
+            Wheel(scene, -1);
+            Assert.Equal(scene.Top.HeightOffsetLimit, scene.Top.HeightOffset);
+            Assert.True(scene.Bottom.HeightOffset < 0);
+            Assert.True(scene.Viewer.Offset.Y > 70);
+            Assert.Equal(scene.Viewer.Viewport.Height, connection.LastSnapshot.Viewport);
+            presenter.ScrollTo(new Vector(0, 5000), isAnimated: false);
+            Render(scene.Window);
+            Assert.Equal(2400 - scene.Viewer.Viewport.Height, scene.Viewer.Offset.Y);
+            Assert.Equal(scene.Viewer.Offset.Y, connection.LastSnapshot.BodyOffset);
+
+            var top = scene.Top.HeightOffset;
+            var bottom = scene.Bottom.HeightOffset;
+            presenter.ZoomTo(1, new Point(0, 70), isAnimated: false);
+            Render(scene.Window);
+            Assert.Equal(1, presenter.ZoomFactor);
+            Assert.Equal(1200, scene.Viewer.Extent.Height);
+            Assert.Equal(1200 - scene.Viewer.Viewport.Height, scene.Viewer.Offset.Y);
+            Assert.Equal(scene.Viewer.Offset.Y, connection.LastSnapshot.BodyOffset);
+            Assert.Equal(top, scene.Top.HeightOffset);
+            Assert.Equal(bottom, scene.Bottom.HeightOffset);
+            Assert.Same(connection, scene.Scope.Connection);
+            Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void NativeWheel_ConnectsRealBars_AndRebasesPaddingViewportAndRange()
     {
         using var clock = new MotionTestClockScope();
@@ -748,6 +797,98 @@ public class AppBarSmoothScrollTests
             Assert.Equal(0, scene.Top.HeightOffset);
             Assert.Equal(0, scene.Top.ContentOffset);
             Assert.Same(connection, GetSmoothConnection(scene.Scope, scene.Viewer));
+        }
+        finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ChangingAppBarAppearanceKeepsTheCurrentPullUntilOverscrollIsDisabled()
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show(1200);
+        try
+        {
+            AppBarScrollScope.SetIsOverscrollEnabled(scene.Viewer, true);
+            Render(scene.Window);
+            var connection = Assert.IsType<AppBarSmoothScrollConnection>(scene.Scope.Connection);
+            var tracker = connection.Tracker!;
+            var origin = scene.Viewer.TranslatePoint(new Point(60, 30), scene.Window)!.Value;
+            using var touch = new HeadlessTouchInput(scene.Window);
+            touch.Send(100, RawPointerEventType.TouchBegin, origin);
+            touch.Send(116, RawPointerEventType.TouchUpdate, origin + new Vector(0, 25));
+            touch.Send(132, RawPointerEventType.TouchUpdate, origin + new Vector(0, 95));
+            Render(scene.Window);
+            var pull = tracker.Position.Y;
+            Assert.True(pull < 0);
+
+            scene.TopBar.ScrollBehavior!.IsScrollingContentAtStart = false;
+            Render(scene.Window);
+            Assert.Equal(pull, tracker.Position.Y);
+            Assert.Equal(0, connection.LastSnapshot.BodyOffset);
+            Assert.False(scene.Top.IsScrollingContentAtStart);
+
+            AppBarScrollScope.SetIsOverscrollEnabled(scene.Viewer, false);
+            Render(scene.Window);
+            Assert.Equal(0, tracker.Position.Y);
+            Assert.Equal(0, connection.LastSnapshot.BodyOffset);
+            Assert.Same(connection, scene.Scope.Connection);
+            touch.Send(148, RawPointerEventType.TouchCancel, origin + new Vector(0, 95));
+        }
+        finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public void MainViewerCanStretchAfterAppBarConsumptionWithoutMovingTheBars(bool enable, double density)
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show(1200);
+        try
+        {
+            scene.Window.SetRenderScaling(density);
+            Assert.False(AppBarScrollScope.GetIsOverscrollEnabled(scene.Viewer));
+            if (enable) AppBarScrollScope.SetIsOverscrollEnabled(scene.Viewer, true);
+            Render(scene.Window);
+            var connection = Assert.IsType<AppBarSmoothScrollConnection>(scene.Scope.Connection);
+            var tracker = connection.Tracker!;
+            var top = scene.Viewer.TranslatePoint(new Point(60, 0), scene.Window)!.Value.Y;
+            var y = (int)Math.Round((top + 8) * density);
+            using var touch = new HeadlessTouchInput(scene.Window);
+            void Send(ulong time, RawPointerEventType type, double distance) =>
+                touch.Send(time, type, new Point(60, top + 30 + distance));
+            (int, int, int) BodyPixel()
+            {
+                using var frame = scene.Window.CaptureRenderedFrame();
+                return RenderedPixels.PixelAt(frame!, (int)(60 * density), y);
+            }
+
+            Assert.Equal((211, 211, 211), BodyPixel());
+            Send(100, RawPointerEventType.TouchBegin, 0);
+            Send(116, RawPointerEventType.TouchUpdate, 20);
+            Send(132, RawPointerEventType.TouchUpdate, 95);
+            Render(scene.Window);
+            if (enable) Assert.InRange(tracker.Position.Y, -50, -20);
+            else Assert.Equal(0, tracker.Position.Y);
+            Assert.Equal(enable ? (255, 255, 255) : (211, 211, 211), BodyPixel());
+            Assert.Equal(0, connection.LastSnapshot.BodyOffset);
+            Assert.Equal(0, scene.Viewer.Offset.Y);
+            Assert.Equal(0, scene.Top.ContentOffset);
+            Assert.Equal(0, scene.Top.HeightOffset);
+            Assert.Equal(0, scene.Bottom.HeightOffset);
+
+            Send(148, RawPointerEventType.TouchEnd, 95);
+            var timer = Stopwatch.StartNew();
+            do
+            {
+                Render(scene.Window);
+            } while (tracker.Position.Y != 0 && timer.Elapsed < TimeSpan.FromSeconds(3));
+            Assert.Equal(0, tracker.Position.Y);
+            Assert.Equal((211, 211, 211), BodyPixel());
+            Assert.Equal(0, scene.Viewer.Offset.Y);
+            Assert.Equal(0, scene.Top.HeightOffset);
+            Assert.Equal(0, scene.Bottom.HeightOffset);
         }
         finally { scene.Window.Close(); }
     }

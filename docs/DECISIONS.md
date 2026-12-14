@@ -263,6 +263,8 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 - **适用范围与影响**：物理主视口、内置滚动行为与标准栏目模板。
 - **确认依据**：2026-10-04 维护者明确授权实现；2026-10-05 维护者批准完成公开协议与辅助接口的命名规范化。
 
+- **物理正文越界（本轮授权）** 固定 Core 桌面默认工厂为空，继续默认关闭。物理主视口可[显式开启](../src/Material3Expressive/Components/AppBar/README.md#验证边界)，所有参与者须同意。只把触摸和笔的剩余距离交给 SmoothScroll，保持业务状态与视觉拉伸独立。关闭开关回退，不改变自定义正文的消耗协议。[边界与验证](../src/Material3Expressive/Components/AppBar/INTERNALS.md#触摸越界和正文范围本轮授权)
+- **物理正文缩放（本轮授权）** 旧参与者不能在 UI 更新前取得缩放后高度，故拒绝了缩放。现在合成器在同一请求内提供长度，视口高度由唯一的动态范围所有者计算。协调器只在所有已接入参与者同意时允许缩放，独立跟踪器默认不变。应用栏、下拉刷新、底部面板和浮动工具栏已接入。后三种只观察视口中的实际位移，不把缩放中心变化记成手势消费。[用法与回退](../src/Material3Expressive/Components/AppBar/README.md#验证边界) · [扩展契约](../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)
 - **搜索顶栏**：Scaffold 选择实际呈现的顶栏。`AppBarScrollScope.SearchScrollBehavior` 复用相同连接和物理正文，但搜索状态以 DIP 表示，按整笔 pre 消费、reverse post 剩余量和 contentOffset 生命周期计算。搜索自定义 fling 用于直接拖动或显式 post-fling，自动吸附支持 spring。[搜索栏用法](../src/Material3Expressive/Components/SearchBar/README.md)
 
 ---

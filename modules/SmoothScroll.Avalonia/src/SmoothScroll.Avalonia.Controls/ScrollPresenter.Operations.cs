@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Threading;
 using Avalonia.Utilities;
+using SmoothScroll.Avalonia.Interaction;
 
 namespace SmoothScroll.Avalonia.Controls;
 
@@ -341,9 +342,7 @@ public partial class ScrollPresenter
         ScrollChangeSource source)
     {
         ScrollGeometry.ValidateZoomCenter(centerPoint);
-        var minimumScale = _interactionTracker?.MinScale ?? MinZoomFactor;
-        var maximumScale = _interactionTracker?.MaxScale ?? MaxZoomFactor;
-        var newScale = Math.Clamp(zoomFactor, minimumScale, maximumScale);
+        var newScale = InteractionTracker.ClampScale(zoomFactor, MinZoomFactor, MaxZoomFactor);
         var currentScale = _interactionTracker?.Scale ?? ZoomFactor;
         if (MathUtilities.AreClose(currentScale, newScale)
             || !PrepareNavigation(zoom: true))

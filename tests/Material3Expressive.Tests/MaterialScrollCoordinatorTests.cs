@@ -97,11 +97,13 @@ public class MaterialScrollCoordinatorTests
     public void NestedDispatchUsesAncestorOrderAndIncludesInnerPostConsumption()
     {
         var calls = new List<string>();
-        var outer = new Participant("outer", calls, 10, 3);
+        var outer = new Participant("outer", calls, 10, 3) { SupportsZoom = true, SupportsOverscroll = true };
         var inner = new Participant("inner", calls, 5, 7);
         var group = new MaterialScrollCoordinator.Participants();
         group.Set(inner, 4, false, new Factory(inner));
         group.Set(outer, 2, true, new Factory(outer));
+        Assert.False(group.SupportsZoom);
+        Assert.False(group.SupportsOverscroll);
         var pre = new ScrollMovementContext(100, 0, 0, 0, 500, 0, ScrollMovementSource.Direct);
         Assert.Equal(15, group.PreScroll(in pre));
         var post = pre with { Delta = 25, Position = 60 };
@@ -109,6 +111,8 @@ public class MaterialScrollCoordinatorTests
         Assert.Equal(["outer.pre:100", "inner.pre:90", "inner.post:25:60", "outer.post:18:67"], calls);
         Assert.Equal(new ScrollBounds(0, 400), group.GetVerticalBounds(in pre));
         group.Remove(inner);
+        Assert.True(group.SupportsZoom);
+        Assert.True(group.SupportsOverscroll);
         Assert.True(inner.Detached);
         Assert.False(outer.Detached);
         group.Run(outer, item => Assert.Same(outer, item));
@@ -121,6 +125,8 @@ public class MaterialScrollCoordinatorTests
 
     private sealed class Participant(string name, List<string> calls, double pre, double post) : IScrollMovementParticipant
     {
+        public bool SupportsZoom { get; init; }
+        public bool SupportsOverscroll { get; init; }
         internal bool Detached;
         public double PreScroll(in ScrollMovementContext context)
         { calls.Add($"{name}.pre:{context.Delta}"); return pre; }

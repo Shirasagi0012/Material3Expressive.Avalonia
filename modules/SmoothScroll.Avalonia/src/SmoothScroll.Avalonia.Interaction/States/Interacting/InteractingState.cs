@@ -7,7 +7,6 @@ internal sealed class InteractingState : InteractionTrackerState
 {
     internal override string Name => "InteractingState";
 
-    private double _previousScale;
     private Point _previousOrigin;
     private TimeSpan _previousScaleTimestamp;
     private double _scaleVelocity;
@@ -18,7 +17,6 @@ internal sealed class InteractingState : InteractionTrackerState
     public InteractingState(ServerInteractionTracker interactionTracker, bool allowOverscroll) : base(interactionTracker)
     {
         _allowOverscroll = allowOverscroll;
-        _previousScale = interactionTracker.Scale;
         _interactionTracker.SyncManipulationPosition();
         EnterState();
     }
@@ -57,7 +55,7 @@ internal sealed class InteractingState : InteractionTrackerState
         _interactionTracker.NotifyScrollIdle(ScrollMovementSource.Direct);
     }
 
-    protected override void ApplyScaleDelta(Point origin, double scaleDelta, bool useInertia)
+    internal override void ApplyScaleDelta(Point origin, double scaleDelta, bool useInertia)
     {
         if (useInertia)
         {
@@ -87,13 +85,9 @@ internal sealed class InteractingState : InteractionTrackerState
             _interactionTracker.ApplyScrollDelta(new Vector3D(-(float)originDelta.X, -(float)originDelta.Y, 0),
                 ScrollMovementSource.Direct, 0, _allowOverscroll, isManipulation: true);
 
-        var clampedScale = Math.Clamp(_previousScale * scaleDelta, _interactionTracker.MinScale, _interactionTracker.MaxScale);
-        if (Math.Abs(clampedScale - _previousScale) > double.Epsilon)
-        {
-            _interactionTracker.SetScale(clampedScale, new Vector3D(origin.X, origin.Y, 0), 0);
-            _previousScale = clampedScale;
-        }
-        else if (originDelta == default)
+        var previousScale = _interactionTracker.Scale;
+        var scale = _interactionTracker.SetScale(previousScale * scaleDelta, new Vector3D(origin.X, origin.Y, 0), 0);
+        if (scale == previousScale && originDelta == default)
             _interactionTracker.ApplyScrollDelta(default, ScrollMovementSource.Direct, 0,
                 _allowOverscroll, isManipulation: true);
 
@@ -106,16 +100,16 @@ internal sealed class InteractingState : InteractionTrackerState
             ScrollMovementSource.Direct, InteractionTrackerValuesChangedArgs.UserRequestId,
             _allowOverscroll, isManipulation: true);
 
-    internal override void StartInertia(Vector linearVelocity, bool includeScaleVelocity)
+    internal override void StartInertia(Vector linearVelocity, double? scaleVelocity)
     {
         _interactionTracker.ChangeState(new InertiaState(
             _interactionTracker,
             new Vector3D((float)linearVelocity.X, (float)linearVelocity.Y, 0),
-            includeScaleVelocity ? GetScaleReleaseVelocity() : 0,
+            scaleVelocity ?? 0,
             _scaleOrigin,
             requestId: 0,
             allowOverscroll: _allowOverscroll,
-            fling: includeScaleVelocity ? null : _interactionTracker.CreateVerticalFling(linearVelocity)));
+            fling: scaleVelocity.HasValue ? null : _interactionTracker.CreateVerticalFling(linearVelocity)));
     }
 
     internal override void TryUpdatePosition(Vector3D value, InteractionTrackerClampingOption option, int requestId)
@@ -133,7 +127,7 @@ internal sealed class InteractingState : InteractionTrackerState
         _interactionTracker.SyncManipulationPosition();
     }
 
-    private double GetScaleReleaseVelocity()
+    internal double GetScaleReleaseVelocity()
     {
         if (_previousScaleTimestamp == default)
             return 0;
