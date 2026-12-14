@@ -264,7 +264,34 @@ RequiresFullOpacityHandling 的临时设置。应用若希望逐项独立淡入�
 使用 `scope.ScheduleFrameCommit` 发布新的数据项。直接替换宿主的 Content 会释放原作用域。
 用 BeforeFrame 恢复即时可见目标，回退本批次可恢复旧版布局与尺寸弹簧。
 
-控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。手动效果交接尚未接入。
+控件模板替换会重新连接呈现层，保留现有 Scope、通道和速度；替换 Content/ContentTemplate/Source 仍重建呈现。外部 `DeferredTransition` 的 pending 可见目标会提前准备内容；提交或取消仍使用同一状态映射。
+
+### 用手势预览显隐
+
+在外部 `DeferredTransition<T>` 上调用 `Defer`，宿主就会按测量到的完整内容尺寸计算 `MutableTransform`。以下代码中的父过渡由调用方在挂载期间运行并在卸载时取消。
+
+```csharp
+var state = new DeferredTransitionState<bool>(true);
+using var pages = new DeferredTransition<bool>(state);
+host.Source = VisibilitySource.From(pages, visible => visible);
+double progress = 0;
+var gesture = host.MutableTransform = new MutableTransform((effect, size) =>
+{
+    effect.Alpha = 1 - progress;
+    effect.Offset = new Vector(size.Width * progress, 0);
+});
+
+var run = pages.RunAsync(AnimationScope.Get(host), lifetime);
+state.Defer(false);           // 预览退出
+progress = .4;                // 指针移动
+gesture.Invalidate();         // 通知宿主按新进度取样
+state.AnimateTo(false);       // 确认退出。取消则传 true
+await run;                    // lifetime 由宿主卸载事件取消
+```
+
+可设置 `Alpha`、`Scale`、`TransformOrigin`、`Offset` 和 `Veil`。未写入的效果继续自动播放。一次预览内已写入的值保留到重新赋值或预览结束。换回调时用 `Update`，捕获变量变化时用 `Invalidate`。可为两者传入同一单调时钟的毫秒时间戳。尺寸和位移使用 DIP，`OffsetVelocityProvider` 在交接时读取一次，单位为 DIP/秒，返回 null 则按手势样本估计。设置 `VeilMatchParentSize = true` 可覆盖父布局。
+
+本轮授权新增的手势入口默认关闭，清空 `MutableTransform` 可恢复普通挂起目标。确认和取消都从当前画面交回自动动画。已有同类进入或退出声明决定终点和规格。没有同类声明时，进入回到自然值，退出保持手势值。
 
 ### 显隐与动画
 

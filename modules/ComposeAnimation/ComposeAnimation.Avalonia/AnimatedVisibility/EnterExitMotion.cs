@@ -34,15 +34,19 @@ internal sealed class EnterExitMotion : IDisposable
     private bool _effectsDirty = true;
     private bool _reservingPreparation;
     private bool _disposed;
+    private MutableTransform? _manualInput;
+    private MutableTransformState? _manual;
+    private TransformValues Overrides => _manual is { IsMutating: true } manual ? manual.Current : default;
 
     internal AnimatedVisibilityScope Scope { get; }
     private Transition<EnterExitState> Transition => Scope.Transition;
-    internal double Opacity => Math.Clamp(_opacityAnimation.Current?.Value ?? 1, 0, 1);
-    internal Color Veil => _veilAnimation.Current?.Value ?? default;
-    internal bool VeilMatchesParent => (_activeEnter.Veil ?? _activeExit.Veil)?.MatchParentSize == true;
-    internal double Scale => _scaleAnimation.Current?.Value ?? 1;
-    internal Point TransformOrigin => _transformOriginAnimation.Current?.Value ?? new Point(0.5, 0.5);
-    internal Vector SlideOffset => _slideOffsetAnimation.Current?.Value ?? default;
+    internal double Opacity => Math.Clamp(Overrides.Alpha ?? _opacityAnimation.Current?.Value ?? 1, 0, 1);
+    internal Color Veil => Overrides.Veil ?? _veilAnimation.Current?.Value ?? default;
+    internal bool VeilMatchesParent => (_activeEnter.Veil ?? _activeExit.Veil)?.MatchParentSize
+        ?? _manual?.VeilMatchesParent ?? false;
+    internal double Scale => Overrides.Scale ?? _scaleAnimation.Current?.Value ?? 1;
+    internal Point TransformOrigin => Overrides.Origin ?? _transformOriginAnimation.Current?.Value ?? new Point(0.5, 0.5);
+    internal Vector SlideOffset => Overrides.Offset ?? _slideOffsetAnimation.Current?.Value ?? default;
     internal bool ChangesSize => _activeEnter.ChangeSize is { } || _activeExit.ChangeSize is { };
 
     internal bool ClipsToBounds => ChangesSize &&
@@ -70,6 +74,20 @@ internal sealed class EnterExitMotion : IDisposable
         Transition.AnimationsReconfiguring += UpdateActiveEffects;
     }
 
+    internal void UpdateMutableTransform(MutableTransform? declaration)
+    {
+        if (ReferenceEquals(_manualInput, declaration)) return;
+        if (_manualInput is { }) _manualInput.Changed -= InvalidateTransform;
+        _manualInput = declaration;
+        if (declaration is { }) declaration.Changed += InvalidateTransform;
+        InvalidateTransform();
+    }
+
+    private void InvalidateTransform()
+    {
+        if (!_disposed && Transition.HasPendingTargetState) MeasureInvalidated?.Invoke();
+    }
+
     internal void UpdateTransitions(EnterTransition enter, ExitTransition exit,
         IFiniteAnimationSpec<double>? alphaSpecOverride = null)
     {
@@ -93,7 +111,10 @@ internal sealed class EnterExitMotion : IDisposable
 
     private void PhaseChanged()
     {
-        if (_disposed || _phase == ReadPhase()) return;
+        if (_disposed) return;
+        if (_manual is { IsMutating: true } && !Transition.HasPendingTargetState)
+            PrepareConfiguration();
+        if (_phase == ReadPhase()) return;
 
         _phase = ReadPhase();
         _effectsDirty = true;
@@ -123,6 +144,18 @@ internal sealed class EnterExitMotion : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _sizeConverter.LayoutScale = _offsetConverter.LayoutScale = useLayoutRounding ? layoutScale : 0;
         _referenceContentSize = targetContentSize ?? measuredContentSize;
+        MutableTransformState? handoff = null;
+        if (Transition.HasPendingTargetState && _manualInput is { } input && !Transition.IsSeeking)
+        {
+            if (_manual is not { IsMutating: true }) _manual = new();
+            _manual.Evaluate(input, _referenceContentSize, OriginFraction, _offsetConverter);
+        }
+        else if (_manual is { IsMutating: true } manual && !Transition.IsSeeking)
+        {
+            manual.Release(Transition.TargetState);
+            handoff = manual;
+            _effectsDirty = true;
+        }
         UpdateActiveEffects();
 
         if (Transition.CurrentState == Transition.TargetState) _currentAlignment = null;
@@ -131,12 +164,12 @@ internal sealed class EnterExitMotion : IDisposable
         // Deferred effects defined by a single layout share the same play time. Publish
         // duration changes only after the complete set has joined the timeline.
         if (Transition.IsScopedSeek && Transition.IsSeeking)
-            Transition.Mutate(() => ConfigureChannels(layoutScale));
+            Transition.Mutate(() => ConfigureChannels(layoutScale, null));
         else
-            ConfigureChannels(layoutScale);
+            ConfigureChannels(layoutScale, handoff);
     }
 
-    private void ConfigureChannels(double layoutScale)
+    private void ConfigureChannels(double layoutScale, MutableTransformState? handoff)
     {
         if (_disposed) return;
         Configure(_opacityAnimation, _activeEnter.Fade is not null || _activeExit.Fade is not null,
@@ -148,7 +181,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Fade?.Alpha ?? 1,
                 EnterExitState.PostExit => _activeExit.Fade?.Alpha ?? 1,
                 _ => 1
-            });
+            }, handoff?.Current.Alpha);
 
         Configure(_veilAnimation, _activeEnter.Veil is not null || _activeExit.Veil is not null,
             segment => (IsEntering(segment) ? _activeEnter.Veil?.Spec
@@ -158,7 +191,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Veil?.InitialColor ?? default,
                 EnterExitState.PostExit => _activeExit.Veil?.TargetColor ?? default,
                 _ => _activeEnter.Veil?.TargetColor ?? _activeExit.Veil?.InitialColor ?? default
-            });
+            }, handoff?.Current.Veil);
 
         var scales = _activeEnter.Scale is not null || _activeExit.Scale is not null;
         Configure(_scaleAnimation, scales, segment =>
@@ -169,9 +202,9 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Scale?.Scale ?? 1,
                 EnterExitState.PostExit => _activeExit.Scale?.Scale ?? 1,
                 _ => 1
-            });
+            }, handoff?.Current.Scale, handoff?.ScaleVelocity);
 
-        Configure(_transformOriginAnimation, scales,
+        Configure(_transformOriginAnimation, scales || _manual?.Current.Origin is not null,
             _ => new SpringSpec<Point>(visibilityThreshold: new Point(0.01, 0.01)),
             state => OriginFraction(state switch {
                 EnterExitState.PreEnter => _activeEnter.Scale?.Origin ?? _activeExit.Scale?.Origin,
@@ -179,7 +212,7 @@ internal sealed class EnterExitMotion : IDisposable
                 _ => Transition.CurrentState == EnterExitState.PreEnter
                     ? _activeEnter.Scale?.Origin ?? _activeExit.Scale?.Origin
                     : _activeExit.Scale?.Origin ?? _activeEnter.Scale?.Origin
-            } ?? RelativePoint.Center));
+            } ?? RelativePoint.Center), handoff?.Current.Origin);
 
         SpringSpec<Vector> DefaultOffsetSpring() => new(stiffness: Spring.StiffnessMediumLow,
             visibilityThreshold: VisibilityThresholds.IntOffset(layoutScale)) { UseFloatPrecision = true };
@@ -192,7 +225,7 @@ internal sealed class EnterExitMotion : IDisposable
                 EnterExitState.PreEnter => _activeEnter.Slide?.Offset(_referenceContentSize) ?? default,
                 EnterExitState.PostExit => _activeExit.Slide?.Offset(_referenceContentSize) ?? default,
                 _ => default
-            }));
+            }), handoff?.Current.Offset, handoff?.OffsetVelocity);
 
         Configure(_sizeAnimation, ChangesSize, segment =>
             Transition is { CurrentState: EnterExitState.Visible, TargetState: EnterExitState.Visible }
@@ -219,6 +252,12 @@ internal sealed class EnterExitMotion : IDisposable
             _effectsDirty = true;
         }
 
+        // DeferredTransitionCleanupEffect ends handoff at rest or on a direct reversal.
+        // Keep the live channel, whose current value is now the new start.
+        if (Transition.IsSeeking || _manual?.ReleasedTo is { } target &&
+            (target != Transition.TargetState || Transition.CurrentState == Transition.TargetState))
+            _manual = null;
+
         if (_effectsDirty)
         {
             _effectsDirty = false;
@@ -232,7 +271,10 @@ internal sealed class EnterExitMotion : IDisposable
             else
             {
                 if (Transition.TargetState != EnterExitState.PostExit)
+                {
+                    if (_manual is { IsMutating: false } enter) _activeEnter = _activeEnter.Overlay(enter.HandoffEffects(true));
                     _activeEnter = _activeEnter.Overlay(_declaredEnter);
+                }
 
                 if (Transition.TargetState != EnterExitState.Visible)
                 {
@@ -243,6 +285,7 @@ internal sealed class EnterExitMotion : IDisposable
                         Slide = _activeExit.Slide is { } slide ? slide with { Offset = static _ => default } : null,
                         ChangeSize = _activeExit.ChangeSize is { } size ? size with { Size = static size => size } : null
                     };
+                    if (_manual is { IsMutating: false } exit) neutralExit = neutralExit.Overlay(exit.HandoffEffects(false));
                     _activeExit = neutralExit.Overlay(_declaredExit);
                 }
             }
@@ -335,7 +378,8 @@ internal sealed class EnterExitMotion : IDisposable
     }
 
     private void Configure<T>(Transition<EnterExitState>.DeferredAnimation<T> channel, bool active,
-        Func<TransitionSegment<EnterExitState>, IFiniteAnimationSpec<T>> spec, Func<EnterExitState, T> target)
+        Func<TransitionSegment<EnterExitState>, IFiniteAnimationSpec<T>> spec, Func<EnterExitState, T> target,
+        T? initial = null, AnimationVector? velocity = null) where T : struct
     {
         if (!active)
         {
@@ -344,7 +388,9 @@ internal sealed class EnterExitMotion : IDisposable
         }
 
         var existing = channel.Current;
-        var animation = channel.Animate(spec, target);
+        var animation = initial is { } value
+            ? channel.Animate(spec, value, velocity, target)
+            : channel.Animate(spec, target);
         if (existing is null) animation.PropertyChanged += AnimationChanged;
     }
 
@@ -371,6 +417,7 @@ internal sealed class EnterExitMotion : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (_manualInput is { }) _manualInput.Changed -= InvalidateTransform;
         Transition.TargetChanging -= PrepareConfiguration;
         Transition.PhaseChanged -= PhaseChanged;
         Transition.AnimationsReconfiguring -= UpdateActiveEffects;

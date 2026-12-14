@@ -72,6 +72,18 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
   `BeginPreparation()` and active siblings still advance normally. This Avalonia-only distinction
   avoids a busy loop when selecting a result hides a search pane in the same event.
 - Deferred pending visibility prepares content and participates in state mapping.
+  The declaration is reusable. Each presentation owns a fresh transform scope per gesture.
+  See the fixed `DeferredEnterExitTransition.kt` (`combinedSlide` and the handoff effects)
+  and `EnterExitTransition.kt` (`DeferredTransitionCleanupEffect`). Sample the callback
+  in actual layout after target measurement. Repeated layouts cannot reapply forced initial values.
+  The offset provider overrides the same LSQ2 calculation used by pointer input. Per-host samples
+  and callbacks are released with their presentation.
+- The common source includes `startCatchUp`, which only launches springs for already mutated fields.
+  The first writes occur at placement in `combinedSlide`. In the pinned desktop run, frame 7 of
+  `visibility-transform.dynamic.interrupt` has an automatic alpha of .6 and x of 102 px but renders
+  the manual alpha of .25 at 192 px immediately. Both interrupted cases exercise this order.
+  We follow these desktop samples under this round’s authorization. No extra spring runs before
+  the first placement. This does not establish the scheduling order of an Android device.
 - Veils follow `EnterExitTransition.kt` and share the runtime Oklab converter. The transparent
   endpoint retains its RGB channels. Only a nonzero veil attaches a draw-only visual. A local
   veil is drawn after the child inside the surface. A parent veil is a sibling of the surface.

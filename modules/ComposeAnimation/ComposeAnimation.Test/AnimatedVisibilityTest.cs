@@ -12,7 +12,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class AnimatedVisibilityTest
+public partial class AnimatedVisibilityTest
 {
     private static TweenSpec<T> Tween<T>(int milliseconds = 100)
         => new(TimeSpan.FromMilliseconds(milliseconds), easing: new LinearEasing());
