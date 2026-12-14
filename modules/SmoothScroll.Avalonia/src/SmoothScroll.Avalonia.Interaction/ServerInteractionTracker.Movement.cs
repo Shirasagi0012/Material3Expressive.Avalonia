@@ -23,8 +23,15 @@ internal partial class ServerInteractionTracker
     internal bool HasScrollParticipant => _movementParticipant is not null;
     private bool CanZoom => _movementParticipant?.SupportsZoom != false;
 
-    internal VerticalScrollFling? CreateVerticalFling(Vector velocity) =>
-        velocity.X == 0 && velocity.Y != 0 ? _movementParticipant?.CreateVerticalFling(velocity.Y) : null;
+    internal VerticalScrollFling? CreateVerticalFling(Vector velocity)
+    {
+        if (_movementParticipant is not { } participant || velocity.X != 0 || velocity.Y == 0)
+            return null;
+        // Custom scroll trajectories describe in-range body motion, not boundary return.
+        if (participant.SupportsOverscroll && Position.Y != ClampPosition(Position).Y)
+            return null;
+        return participant.CreateVerticalFling(velocity.Y);
+    }
 
     public void Dispose()
     {
@@ -166,6 +173,9 @@ internal partial class ServerInteractionTracker
         {
             var context = input ?? MovementContext();
             context = context with { Minimum = minimum.Y, Maximum = maximum.Y };
+            // The last committed range distinguishes an elastic projection from body motion.
+            if (participant.SupportsOverscroll)
+                context = context with { Position = Math.Clamp(context.Position, _minimumPosition.Y, _maximumPosition.Y) };
             var bounds = participant.GetVerticalBounds(in context);
             if (!double.IsFinite(bounds.Minimum) || !double.IsFinite(bounds.Maximum) || bounds.Minimum > bounds.Maximum)
                 throw new InvalidOperationException("Scroll participant bounds must be finite and ordered.");
@@ -208,11 +218,6 @@ internal partial class ServerInteractionTracker
         var participant = _movementParticipant;
         var context = MovementContext(delta.Y, velocity.Y, elapsedSeconds, source);
         GetPositionBounds(context);
-        var initialY = participant is null ? Position.Y : Math.Clamp(Position.Y, _minimumPosition.Y, _maximumPosition.Y);
-        context = context with { Position = initialY };
-        var preConsumed = ValidateConsumption(participant?.PreScroll(in context) ?? 0, delta.Y);
-        GetPositionBounds(context);
-
         var interacting = State is InteractingState;
         var raw = interacting && participant is null ? _manipulationPosition : Position;
         // Preserve the original pointer sampler's Float conversion without rounding wheel input.
@@ -222,39 +227,70 @@ internal partial class ServerInteractionTracker
             requestId = 0;
         }
         var elastic = allowOverscroll && OverscrollElasticity > 0;
-        var bodyStartY = participant is null ? raw.Y : Math.Clamp(initialY, _minimumPosition.Y, _maximumPosition.Y);
-        var available = delta.Y - preConsumed;
         var x = MoveAxis(raw.X, delta.X, velocity.X, decayedVelocity.X,
             _minimumPosition.X, _maximumPosition.X, elastic && (participant is null || source == ScrollMovementSource.Inertia));
-        var y = MoveAxis(bodyStartY, available, velocity.Y, decayedVelocity.Y,
-            _minimumPosition.Y, _maximumPosition.Y, elastic && participant is null);
         var z = Math.Clamp(raw.Z + delta.Z, _minimumPosition.Z, _maximumPosition.Z);
-        var selfConsumed = y.Position - bodyStartY;
-        available -= selfConsumed;
-        context = context with { Delta = available, Position = y.Position };
-        var postConsumed = ValidateConsumption(participant?.PostScroll(in context, selfConsumed) ?? 0, available);
-        var remaining = available - postConsumed;
-        GetPositionBounds(context);
-        // A viewport change is geometry correction, independent of the offered input.
-        var finalY = participant is null ? y.Position : Math.Clamp(y.Position, _minimumPosition.Y, _maximumPosition.Y);
-        var position = new Vector3D(x.Position, finalY, z);
-        if (interacting)
-            _manipulationPosition = participant is null && isManipulation
-                ? raw + delta : position;
-        SetPosition(position, requestId, notifyParticipant: false);
-        if (participant is not null)
+        if (participant is null)
         {
-            var result = new ScrollMovementResult(delta.Y, preConsumed, selfConsumed, postConsumed,
-                remaining, finalY, velocity.Y, elapsedSeconds, source);
-            participant.OnScrollCompleted(in result);
+            var y = MoveAxis(raw.Y, delta.Y, velocity.Y, decayedVelocity.Y,
+                _minimumPosition.Y, _maximumPosition.Y, elastic);
+            return Commit(y.Position, y.Velocity);
         }
-        // A participant can keep moving at a stationary body boundary. Preserve the same decay
-        // until the entire transaction is exhausted, rather than stopping at the body's edge.
+
+        var initial = Math.Clamp(Position.Y, _minimumPosition.Y, _maximumPosition.Y);
+        var stretch = 0d;
+        var canStretch = elastic && participant.SupportsOverscroll;
+        if (canStretch && initial != Position.Y)
+        {
+            if (source == ScrollMovementSource.Inertia)
+            {
+                var spring = ReturnToBoundary(Position.Y, initial, velocity.Y, elapsedSeconds);
+                if ((spring.Position - initial) * (Position.Y - initial) >= 0)
+                    return Commit(spring.Position, spring.Velocity);
+
+                // Only an inward release fast enough to cross the edge reaches the participant.
+                context = context with { Delta = spring.Position - initial };
+                decayedVelocity = new Vector3D(decayedVelocity.X, spring.Velocity, decayedVelocity.Z);
+            }
+            else if (isManipulation)
+            {
+                // Reverse the uncompressed pointer distance first. The bar must not collapse
+                // again while the content is still being pulled back to its boundary.
+                stretch = _manipulationPosition.Y - initial;
+                var unwind = Math.Clamp(-stretch, Math.Min(0, context.Delta), Math.Max(0, context.Delta));
+                stretch += unwind;
+                context = context with { Delta = context.Delta - unwind };
+                if (context.Delta == 0) return Commit(initial, 0, stretch);
+            }
+        }
+
+        var result = MoveParticipant(participant, context with { Position = initial });
+        if (canStretch && isManipulation)
+        {
+            stretch += result.Remaining;
+            if (stretch < 0 && result.Position != _minimumPosition.Y ||
+                stretch > 0 && result.Position != _maximumPosition.Y)
+                stretch = 0;
+        }
+        // The participant can keep moving even at a stationary body boundary.
         var stopped = unconsumedTolerance is { } tolerance
-            ? Math.Abs(remaining) > tolerance
-            : preConsumed + selfConsumed + postConsumed == 0;
-        var nextYVelocity = participant is null ? y.Velocity : stopped ? 0 : decayedVelocity.Y;
-        return new(x.Velocity, nextYVelocity, 0);
+            ? Math.Abs(result.Remaining) > tolerance
+            : result.PreConsumed + result.SelfConsumed + result.PostConsumed == 0;
+        var next = Commit(result.Position, stopped ? 0 : decayedVelocity.Y, stretch);
+        participant.OnScrollCompleted(in result);
+        return next;
+
+        Vector3D Commit(double bodyY, double speed, double pull = 0)
+        {
+            var visible = pull == 0 ? bodyY
+                : GetElasticCoordinate(bodyY + pull, _minimumPosition.Y, _maximumPosition.Y, OverscrollElasticity);
+            var position = new Vector3D(x.Position, visible, z);
+            if (interacting)
+                _manipulationPosition = participant is null && isManipulation
+                    ? raw + delta : new Vector3D(x.Position, bodyY + pull, z);
+            SetPosition(position, requestId, notifyParticipant: false);
+            return new(x.Velocity, speed, 0);
+        }
 
         (double Position, double Velocity) MoveAxis(double start, double movement, double initialVelocity,
             double nextVelocity, double minimum, double maximum, bool allowsElasticity)
@@ -270,6 +306,27 @@ internal partial class ServerInteractionTracker
                 return ReturnToBoundary(start, Math.Clamp(start, minimum, maximum), initialVelocity, elapsedSeconds);
             return (start + movement, nextVelocity);
         }
+    }
+
+    private ScrollMovementResult MoveParticipant(IScrollMovementParticipant participant, ScrollMovementContext context)
+    {
+        var requested = context.Delta;
+        var pre = ValidateConsumption(participant.PreScroll(in context), requested);
+        GetPositionBounds(context);
+
+        var start = Math.Clamp(context.Position, _minimumPosition.Y, _maximumPosition.Y);
+        var available = requested - pre;
+        var end = Math.Clamp(start + available, _minimumPosition.Y, _maximumPosition.Y);
+        var self = end - start;
+        available -= self;
+        context = context with { Delta = available, Position = end };
+        var post = ValidateConsumption(participant.PostScroll(in context, self), available);
+        GetPositionBounds(context);
+
+        // A viewport change corrects geometry; it does not consume offered input.
+        var final = Math.Clamp(end, _minimumPosition.Y, _maximumPosition.Y);
+        return new(requested, pre, self, post, available - post, final, context.Velocity,
+            context.ElapsedSeconds, context.Source);
     }
 
     private (double Position, double Velocity) ReturnToBoundary(

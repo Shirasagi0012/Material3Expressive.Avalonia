@@ -182,6 +182,134 @@ public sealed class ScrollMovementRegressionTests
     }
 
     [AvaloniaTheory]
+    [InlineData(PointerType.Touch, true, 1, true)]
+    [InlineData(PointerType.Pen, true, -1, true)]
+    [InlineData(PointerType.Mouse, true, 1, false)]
+    [InlineData(PointerType.Touch, false, -1, false)]
+    public void ElasticParticipantUsesOnlyTheUnconsumedPullAndUnwindsBeforeTheNextScroll(
+        PointerType pointer, bool optIn, int direction, bool elastic)
+    {
+        using var host = new Host();
+        var participant = new Participant { SupportsOverscroll = optIn, PreLimit = 5, PostLimit = 10 };
+        var tracker = host.Tracker;
+        tracker.ConfigurePhysics(.25, 1);
+        tracker.ConfigureVerticalScroll(new Factory(participant));
+        double boundary = direction == 1 ? 100 : 0;
+        tracker.TryUpdatePosition(new Vector3D(0, boundary - direction * 10, 0));
+        tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), pointer, true));
+        tracker.ApplyManipulationDelta(new Vector(10, direction * 65));
+        host.Render();
+
+        var pull = Assert.Single(participant.Results);
+        Assert.Equal(direction * 65, pull.Requested);
+        Assert.Equal(direction * 5, pull.PreConsumed);
+        Assert.Equal(direction * 10, pull.SelfConsumed);
+        Assert.Equal(direction * 10, pull.PostConsumed);
+        Assert.Equal(direction * 40, pull.Remaining);
+        Assert.Equal(boundary, pull.Position);
+        Assert.Equal(10, tracker.Position.X);
+        Assert.Equal(boundary + (elastic ? direction * 40d / 2040 * 500 : 0), tracker.Position.Y, 9);
+
+        tracker.ApplyManipulationDelta(new Vector(4, -direction * 25));
+        host.Render();
+        Assert.Equal(14, tracker.Position.X);
+        if (elastic)
+        {
+            Assert.Equal(boundary + direction * 15d / 2015 * 500, tracker.Position.Y, 9);
+            Assert.Single(participant.Results);
+            tracker.ApplyManipulationDelta(new Vector(0, -direction * 40));
+            host.Render();
+        }
+        Assert.Equal(2, participant.Results.Count);
+        var reverse = participant.Results[1];
+        Assert.Equal(-direction * 25, reverse.Requested);
+        Assert.Equal(-direction * 5, reverse.PreConsumed);
+        Assert.Equal(-direction * 20, reverse.SelfConsumed);
+        Assert.Equal(0, reverse.PostConsumed);
+        Assert.Equal(0, reverse.Remaining);
+        Assert.Equal(boundary - direction * 20, tracker.Position.Y);
+        Assert.Equal(tracker.Position.Y, reverse.Position);
+    }
+
+    [AvaloniaFact]
+    public async Task FastInwardReleaseOffersOnlyDistanceAfterTheEdgeCrossing()
+    {
+        using var host = new Host();
+        var participant = new Participant { SupportsOverscroll = true, PreLimit = 2 };
+        var tracker = host.Tracker;
+        tracker.ConfigureVerticalScroll(new Factory(participant));
+        tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        tracker.ApplyManipulationDelta(new Vector(0, -22));
+        host.Render();
+        var initial = tracker.Position.Y;
+        Assert.InRange(initial, -10, -9);
+        var speed = new TaskCompletionSource<double>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tracker.RunOnServerThread(server =>
+        {
+            var inertia = new CombinedInertiaHandler(server, new Vector3D(0, 1800, 0), 0, default, 0, true);
+            inertia.StepPosition(1d / 60);
+            speed.SetResult(inertia.PositionVelocity.Y);
+        });
+        await host.Compositor.RequestCommitAsync();
+        var expectedSpeed = 1800 + (-28 * 1800 - 196 * initial) / 60;
+        Assert.Equal(expectedSpeed, await speed.Task, 9);
+        host.Render();
+        Assert.Equal(2, participant.Results.Count);
+        var step = participant.Results[1];
+        Assert.Equal(ScrollMovementSource.Inertia, step.Source);
+        Assert.Equal(initial + expectedSpeed / 60, step.Requested, 9);
+        Assert.Equal(2, step.PreConsumed);
+        Assert.Equal(step.Requested - 2, step.SelfConsumed, 9);
+        Assert.Equal(0, step.Remaining);
+        Assert.Equal(step.SelfConsumed, tracker.Position.Y);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("release")]
+    [InlineData("inertia")]
+    [InlineData("cancel")]
+    public async Task ParticipantSeesNoArtificialMotionWhileAStretchSettles(string ending)
+    {
+        using var host = new Host();
+        var participant = new Participant { SupportsOverscroll = true };
+        var tracker = host.Tracker;
+        tracker.ConfigurePhysics(.5, 2);
+        tracker.ConfigureVerticalScroll(new Factory(participant));
+        tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        tracker.ApplyManipulationDelta(new Vector(0, -50));
+        host.Render();
+        Assert.InRange(tracker.Position.Y, -25, -24);
+        switch (ending)
+        {
+            case "release": tracker.CompleteUserManipulation(); break;
+            case "inertia": tracker.StartInertia(new Point(0, -150), false); break;
+            case "cancel": tracker.CancelScroll(); break;
+        }
+        host.Render();
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (host.Owner.IdleCount == 0 && timeout.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            await Task.Delay(10);
+            host.Render();
+        }
+        Assert.Equal(1, host.Owner.IdleCount);
+        Assert.Equal(ending == "cancel" ? 0 : 1, host.Owner.Inertias.Count);
+        Assert.Equal(0, participant.FlingRequests);
+        Assert.All(participant.BoundsQueries, position => Assert.InRange(position, 0, participant.Maximum));
+        var result = Assert.Single(participant.Results);
+        Assert.Equal(-50, result.Remaining);
+        Assert.Equal(0, result.Position);
+        Assert.Equal(0, tracker.Position.Y);
+
+        // Non-contact input never starts a stretch even if the participant opted in.
+        tracker.ApplyWheelDelta(new Vector(0, -20), false);
+        tracker.ApplyVerticalScrollDelta(-20);
+        host.Render();
+        Assert.Equal(3, participant.Results.Count);
+        Assert.Equal(0, tracker.Position.Y);
+    }
+
+    [AvaloniaTheory]
     [InlineData("cancel")]
     [InlineData("disable")]
     public void EndingElasticPullDoesNotStrandContentOutsideItsRange(string ending)
@@ -391,9 +519,24 @@ public sealed class ScrollMovementRegressionTests
     {
         internal List<ScrollMovementResult> Results { get; } = [];
         internal double Maximum { get; init; } = 100;
-        public double PreScroll(in ScrollMovementContext context) => 0;
-        public double PostScroll(in ScrollMovementContext context, double selfConsumed) => 0;
-        public ScrollBounds GetVerticalBounds(in ScrollMovementContext context) => new(0, Maximum);
+        internal List<double> BoundsQueries { get; } = [];
+        public bool SupportsOverscroll { get; init; }
+        public int FlingRequests { get; private set; }
+        public VerticalScrollFling? CreateVerticalFling(double velocity)
+        {
+            FlingRequests++;
+            return null;
+        }
+        public double PreLimit { get; init; }
+        public double PostLimit { get; init; }
+        public double PreScroll(in ScrollMovementContext context) => Math.Clamp(context.Delta, -PreLimit, PreLimit);
+        public double PostScroll(in ScrollMovementContext context, double selfConsumed) =>
+            Math.Clamp(context.Delta, -PostLimit, PostLimit);
+        public ScrollBounds GetVerticalBounds(in ScrollMovementContext context)
+        {
+            BoundsQueries.Add(context.Position);
+            return new(0, Maximum);
+        }
         public void OnScrollCompleted(in ScrollMovementResult result) => Results.Add(result);
     }
 

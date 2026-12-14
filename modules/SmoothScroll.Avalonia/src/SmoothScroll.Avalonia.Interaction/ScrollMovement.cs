@@ -46,14 +46,18 @@ public interface IScrollMovementParticipantFactory
 /// <summary>
 /// Vertical scroll participant. Every method runs on the compositor thread.
 /// The participant must not read or mutate UI controls. Consumption must have the offered sign
-/// and must not exceed the offered delta. An attached participant excludes body overscroll
-/// and inertia resting-value overrides. Zoom requires an explicit opt-in.
+/// and must not exceed the offered delta. Inertia resting-value overrides are excluded.
+/// Zoom and touch overscroll each require an explicit opt-in.
 /// </summary>
 public interface IScrollMovementParticipant
 {
     /// <summary>Accept scale changes, including pinch and inertia. Custom bounds must account for
     /// the current <see cref="ScrollMovementContext.ScaledExtent"/> without waiting for UI layout.</summary>
     bool SupportsZoom => false;
+    /// <summary>Allow touch and pen to stretch the body after post-scroll. Only unconsumed
+    /// distance stretches the visual. Reversing the pull unwinds it before the next offer.
+    /// Logical body positions stay in range. Spring return is not another scroll transaction.</summary>
+    bool SupportsOverscroll => false;
     double PreScroll(in ScrollMovementContext context);
     // Delta is what remains after pre-consumption and the clamped body's movement.
     double PostScroll(in ScrollMovementContext context, double selfConsumed);

@@ -85,6 +85,20 @@ Avalonia 12.1.5 的 `StyledPropertyMetadata.GenerateTypeSafeMetadata` 会移除�
 相关回归见 [ScrollViewHeadlessTests](tests/SmoothScroll.Avalonia.Tests/ScrollViewHeadlessTests.cs)
 和 [ScrollMovementRegressionTests](tests/SmoothScroll.Avalonia.Tests/ScrollMovementRegressionTests.cs)。
 
+### 参与者的触摸越界（本轮授权）
+
+`IScrollMovementParticipant.SupportsOverscroll` 默认返回 false。实现显式返回 true 后，
+触摸或笔拖出上下边界时，先执行前置消费、正文、后置消费，最后仅把 `Remaining` 中朝向边界外的
+距离用于拉伸。同一方向的后续样本按未压缩距离累计。反向先收回已拉出的距离，余量才作为下一笔
+`Requested` 进入分发。纯收回、释放回弹、取消归位都不向参与者伪造滚动。
+
+跟踪器的 `Position` 包含视觉拉伸。参与者收到的正文位置及视图的 `Offset` 保持在范围内。
+在已拉出时松手按回弹方程处理，速度足够反向越过边界时才把进入正文的部分交给参与者。
+从范围内发起的自定义惯性轨迹、鼠标、滚轮和程序滚动保持原有的边界行为。
+取消或把弹性设为零会立即归位，下一笔拖动无需抵消旧拉伸。
+原有参与者不需迁移。回退可关闭参与者开关或将呈现器的 `OverscrollElasticity` 设为 0。
+验证见 [指针、位移和释放](tests/SmoothScroll.Avalonia.Tests/ScrollMovementRegressionTests.cs)。
+
 ### 手势与释放
 
 分页、日期行等不公开物理 Extent 的后代可以实现 `IScrollGestureSource`。按下时用 `GestureAxis` 保留自身触摸与笔拖动方向，未启用时返回 null。`IsWaitingForDrag` 只对已记录、尚未超过阈值的指针返回 true，供可点击后代取消按压时移交捕获。平滑视口仍可接管正交方向和缩放，普通 `IScrollable` 子项沿用原有链式传递。
