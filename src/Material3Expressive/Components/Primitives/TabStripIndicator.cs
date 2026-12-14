@@ -122,7 +122,7 @@ internal sealed class TabStripIndicator : Decorator
         else if (_target != target)
         {
             var animation = IndicatorAnimation;
-            if (index != _index && animation.Stiffness > 0 && CanSlide(owner, index, target))
+            if (index != _index && animation.IsReady && CanSlide(owner, index, target))
             {
                 var spec = new SpringSpec<Rect>(animation.DampingRatio, animation.Stiffness, new Rect(0.1, 0.1, 0, 0));
                 var bounds = _bounds;

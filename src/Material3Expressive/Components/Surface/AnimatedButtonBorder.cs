@@ -49,9 +49,8 @@ internal sealed class AnimatedButtonBorder : IDisposable
         {
             if (!await _motion.WaitForNextFrameAsync(ct)) return;
             _pending = false;
-            if (ButtonSurfaceState.GetBorderWidthAnimation(_surface) is not { } widthSpec
-                || ButtonSurfaceState.GetBorderColorAnimation(_surface) is not { } colorSpec
-                || !(widthSpec.Stiffness > 0) || !(colorSpec.Stiffness > 0)) return;
+            if (ButtonSurfaceState.GetBorderWidthAnimation(_surface) is not { IsReady: true } widthSpec
+                || ButtonSurfaceState.GetBorderColorAnimation(_surface) is not { IsReady: true } colorSpec) return;
             var width = TargetWidth;
             var color = TargetColor;
             if (_width.TargetValue != width)

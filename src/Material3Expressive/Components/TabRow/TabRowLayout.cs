@@ -342,7 +342,7 @@ internal sealed class TabRowContent : Panel
         if (!this.IsAttachedToVisualTree() || _indicatorScope is not { } motion || motion.Lifetime.IsCancellationRequested
             || (_requested.TryGetValue(track, out var requested) ? requested : track.TargetValue) == target) return;
         var spec = IndicatorAnimation;
-        if (spec.Stiffness <= 0) return;
+        if (!spec.IsReady) return;
         _requested[track] = target;
         // TabIndicatorOffsetNode launches animateTo directly; interruption retains velocity.
         _ = motion.Launch(async ct =>
@@ -485,7 +485,7 @@ internal sealed class TabRowContent : Panel
         var positions = this.GetVisualDescendants().OfType<TabRowItemsPanel>().FirstOrDefault()?.Positions ?? [];
         if (chrome.SelectedIndex < 0 || chrome.SelectedIndex >= positions.Length || _selectedForScroll == chrome.SelectedIndex) return;
         var spec = ScrollAnimation;
-        if (spec.Stiffness <= 0) return;
+        if (!spec.IsReady) return;
         var firstLayout = _selectedForScroll is null;
         _selectedForScroll = chrome.SelectedIndex;
         var generation = ++_scrollGeneration;

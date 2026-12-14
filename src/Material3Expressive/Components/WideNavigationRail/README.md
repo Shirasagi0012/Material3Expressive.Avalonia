@@ -175,7 +175,11 @@ ShouldDismissOnBackPress 控制窗口返回及其预览，不禁用 Escape。
 ## 使用边界
 
 展开/收起的纵向布局有已确认的连续化适配；自定义模板或 ItemContainerTheme 若给移动容器重新启用
-UseLayoutRounding，会重新量化运动。真实文字、触屏拖动、屏幕阅读器以及跨 TopLevel 共享 State 尚未验收。
+UseLayoutRounding，会重新量化运动。同一 UI 线程的两个窗口可共享 State。提供时钟的窗口最后一个视图卸载时，
+新窗口按保存的目标接续。新窗口还没有可用的状态动画时，展开与收起会抛出 InvalidOperationException，
+不会排队。提供有效配置后可再次调用。窗口交接与恢复已经在 Headless 下验证，见[决定 74](../../../../docs/DECISIONS.md#74-多个视图使用同一动画状态本轮授权)
+和[恢复用例](../../../../tests/Material3Expressive.Tests/NavigationMotionReadinessTests.cs)。
+真实文字、触屏拖动、屏幕阅读器及跨物理屏幕的 DPI 变化尚未验收。
 宿主负责提供系统返回进度，Android 设备手势尚未实测。退选时指示器个别帧有 1 级通道差。
 
 Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 展示 Wide 与两种 Modal 模式；

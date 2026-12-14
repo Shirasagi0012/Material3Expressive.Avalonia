@@ -261,7 +261,7 @@ public class WideNavigationRailItem : Button
         if (_selection is null || _position is null || _textColor is null || _layout is null) return;
         var spatial = _layout.SpatialAnimation;
         var effects = _layout.EffectsAnimation;
-        if (spatial.Stiffness <= 0 || effects.Stiffness <= 0) return;
+        if (!spatial.IsReady || !effects.IsReady) return;
         const float threshold = 0.01f;
         var spatialSpec = new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, threshold);
         _selection.UpdateTarget(IsSelected ? 1f : 0f, spatialSpec);

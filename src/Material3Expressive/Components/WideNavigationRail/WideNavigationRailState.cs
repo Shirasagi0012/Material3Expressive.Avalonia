@@ -75,7 +75,7 @@ public sealed class WideNavigationRailState : AvaloniaObject, IWideNavigationRai
 
     internal void Configure(WideNavigationRail owner, Foundation.Motion.SpringSpec spec)
     {
-        if (_host.Primary != owner || _animation is not null || spec.Stiffness <= 0) return;
+        if (_host.Primary != owner || _animation is not null || !spec.IsReady) return;
         _animation = new Animatable<float>(new FloatConverter(), TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f, VisibilityThresholds.Float);
         _spec = new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, 0.01f);
         _animation.PropertyChanged += OnAnimationChanged;

@@ -27,7 +27,7 @@ internal sealed partial class ClockFace
 
     private void UpdateLabels()
     {
-        if (EffectsMotion is not { Stiffness: > 0 } effects)
+        if (EffectsMotion is not { IsReady: true } effects)
         {
             _controller.PresentDialSelection(_controller.Selection);
             return;

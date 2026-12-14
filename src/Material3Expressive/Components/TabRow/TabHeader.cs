@@ -141,7 +141,7 @@ internal sealed class TabHeader : Panel
     {
         if (!this.IsAttachedToVisualTree() || _transition is not null || _attachScope is not { } motion
             || motion.Lifetime.IsCancellationRequested
-            || SelectedContentAnimation.Stiffness <= 0 || UnselectedContentAnimation.Stiffness <= 0) return;
+            || !SelectedContentAnimation.IsReady || !UnselectedContentAnimation.IsReady) return;
         var selected = SelectedContentAnimation;
         var unselected = UnselectedContentAnimation;
         _transition = new Transition<bool>(_initialSelected, "Tab content color");
@@ -175,7 +175,7 @@ internal sealed class TabHeader : Panel
         {
             if (!await motion.WaitForNextFrameAsync(ct)) return;
             _pending = false;
-            if (_transition is null || _color is null || SelectedContentAnimation.Stiffness <= 0 || UnselectedContentAnimation.Stiffness <= 0) return;
+            if (_transition is null || _color is null || !SelectedContentAnimation.IsReady || !UnselectedContentAnimation.IsReady) return;
             var selected = SelectedContentAnimation;
             var unselected = UnselectedContentAnimation;
             var changedState = _transition.TargetState != IsSelected;

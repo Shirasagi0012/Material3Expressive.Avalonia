@@ -185,8 +185,7 @@ internal sealed class InsetFocusRingPresenter : Control
             && insetRing && wasFocused != focused)
         {
             var candidate = focused ? FocusingAnimation : UnfocusingAnimation;
-            if (candidate is { } spec && double.IsFinite(spec.DampingRatio) && spec.DampingRatio >= 0
-                && double.IsFinite(spec.Stiffness) && spec.Stiffness > 0)
+            if (candidate is { IsReady: true } spec)
             {
                 _motion ??= AnimationScope.CreateAttachment(this, "Inset focus ring");
                 if (_progress is null)

@@ -111,7 +111,7 @@ public sealed class FloatingToolbarScrollBehavior : IMaterialNestedScrollConnect
             if (State.Offset < 0 && State.Offset > State.OffsetLimit)
             {
                 var units = SnapAnimationSpec is null ? density : 1;
-                if (SnapAnimationSpec is null && _owner.ScrollSnapAnimation.Stiffness <= 0)
+                if (SnapAnimationSpec is null && !_owner.ScrollSnapAnimation.IsReady)
                     throw new InvalidOperationException("FloatingToolbar scroll-snap configuration is not ready. Provide a valid animation before settling.");
                 var state = new AnimationState<float>(new FloatConverter(), State.Offset * units);
                 await SuspendAnimation.AnimateToAsync(scope, state, State.CollapsedFraction < .5f ? 0 : State.OffsetLimit * units,

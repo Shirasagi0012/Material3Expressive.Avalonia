@@ -27,7 +27,7 @@ internal sealed class FloatingToolbarVisibility : AnimatedVisibility
     private bool ConfigureTransitions()
     {
         var spring = SizeAnimation;
-        if (spring.Stiffness <= 0) return false;
+        if (!spring.IsReady) return false;
         var scale = LayoutHelper.GetLayoutScale(this);
         if (_configuredAnimation == spring && _configuredScale == scale) return true;
         _configuredAnimation = spring;

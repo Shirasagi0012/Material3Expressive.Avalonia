@@ -43,7 +43,7 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
     }
     private void Update()
     {
-        if (_owner is not { } owner || EffectsAnimation is not { Stiffness: > 0 } spec) return;
+        if (_owner is not { } owner || EffectsAnimation is not { IsReady: true } spec) return;
         if (_crossfade is null)
         {
             _crossfade = new Crossfade

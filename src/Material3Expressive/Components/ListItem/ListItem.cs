@@ -337,7 +337,7 @@ public class ListItem : Button, ISharedFocusIndication
                 if (_surface is not null && _feedbackLease is null && Interactive)
                     _feedbackLease = _interaction.Attach(_surface);
                 if (!Interactive) { _feedbackLease?.Dispose(); _feedbackLease = null; }
-                if (_surface is not null && ColorAnimation.Stiffness > 0 && ShapeAnimation.Stiffness > 0 && ElevationAnimation.Stiffness > 0)
+                if (_surface is not null && ColorAnimation.IsReady && ShapeAnimation.IsReady && ElevationAnimation.IsReady)
                 {
                     _motion ??= new ListItemMotion(this);
                     _motion.Refresh();
