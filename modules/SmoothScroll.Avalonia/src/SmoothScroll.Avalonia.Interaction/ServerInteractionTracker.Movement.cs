@@ -6,7 +6,6 @@ namespace SmoothScroll.Avalonia.Interaction;
 internal partial class ServerInteractionTracker
 {
     private const double ReferenceRange = 2000;
-    private const double Tension = 0.5;
     private IScrollMovementParticipant? _movementParticipant;
     private bool _disposed;
     private ParticipantFrameClock? _participantFrameClock;
@@ -187,7 +186,12 @@ internal partial class ServerInteractionTracker
     internal void SyncManipulationPosition()
     {
         GetPositionBounds();
-        _manipulationPosition = GetOriginalPoint(Position, _minimumPosition, _maximumPosition);
+        _manipulationPosition = OverscrollElasticity > 0
+            ? new Vector3D(
+                GetOriginalCoordinate(Position.X, _minimumPosition.X, _maximumPosition.X, OverscrollElasticity),
+                GetOriginalCoordinate(Position.Y, _minimumPosition.Y, _maximumPosition.Y, OverscrollElasticity),
+                GetOriginalCoordinate(Position.Z, _minimumPosition.Z, _maximumPosition.Z, OverscrollElasticity))
+            : Vector3D.Clamp(Position, _minimumPosition, _maximumPosition);
     }
 
     /// <summary>
@@ -340,14 +344,6 @@ internal partial class ServerInteractionTracker
         }
 
         return current;
-    }
-
-    private static Vector3D GetOriginalPoint(Vector3D elasticPoint, Vector3D min, Vector3D max, double tension = Tension)
-    {
-        return new Vector3D(
-            GetOriginalCoordinate(elasticPoint.X, min.X, max.X, tension),
-            GetOriginalCoordinate(elasticPoint.Y, min.Y, max.Y, tension),
-            GetOriginalCoordinate(elasticPoint.Z, min.Z, max.Z, tension));
     }
 
     private static double GetOriginalCoordinate(double elasticPoint, double min, double max, double tension)

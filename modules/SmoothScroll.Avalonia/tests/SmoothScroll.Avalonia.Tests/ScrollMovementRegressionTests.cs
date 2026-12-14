@@ -136,6 +136,30 @@ public sealed class ScrollMovementRegressionTests
         Assert.InRange(host.Tracker.Position.Y, position, maximum);
     }
 
+    [AvaloniaTheory]
+    [InlineData(.25)]
+    [InlineData(1)]
+    public void RecalculatingBoundsDuringAnElasticDragKeepsTheOriginalPointerDistance(double elasticity)
+    {
+        using var host = new Host();
+        var tracker = host.Tracker;
+        tracker.ConfigurePhysics(elasticity, 1);
+        tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        tracker.ApplyManipulationDelta(new Vector(-80, -100));
+        host.Render();
+        var stretched = tracker.Position;
+        Assert.True(stretched.X < 0 && stretched.Y < 0);
+
+        tracker.MaxPosition = new Vector3D(101, 120, 0);
+        host.Render();
+        tracker.ApplyManipulationDelta(default);
+        host.Render();
+        AssertVector(stretched, tracker.Position);
+        tracker.ApplyManipulationDelta(new Vector(85, 110));
+        host.Render();
+        AssertVector(new Vector3D(5, 10, 0), tracker.Position);
+    }
+
     // Fixed samples from the pre-refactor body physics, including Float pointer samples,
     // elastic displacement and reversal while the raw drag position remains past the edge.
     [AvaloniaTheory]
