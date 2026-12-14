@@ -1,0 +1,18 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.BadgeSamples" Spacing="16">
+    <TextBlock Text="Badges" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="24" VerticalAlignment="Center">
+        <m3:BadgedBox Content="{m3:Symbol Favorite}">
+            <m3:BadgedBox.Badge><m3:Badge /></m3:BadgedBox.Badge>
+        </m3:BadgedBox>
+        <m3:BadgedBox Content="{m3:Symbol Search}">
+            <m3:BadgedBox.Badge><m3:Badge x:Name="DemoBadge" Content="8" AutomationProperties.Name="8 notifications" /></m3:BadgedBox.Badge>
+        </m3:BadgedBox>
+        <m3:BadgedBox Content="{m3:Symbol Settings}">
+            <m3:BadgedBox.Badge><m3:Badge Content="999+" /></m3:BadgedBox.Badge>
+        </m3:BadgedBox>
+        <Button Content="Change badge" Click="OnChangeBadge" />
+    </StackPanel>
+</StackPanel>

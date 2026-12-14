@@ -20,6 +20,9 @@
 - [Scaffold](ScaffoldSamples.axaml) 在自身卸载时取消显示和排队的消息。以前只有窗口关闭才会取消，导致重挂后仍显示已移除示例的旧消息。
   需要跨页面保留请求时，调用方可以像旧例一样由窗口持有取消源并在关闭时取消。
   示例底栏和[导航栏](NavigationBarSamples.axaml) 在各自的容器上处理 [Click](BarSelection.cs)，只修改当前目标所在的导航栏。
+- [滑块](SliderSamples.axaml)、[嵌套对话框](DialogSamples.axaml)及[徽标](BadgeSamples.axaml) 的状态只在本实例使用。
+  [滑块回归](../../tests/Catalog.Tests/SliderSamplesTests.cs) 验证恢复时保留当前范围配置与回调，
+  [关闭顺序](../../tests/Catalog.Tests/DialogSamplesTests.cs) 和[辅助名称](../../tests/Catalog.Tests/BadgeSamplesTests.cs) 可单独运行。
 - [卡片](CardSamples.axaml) 在自己的名字范围内切换列权重。参见 [CardSamplesTests](../../tests/Catalog.Tests/CardSamplesTests.cs)。
 
 原来不同示例共享主窗口的字段和事件，修改局部展示也需要编辑窗口。沿用已有 CardSamples 的 StackPanel 根元素和 16 DIP 间距，

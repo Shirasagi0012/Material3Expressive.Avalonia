@@ -108,19 +108,7 @@
                     <Separator Grid.Column="1" m3:MaterialDivider.Orientation="Vertical" />
                     <Border Grid.Column="2" Background="#D0BCFF" Margin="16,0,0,0" />
                 </Grid>
-                <TextBlock Text="Badges" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <StackPanel Orientation="Horizontal" Spacing="24" VerticalAlignment="Center">
-                    <m3:BadgedBox Content="{m3:Symbol Favorite}">
-                        <m3:BadgedBox.Badge><m3:Badge /></m3:BadgedBox.Badge>
-                    </m3:BadgedBox>
-                    <m3:BadgedBox Content="{m3:Symbol Search}">
-                        <m3:BadgedBox.Badge><m3:Badge x:Name="DemoBadge" Content="8" AutomationProperties.Name="8 notifications" /></m3:BadgedBox.Badge>
-                    </m3:BadgedBox>
-                    <m3:BadgedBox Content="{m3:Symbol Settings}">
-                        <m3:BadgedBox.Badge><m3:Badge Content="999+" /></m3:BadgedBox.Badge>
-                    </m3:BadgedBox>
-                    <Button Content="Change badge" Click="OnChangeBadge" />
-                </StackPanel>
+                <local:BadgeSamples />
                 <local:NavigationBarSamples />
                 <TextBlock Text="Switches" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <StackPanel Orientation="Horizontal" Spacing="24">
@@ -129,40 +117,7 @@
                     <ToggleSwitch Content="Disabled" IsChecked="True" IsEnabled="False" />
                     <ToggleSwitch Content="State label" OnContent="On" OffContent="Off" />
                 </StackPanel>
-                <TextBlock Text="Sliders" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <Grid ColumnDefinitions="*,Auto">
-                    <Slider x:Name="VolumeSlider" Value="35" />
-                    <TextBlock Grid.Column="1" Margin="16,0,0,0" MinWidth="72" VerticalAlignment="Center"
-                               Text="{Binding #VolumeSlider.Value, StringFormat='Value: {0:F0}'}"
-                               m3:MaterialText.Style="{m3:Typography BodyMedium}" />
-                </Grid>
-                <Slider Minimum="0" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True" SmallChange="10" LargeChange="10" Value="50" />
-                <Slider Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.1" Value="0.5" IsEnabled="False" />
-                <Slider Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.1" Value="0.35"
-                        m3:SliderAppearance.IsCentered="True" m3:SliderAppearance.EnableCornerShrinking="True" />
-                <m3:RangeSlider Name="RestorableRange" Minimum="0" Maximum="100" Steps="9" RangeStart="20" RangeEnd="80" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Save range" Click="OnSaveRange" />
-                    <Button Name="RestoreRangeButton" Content="Restore range" Click="OnRestoreRange" IsEnabled="False" />
-                </StackPanel>
-                <TextBlock Text="连续圆头轨道 · 无拇指间隙与终点标记" />
-                <Slider Theme="{StaticResource MaterialLegacySliderTheme}" Minimum="0" Maximum="1"
-                        Value="0.25" TickFrequency="0.25" IsSnapToTickEnabled="True" SmallChange="0.25" />
-                <m3:RangeSlider RangeStart="0.25" RangeEnd="0.75" Steps="3">
-                    <m3:RangeSlider.TrackTemplate>
-                        <DataTemplate x:DataType="m3:RangeSliderState"><m3:LegacySliderTrack State="{Binding}" /></DataTemplate>
-                    </m3:RangeSlider.TrackTemplate>
-                </m3:RangeSlider>
-                <TextBlock Text="Inset focus ring · 按 Tab 在拇指之间切换" />
-                <StackPanel Spacing="12" m3:MaterialInteraction.FocusFeedback="InsetRing">
-                    <Slider Minimum="0" Maximum="1" Value="0.4" />
-                    <m3:RangeSlider RangeStart="0.25" RangeEnd="0.75" />
-                    <Slider Orientation="Vertical" IsDirectionReversed="True" Height="160" HorizontalAlignment="Left" Minimum="0" Maximum="1" Value="0.6" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="24">
-                    <Slider Orientation="Vertical" IsDirectionReversed="True" Height="180" Minimum="0" Maximum="1" SmallChange="0.01" LargeChange="0.1" Value="0.35" />
-                    <Slider Orientation="Vertical" Height="180" Minimum="0" Maximum="1" TickFrequency="0.25" IsSnapToTickEnabled="True" SmallChange="0.25" LargeChange="0.25" Value="0.5" />
-                </StackPanel>
+                <local:SliderSamples />
                 <Grid ColumnDefinitions="Auto,*" Height="360">
                     <m3:WideNavigationRail x:Name="DemoWideNavigationRail">
                         <m3:WideNavigationRail.Shape><m3:CutCornerShape TopStart="24" BottomEnd="12" /></m3:WideNavigationRail.Shape>
@@ -208,35 +163,7 @@
                         <m3:WideNavigationRailItem Label="Search" Click="OnModalDestinationClick" Icon="{m3:Symbol Search}" />
                     </m3:ModalWideNavigationRail>
                 </Grid>
-                <Button Content="Open Dialog" Click="OnOpenDialog" Theme="{StaticResource MaterialTonalButtonTheme}" />
-                <m3:Dialog x:Name="DemoDialog" Width="360" DismissRequested="OnDialogDismissRequested">
-                    <m3:MaterialSurface Padding="24" CornerRadius="28"
-                                        Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
-                        <StackPanel Spacing="16">
-                            <TextBlock Text="Dialog" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
-                            <TextBox PlaceholderText="Type here" Text="Editable content">
-                                <TextBox.ContextMenu>
-                                    <ContextMenu><MenuItem Header="Example action" /></ContextMenu>
-                                </TextBox.ContextMenu>
-                            </TextBox>
-                            <ComboBox SelectedIndex="0">
-                                <ComboBoxItem>First option</ComboBoxItem>
-                                <ComboBoxItem>Second option</ComboBoxItem>
-                            </ComboBox>
-                            <Button Content="Open another dialog" Click="OnOpenNestedDialog" />
-                            <Button Content="Close" Click="OnCloseDialog" Theme="{StaticResource MaterialTextButtonTheme}" />
-                            <m3:Dialog x:Name="DemoNestedDialog" Width="280" DismissRequested="OnDialogDismissRequested">
-                                <m3:MaterialSurface Padding="24" CornerRadius="28"
-                                                    Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
-                                    <StackPanel Spacing="16">
-                                        <TextBlock Text="Another dialog" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
-                                        <Button Content="Back" Click="OnCloseNestedDialog" />
-                                    </StackPanel>
-                                </m3:MaterialSurface>
-                            </m3:Dialog>
-                        </StackPanel>
-                    </m3:MaterialSurface>
-                </m3:Dialog>
+                <local:DialogSamples />
                 <Button Theme="{StaticResource MaterialFilledButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
                 <Button Theme="{StaticResource MaterialElevatedButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
                 <Button Theme="{StaticResource MaterialTonalButtonTheme}" HorizontalAlignment="Center">Welcome to Avalonia!</Button>
