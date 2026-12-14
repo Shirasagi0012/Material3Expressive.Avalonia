@@ -1,6 +1,8 @@
 using Avalonia;
 using System.Globalization;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -40,6 +42,10 @@ public sealed class TimeInputPresentationCases
         foreach (var vibrant in new[] { false, true })
             yield return new($"error.{(vibrant ? "vibrant" : "standard")}.12h.light.fixed",
                 "periods beside a two-line input error", new(vibrant, Error: true, FixedInputs: true));
+        foreach (var vibrant in new[] { false, true })
+            yield return new($"automation.{(vibrant ? "vibrant" : "standard")}.12h",
+                "replace through the editor value provider and inspect the actual selection",
+                new(vibrant, Action: "automation", FixedInputs: true));
         foreach (var culture in new[] { "zh-CN", "zh-TW", "de-DE", "pt-PT", "id-ID", "is-IS", "as-IN" })
         foreach (var vibrant in new[] { false, true })
         foreach (var clock24 in new[] { false, true })
@@ -83,6 +89,10 @@ public sealed class TimeInputPresentationCases
                     new("editor", "time-editor", "picker", [
                         Measurement.Flag("focused", editor.IsFocused, definition: "time-input.editor-focused"),
                         Measurement.Text("text", editor.Text ?? "", definition: "time-input.editor-text")]) };
+                if (c.Action == "automation")
+                    points.Add(new("range", "selection", "editor", [
+                        Measurement.Numeric("start", editor.SelectionStart, "utf16"),
+                        Measurement.Numeric("end", editor.SelectionEnd, "utf16")]));
                 if (c.Action == "digits")
                 {
                     var selector = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.IsEffectivelyVisible);
@@ -104,8 +114,8 @@ public sealed class TimeInputPresentationCases
                         // TextLayout.Height is the unprojected Avalonia line grid.
                         Measurement.Numeric("layoutHeight", label.Bounds.Height, "dip", category: "text"),
                         Measurement.Text("requestedFont", label.FontFamily.Name, "text", definition: "avalonia.requested-font-family")])));
-                // Native caret clocks are not virtualized. Keep full static images; dynamic cases
-                // compare the actual state, focus, live error count and component layout.
+                // Fixed input cases include the real caret on the controlled dispatcher.
+                // Retain the original state, focus, error count and layout probes on dynamic cases.
                 writer.Submit(host.Snapshot(id, id, points.ToArray(), image: !c.Dynamic));
             }
             long time = 0;
@@ -113,6 +123,13 @@ public sealed class TimeInputPresentationCases
             {
                 time += 16000; host.AdvanceTo(time); action(); writer.Record(time, "mutation", id);
                 host.Draw(); host.Frame(time); Sample(id);
+            }
+            if (c.Action == "automation")
+            {
+                var provider = ControlAutomationPeer.CreatePeerForElement(Editor())!.GetProvider<IValueProvider>()!;
+                Change("invalid-hour", () => provider.SetValue("99"));
+                Change("reject-letter", () => provider.SetValue("x"));
+                return;
             }
             if (c.Error) Change("invalid-hour", () => Editor().Text = "99");
             else Sample("initial");

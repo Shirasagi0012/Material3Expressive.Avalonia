@@ -358,6 +358,102 @@ public sealed class TimeInputEditingTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("x")]
+    [InlineData("100")]
+    [InlineData("40\n2")]
+    [InlineData("40\0")]
+    public void RejectedTimeAutomationDoesNotPublishOrMoveTheCaret(string rejected)
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            var provider = ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()!;
+            provider.SetValue("75");
+            Flush(window);
+            var presenter = editor.GetVisualDescendants().OfType<TextPresenter>().Single();
+            var cursor = presenter.CursorRectangle;
+            Assert.True(cursor.X > presenter.Bounds.Width / 2);
+            var changes = new List<string?>();
+            editor.TextChanging += (_, _) => changes.Add(editor.Text);
+            provider.SetValue(rejected);
+            Flush(window);
+            Assert.Equal(("75", 2, 2), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            Assert.Equal(cursor, presenter.CursorRectangle);
+            Assert.Empty(changes);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TimeAutomationReplacementPlacesTheCaretAtTheEndAndRejectsInvalidText()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false, Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            var provider = ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()!;
+            provider.SetValue("75");
+            Flush(window);
+            Assert.Equal(("75", 2, 2), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            Assert.False(input.IsInputValid);
+            Assert.Equal(30, input.SelectedTime.Minute);
+
+            editor.SelectionStart = 1;
+            editor.SelectionEnd = 0;
+            provider.SetValue("x");
+            Flush(window);
+            Assert.Equal(("75", 1, 0), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            provider.SetValue("45");
+            Flush(window);
+            Assert.Equal(("45", 2, 2), (editor.Text, editor.SelectionStart, editor.SelectionEnd));
+            Assert.Equal(45, input.SelectedTime.Minute);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TimeAutomationCannotReplaceADisabledOrReadOnlyEditor(bool readOnly)
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Selection = TimeSelection.Minute };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            var provider = ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()!;
+            if (readOnly) editor.IsReadOnly = true;
+            else input.IsEnabled = false;
+            provider.SetValue("45");
+            Flush(window);
+            Assert.Equal(30, input.SelectedTime.Minute);
+            Assert.Equal(DateTimeStrings.FormatNumber(30, 2), editor.Text);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void TimeFieldAnnouncesTwoDigitsWithoutTruncatingAnOverwriteProposal()
+    {
+        var input = new TimeInput { SelectedTime = new(2, 30), Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            var editor = Editor(input);
+            Assert.Equal(0, editor.MaxLength);
+            Assert.Equal(2, TextFieldThemeDefaults.GetMaxTextLength(editor));
+            var peer = ControlAutomationPeer.CreatePeerForElement(editor)!;
+            Assert.Contains("2", peer.GetHelpText());
+            AutomationProperties.SetHelpText(editor, "Hour");
+            Assert.Equal("Hour", peer.GetHelpText());
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void PendingHourNotificationCannotEditReplacementTimeState()
     {

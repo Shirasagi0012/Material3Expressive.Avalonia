@@ -21,6 +21,10 @@ dial.State = input.State = scroll.State = state;
 
 宿主可用 `state.Save()` 保存整分时间、时制与选中栏，重建时调用 `new TimePickerState(saved)`。恢复时从有效值初始化两个输入栏。
 
+### 自动化编辑（本轮授权）
+
+读屏客户端通过编辑框的 `IValueProvider.SetValue` 提交整段文字。禁用或只读时保留原值。接受替换后光标在末尾，格式错误时保留原选区。小时和分钟均声明两位输入提示。可解析的越界草稿（如 75 分）仍可见，`IsInputValid` 为假。应用主动校时请写 `SelectedTime` 或共享 `State`，无需操作模板字段。
+
 ## 最小示例
 
 ```xml

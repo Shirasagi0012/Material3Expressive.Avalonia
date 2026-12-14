@@ -37,6 +37,12 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 拖动在 release 时切换字段并以 PreventUserInput 收拢。release 不额外读取一个拖动坐标，捕获丢失不收拢或自动切换。
 24 小时切换内外圈与旋转的调用顺序分别沿用 tap 和 drag 的上游顺序；低优先级旋转被拒绝时不先写离散时间。
 
+### 时间输入的自动化替换（本轮授权）
+
+原生 TextBox 保留平台撤销和读值事件。Avalonia 12.1.5 的 TextBoxAutomationPeer.SetValue 直接赋 Text，既能改写禁用或只读字段，也保留旧光标。CoreTextFieldSemanticsModifier.handleTextUpdateFromSemantics 在可编辑时提交整串文字并将选区收至串尾。两份固定 TimePicker.kt 均由 timeInputOnChange 先解析完整提案，三字符且光标在 1 时使用首位，最后才缩短显示。MaxTextLength 只供辅助技术读取。
+
+TimeEditor 仅重接 `IValueProvider.SetValue`。与键盘提交共用 TryParseProposal，在触发原生 TextChanging 之前拒绝错误整串。否则 100 会先对外发布，短字串还会挤动光标，换行也可能被提前截断。`TextBox.MaxLength` 保持 0。自动化调用请用 `ControlAutomationPeer.CreatePeerForElement(editor)!.GetProvider<IValueProvider>()`。直接调用具体基类的非虚 SetValue 和设置 Text 一样仍是应用写入。需要回退旧入口时还原编辑器类型即可，原有直接赋值对照保留。
+
 ### 表盘输入和显示提交（本轮授权）
 
 按固定两端 `TimePicker.kt/AnalogTimePickerState.rotateTo`，拖动直接 `snapTo`，点击调用弹簧

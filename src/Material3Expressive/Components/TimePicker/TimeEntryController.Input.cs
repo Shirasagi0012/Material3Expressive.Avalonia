@@ -4,6 +4,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
@@ -48,13 +50,42 @@ internal sealed partial class TimeEntryController
         }
     }
 
+    private sealed class TimeEditor : TextBox
+    {
+        protected override Type StyleKeyOverride => typeof(TextBox);
+
+        static TimeEditor() =>
+            AutomationProperties.HelpTextProperty.Changed.AddClassHandler<TimeEditor>(TextFieldThemeDefaults.PublishHelpChange);
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new EditorPeer(this);
+
+        // Avalonia's native peer publishes text and property changes but its
+        // IValueProvider setter assigns Text without checking editability or
+        // moving the selection. Keep the native read and notification paths.
+        private sealed class EditorPeer(TimeEditor editor) : TextBoxAutomationPeer(editor), IValueProvider
+        {
+            void IValueProvider.SetValue(string? value)
+            {
+                // SetText proposes the entire string, with its selection at the end.
+                // Reject before TextBox can trim a newline or coerce the caret.
+                var text = value ?? "";
+                if (Owner.IsReadOnly || !Owner.IsEffectivelyEnabled ||
+                    !TryParseProposal(text, text.Length, out _)) return;
+                base.SetValue(text);
+                if (Owner.Text == text) Owner.SelectionStart = Owner.SelectionEnd = text.Length;
+            }
+        }
+    }
+
     private void BuildInputColumn(StackPanel column, int index, MaterialTokenKey<double> width, MaterialTokenKey<double> fieldHeight)
     {
         var draft = _drafts[index];
         // Fill the editor viewport and center the text within it. Centering a narrow
         // presenter instead loses its layout offset to SmoothScroll's composition translation.
-        var field = new TextBox {
+        var field = new TimeEditor {
             [MaterialText.LineHeightStyleProperty] = LineHeightStyle.Material,
+            // timeInputOnChange must still see the whole three-character proposal.
+            [TextFieldThemeDefaults.MaxTextLengthProperty] = 2,
             Name = index == 0 ? "PART_HourInput" : "PART_MinuteInput", MinWidth = 0,
             Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
@@ -178,7 +209,18 @@ internal sealed partial class TimeEntryController
         // Kotlin/JVM digitOf accepts Unicode decimal digits; .NET Int32.TryParse
         // accepts ASCII digits only, even when the culture advertises native digits.
         var digits = DateTimeStrings.NormalizeDigits(text);
-        return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
+        // Int32.TryParse tolerates trailing NULs, unlike Kotlin's toInt().
+        return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number)
+            && !digits.EndsWith('\0');
+    }
+
+    private static bool TryParseProposal(string text, int selectionStart, out int number)
+    {
+        // timeInputOnChange handles overwrite-at-start before parsing. All
+        // other replacements are parsed in full before reducing the text.
+        if (text.Length == 3 && selectionStart == 1) text = text[..1];
+        number = 0;
+        return text.Length == 0 || TryParseInputNumber(text, out number) && number <= 99;
     }
 
     private void ChangeInputFormat()
@@ -205,12 +247,7 @@ internal sealed partial class TimeEntryController
         string text = field.Text ?? "";
         string old = draft.Text ?? "";
         if (text == old) return;
-        // Preserve timeInputOnChange's overwrite-at-start branch before parsing.
-        // The value is parsed before the text is reduced; leading zeros and a sign
-        // are therefore not interchangeable with a blanket two-character limit.
-        string parsedText = text.Length == 3 && field.SelectionStart == 1 ? text[..1] : text;
-        int number = 0;
-        if (parsedText.Length > 0 && (!TryParseInputNumber(parsedText, out number) || number > 99))
+        if (!TryParseProposal(text, field.SelectionStart, out var number))
         {
             var selection = draft.Selection;
             _updating = true;
