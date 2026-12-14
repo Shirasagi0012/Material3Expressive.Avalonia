@@ -20,7 +20,7 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 @Serializable data class DateYearGridConfig(val initialYear: Int = 2024, val rtl: Boolean = false, val wheel: Boolean = false,
-    val moveRows: Int = 0, val width: Int = 360, val disabledYears: List<Int>? = null)
+    val moveRows: Int = 0, val width: Int = 360, val disabledYears: List<Int>? = null, val trackMotion: Boolean = false)
 
 @ParitySuite("date-year-grid")
 class DateYearGridCases {
@@ -61,7 +61,7 @@ class DateYearGridCases {
             host.advanceTo(512000); host.input("down", toggle); host.frame(512000)
             host.advanceTo(528000); host.input("up", toggle); host.frame(528000)
             for (time in 544000L..1168000L step 16000L) host.frame(time)
-            fun sample(id: String) {
+            fun sample(id: String, image: Boolean = true) {
                 val years = mutableListOf<Triple<Int, LayoutCoordinates, Boolean>>()
                 var viewport: LayoutCoordinates? = null
                 var focusedYear = -1
@@ -97,7 +97,7 @@ class DateYearGridCases {
                     number("height", (grid.size.height / density).toDouble(), "dip", definition = "year-viewport.height")))
                 val keyboard = if (c.moveRows == 0) emptyList() else listOf(ProbePoint("focus", "year-grid-focus", null,
                     listOf(number("year", focusedYear.toDouble(), "year", definition = "date-picker.focused-year"))))
-                writer.submit(host.snapshot(id, id, keyboard + bounds + points))
+                writer.submit(host.snapshot(id, id, keyboard + bounds + points, image))
             }
             if (c.moveRows != 0) {
                 val frames = FrameGrid(host)
@@ -118,6 +118,12 @@ class DateYearGridCases {
                     focus.moveFocus(direction)
                     writer.record(time, "input", "FocusManager.moveFocus($direction)")
                     host.scheduler.runCurrent(); host.draw()
+                    if (c.trackMotion && step >= 5) {
+                        for (frame in 1 until 32) {
+                            frames.advanceTo(time - 1000 + frame * 16000)
+                            sample("move-$step-$frame", image = false)
+                        }
+                    }
                     frames.advanceTo(time + 511000)
                     sample("row-$step")
                 }

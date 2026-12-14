@@ -14,7 +14,7 @@ using DatePicker = Material3Expressive.Components.DatePicker;
 namespace Material3Expressive.Parity;
 
 public sealed record DateYearGridConfig(int InitialYear = 2024, bool Rtl = false, bool Wheel = false,
-    int MoveRows = 0, int Width = 360, int[]? DisabledYears = null);
+    int MoveRows = 0, int Width = 360, int[]? DisabledYears = null, bool TrackMotion = false);
 
 [ParitySuite("date-year-grid")]
 public sealed class DateYearGridCases
@@ -25,6 +25,7 @@ public sealed class DateYearGridCases
         yield return new("end", "Backfill final partial row", new(2099));
         yield return new("wheel.ltr", "Wheel over a middle year", new(Wheel: true));
         yield return new("wheel.rtl", "Wheel over a middle year in RTL", new(Rtl: true, Wheel: true));
+        yield return new("focus.motion", "Relocate a partially visible year and then a new row", new(MoveRows: 6, TrackMotion: true));
         yield return new("focus.end-column", "Move down from the last visible column", new(2025, MoveRows: 6));
         yield return new("focus.disabled-edge", "Skip disabled years just beyond the viewport",
             new(MoveRows: 6, DisabledYears: [2041, 2042]));
@@ -62,7 +63,7 @@ public sealed class DateYearGridCases
         host.AdvanceTo(528000); host.Input("up", center); host.Frame(528000);
         for (long time = 544000; time <= 1168000; time += 16000) host.Frame(time);
         var grid = picker.GetVisualDescendants().OfType<DatePickerLazyColumn>().Single();
-        void Sample(string id)
+        void Sample(string id, bool image = true)
         {
             var origin = grid.TranslatePoint(default, host.Window)!.Value;
             var end = grid.TranslatePoint(new Point(grid.Bounds.Width, 0), host.Window)!.Value;
@@ -87,7 +88,7 @@ public sealed class DateYearGridCases
                 points.Add(new ProbePoint("focus", "year-grid-focus", null, [
                     Measurement.Numeric("year", (host.Window.FocusManager!.GetFocusedElement() as Button)?.Tag is int year ? year : -1,
                         "year", definition: "date-picker.focused-year")]));
-            writer.Submit(host.Snapshot(id, id, points.OrderBy(p => p.Id).ToArray()));
+            writer.Submit(host.Snapshot(id, id, points.OrderBy(p => p.Id).ToArray(), image));
         }
         if (c.MoveRows != 0)
         {
@@ -109,6 +110,12 @@ public sealed class DateYearGridCases
                 host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
                 writer.Record(time, "input", key.ToString());
                 host.Draw();
+                if (c.TrackMotion && step >= 5)
+                    for (var frame = 1; frame < 32; frame++)
+                    {
+                        host.AdvanceWithFrames(time - 1000 + frame * 16000);
+                        Sample($"move-{step}-{frame}", image: false);
+                    }
                 host.AdvanceWithFrames(time + 511000);
                 Sample($"row-{step}");
             }
