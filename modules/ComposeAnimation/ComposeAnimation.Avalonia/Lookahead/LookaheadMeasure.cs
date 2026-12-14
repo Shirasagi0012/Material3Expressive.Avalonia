@@ -201,6 +201,19 @@ public static class LookaheadMeasure
         state.Applied = true;
     }
 
+    internal static bool IsSizeInput(AvaloniaProperty p) =>
+        p == Control.WidthProperty || p == Control.HeightProperty || p == Control.MinWidthProperty ||
+        p == Control.MaxWidthProperty || p == Control.MinHeightProperty || p == Control.MaxHeightProperty ||
+        p == Control.MarginProperty || p == Control.IsVisibleProperty || p == Control.UseLayoutRoundingProperty;
+
+    internal static Size Desired(Control control, Size measured, Size available, Thickness margin)
+    {
+        var desired = LayoutHelper.ApplyLayoutConstraints(control, measured);
+        if (control.UseLayoutRounding)
+            desired = LayoutHelper.RoundLayoutSizeUp(desired, LayoutHelper.GetLayoutScale(control));
+        return desired.Inflate(margin).Constrain(available);
+    }
+
     internal static Size Desired(Control control, Size measured, LookaheadConstraints effective,
         LookaheadConstraints incoming, Thickness margin, bool? hasLayoutFootprint = null)
     {

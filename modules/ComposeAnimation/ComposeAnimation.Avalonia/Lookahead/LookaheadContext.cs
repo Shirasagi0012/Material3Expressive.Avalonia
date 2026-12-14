@@ -404,9 +404,8 @@ internal sealed partial class LookaheadContext
     private void InputChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         var p = e.Property;
-        if (p == Control.WidthProperty || p == Control.HeightProperty || p == Control.MinWidthProperty || p == Control.MaxWidthProperty ||
-            p == Control.MinHeightProperty || p == Control.MaxHeightProperty || p == Control.MarginProperty || p == Control.IsVisibleProperty ||
-            p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty || p == Control.UseLayoutRoundingProperty ||
+        if (LookaheadMeasure.IsSizeInput(p) ||
+            p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty ||
             p == Control.FlowDirectionProperty || p == Decorator.ChildProperty || p == ContentControl.ContentProperty || p == ContentControl.ContentTemplateProperty ||
             p == Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty ||
             p == ContentControl.PaddingProperty || p == Decorator.PaddingProperty || p == ContentControl.BorderThicknessProperty ||

@@ -16,7 +16,7 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
 {
     private event EventHandler? TargetMeasureInvalidated;
     private List<InlineCollection>? _collections;
-    private List<Inline>? _inlines;
+    private List<AvaloniaObject>? _inlineInputs;
 
     event EventHandler? ILookaheadTargetInvalidationSource.TargetMeasureInvalidated
     {
@@ -76,9 +76,14 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
         group.CollectionChanged += InlinesChanged;
         foreach (var inline in group)
         {
-            (_inlines ??= []).Add(inline);
+            (_inlineInputs ??= []).Add(inline);
             inline.PropertyChanged += InlineChanged;
             if (inline is Span span) ObserveInlines(span.Inlines);
+            else if (inline is InlineUIContainer { Child: { } child })
+            {
+                _inlineInputs.Add(child);
+                child.PropertyChanged += InlineChanged;
+            }
         }
     }
 
@@ -89,10 +94,10 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
             foreach (var group in _collections) group.CollectionChanged -= InlinesChanged;
             _collections.Clear();
         }
-        if (_inlines is not null)
+        if (_inlineInputs is not null)
         {
-            foreach (var inline in _inlines) inline.PropertyChanged -= InlineChanged;
-            _inlines.Clear();
+            foreach (var inline in _inlineInputs) inline.PropertyChanged -= InlineChanged;
+            _inlineInputs.Clear();
         }
     }
 
@@ -105,8 +110,14 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
     private void InlineChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         var p = e.Property;
-        if (p == Span.InlinesProperty) RefreshInlineSubscriptions();
-        if (p == Run.TextProperty || p == Span.InlinesProperty || IsFontProperty(p) ||
+        if (sender is Control)
+        {
+            if (LookaheadMeasure.IsSizeInput(p) || p == BaselineOffsetProperty) InvalidateTargetMeasure();
+            return;
+        }
+        var structureChanged = p == Span.InlinesProperty || p == InlineUIContainer.ChildProperty;
+        if (structureChanged) RefreshInlineSubscriptions();
+        if (structureChanged || p == Run.TextProperty || IsFontProperty(p) ||
             p == Inline.BaselineAlignmentProperty || p == Inline.TextDecorationsProperty)
             InvalidateTargetMeasure();
     }
@@ -152,7 +163,7 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
         if (Inlines is { Count: > 0 } group)
         {
             var runs = new List<TextRun>();
-            AppendRuns(group, runs);
+            AppendRuns(group, runs, new Size(constraint.Width, double.PositiveInfinity));
             source = new InlinesTextSource(runs);
         }
         else source = new SimpleTextSource(Text ?? "", properties);
@@ -161,15 +172,38 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
         return new Size(layout.WidthIncludingTrailingWhitespace, layout.Height).Inflate(padding);
     }
 
-    private static void AppendRuns(InlineCollection group, List<TextRun> runs)
+    private static void AppendRuns(InlineCollection group, List<TextRun> runs, Size available)
     {
         foreach (var inline in group)
         {
-            if (inline is Span span) AppendRuns(span.Inlines, runs);
-            else if (inline is InlineUIContainer)
-                throw new NotSupportedException("Use a LookaheadBoundary for text with embedded controls.");
-            else AvaloniaTextLayoutInterop.BuildTextRun(inline, runs);
+            if (inline is Span span)
+            {
+                AppendRuns(span.Inlines, runs, available);
+                continue;
+            }
+            AvaloniaTextLayoutInterop.BuildTextRun(inline, runs);
+            if (inline is not InlineUIContainer embedded) continue;
+
+            // TextBlock measures embedded controls with the block width and unbounded height.
+            // Its EmbeddedControlRun reads live DesiredSize. Replace that run before shaping.
+            var child = embedded.Child;
+            if (child is null || !double.IsFinite(child.Width) || !double.IsFinite(child.Height))
+                throw new NotSupportedException("Use explicit Width and Height for inline controls, or put " +
+                    "the entire TextBlock inside a LookaheadBoundary for native measurement.");
+            var size = child.IsVisible
+                ? LookaheadMeasure.Desired(child, new Size(child.Width, child.Height), available, LookaheadMeasure.Margin(child))
+                : default;
+            runs[^1] = new MeasuredInline(size, GetBaselineOffset(child), runs[^1].Properties);
         }
+    }
+
+    // InlineRun.cs uses MathUtilities.IsZero and falls back to the bottom edge.
+    private sealed class MeasuredInline(Size size, double baseline, TextRunProperties? properties) : DrawableTextRun
+    {
+        public override Size Size => size;
+        public override double Baseline => Math.Abs(baseline) < 10 * (Math.BitIncrement(1d) - 1) ? size.Height : baseline;
+        public override TextRunProperties? Properties => properties;
+        public override void Draw(DrawingContext drawingContext, Point origin) { }
     }
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds) { }

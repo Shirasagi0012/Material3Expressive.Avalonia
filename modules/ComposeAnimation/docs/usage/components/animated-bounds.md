@@ -202,6 +202,11 @@ private sealed class BottomRightLayout(Size childSize) : BoundsLayout
 原来为了避免重用屏幕上旧的文字布局，加入 `Run` 就会抛出异常。现在使用临时的独立字形输入与布局，
 在窗口显示期间更换文字、字号、集合或嵌套内容会重新预测。外部字体集合或原地修改字形特性后仍需调用 `InvalidateTargetMeasure()`。
 
+内嵌控件可用 `InlineUIContainer` 和显式 `Width`、`Height`。目标测量读取外边距、尺寸限制、可见性和
+`TextBlock.BaselineOffset`，沿用原生文字的可用行宽和不限高规则。整个文字块只占一个预测节点。
+内嵌控件本身不单独参与位置动画。需要按内容决定嵌入尺寸时，用 `LookaheadBoundary` 包住整个文字块，
+让原生布局先量出实际控件。兼容旧版本也可沿用这条路径。
+
 [AvaloniaTextLayoutInterop](../../../ComposeAnimation.Avalonia/Lookahead/AvaloniaTextLayoutInterop.cs) 依赖 Avalonia 12.1.5 的
 `Inline.BuildTextRun` 和行间距设置器。升级 Avalonia 时运行 `LookaheadTextTest`，核对与原生文字的结果和实时缓存隔离。
 如需兼容旧版，改为纯文本或把整个原生文字控件放进 `LookaheadBoundary`。后者在目标宽度下排版，中间帧不重新换行。

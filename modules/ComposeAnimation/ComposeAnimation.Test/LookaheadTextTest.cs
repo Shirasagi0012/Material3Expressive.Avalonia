@@ -313,6 +313,89 @@ public class LookaheadTextTest
         Assert.Equal(text.DesiredSize, f.Root.Snapshot!.Results[text].DesiredSize);
     });
 
+    [Theory]
+    [InlineData(0, 160, false)]
+    [InlineData(11, 64, true)]
+    [InlineData(8, 120, false)]
+    public Task InlineLeafUsesIndependentDimensions(double baseline, int width, bool round) => OnUi(() =>
+    {
+        CountingText Populate(TextBlock block)
+        {
+            var leaf = new CountingText
+            {
+                Width = 72.25, Height = 35.75, Margin = new Thickness(2, 1), UseLayoutRounding = round,
+                Text = "badge", BaselineOffset = baseline
+            };
+            block.UseLayoutRounding = round;
+            block.Padding = new Thickness(3, 2);
+            block.TextWrapping = TextWrapping.Wrap;
+            block.Inlines = new InlineCollection
+            {
+                new Run("left "), new Span { Inlines = { new InlineUIContainer(leaf) } }, new Run(" right")
+            };
+            return leaf;
+        }
+        var native = new TextBlock();
+        Populate(native);
+        var text = new LookaheadTextBlock();
+        var control = Populate(text);
+        var available = new Size(width, double.PositiveInfinity);
+        native.Measure(available);
+        Assert.True(native.DesiredSize.Height > 35);
+        Assert.Equal(native.DesiredSize, new LookaheadLayoutBuilder().Measure(text, available));
+        Assert.Equal(0, control.Measures);
+        Assert.Equal(0, control.Arrangements);
+        text.Measure(new Size(500, 200));
+        text.Arrange(new Rect(text.DesiredSize));
+        var old = control.Bounds;
+        var count = control.Measures;
+        Assert.Equal(native.DesiredSize, new LookaheadLayoutBuilder().Measure(text, available));
+        Assert.Equal(old, control.Bounds);
+        Assert.Equal(count, control.Measures);
+    });
+
+    [Fact]
+    public Task ReplacedInlineLeafStopsInvalidating() => OnUi(() =>
+    {
+        var old = new Border { Width = 26, Height = 31 };
+        var embedded = new InlineUIContainer(old);
+        var text = new LookaheadTextBlock { Inlines = new InlineCollection { new Run("A"), embedded } };
+        using var f = new Fixture(new LookaheadStackPanel { Children = { text } });
+        var first = f.Root.Snapshot!;
+        Assert.Equal(text.DesiredSize, first.Results[text].DesiredSize);
+        old.Height = 80;
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        Assert.True(text.DesiredSize.Height > first.Results[text].DesiredSize.Height);
+        var next = new Border { Width = 36, Height = 40 };
+        embedded.Child = next;
+        f.Layout();
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(text.DesiredSize, snapshot.Results[text].DesiredSize);
+        old.Width = 40;
+        Assert.Same(snapshot, f.Root.Snapshot);
+        TextBlock.SetBaselineOffset(next, 5);
+        Assert.Null(f.Root.Snapshot);
+        f.Layout();
+        Assert.Equal(text.DesiredSize, f.Root.Snapshot!.Results[text].DesiredSize);
+    });
+
+    [Fact]
+    public Task AutomaticInlineContentRequiresNativeBoundary() => OnUi(() =>
+    {
+        var part = new CountingText { Text = "natural width" };
+        var text = new LookaheadTextBlock { Inlines = new InlineCollection { new InlineUIContainer(part) } };
+        var error = Assert.Throws<NotSupportedException>(() =>
+            new LookaheadLayoutBuilder().Measure(text, new Size(200, 100)));
+        Assert.Contains("LookaheadBoundary", error.Message);
+        Assert.Equal(0, part.Measures);
+        var boundary = new LookaheadBoundary { Child = text };
+        using var f = new Fixture(boundary);
+        Assert.True(part.Measures > 0);
+        Assert.Equal(text.DesiredSize, f.Root.Snapshot!.Results[boundary].DesiredSize);
+        Assert.DoesNotContain(part, f.Root.Snapshot.Results.Keys);
+    });
+
     private sealed class CountingText : LookaheadTextBlock
     {
         public int Measures { get; private set; }
