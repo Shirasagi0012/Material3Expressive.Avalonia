@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -16,20 +15,6 @@ public partial class MainWindow
         if (!TraceWideRailLayout) return;
         var trace = new RailLayoutTrace(this, DemoWideNavigationRail, DemoNavigationRail, DemoHiddenModalRail);
         Closed += (_, _) => trace.Dispose();
-    }
-
-    private void OnBarDestinationClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is NavigationBarItem destination && destination.FindAncestorOfType<NavigationBar>() is { } bar)
-            foreach (var item in bar.Items.OfType<NavigationBarItem>())
-                item.IsSelected = ReferenceEquals(item, destination);
-    }
-
-    private void OnShortBarDestinationClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is ShortNavigationBarItem destination && destination.FindAncestorOfType<ShortNavigationBar>() is { } bar)
-            foreach (var item in bar.Items.OfType<ShortNavigationBarItem>())
-                item.IsSelected = ReferenceEquals(item, destination);
     }
 
     private void OnCustomRailArrangement(object? sender, RoutedEventArgs e)

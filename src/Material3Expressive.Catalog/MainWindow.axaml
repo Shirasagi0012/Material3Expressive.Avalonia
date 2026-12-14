@@ -97,99 +97,7 @@
                     </m3:SplitButton.TrailingButton>
                 </m3:SplitButton>
                 <local:SelectionSamples />
-                <TextBlock Text="Scaffold" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <WrapPanel>
-                    <Button Content="Start" Tag="Start" Click="OnScaffoldPositionClick" />
-                    <Button Content="Center" Tag="Center" Click="OnScaffoldPositionClick" />
-                    <Button Content="End" Tag="End" Click="OnScaffoldPositionClick" />
-                    <Button Content="End overlay" Tag="EndOverlay" Click="OnScaffoldPositionClick" />
-                    <Button Content="Bars" Click="OnScaffoldBarsClick" />
-                    <Button Content="Show snackbar" Click="OnScaffoldSnackbarClick" />
-                    <Button Content="RTL" Click="OnScaffoldDirectionClick" />
-                </WrapPanel>
-                <m3:Scaffold x:Name="DemoScaffold" Height="320" ContentWindowInsets="8,0,12,8">
-                    <m3:Scaffold.TopBar>
-                        <m3:TopAppBar Title="Screen title" />
-                    </m3:Scaffold.TopBar>
-                    <m3:Scaffold.BottomBar>
-                        <m3:NavigationBar>
-                            <m3:NavigationBarItem Label="Home" IsSelected="True" Click="OnBarDestinationClick" Icon="{m3:Symbol HomeAndGarden}" />
-                            <m3:NavigationBarItem Label="Search" Click="OnBarDestinationClick" Icon="{m3:Symbol Search}" />
-                            <m3:NavigationBarItem Label="Settings" Click="OnBarDestinationClick" Icon="{m3:Symbol Settings}" />
-                        </m3:NavigationBar>
-                    </m3:Scaffold.BottomBar>
-                    <m3:Scaffold.FloatingActionButton>
-                        <m3:FloatingActionButton Click="OnScaffoldSnackbarClick" AutomationProperties.Name="Create item" Icon="{m3:Symbol Add}" />
-                    </m3:Scaffold.FloatingActionButton>
-                    <m3:Scaffold.SnackbarHost>
-                        <m3:SnackbarHost x:Name="DemoScaffoldSnackbar" />
-                    </m3:Scaffold.SnackbarHost>
-                    <ScrollViewer>
-                        <!-- Apply/consume padding inside the scroller, as in Compose's sample. -->
-                        <Border Padding="{Binding ContentPadding, ElementName=DemoScaffold}"
-                                m3:MaterialWindowInsets.ConsumePadding="{Binding ContentPadding, ElementName=DemoScaffold}">
-                            <StackPanel Spacing="12" Margin="16">
-                                <TextBlock Text="Scaffold content" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                                <TextBlock Text="{Binding ContentPadding, ElementName=DemoScaffold}" />
-                                <Border Height="64" Background="#E8DEF8" />
-                                <Border Height="64" Background="#D0BCFF" />
-                                <Border Height="64" Background="#E8DEF8" />
-                                <Border Height="64" Background="#D0BCFF" />
-                            </StackPanel>
-                        </Border>
-                    </ScrollViewer>
-                </m3:Scaffold>
-                <TextBlock Text="嵌套窗口 Insets" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <Button Content="切换外层 Insets" Click="OnWindowInsetsClick" HorizontalAlignment="Left" />
-                <Border Height="180" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHighest}}">
-                    <m3:MaterialWindowInsetsPadding x:Name="DemoInsetsPadding" Insets="12,24,20,16">
-                        <m3:MaterialWindowInsetsPadding Insets="20,32,28,24">
-                            <m3:Scaffold x:Name="DemoInsetsScaffold" ContentWindowInsets="20,32,28,24">
-                                <StackPanel Spacing="12" Margin="12">
-                                    <TextBlock Text="两层 Insets 按边取最大值，不重复留白。" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding ContentPadding, ElementName=DemoInsetsScaffold}" />
-                                </StackPanel>
-                            </m3:Scaffold>
-                        </m3:MaterialWindowInsetsPadding>
-                    </m3:MaterialWindowInsetsPadding>
-                </Border>
-                <TextBlock Text="导航容器消费 Insets" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <m3:MaterialWindowInsetsPadding Insets="{Binding Insets, ElementName=DemoInsetsPadding}">
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Height="240">
-                        <m3:NavigationRail Grid.RowSpan="2" WindowInsets="20,32,28,24">
-                            <m3:NavigationRailItem Label="主页" IsSelected="True">
-                                <m3:NavigationRailItem.Icon><m3:MaterialSymbol Symbol="HomeAndGarden" Width="24" Height="24" /></m3:NavigationRailItem.Icon>
-                            </m3:NavigationRailItem>
-                        </m3:NavigationRail>
-                        <m3:ShortNavigationBar Grid.Column="1" WindowInsets="20,32,28,24">
-                            <m3:ShortNavigationBarItem Label="搜索" IsSelected="True">
-                                <m3:ShortNavigationBarItem.Icon><m3:MaterialSymbol Symbol="Search" Width="24" Height="24" /></m3:ShortNavigationBarItem.Icon>
-                            </m3:ShortNavigationBarItem>
-                        </m3:ShortNavigationBar>
-                        <m3:NavigationBar Grid.Column="1" Grid.Row="1" WindowInsets="20,32,28,24">
-                            <m3:NavigationBarItem Label="收藏" IsSelected="True">
-                                <m3:NavigationBarItem.Icon><m3:MaterialSymbol Symbol="Favorite" Width="24" Height="24" /></m3:NavigationBarItem.Icon>
-                            </m3:NavigationBarItem>
-                        </m3:NavigationBar>
-                    </Grid>
-                </m3:MaterialWindowInsetsPadding>
-                <m3:MaterialWindowInsetsPadding Insets="{Binding Insets, ElementName=DemoInsetsPadding}" Height="240">
-                    <m3:WideNavigationRail x:Name="DemoInsetsWideRail" WindowInsets="20,32,28,24">
-                        <m3:WideNavigationRail.State>
-                            <local:PageRailState />
-                        </m3:WideNavigationRail.State>
-                        <m3:WideNavigationRail.Header>
-                            <Button Content="展开 / 收起" Click="OnInsetsWideRailClick" />
-                        </m3:WideNavigationRail.Header>
-                        <m3:WideNavigationRailItem Label="主页" IsSelected="True">
-                            <m3:WideNavigationRailItem.Icon>
-                                <m3:MaterialWindowInsetsPadding Insets="20,32,28,24">
-                                    <m3:MaterialSymbol Symbol="HomeAndGarden" Width="24" Height="24" />
-                                </m3:MaterialWindowInsetsPadding>
-                            </m3:WideNavigationRailItem.Icon>
-                        </m3:WideNavigationRailItem>
-                    </m3:WideNavigationRail>
-                </m3:MaterialWindowInsetsPadding>
+                <local:ScaffoldSamples />
                 <TextBlock Text="Divider" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <Separator />
                 <TextBlock Text="Baseline hairline (one physical pixel)"/>
@@ -213,38 +121,7 @@
                     </m3:BadgedBox>
                     <Button Content="Change badge" Click="OnChangeBadge" />
                 </StackPanel>
-                <TextBlock Text="NavigationBar" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <m3:NavigationBar x:Name="DemoNavigationBar">
-                    <m3:NavigationBarItem Label="Home" IsSelected="True" Click="OnBarDestinationClick" Icon="{m3:Symbol HomeAndGarden}" />
-                    <m3:NavigationBarItem Label="Search" Click="OnBarDestinationClick">
-                        <m3:NavigationBarItem.Icon>
-                            <m3:BadgedBox Content="{m3:Symbol Search}">
-                                <m3:BadgedBox.Badge><m3:Badge Content="99+" /></m3:BadgedBox.Badge>
-                            </m3:BadgedBox>
-                        </m3:NavigationBarItem.Icon>
-                    </m3:NavigationBarItem>
-                    <m3:NavigationBarItem Label="Settings" Click="OnBarDestinationClick" Icon="{m3:Symbol Settings}" />
-                </m3:NavigationBar>
-                <TextBlock Text="Selected labels" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
-                <m3:NavigationBar>
-                    <m3:NavigationBarItem Label="Home" AlwaysShowLabel="False" IsSelected="True" Click="OnBarDestinationClick" Icon="{m3:Symbol HomeAndGarden}" />
-                    <m3:NavigationBarItem Label="Search" AlwaysShowLabel="False" Click="OnBarDestinationClick" Icon="{m3:Symbol Search}" />
-                    <m3:NavigationBarItem Label="Settings" AlwaysShowLabel="False" Click="OnBarDestinationClick" Icon="{m3:Symbol Settings}" />
-                    <m3:NavigationBarItem Label="Disabled" AlwaysShowLabel="False" IsEnabled="False" Icon="{m3:Symbol Favorite}" />
-                </m3:NavigationBar>
-                <TextBlock Text="ShortNavigationBar — Top / EqualWeight" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <m3:ShortNavigationBar x:Name="DemoShortNavigationBar">
-                    <m3:ShortNavigationBarItem Label="Home" IsSelected="True" Click="OnShortBarDestinationClick" Icon="{m3:Symbol HomeAndGarden}" />
-                    <m3:ShortNavigationBarItem Label="Search" IsSelected="False" Click="OnShortBarDestinationClick" Icon="{m3:Symbol Search}" />
-                    <m3:ShortNavigationBarItem Label="Settings" IsSelected="False" Click="OnShortBarDestinationClick" Icon="{m3:Symbol Settings}" />
-                </m3:ShortNavigationBar>
-                <TextBlock Text="ShortNavigationBar — Start / Centered" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <m3:ShortNavigationBar Arrangement="Centered">
-                    <m3:ShortNavigationBarItem Label="Home" IconPosition="Start" IsSelected="True" IsEnabled="True" Click="OnShortBarDestinationClick" Icon="{m3:Symbol HomeAndGarden}" />
-                    <m3:ShortNavigationBarItem Label="Search" IconPosition="Start" IsSelected="False" IsEnabled="True" Click="OnShortBarDestinationClick" Icon="{m3:Symbol Search}" />
-                    <m3:ShortNavigationBarItem Label="Settings" IconPosition="Start" IsSelected="False" IsEnabled="True" Click="OnShortBarDestinationClick" Icon="{m3:Symbol Settings}" />
-                    <m3:ShortNavigationBarItem Label="Disabled" IconPosition="Start" IsSelected="False" IsEnabled="False" Click="OnShortBarDestinationClick" Icon="{m3:Symbol Favorite}" />
-                </m3:ShortNavigationBar>
+                <local:NavigationBarSamples />
                 <TextBlock Text="Switches" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <StackPanel Orientation="Horizontal" Spacing="24">
                     <ToggleSwitch Content="Notifications" />

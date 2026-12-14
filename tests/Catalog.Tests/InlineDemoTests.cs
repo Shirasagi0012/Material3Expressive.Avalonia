@@ -128,7 +128,7 @@ public sealed class InlineDemoTests
         try
         {
             window.Show();
-            var scaffold = window.FindControl<Scaffold>("DemoScaffold")!;
+            var scaffold = Sample<ScaffoldSamples>(window).FindControl<Scaffold>("DemoScaffold")!;
             var top = scaffold.TopBar;
             var bottom = scaffold.BottomBar;
             Assert.NotNull(top);

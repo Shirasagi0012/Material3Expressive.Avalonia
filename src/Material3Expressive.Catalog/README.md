@@ -17,6 +17,9 @@
 - [Chip](ChipSamples.axaml)、[分段选择](SegmentedButtonSamples.axaml)和[图标开关](IconButtonSamples.axaml) 分别响应本组的选择事件。
   原先点击 Chip 时会覆盖显式的联系人图标，启动时已经选中的 Chip 却没有勾号。现在选中样式给每个实例独立的默认勾号，
   显式 LeadingIcon 继续优先。如需恢复点击后替换图标的效果，可在示例的 Click 中赋本地值。控件库未改变图标优先级。
+- [Scaffold](ScaffoldSamples.axaml) 在自身卸载时取消显示和排队的消息。以前只有窗口关闭才会取消，导致重挂后仍显示已移除示例的旧消息。
+  需要跨页面保留请求时，调用方可以像旧例一样由窗口持有取消源并在关闭时取消。
+  示例底栏和[导航栏](NavigationBarSamples.axaml) 在各自的容器上处理 [Click](BarSelection.cs)，只修改当前目标所在的导航栏。
 - [卡片](CardSamples.axaml) 在自己的名字范围内切换列权重。参见 [CardSamplesTests](../../tests/Catalog.Tests/CardSamplesTests.cs)。
 
 原来不同示例共享主窗口的字段和事件，修改局部展示也需要编辑窗口。沿用已有 CardSamples 的 StackPanel 根元素和 16 DIP 间距，
