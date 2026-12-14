@@ -89,6 +89,10 @@
 
 ## 维护索引
 
+移动或删除入口后，运行 `pwsh -File scripts/Test-DocumentationLinks.ps1`。
+[检查脚本](../scripts/Test-DocumentationLinks.ps1) 按 Git 路径和大小写检查仓库文档中的行内相对路径，
+报告文件和行号。它跳过围栏代码块、外部链接和页内片段，不依赖 .NET 构建。Windows CI 执行同一检查。
+
 新增或移动组件目录时，在[组件索引](COMPONENTS.md)保留一行用途和同目录的两条文档链接。修改已有能力时，更新组件自己的文档，索引无需同步进度或测试状态。快速核对可运行 `dotnet test tests/Catalog.Tests/Catalog.Tests.csproj --filter FullyQualifiedName~Component_index_links_each_component`。
 
 ## 写作禁令
