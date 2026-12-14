@@ -27,40 +27,7 @@
         </m3:ModalWideNavigationRail>
         <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="16" Margin="32" Background="White">
-                <TextBlock Text="Text" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
-                <StackPanel Spacing="4" MaxWidth="320" HorizontalAlignment="Left">
-                    <m3:TextLinkHost Width="{Binding #CaptionWidth.Value}" HorizontalAlignment="Left">
-                        <TextBlock TextWrapping="Wrap"><Run Text="See the "/><m3:TextLink Click="OnReadLink">collection and delivery guide</m3:TextLink><Run Text=" or visit "/><m3:TextLink NavigateUri="https://m3.material.io/">Material Design</m3:TextLink><Run Text="."/></TextBlock>
-                    </m3:TextLinkHost>
-                    <TextBlock Name="LinkAction" />
-                    <TextBox x:Name="CaptionDraft" Text="A short caption" PlaceholderText="Edit the caption" />
-                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" MinLines="3" TextWrapping="Wrap"
-                                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />
-                    <TextBlock Text="Fit the same caption into two lines" />
-                    <Slider Name="CaptionWidth" Minimum="80" Maximum="320" Value="200" />
-                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
-                                          Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap" TextLayoutChanged="CaptionLayoutChanged"
-                                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}">
-                        <m3:MaterialTextBlock.AutoSize>
-                            <m3:TextAutoSize MinFontSize="10" MaxFontSize="36" StepSize="1" />
-                        </m3:MaterialTextBlock.AutoSize>
-                    </m3:MaterialTextBlock>
-                    <TextBlock Name="CaptionLayoutDetails"/>
-                    <TextBlock Text="Base font size for relative fitting" />
-                    <Slider Name="CaptionBaseFont" Minimum="12" Maximum="32" Value="20" />
-                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
-                                          Height="56" FontSize="{Binding #CaptionBaseFont.Value}"
-                                          HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap">
-                        <m3:MaterialTextBlock.AutoSize>
-                            <m3:TextAutoSize MinFontSize="0.75em" MaxFontSize="32" StepSize="0.125em" />
-                        </m3:MaterialTextBlock.AutoSize>
-                    </m3:MaterialTextBlock>
-                    <TextBlock Text="Fit the same caption at 28, 20 or 14 DIP" />
-                    <m3:MaterialTextBlock Text="{Binding #CaptionDraft.Text}" Width="{Binding #CaptionWidth.Value}"
-                                          Height="56" HorizontalAlignment="Left" MaxLines="2" TextWrapping="Wrap"
-                                          AutoSize="{x:Static local:MainWindow.CaptionPresetSizes}"
-                                          Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" />
-                </StackPanel>
+                <local:TextSamples />
                 <TextBlock Text="FloatingActionButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <m3:FloatingActionButton Size="Small" Icon="{m3:Symbol Add}" />
