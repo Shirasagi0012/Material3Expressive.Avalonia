@@ -763,6 +763,7 @@ public class ComboBoxTests
             Settle(clock, window);
             Assert.True(scroll.Offset.Y > 0);
             Assert.NotNull(box.ContainerFromIndex(box.ItemCount - 1));
+            Assert.Equal(new CornerRadius(4, 4, 12, 12), ShapeAt(box, box.ItemCount - 1));
 
             box.IsDropDownOpen = false;
             window.Height = 400;
@@ -1083,6 +1084,44 @@ public class ComboBoxTests
             Assert.Equal(180, Assert.IsType<RotateTransform>(arrow.RenderTransform).Angle);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MenuTracksGroupEndsAcrossInsertionRemovalAndDetachedReopen()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            // Keep the complete group within view even after inserting a fourth row.
+            window.Height = 520;
+            box.Items.Add("One");
+            box.Items.Add("Two");
+            box.Items.Add("Three");
+            box.IsDropDownOpen = true;
+            VerifyShapes();
+            box.Items.Insert(0, "Head");
+            VerifyShapes();
+            box.Items.RemoveAt(box.ItemCount - 1);
+            VerifyShapes();
+            box.Items.RemoveAt(0);
+            VerifyShapes();
+            box.IsDropDownOpen = false;
+            Settle(clock, window);
+            box.Items.RemoveAt(0);
+            box.IsDropDownOpen = true;
+            VerifyShapes();
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+
+        void VerifyShapes()
+        {
+            Settle(clock, window);
+            Assert.True(box.IsDropDownOpen);
+            for (var i = 0; i < box.ItemCount; i++)
+                Assert.Equal(MenuDefaults.ItemShape(i, box.ItemCount).Shape, ShapeAt(box, i));
+        }
     }
 
     [AvaloniaFact]

@@ -27,6 +27,9 @@ internal sealed class ComboBoxPopup : NativeMenuPopup
             _insets = new PlatformWindowInsets(window, UpdateViewport);
             owner.LayoutUpdated += UpdateAvailableHeight;
             owner.PropertyChanged += OwnerChanged;
+            owner.ContainerPrepared += OnPrepared;
+            owner.ContainerIndexChanged += OnIndex;
+            AssignShapes();
             UpdateViewport();
         };
         Closed += (_, _) =>
@@ -35,6 +38,8 @@ internal sealed class ComboBoxPopup : NativeMenuPopup
             {
                 _owner.LayoutUpdated -= UpdateAvailableHeight;
                 _owner.PropertyChanged -= OwnerChanged;
+                _owner.ContainerPrepared -= OnPrepared;
+                _owner.ContainerIndexChanged -= OnIndex;
                 _owner = null;
             }
             _insets?.Dispose();
@@ -47,6 +52,27 @@ internal sealed class ComboBoxPopup : NativeMenuPopup
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == MaterialComboBox.UsePlatformInsetsProperty) UpdateViewport();
+        else if (e.Property == ItemsControl.ItemCountProperty) AssignShapes();
+    }
+
+    // Before the panel publishes ContainerFromIndex, the event already carries
+    // the realized control and its index. Do not rescan all items per container.
+    private void OnPrepared(object? sender, ContainerPreparedEventArgs e) => AssignShape(e.Container, e.Index);
+    private void OnIndex(object? sender, ContainerIndexChangedEventArgs e) => AssignShape(e.Container, e.NewIndex);
+
+    private void AssignShape(Control? container, int index)
+    {
+        if (_owner is not null && index >= 0 && container is ComboBoxItem item)
+            MaterialComboBox.SetItemShapes(item, MenuDefaults.ItemShape(index, _owner.ItemCount));
+    }
+
+    private void AssignShapes()
+    {
+        if (_owner is null) return;
+        var virtualized = _owner.ItemsPanelRoot is VirtualizingPanel;
+        var index = 0;
+        foreach (var item in _owner.GetRealizedContainers())
+            AssignShape(item, virtualized ? _owner.IndexFromContainer(item) : index++);
     }
 
     private void UpdateViewport()
