@@ -330,7 +330,8 @@ Point ID 在样本内唯一，Field 名在 Point 内唯一，双端按身份配�
 ## 执行与采集边界
 
 - Frame 只投递一次动画帧，然后 Draw。AdvanceTo 只推进事件逻辑时间，不投递帧。
-- Compose 的 AdvanceTo 同时推进 TestCoroutineScheduler，Compose 调度上下文中的 delay、withTimeout / withTimeoutOrNull 精度均为整毫秒；Skiko 后台任务不接管。Avalonia 的任意 Task.Delay 和框架计时器未虚拟化。
+- Compose 的 AdvanceTo 同时推进 TestCoroutineScheduler，Compose 调度上下文中的 delay、withTimeout / withTimeoutOrNull 精度均为整毫秒；Skiko 后台任务不接管。Avalonia 默认不接管框架计时器。需要手动延迟时给宿主传入 `ManualTimeProvider`。
+- 需要验证原生计时器（例如输入光标）时使用 `await using var host = new AvaloniaHost(writer, 400, 360, useDispatcherClock: true);`。此时根延迟和 DispatcherTimer 共用毫秒时间，自动渲染暂停，仍要在样本前显式 Draw 或 Frame。从构造到释放独占当前 Headless 线程的调度时钟，禁止嵌套，勿直接等待一个还需要手动推进的定时器。任意 Task.Delay 和 Skia 后台工作保留真实时间。[范围与升级说明](DECISIONS.md#原生计时器与主动绘制本轮授权)
 - Draw 处理布局/渲染而不投递 ComposeAnimation 帧；Snapshot 被动读取已有结果，不 Draw、不 Frame。
 - 观察函数参数时保持原函数的身份变化时机。例如 `toggle-fab-icon.dynamic.subtree` 的颜色探针以原函数为 `remember` 键。重组时每次换一个回调会使 `drawWithCache` 过早失效。接入探针前后要对照同一场景的原图。
 - Sample 同时保存 timeUs 和 frameTimeUs。时间相同不保证输入、注册与动画开始顺序相同，trace 保留操作次序。

@@ -48,7 +48,7 @@ public sealed class DatePickerCases
     internal static async Task Capture(CaptureWriter writer,bool dynamic)
     {
         var c=writer.Metadata.ReadConfig<DatePickerConfig>();
-        await using var host=new AvaloniaHost(writer,440,680);
+        await using var host=new AvaloniaHost(writer,440,680,useDispatcherClock:c.Action=="change");
         CaseDefaults.SetThemeColors(host,c.Dark);
         host.Window.FlowDirection=c.Rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
         TemplatedControl picker=c.Range?new DateRangePicker():new DatePicker();

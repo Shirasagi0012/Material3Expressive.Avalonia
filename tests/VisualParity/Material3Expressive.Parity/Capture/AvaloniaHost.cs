@@ -32,6 +32,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
     readonly CaptureWriter writer;
     readonly ManualFrameSource clock = new(Dispatcher.UIThread.VerifyAccess);
     readonly ManualTimeProvider? delayTime;
+    readonly DispatcherClock? dispatcherClock;
     readonly HeadlessMouseInput mouseInput;
     HeadlessTouchInput? touchInput;
     public AnimationTestWindow Window { get; }
@@ -58,18 +59,27 @@ public sealed class AvaloniaHost : IAsyncDisposable
         AdvanceDelays(timeUs);
         writer.Record(timeUs, "advance", delayTime is null
             ? "logical event time only; no animation frame; framework delay timers are not virtualized"
-            : "logical event time and coroutine delay scheduler (1ms); no animation frame");
+            : dispatcherClock is null ? "logical event time and coroutine delay scheduler (1ms); no animation frame"
+            : "logical event time, coroutine delays and DispatcherTimer (1ms); no animation frame");
     }
 
-    public AvaloniaHost(CaptureWriter writer, int width = 240, int height = 160, ManualTimeProvider? delayTime = null)
+    public AvaloniaHost(CaptureWriter writer, int width = 240, int height = 160, ManualTimeProvider? delayTime = null,
+        bool useDispatcherClock = false)
     {
         this.writer = writer;
+        if (useDispatcherClock) delayTime ??= new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         this.delayTime = delayTime;
         Window = new(clock, delayTime ?? TimeProvider.System) { Width = width, Height = height, Background = Brushes.White, RequestedThemeVariant = ThemeVariant.Light };
         mouseInput = new(Window);
         Window.Styles.Add(new MaterialTheme());
         Window.AnimationRoot.DurationScale = 1;
         Window.AnimationRoot.AnimationFailed += (_, e) => writer.Errors.Add($"{e.OperationLabel}: {e.Exception}");
+        if (useDispatcherClock)
+        {
+            if (Window.PlatformImpl?.GetType() != HeadlessWindowType)
+                throw new NotSupportedException("The scenario dispatcher clock is only available on Avalonia.Headless.");
+            dispatcherClock = new DispatcherClock(delayTime!);
+        }
     }
 
     /// <summary>Mount in-window popups in the real Window layer manager.
@@ -98,6 +108,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         Window.Content = content;
         Window.SetRenderScaling(RenderScale);
         Window.Show();
+        dispatcherClock?.PauseAutomaticRendering();
         if (Window.RenderScaling != RenderScale) throw new NotSupportedException("Headless render scale was not applied.");
         Draw();
         writer.Record(TimeUs, "mount", $"{Window.Width}x{Window.Height} DIP; density={RenderScale}; no animation frame");
@@ -124,6 +135,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         while (delayTime.Elapsed < target)
         {
             delayTime.AdvanceBy(TimeSpan.FromTicks(Math.Min(TimeSpan.TicksPerMillisecond, (target - delayTime.Elapsed).Ticks)));
+            dispatcherClock?.Pump();
             Dispatcher.UIThread.RunJobs();
         }
     }
@@ -245,10 +257,11 @@ public sealed class AvaloniaHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        touchInput?.Dispose();
-        Window.Close();
         try
         {
+            dispatcherClock?.Dispose();
+            touchInput?.Dispose();
+            Window.Close();
             await Window.AnimationRoot.Diagnostics.EndAsync().WaitAsync(TimeSpan.FromSeconds(5));
             if (!Window.AnimationRoot.Diagnostics.IsEnding || Window.AnimationRoot.Diagnostics.ActiveTaskCount != 0
                                                || Window.AnimationRoot.Diagnostics.ActiveChildCount != 0 ||
