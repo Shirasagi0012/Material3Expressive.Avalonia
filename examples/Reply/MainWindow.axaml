@@ -77,7 +77,7 @@
                IsClickable="True" Click="OpenEmail" AutomationProperties.Name="{Binding Subject}">
         <StackPanel>
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <Button Theme="{StaticResource AvatarButton}" Click="SelectEmail" AutomationProperties.Name="{Binding FullName}">
+            <Button Theme="{StaticResource AvatarButton}" Click="SelectEmail" AutomationProperties.Name="{Binding Correspondent}">
               <Grid>
                 <Image Source="{Binding Avatar}" Stretch="UniformToFill" IsVisible="{Binding !IsSelected}" />
                 <Border IsVisible="{Binding IsSelected}" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}">
@@ -87,7 +87,7 @@
               </Grid>
             </Button>
             <StackPanel Grid.Column="1" Margin="12,4" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Sender}" Classes="caption" />
+              <TextBlock Text="{Binding SenderLine}" TextTrimming="CharacterEllipsis" Classes="caption" />
               <TextBlock Text="{Binding CreatedAt}" Classes="caption" />
             </StackPanel>
             <m3:IconButton Grid.Column="2" Symbol="Star" Classes="star" Classes.starred="{Binding IsStarred}"
@@ -106,7 +106,7 @@
               <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
             </Border>
             <StackPanel Grid.Column="1" Margin="12,4" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Sender}" Classes="caption" />
+              <TextBlock Text="{Binding SenderLine}" TextTrimming="CharacterEllipsis" Classes="caption" />
               <TextBlock Text="{Binding CreatedAt}" Classes="caption"
                          Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Outline}}" />
             </StackPanel>
@@ -133,8 +133,8 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,20,0,8">
-            <Button Content="Reply" Classes="reply-action" IsEnabled="False" />
-            <Button Grid.Column="1" Content="Reply All" Classes="reply-action" IsEnabled="False" />
+            <Button Content="Reply" Classes="reply-action" Click="ReplyToSender" />
+            <Button Grid.Column="1" Content="Reply All" Classes="reply-action" Click="ReplyToAll" />
           </Grid>
         </StackPanel>
       </m3:Card>
@@ -152,7 +152,7 @@
               <m3:IconButton Grid.Column="1" Symbol="MenuOpen" Click="CloseDrawer" AutomationProperties.Name="Close drawer" />
             </Grid>
             <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
-                                            HorizontalAlignment="Stretch" Margin="0,8,0,40" IsEnabled="False" />
+                                            HorizontalAlignment="Stretch" Margin="0,8,0,40" Click="Compose" />
             <ItemsControl ItemsSource="{Binding Destinations}" ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
           </StackPanel>
         </m3:ModalDrawerSheet>
@@ -166,7 +166,7 @@
                 <TextBlock Text="REPLY" Margin="16" m3:MaterialText.Style="{m3:Typography TitleMedium}"
                            FontWeight="SemiBold" Foreground="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}" />
                 <m3:ExtendedFloatingActionButton Content="Compose" Icon="{m3:Symbol Edit}" Classes="compose"
-                                                HorizontalAlignment="Stretch" Margin="0,8,0,40" IsEnabled="False" />
+                                                HorizontalAlignment="Stretch" Margin="0,8,0,40" Click="Compose" />
               </StackPanel>
               <ItemsControl Grid.Row="1" VerticalAlignment="Center" ItemsSource="{Binding Destinations}"
                             ItemTemplate="{StaticResource DrawerDestinationTemplate}" />
@@ -183,7 +183,7 @@
               <StackPanel Spacing="8">
                 <m3:IconButton Symbol="Menu" Click="OpenDrawer" HorizontalAlignment="Center" AutomationProperties.Name="Navigation Drawer" />
                 <m3:FloatingActionButton Icon="{m3:Symbol Edit}" Classes="compose" Margin="0,0,0,32"
-                                        IsEnabled="False" AutomationProperties.Name="Compose" />
+                                        Click="Compose" AutomationProperties.Name="Compose" />
               </StackPanel>
             </m3:NavigationRail.Header>
             <m3:NavigationRail.ItemTemplate>
@@ -219,6 +219,7 @@
                             <MenuFlyout>
                               <MenuItem x:Name="Accounts" Header="{Binding Account.DisplayName}" />
                               <Separator />
+                              <MenuItem Header="Sent" Tag="{x:Static local:MailFolder.Sent}" Click="OpenFolder" />
                               <MenuItem Header="Archive" Tag="{x:Static local:MailFolder.Archive}" Click="OpenFolder" />
                               <MenuItem Header="Trash" Tag="{x:Static local:MailFolder.Trash}" Click="OpenFolder" />
                               <Separator />
@@ -239,7 +240,7 @@
                       <ItemsControl x:Name="Suggestions" ItemsSource="{Binding SearchResults}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="local:Email">
-                            <m3:ListItem Content="{Binding Subject}" SupportingContent="{Binding FullName}"
+                            <m3:ListItem Content="{Binding Subject}" SupportingContent="{Binding Correspondent}"
                                          InteractionMode="Click" Click="OpenSearchResult" Margin="0,2"
                                          AutomationProperties.Name="{Binding Subject}">
                               <m3:ListItem.LeadingContent>
@@ -319,9 +320,10 @@
             </Border>
             <m3:ExtendedFloatingActionButton x:Name="MobileCompose" Grid.ColumnSpan="2" Content="Compose" Icon="{m3:Symbol Edit}"
                                             Classes="compose" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"
-                                            IsEnabled="False" />
+                                            Click="Compose" />
           </Grid>
         </Grid>
+        <local:MessageEditor x:Name="Editor" />
         <m3:AlertDialog x:Name="AttachmentPreview" DismissRequested="DismissPreview">
           <Image x:Name="PreviewPhoto" Stretch="Uniform" MaxHeight="480" />
           <m3:AlertDialog.ConfirmButton>

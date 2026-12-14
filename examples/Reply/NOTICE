@@ -9,5 +9,6 @@ The email fixture, Paris photos, avatars, colors, and visual layout originate fr
 the Android Reply sample. The Kotlin/Compose implementation has been adapted to
 C#/Avalonia and Material3Expressive. Responsive layouts use ContainerQuery.
 The desktop adaptation includes separate search results, local categories,
-in-memory mail actions and a deterministic demonstration thread order.
+in-memory mail actions, draft editing, account switching, attachment previews
+and a deterministic demonstration thread order. Nothing is sent externally.
 The avatar menu provides theme and density settings.

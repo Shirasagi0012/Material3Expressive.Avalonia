@@ -12,6 +12,7 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
 {
     private readonly Dictionary<(string File, int Width), Bitmap> _images = [];
     private readonly List<Email> _emails;
+    private readonly Dictionary<(Email? Message, bool ReplyAll), MailDraft> _drafts = [];
     private (MailFolder From, Email[] Messages)? _lastMove;
 
     public ReplyAccount Account { get; }
@@ -102,7 +103,7 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
         var query = SearchText;
         SearchResults = string.IsNullOrEmpty(query) ? [] : Emails.Where(email =>
             email.Subject.StartsWith(query, StringComparison.OrdinalIgnoreCase) ||
-            email.FullName.StartsWith(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            email.Correspondent.StartsWith(query, StringComparison.OrdinalIgnoreCase)).ToArray();
     }
 
     [ObservableProperty]
@@ -150,6 +151,45 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
         foreach (var email in _emails) email.IsSelected = false;
     }
 
+    [ObservableProperty]
+    public partial MailDraft Draft { get; private set; } = new();
+
+    public void BeginDraft(Email? message = null, bool replyAll = false)
+    {
+        if (message != null && !_emails.Contains(message)) throw new ArgumentException("Unknown message.", nameof(message));
+        var key = (message, ReplyAll: replyAll && message != null);
+        if (!_drafts.TryGetValue(key, out var draft))
+            _drafts.Add(key, draft = new MailDraft(message, key.ReplyAll));
+        Draft = draft;
+    }
+
+    public bool SaveToSent()
+    {
+        var draft = Draft;
+        if (!draft.CanSave) return false;
+        var sent = new Email
+        {
+            Id = _emails.Max(email => email.Id) + 1,
+            Folder = MailFolder.Sent,
+            Category = draft.Message?.Category ?? EmailCategory.Direct,
+            Sender = Account.Name,
+            FullName = Account.Name,
+            SentTo = draft.To.Text.Trim(),
+            Avatar = ProfileImage,
+            AvatarFile = Account.AvatarFile,
+            Subject = string.IsNullOrWhiteSpace(draft.Subject.Text) ? "(No subject)" : draft.Subject.Text,
+            Body = draft.Body.Text,
+            CreatedAt = "Just now"
+        };
+        sent.PropertyChanged += EmailChanged;
+        _emails.Insert(0, sent);
+        _drafts.Remove((draft.Message, draft.ReplyAll));
+        Draft = new MailDraft();
+        Navigate(MailFolder.Sent);
+        Open(sent);
+        return true;
+    }
+
     public bool MoveSelectionTo(MailFolder folder) =>
         Move(folder, Emails.Where(email => email.IsSelected).ToArray());
 
@@ -157,7 +197,7 @@ public sealed partial class ReplyViewModel : ObservableObject, IDisposable
 
     private bool Move(MailFolder folder, Email[] messages)
     {
-        if (!Enum.IsDefined(folder) || messages.Length == 0 || folder == Folder) return false;
+        if (!Enum.IsDefined(folder) || folder == MailFolder.Sent || messages.Length == 0 || folder == Folder) return false;
         _lastMove = (Folder, messages);
         foreach (var email in messages)
         {

@@ -22,6 +22,20 @@ dotnet run --project examples/Reply/Reply.csproj
 - 按主题或发件人全名前缀搜索，Ctrl+F 展开并全选，Enter 或 Escape 收起并保留查询。左侧返回键清空查询，点结果打开对应邮件并退出多选。收起后 Escape 依次取消多选、清空查询或返回列表。
 - 收藏、点击头像多选、批量操作、单栏返回、侧栏抽屉。
 
+## 本轮授权的写信与回复
+
+原示例的三个动作只保留禁用入口。现在从任一 Compose 按钮开始写信，或在阅读卡片中选择
+Reply、Reply All。后一项在发件人之外加入同一封样例邮件的其他联系人，略去自己并去重。
+例如 Brazil trip 有两位额外收件人。与固定版 `LocalEmailsDataProvider.createReplyTo`
+相同，初始主题取原邮件主题。正文留空，避免把预填的演示内容当成用户输入。
+
+- 收件人可填本地姓名。收件人和正文均有内容时，Add to Sent 将邮件加入当前身份的本地 Sent
+  并打开副本。不会向任何人发送邮件。头像菜单可以重新打开 Sent。
+- Keep draft、点外侧或 Escape 暂存草稿。再从同一入口打开可继续编辑。每个身份的
+  Compose 和每封邮件的两种回复分别保留 `TextFieldState`。关闭窗口会丢弃这些临时数据。
+- 沿用旧展示方式时可禁用写信与回复按钮。定向验证见 [DraftTests](../../tests/Reply.Tests/DraftTests.cs)，
+  包括四种开始写信的入口、切换账户、保存后的历史清空及两种回复的收件人。
+
 ## 本轮授权的本地身份切换
 
 头像菜单首项显示当前身份，在子菜单中可选择另两个账户。身份和头像对应
@@ -81,7 +95,6 @@ Trash，在其中点 Move to inbox 恢复原件，点左箭头回到收件箱。
 ## 暂缺及适配
 
 - ContainerQuery 负责窗口宽度适配。尚无 Adaptive 分栏过渡、折叠设备姿态和 Android 系统 Insets。
-- Compose、Reply、Reply All 保留入口并禁用。这些流程在参考应用中也包含 TODO 或占位页面。
 - 邮件操作只修改本窗口的内存数据，不读写个人邮件、持久化文件或邮件服务。
 - 图标使用库中的 Material Symbols Rounded，字形与原版打包的向量图标有差异。
 - 常驻侧栏使用 `VerticalContentAlignment="Stretch"` 分配安全区内的可用高度。本轮授权移除了对抽屉总高度的绑定，避免覆盖上下系统留白。

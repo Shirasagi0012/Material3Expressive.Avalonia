@@ -7,7 +7,7 @@ namespace Reply;
 [JsonConverter(typeof(JsonStringEnumConverter<EmailCategory>))]
 public enum EmailCategory { Direct, Article, Group }
 
-public enum MailFolder { Inbox, Archive, Trash }
+public enum MailFolder { Inbox, Archive, Trash, Sent }
 
 public sealed record EmailAttachment(string File, string Description)
 {
@@ -20,6 +20,10 @@ public sealed partial class Email : ObservableObject
     public required EmailCategory Category { get; init; }
     public string Sender { get; init; } = "";
     public string FullName { get; init; } = "";
+    public string? SentTo { get; init; }
+    public IReadOnlyList<string> Cc { get; init; } = [];
+    [JsonIgnore] public string Correspondent => SentTo ?? FullName;
+    [JsonIgnore] public string SenderLine => SentTo == null ? Sender : $"To {SentTo}";
     public string AvatarFile { get; init; } = "";
     public string Subject { get; init; } = "";
     public string Body { get; init; } = "";

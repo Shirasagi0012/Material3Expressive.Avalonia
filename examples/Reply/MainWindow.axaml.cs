@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         {
             if (current.Account == account) return;
             _moveNotice?.Cancel();
+            Editor.IsOpen = false;
             Search.IsExpanded = false;
             current.Navigate(MailFolder.Inbox);
             // Clearing Text is an undoable edit. Detach the old undo and IME session as well.
@@ -68,6 +69,27 @@ public partial class MainWindow : Window
             Mailbox.Open(email);
             ThreadScroll.Offset = default;
         }
+    }
+
+    private async void Compose(object? sender, RoutedEventArgs e)
+    {
+        if (ModalDrawer.State.TargetValue == DrawerValue.Open)
+        {
+            await SetDrawerOpenAsync(false);
+            if (!IsVisible || !ModalDrawer.State.IsClosed) return;
+        }
+        Search.IsExpanded = false;
+        Editor.Edit();
+    }
+
+    private void ReplyToSender(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: Email message }) Editor.Edit(message);
+    }
+
+    private void ReplyToAll(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: Email message }) Editor.Edit(message, replyAll: true);
     }
 
     private void PreviewAttachment(object? sender, RoutedEventArgs e)
@@ -187,7 +209,7 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (AttachmentPreview.IsOpen) return;
+        if (AttachmentPreview.IsOpen || Editor.IsOpen) return;
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             Mailbox.DetailOpen = false;
