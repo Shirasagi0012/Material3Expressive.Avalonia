@@ -41,8 +41,8 @@ internal sealed class FrameClock : IDisposable
     /// <summary>The single dispatcher priority at which every frame batch runs.</summary>
     internal static readonly DispatcherPriority ResumePriority = DispatcherPriority.Normal;
 
-    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
-    private readonly AvaloniaSynchronizationContext _resumeContext = new(Dispatcher.UIThread, ResumePriority);
+    internal Dispatcher OwnerDispatcher { get; } = Dispatcher.UIThread;
+    private readonly AvaloniaSynchronizationContext _resumeContext;
     private readonly IFrameSource _source;
     private readonly Action<Exception>? _onSourceFailure;
     // Double-buffered: a frame swaps _waiters with the empty _spare instead of copying it.
@@ -68,6 +68,7 @@ internal sealed class FrameClock : IDisposable
     public FrameClock(IFrameSource source, Action<Exception>? onSourceFailure = null)
     {
         ArgumentNullException.ThrowIfNull(source);
+        _resumeContext = new(OwnerDispatcher, ResumePriority);
         _source = source;
         _onSourceFailure = onSourceFailure;
     }
@@ -93,6 +94,8 @@ internal sealed class FrameClock : IDisposable
             _waiter = new Waiter(clock, failure) { FrameCallback = frame };
             _waiter.Deactivate();
         }
+
+        internal Dispatcher OwnerDispatcher => _clock.OwnerDispatcher;
 
         internal void Request()
         {
@@ -261,7 +264,7 @@ internal sealed class FrameClock : IDisposable
         catch (Exception error)
         {
             // Defensive: nothing above should throw; never leave an unobserved pump fault.
-            _dispatcher.Post(() => throw new InvalidOperationException("FrameClock pump failed.", error));
+            OwnerDispatcher.Post(() => throw new InvalidOperationException("FrameClock pump failed.", error));
         }
         finally
         {
@@ -410,7 +413,7 @@ internal sealed class FrameClock : IDisposable
             }
         };
 
-        private Dispatcher OwnerDispatcher => owner._dispatcher;
+        private Dispatcher OwnerDispatcher => owner.OwnerDispatcher;
         private void CancelOnUiThread(CancellationToken token) => owner.CancelWaiter(this, Version, token);
         private void CancelOnUiThread(short version, CancellationToken token) => owner.CancelWaiter(this, version, token);
 

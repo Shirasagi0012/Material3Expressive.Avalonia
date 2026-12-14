@@ -82,6 +82,40 @@ public sealed class CoroutineDelayTest
     });
 
     [Fact]
+    public async Task LateTimerCannotClaimTheNextHeadlessSessionDispatcher()
+    {
+        var time = new QueuedTimerProvider();
+        await OnUi(async () =>
+        {
+            var window = new AnimationTestWindow(null, time);
+            var waiting = window.AnimationRoot.DelayAsync(TimeSpan.FromSeconds(1));
+            window.Close();
+            Assert.False(await waiting);
+            await window.AnimationRoot.Diagnostics.EndAsync();
+        });
+        // The application and its dispatcher are now gone. ITimer.Dispose
+        // cannot recall an already queued callback on the timer thread.
+        var callback = Assert.IsType<Action>(time.Queued);
+        Exception? error = null;
+        var thread = new Thread(() => error = Record.Exception(callback));
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(5)));
+        Assert.Null(error);
+        Assert.Null(Dispatcher.FromThread(thread));
+    }
+
+    private sealed class QueuedTimerProvider : TimeProvider
+    {
+        public Action? Queued { get; private set; }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Queued = () => callback(state);
+            return new ManualTimeProvider().CreateTimer(callback, state, dueTime, period);
+        }
+    }
+
+    [Fact]
     public Task Delay_CancellationWinsWhileCompletedTimerContinuationIsQueued() => OnUi(async () =>
     {
         var time = new ManualTimeProvider();
