@@ -308,6 +308,8 @@
 | 手势速度的权威来源 | `b5bda045` 将 LSQ2 估计器下沉到动画运行时，迁移所有原指针调用方，避免两个方向的项目依赖。用锁定 Core 的 `VelocityTracker1D(false, Lsq2)` 对照 10 组速度的 Float 位值。运行时 10 项和组件手势 10 项通过，详见[决定](DECISIONS.md)。 |
 | 空闲采样和延迟取消 | `220242f1` 纠正首个活动帧和空闲取消后首次合成的顺序。原来复现两处起点错位，追加立即确认用例暴露 0.6 对 0.8，修后定向 11 项通过。见[运行时](../modules/ComposeAnimation/docs/usage/runtime/transitions.md)。 |
 | 交还手动变换 | `300636f6` 为[显隐](../modules/ComposeAnimation/docs/usage/components/animated-visibility.md#用手势预览显隐)接入五种手动效果、预览和交接速度。初次缺少手势的 85 帧有 61 帧不同。修后定向 11 项通过，`visibility-transform` 七组双端自检稳定，137 帧逐像素相同。移动中开始拖动时采用[实测桌面取样顺序](../modules/ComposeAnimation/ComposeAnimation.Avalonia/AnimatedVisibility/INTERNALS.md)，不外推 Android 帧循环。 |
+| 可空内容键及预览 | `1c8a141a` 修复空键误开第二个槽位并清除未读字段，定向 6 项通过。`7f6e1b36` 接入挂起页测量、替换和取消，按页面保留退出方向。四项预览和两项改向先失败，修后 14 项通过。日期内容已固定设置模式标签。旧空键回退见[内容键](../modules/ComposeAnimation/docs/usage/components/animated-content.md)。 |
+| 内容页交接与退出恢复 | `6a088b21` 分别采样两侧手势，修正预览确认后容器仍为 48 而非 88、重叠区多一帧旧顺序的问题。`dcafe4f6` 释放旧呈现并保留前页退出效果，按[决定 61](DECISIONS.md#61-共享过渡状态的提交本轮授权)帧末读取挂起状态，交接上次摆放值。先复现错误状态、位置和速度，修后 24 项定向测试通过，`content-transform` 五组双端自检稳定，120 帧像素及读数全等。显隐中断两组另查 52 帧全等。[使用与回退](../modules/ComposeAnimation/docs/usage/components/animated-content.md#预览下一页) |
 
 ### 两条独立修改路径
 
