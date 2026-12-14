@@ -180,6 +180,8 @@ public abstract class SharedTransitionContent : ContentControl
     private void Register(AnimatedVisibilityScope scope)
     {
         if (!_attached) return;
+        if (_participant is { IsActive: true, IsDetached: false } current &&
+            current.Visibility == scope.Transition && Equals(current.Key, Key)) return;
         Unregister();
         if (Key is null || _host is null || scope.IsDisposed) return;
         _participant = _host.Register(this, scope);

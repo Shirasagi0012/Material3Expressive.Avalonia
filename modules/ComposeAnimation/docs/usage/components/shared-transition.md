@@ -136,7 +136,9 @@ public partial class MainWindow : Window
 
 每次父 transition 的目标将要变化，scope 会先创建一次**准备**：为所有已注册端点拍摄快照（key、当前/目标可见状态、布局矩形），并持有父 transition 与各可见性 transition 的准备租约，阻止它们提前完成。每次准备带一个单调递增的**生成号**（`Generation`）。
 
-准备等待布局完成后由协调器解析：配对成功的 key 安装共享会话并开始覆盖层飞行；未就绪的 key 各自回退。若在 `PreparationTimeout`（默认 1200ms）内布局一直没有就绪，准备**过期**，所有 key 回退为普通动画——界面不会卡在等待状态。取消或过期只放弃协调，**不会改变应用自己的导航状态**。
+布局完成后由协调器配对，已经配好的键无需等待缺少对端的其他键。目标已经注册但还没有可用布局时，会等下一次布局或超时。取消准备或超时不会改变应用导航状态。
+
+本轮授权修复列表条目重建时的误取消。之前单个无配对条目被替换，也会取消其他键的准备。现在准备阶段只保留原先可见的来源，已卸下的目标模板会退出匹配。运行中的会话自行保留端点。相同可见性分支的最后一个容器移除时释放该分支的预留，其他分支继续。列表可用 `ItemsControl` 和 `Key="{CompiledBinding Id}"`，见演示。若希望主动放弃整批，应在 `BeginUpdate()` 返回的更新上调用 `Cancel()`。
 
 `Host.BeginUpdate()` 把一批 key/内容/可见性变更合并成**一个**生成；没有它，对 `UpdateTarget` 的每次调用、每次内容绑定变化都可能各自触发一次准备。
 
@@ -294,7 +296,7 @@ _vm.IsTransitioning = _page.IsRunning || Host.IsPreparing || Host.IsOverlayActiv
 - **先设 `Transition` 再 `BeginUpdate()`**，且开始共享准备后不得更换 `Transition`（抛 `InvalidOperationException`）。
 - **端点必须在某个祖先 `AnimatedVisibility` 下**，且两侧页面的 `Source` 必须派生自同一个父 transition，否则永不配对。
 - **Key 规则**：`null` 不注册；同侧重复 key 按二义回退；`SharedElement` 与 `SharedBounds` 同 key 不配对。
-- **准备超时**：`PreparationTimeout` 默认 1200ms，布局长期不就绪时准备过期、所有 key 回退为普通动画；设为负值可禁用超时（不建议在真实界面使用）。
+- **准备超时**由 `PreparationTimeout` 设置，默认 1200ms。超时前没有完成过布局则取消本批准备，已经完成过布局则保留可用配对，其余键回退为普通动画。负值禁用超时。
 - **诊断入口**：
   - `Diagnostics`——每次布局通过时重建，列出未匹配、二义、模式不符、跨 `TopLevel` 等 key 的原因；
   - `LastPreparationError` / `LastSessionError`——准备回调与会话运行/交接的最近异常；这些失败只取消当次协调，**不会改动应用的导航状态**；

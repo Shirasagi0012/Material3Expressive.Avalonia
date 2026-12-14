@@ -113,11 +113,13 @@ public sealed class SharedTransitionScope : IDisposable
     internal void ReportPreparationError(Exception error) => LastPreparationError = error;
     internal void AddSession(SharedTransitionSession session) => _sessions.Add(session);
     internal void RemoveSession(SharedTransitionSession session) => _sessions.Remove(session);
+    internal bool Retains(SharedTransitionParticipant participant)
+        => _preparation?.Before.Any(p => p.Id == participant.Id && p.TargetState == EnterExitState.Visible) == true ||
+           _sessions.Any(s => !s.IsClosed && s.Uses(participant));
+
     internal void ReleaseDetachedParticipants()
     {
-        if (_preparation is not null) return;
-        foreach (var participant in _participants.Where(p => p.IsDetached &&
-                     !_sessions.Any(s => !s.IsClosed && s.Uses(p))).ToArray())
+        foreach (var participant in _participants.Where(p => p.IsDetached && !Retains(p)).ToArray())
             participant.Dispose();
     }
 
@@ -214,28 +216,19 @@ public sealed class SharedTransitionScope : IDisposable
         if (!_participants.Remove(participant)) return;
         foreach (var session in _sessions.Where(s => s.Uses(participant)).ToArray())
             session.Cancel(SharedSessionEndReason.ParticipantRemoved);
-        // Scope recreation unregisters the old identity immediately before registering its
-        // replacement in the same notification drain. Cancelling synchronously here kills the
-        // preparation that was created for the navigation intent. Defer the removal decision until
-        // queued mutations have observed any replacement; a real removal (no same-key participant)
-        // still cancels the request.
-        if (_preparation is { } preparation)
-        {
-            var generation = preparation.Generation;
-            var key = participant.Key;
-            if (_participants.Any(candidate => Equals(candidate.Key, key) &&
-                ReferenceEquals(candidate.Visibility, participant.Visibility) && candidate.IsActive))
-            {
-                CancelCurrent();
-                return;
-            }
+        if (_preparation is not { } pending) return;
+        // Recycled list containers may remove a whole set of keys and add their
+        // replacements during the same navigation. Release only the unused branch.
+        // Matching already excludes inactive registrations and detects live duplicates.
+        if (!_participants.Any(p => p.Visibility == participant.Visibility) &&
+            pending.Leases.Remove(participant.Visibility, out var lease))
+            lease.Dispose();
+
+        if (_participants.Count == 0)
             ParentTransition.Mutate(() =>
             {
-                if (_preparation?.Generation == generation &&
-                    !_participants.Any(candidate => Equals(candidate.Key, key) && candidate.IsActive))
-                    CancelCurrent();
+                if (_participants.Count == 0 && ReferenceEquals(_preparation, pending)) CancelCurrent();
             });
-        }
     }
 
     private void BeforeTargetChange()
@@ -448,7 +441,8 @@ internal sealed class SharedTransitionParticipant : IDisposable
     internal void Detach()
     {
         IsDetached = true;
-        _owner?.ReleaseDetachedParticipants();
+        // Preparation retains the previous visible source, never a recycled destination.
+        if (_owner is { } owner && !owner.Retains(this)) Dispose();
     }
     internal event Action<SharedTransitionParticipant>? Unregistered;
     internal bool IsLayoutAffectedByAncestorFlight => IsActive && _isLayoutAffectedByAncestorFlight?.Invoke() == true;

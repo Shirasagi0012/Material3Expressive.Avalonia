@@ -67,6 +67,41 @@ public class SharedTransitionCoordinatorTest
         public void Dispose() { Coordinator.Dispose(); Scope.Dispose(); Parent.Dispose(); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RecyclingAnUnrelatedTemplateKeepsTheOtherPairsPreparation(bool registerBeforeChange)
+    {
+        using var f = new Fixture();
+        var title = registerBeforeChange ? f.Coordinator.Register("caption", f.Target, () => End) : null;
+        f.Parent.UpdateTarget(false);
+        var generation = f.Scope.Generation;
+        title ??= f.Coordinator.Register("caption", f.Target, () => End);
+        title.Dispose();
+        Assert.True(f.Scope.IsPreparing);
+        f.Coordinator.LayoutCompleted();
+        var motion = Assert.Single(f.Coordinator.Motions);
+        Assert.Equal(generation, motion.Session.Generation);
+        Assert.Same(f.To, motion.Pair.Target);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DetachedTemplateDoesNotCompeteWithItsReplacementDuringPreparation(bool registerBeforeChange)
+    {
+        using var f = new Fixture(registerBeforeChange);
+        f.Parent.UpdateTarget(false);
+        var detached = f.To ?? f.Coordinator.Register("photo", f.Target, () => End);
+        detached.Detach();
+        var replacement = f.Coordinator.Register("photo", f.Target, () => End);
+        Assert.False(detached.IsActive);
+        f.Coordinator.LayoutCompleted();
+        var motion = Assert.Single(f.Coordinator.Motions);
+        Assert.Same(f.From, motion.Pair.Source);
+        Assert.Same(replacement, motion.Pair.Target);
+    }
+
     [Fact]
     public void CapturesSourceBeforeTargetChange_AndReadsDestinationAfterLayout()
     {
@@ -174,6 +209,36 @@ public class SharedTransitionCoordinatorTest
         Assert.False(f.Scope.IsPreparing);
         Assert.Equal(SharedMatchFailure.MissingTarget, Assert.Single(f.Coordinator.LastResolution!.Diagnostics).Reason);
         Assert.False(f.Coordinator.ExpirePreparation(generation));
+    }
+
+    [Fact]
+    public void RemovingTheLastContainerOnABranchReleasesOnlyItsReservation()
+    {
+        using var f = new Fixture();
+        using var other = f.Parent.CreateChildTransition(_ => EnterExitState.Visible);
+        f.Parent.UpdateTarget(false);
+        var extra = f.Coordinator.Register("title", other, () => End);
+        Assert.True(other.IsPreparing);
+        extra.Dispose();
+        Assert.False(other.IsPreparing);
+        Assert.True(f.Source.IsPreparing);
+        Assert.True(f.Target.IsPreparing);
+        f.Coordinator.LayoutCompleted();
+        Assert.Single(f.Coordinator.Motions);
+    }
+
+    [Fact]
+    public void DeadlineAfterLayoutKeepsReadyPairsDespiteOneUnmeasuredKey()
+    {
+        using var f = new Fixture();
+        using var from = f.Coordinator.Register("title", f.Source, () => Start);
+        using var to = f.Coordinator.Register("title", f.Target, () => null);
+        f.Parent.UpdateTarget(false);
+        f.Coordinator.LayoutCompleted();
+        Assert.Empty(f.Coordinator.Motions);
+        Assert.True(f.Coordinator.ExpirePreparation(f.Scope.Generation));
+        Assert.Same(f.To, Assert.Single(f.Coordinator.Motions).Pair.Target);
+        Assert.False(f.Scope.IsPreparing);
     }
 
     [Fact]
