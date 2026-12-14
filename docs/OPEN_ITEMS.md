@@ -356,6 +356,9 @@
 | --- | --- |
 | 阴影录制与回放 | `16a6a205` 记录前按设备像素校验边界，回放保留原始透明度。8 项先失败，修后 18 项不同的契约检查与 8 项窗口栅格检查通过。RX 7800 XT 上另验 8 种离屏回放，与固定 Skiko 的 BGRA 逐字节相同。[过大视口的异常迁移](../modules/MaterialSkiaShadow/README.md#recording-and-numeric-inputs) |
 | 多层别名的文字偏好 | `f7942691` 修正组件样式别名多消耗一层派生深度的问题。实际按钮原为 16 DIP，修后跟随偏好变为 21、28、14 DIP，与直接读样式一致。含原有循环、超限断言共 10 项通过。[来源和回退](DECISIONS.md#79-令牌别名与派生深度本轮授权) |
+| 弹簧输入与采样 | `ed97d518` 在两个精度下验证构造、赋值、各维阈值，求值时只读取本次目标。7 项先失败，28 项含固定 Core 数值通过。保留无阻尼和未指定阈值。[迁移](../modules/ComposeAnimation/docs/usage/runtime/animation-specs.md) |
+| 主题失效和恢复 | `718b7329` 弹簧与派生透明度在消费侧拒绝无效值，11 项先失败。按[首次无规格时显示所选形状](../src/Material3Expressive/Components/Surface/MaterialSurface.cs)修正本轮新增用例中的假设，26 项不同用例通过，覆盖实时恢复和松手动画。[决定 80](DECISIONS.md#80-弹簧参数与透明度失效本轮授权) |
+| 组件直接接收规格与跨窗口共享 | `f1c6bcb1` 用一处规则替代 27 个文件的参数检查。两个 Headless 窗口共享导轨，原先第二个窗口会捕获错误的本地规格。现在保留目标，配置恢复后能再次收起。25 项通过，含导航、工具栏、边框、滚动数字和面板反向动画。[边界](../src/Material3Expressive/Components/WideNavigationRail/README.md#使用边界) |
 
 ### 两条独立修改路径
 
