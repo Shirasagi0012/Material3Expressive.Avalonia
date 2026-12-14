@@ -41,11 +41,7 @@ UTC 当天零点毫秒数只留在与 Compose 对照时使用，不进入公开 
 日历点选：单日直接替换。范围在没有起点、已有终点或新日期早于起点时，用点选的日期作为新起点；其余情况补上终点。
 不可选日期、年份范围外的日期不改变当前值。`NormalizeSelection` 会去掉越界日期；范围缺少起点，或终点早于起点时，两端一起清空。
 
-输入模式的日期数字不超过 `yyyy`、`MM`、`dd` 拼出的 8 位；按固定 `DateVisualTransformation`
-的字段边界自动显示分隔符，也接受粘贴同区域的带分隔符日期。未输满时清空这一侧并去掉错误；输满后按区域顺序解析，再检查闰日、年份、禁选和范围顺序。非法字符被拒绝，已输入的数字保留。
-Avalonia TextBox 没有独立显示变换入口，因此内部 `DateInputTextBox` 在 `CoerceText`
-中格式化显示文本，仍调用原生基类维护编辑事务及撤销栈；控制器验证时提取数字，不更改 TextField 的共享
-API。光标和选区按插入的分隔符映射；分隔符旁的 Backspace/Delete 选择相邻数字一起交给原生删除，避免删除后立即补回分隔符而卡住。
+输入模式按固定 DateVisualTransformation 的字段边界显示分隔符，日期文字和选择的职责见下文的日期键入。
 占位符使用带分隔符的大写格式。日月年顺序来自 DesktopDateFormat.NumericInput 的桌面地区表，年份规范为四位。
 详见下文的参考 JDK 数据和历法范围。
 
@@ -269,7 +265,7 @@ DateInputFocusTests 另检查德语格式与移除应用覆盖值。真实读屏
 DateInput.kt 的 onValueChange 同步上报有效选择，外部日期变化则由每个端点自己的
 LaunchedEffect(initialDateMillis) 处理。原实现用延迟送达的 TextChanged 等待原生选区落定，
 此时程序写入标记已经解除，导致只读回显也能把不可选日期从状态清除。切换模式还可能先于最后一次有效提交。
-现以同步 TextChanging 接受用户编辑和 IValueProvider 写入，TextChanged 只映射光标。
+现以同步 TextChanging 接受用户编辑和 IValueProvider 写入。
 回调期间替换状态或日期时，已过期的校验结果不再设置错误或提交选择。
 
 输入控制器记住上一次同步的 DateRange。外部更新只改写变化的一端，选区和草稿分别归本地字段。
@@ -311,3 +307,24 @@ th-TH 默认和显式佛历使用佛历数字年份。本轮授权保留八位�
 固定 JDK 的日语 yyyy 在 2019-05-01 生成「元」且不带纪元，无法在八位纯数字里往返。
 本地继续把 2019 写作四位数字。两种入口共用同一规则，避免误改用户日期。
 Android 的 java.time 和 legacy 分支单独对待。
+
+### 日期键入（本轮授权）
+
+DateInput.kt 的 onValueChange 只接受最多八位数字。日期输入沿用本地支持的完整地区格式粘贴，
+如 en-US 的 `02/29/2024`。文本、自动化值及原生撤销仍使用带分隔符的表示。
+原来仅在 CoerceText 补分隔符以便保留原生撤销。Avalonia 12.1.5 的 HandleTextInput
+先截断 MaxLength 再处理文本，还会把未格式化的提案直接写回呈现器。连续输入
+`02292024` 可变成 `02/92/2402`。粘贴 `02/29/2024x` 会误选前十个字符。
+
+DateInputTextBox 复用 StateTextField 的整次输入过滤、剪贴板、撤销和自动化路径。
+DateInputFormat 统一校验、格式化以及 DateVisualTransformation.originalToTransformed 的下标。
+按键左右移动一个数字，Shift 保留锚点。经过分隔符时原生删除一并带上相邻数字。
+Text 属性直接赋值和原生键盘删除仍经 CoerceText 格式化。MaxTextLength 只用于提示。
+
+之前只读 onValueChange，以为输入未满八位就没有错误。固定两仓的 rememberSaveable(text)
+在重新组合时还会校验每个非空值。固定 Core 的 `date-input-layout.dynamic.typing` 实测七个
+前缀和两次删除都有 Error 语义和可见的格式提示。空值不报错。原 DateInputEditingTests
+断言据此改为检查格式错误及具体的 MM/DD/YYYY。22 步回放使用相同的键序列，按原始数字计选区，
+另外比较实际显示、焦点和日期。此前多停一次分隔符导致最后的日期从 2 月 29 日变成 22 日。
+DateInputTypingTests 另验三种地区格式、同步事件、剪贴板和撤销。撤销本批即可恢复旧输入实现，
+会一并恢复截断、无效显示与选区偏移的风险。

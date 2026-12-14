@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
@@ -15,7 +17,8 @@ import androidx.compose.ui.unit.*
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
-@Serializable data class DateInputLayoutConfig(val range: Boolean, val rtl: Boolean = false, val header: Boolean = false)
+@Serializable data class DateInputLayoutConfig(val range: Boolean, val rtl: Boolean = false, val header: Boolean = false,
+    val edits: List<String>? = null)
 
 @ParitySuite("date-input-layout")
 class DateInputLayoutCases {
@@ -41,7 +44,7 @@ class DateInputLayoutCases {
                                     c.range -> DateRangePicker(range, modifier, title = null, headline = null,
                                         showModeToggle = false, focusRequester = null)
                                     else -> DatePicker(single, modifier, title = null, headline = null,
-                                        showModeToggle = false, focusRequester = null)
+                                        showModeToggle = false, focusRequester = if (c.edits != null) remember { FocusRequester() } else null)
                                 }
                             }
                         }
@@ -56,6 +59,38 @@ class DateInputLayoutCases {
                         } else layoutChildren(node).forEach(::visit)
                     }
                     visit(checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode")))
+                }
+                if (c.edits != null) {
+                    for (frame in 1..40) host.frame(frame * 16000L)
+                    c.edits.forEachIndexed { i, edit ->
+                        val time = (41 + i) * 16000L
+                        host.advanceTo(time)
+                        if (edit.length == 1) host.typeCharacter(edit.single())
+                        else {
+                            val key = when (edit) {
+                                "left" -> Key.DirectionLeft
+                                "right" -> Key.DirectionRight
+                                "backspace" -> Key.Backspace
+                                "delete" -> Key.Delete
+                                else -> error(edit)
+                            }
+                            host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                            host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                        }
+                        host.frame(time)
+                        val semantics = editors().single().second
+                        val selection = semantics[SemanticsProperties.TextSelectionRange]
+                        val date = single.selectedDateMillis?.let { java.time.LocalDate.ofEpochDay(it / 86400000).toString() }.orEmpty()
+                        val point = ProbePoint("editor", "date-input", null, listOf(
+                            text("display", semantics[SemanticsProperties.EditableText].text),
+                            text("date", date),
+                            number("start", selection.start.toDouble(), "utf16"),
+                            number("end", selection.end.toDouble(), "utf16"),
+                            flag("focus", semantics[SemanticsProperties.Focused]),
+                            flag("error", semantics.contains(SemanticsProperties.Error))))
+                        writer.submit(host.snapshot("edit-$i-$edit", edit, listOf(point)))
+                    }
+                    return
                 }
                 fun setText(digits: String) {
                     check(editors().first().second[SemanticsActions.SetText].action?.invoke(AnnotatedString(digits)) == true)

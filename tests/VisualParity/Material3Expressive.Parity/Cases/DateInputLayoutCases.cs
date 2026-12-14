@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -12,13 +14,17 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record DateInputLayoutConfig(bool Range, bool Rtl = false, bool Header = false);
+public sealed record DateInputLayoutConfig(bool Range, bool Rtl = false, bool Header = false,
+    string[]? Edits = null);
 
 [ParitySuite("date-input-layout")]
 public sealed class DateInputLayoutCases
 {
     public static IEnumerable<CaseData<DateInputLayoutConfig>> Configurations()
     {
+        yield return new("dynamic.typing", "Typing and deleting across date delimiters", new(false, Edits:
+            ["0", "2", "2", "9", "2", "0", "2", "4", "x", "9", "left", "left", "left", "left", "left",
+                "left", "left", "right", "backspace", "2", "delete", "2"]));
         yield return new("dynamic.single", "Single date and error padding", new(false));
         yield return new("dynamic.range", "Equal columns with a wrapping error", new(true));
         yield return new("dynamic.rtl", "Physical column positions in RTL", new(true, true));
@@ -29,12 +35,12 @@ public sealed class DateInputLayoutCases
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<DateInputLayoutConfig>();
-        await using var host = new AvaloniaHost(writer, 432, 340);
+        await using var host = new AvaloniaHost(writer, 432, 340, useDispatcherClock: c.Edits is not null);
         CaseDefaults.SetThemeColors(host, false);
         CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline, Sys.Color.Error);
         Control picker = c.Range ? new DateRangePicker() : new DatePicker();
         picker.SetValue(DatePicker.CultureProperty, CultureInfo.GetCultureInfo("en-US"));
-        picker.SetValue(DatePicker.AutoFocusInputProperty, false);
+        picker.SetValue(DatePicker.AutoFocusInputProperty, c.Edits is not null);
         picker.SetValue(DatePicker.DisplayModeProperty, DatePickerDisplayMode.Input);
         picker.SetValue(DatePicker.DisplayedMonthProperty, new DateOnly(2024, 2, 1));
         picker.SetValue(DatePicker.ShowTitleProperty, c.Header);
@@ -48,6 +54,42 @@ public sealed class DateInputLayoutCases
         host.Mount(new Grid { Background = Brushes.White, Children = { picker } });
         host.Frame(0);
         var fields = picker.GetVisualDescendants().OfType<TextBox>().ToArray();
+        if (c.Edits is not null)
+        {
+            var editor = fields.Single();
+            for (var frame = 1; frame <= 40; frame++) host.Frame(frame * 16000L);
+            for (var i = 0; i < c.Edits.Length; i++)
+            {
+                var edit = c.Edits[i];
+                var time = (41 + i) * 16000L;
+                host.AdvanceTo(time);
+                if (edit.Length == 1) host.Window.KeyTextInput(edit);
+                else
+                {
+                    var (key, physical) = edit switch
+                    {
+                        "left" => (Key.Left, PhysicalKey.ArrowLeft),
+                        "right" => (Key.Right, PhysicalKey.ArrowRight),
+                        "backspace" => (Key.Back, PhysicalKey.Backspace),
+                        "delete" => (Key.Delete, PhysicalKey.Delete),
+                        _ => throw new ArgumentException(edit)
+                    };
+                    host.Window.KeyPress(key, RawInputModifiers.None, physical, null);
+                    host.Window.KeyRelease(key, RawInputModifiers.None, physical, null);
+                }
+                host.Frame(time);
+                var text = editor.Text ?? "";
+                var date = ((DatePicker)picker).SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var point = new ProbePoint("editor", "date-input", null, [
+                    Measurement.Text("display", text), Measurement.Text("date", date ?? ""),
+                    Measurement.Numeric("start", text.Take(editor.SelectionStart).Count(char.IsDigit), "utf16"),
+                    Measurement.Numeric("end", text.Take(editor.SelectionEnd).Count(char.IsDigit), "utf16"),
+                    Measurement.Flag("focus", editor.IsFocused),
+                    Measurement.Flag("error", MaterialTextField.GetIsError(editor))]);
+                writer.Submit(host.Snapshot($"edit-{i}-{edit}", edit, [point]));
+            }
+            return;
+        }
         string[] samples = ["empty", "filled", "narrow", "invalid", "leap", "odd"];
         for (var frame = 1; frame <= samples.Length * 20; frame++)
         {

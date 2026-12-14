@@ -7,11 +7,12 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
@@ -38,9 +39,9 @@ internal sealed partial class DateEntryController
             int fieldIndex = index;
             var box = new DateInputTextBox(format, fieldIndex == 0 ? () => owner.GetValue(DatePicker.AutoFocusInputProperty) : null) {
                 Name = range ? index == 0 ? "PART_StartInput" : "PART_EndInput" : "PART_DateInput",
-                MinWidth = 0, MaxLength = format.Pattern.Length, VerticalAlignment = VerticalAlignment.Top
+                MinWidth = 0, LineLimits = TextFieldLineLimits.SingleLine, VerticalAlignment = VerticalAlignment.Top,
+                InputTransformation = new(format.TransformInput) { MaxTextLength = format.Pattern.Length }
             };
-            MaterialTextField.SetEditorTextOptions(box);
             BindToken(box, Layoutable.WidthProperty, range ? Comp.DatePickerModal.RangeInputWidth : Comp.DatePickerModal.SingleInputWidth);
             BindToken(box, DateInputTextBox.SupportingPaddingProperty, Comp.TextField.SupportingPadding);
             MaterialTextField.SetSupportingText(box, box.EmptySupport);
@@ -53,27 +54,7 @@ internal sealed partial class DateEntryController
             box.PlaceholderText = format.Pattern.ToUpperInvariant();
             // The reference label keeps the pattern audible even when digits hide the placeholder.
             box.SetValue(AutomationProperties.NameProperty, $"{label}, {box.PlaceholderText}", Avalonia.Data.BindingPriority.Template);
-            box.AddHandler(InputElement.KeyDownEvent, (_, e) => {
-                // Separators belong to the display. Native deletion must also remove a digit,
-                // otherwise formatting would put a just-deleted separator straight back.
-                if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0
-                 || box.SelectionStart != box.SelectionEnd || box.Text is not { } text) return;
-                int caret = box.CaretIndex;
-                if (e.Key == Key.Back && caret > 0 && !Char.IsDigit(text[caret - 1]))
-                {
-                    box.SelectionStart = Math.Max(0, caret - 2);
-                    box.SelectionEnd = caret;
-                }
-                else if (e.Key == Key.Delete && caret < text.Length && !Char.IsDigit(text[caret]))
-                {
-                    box.SelectionStart = caret;
-                    box.SelectionEnd = Math.Min(text.Length, caret + 2);
-                }
-            }, RoutingStrategies.Tunnel);
-            // TextChanging observes the new value synchronously. Native editing
-            // sets the final caret afterwards, so only mapping waits for TextChanged.
             box.TextChanging += (_, _) => ValidateInput(box, fieldIndex, edit: true);
-            box.TextChanged += (_, _) => box.MapEditPositions();
             _inputs.Add(box);
             row.Children.Add(box);
         }
@@ -124,7 +105,9 @@ internal sealed partial class DateEntryController
         string text = new(displayText.Where(Char.IsDigit).ToArray());
         DateOnly? parsed = null, rejected = null;
         string? error = null;
-        if (text.Length < format.Digits.Length) error = null;
+        // rememberSaveable(text) revalidates every nonempty draft in the next
+        // composition, including a partial value just cleared by onValueChange.
+        if (text.Length == 0) error = null;
         else if (!DateOnly.TryParseExact(DateTimeStrings.NormalizeDigits(text), format.Digits,
                      format.CalendarFormat, DateTimeStyles.None, out DateOnly date))
             error = Text("DateInputInvalidForPattern", format.Pattern.ToUpperInvariant());
@@ -165,6 +148,9 @@ internal sealed partial class DateEntryController
     {
         internal string Pattern { get; }
         internal string Digits { get; }
+        private readonly char _delimiter;
+        private readonly int _first;
+        private readonly int _second;
 
         internal DateTimeFormatInfo CalendarFormat { get; }
 
@@ -172,14 +158,49 @@ internal sealed partial class DateEntryController
         {
             var (pattern, calendarFormat) = DesktopDateFormat.NumericInput(culture);
             CalendarFormat = calendarFormat;
-            var delimiter = pattern.Contains('.') ? '.' : pattern.Contains('-') ? '-' : '/';
+            _delimiter = pattern.Contains('.') ? '.' : pattern.Contains('-') ? '-' : '/';
             var fields = Regex.Matches(pattern, "[dMy]+")
                 .Select(m => m.Value[0])
                 .Distinct()
                 .Select(c => c == 'y' ? "yyyy" : c == 'M' ? "MM" : "dd")
                 .ToArray();
-            Pattern = string.Join(delimiter, fields);
+            Pattern = string.Join(_delimiter, fields);
+            _first = Pattern.IndexOf(_delimiter);
+            _second = Pattern.LastIndexOf(_delimiter);
             Digits = string.Concat(fields);
+        }
+
+        // Keep TextBox.Text formatted for bindings, UIA and native undo. Validate
+        // typing, paste and replacement as one proposal before publishing any part.
+        internal void TransformInput(TextFieldBuffer buffer)
+        {
+            if (buffer.Changes.Count == 0) return;
+            var input = buffer.ToString();
+            if (Normalize(input) is not { } formatted ||
+                input != formatted && buffer.Changes.Any(edit =>
+                    input.AsSpan(edit.Range.Start, edit.Range.End - edit.Range.Start).Contains(_delimiter)))
+            {
+                buffer.RevertAllChanges();
+                return;
+            }
+
+            var selection = buffer.Selection;
+            buffer.SetTextIfChanged(formatted);
+            buffer.Selection = new(Map(selection.Start), Map(selection.End));
+
+            int Map(int offset) => DisplayOffset(input.Take(offset).Count(char.IsDigit));
+        }
+
+        // DateVisualTransformation.originalToTransformed uses pattern offsets.
+        internal int DisplayOffset(int original) =>
+            original < _first ? original : original < _second ? original + 1 : original + 2;
+
+        internal string? Normalize(string input)
+        {
+            if (input.Length > Pattern.Length || input.Any(c => !char.IsDigit(c) && c != _delimiter))
+                return null;
+            string digits = new(input.Where(char.IsDigit).ToArray());
+            return digits.Length <= Digits.Length ? Format(digits) : null;
         }
 
         internal string Format(string digits)
@@ -201,9 +222,7 @@ internal sealed partial class DateEntryController
         }
     }
 
-    // TextBox has no VisualTransformation. Coerce the displayed text inside its existing edit
-    // operation, before base.CoerceText snapshots it, so inserting delimiters does not clear undo.
-    private sealed class DateInputTextBox(DateInputFormat format, Func<bool>? autoFocus) : TextBox
+    private sealed class DateInputTextBox(DateInputFormat format, Func<bool>? autoFocus) : StateTextField
     {
         // DateInputTextField always supplies a supporting slot, including when
         // its lambda emits no text. Keep the slot minimum without a phantom label.
@@ -231,19 +250,51 @@ internal sealed partial class DateEntryController
             ApplyingDate = true;
             try
             {
-                Text = format.Format(DateTimeStrings.LocalizeDigits(digits, culture));
-                CaretIndex = Text!.Length;
+                var text = format.Format(DateTimeStrings.LocalizeDigits(digits, culture));
+                // Keep a local value across template coercion and start a fresh
+                // undo history only for the endpoint replaced by the application.
+                Text = text;
+                EditingState = new(text);
             }
             finally { ApplyingDate = false; }
         }
 
-        private readonly char _delimiter = format.Pattern.First(c => c is not ('d' or 'M' or 'y'));
-        private string? _unformatted;
-        protected override Type StyleKeyOverride => typeof(TextBox);
-
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (!MaterialTextField.HandleReturnKey(this, e)) base.OnKeyDown(e);
+            if (e.Handled || MaterialTextField.HandleReturnKey(this, e)) return;
+            if (Text is { Length: > 0 } text && (e.KeyModifiers & ~KeyModifiers.Shift) == 0 &&
+                this.FindDescendantOfType<TextPresenter>() is { PreeditText: null or "" })
+            {
+                bool extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+                if (e.Key is Key.Left or Key.Right && (SelectionStart == SelectionEnd || extend))
+                {
+                    bool forward = (e.Key == Key.Right) == (FlowDirection == FlowDirection.LeftToRight);
+                    int from = text.Take(SelectionEnd).Count(char.IsDigit);
+                    int target = Math.Clamp(from + (forward ? 1 : -1), 0, text.Count(char.IsDigit));
+                    if (extend) SelectionEnd = format.DisplayOffset(target);
+                    else CaretIndex = format.DisplayOffset(target);
+                    e.Handled = true;
+                    return;
+                }
+
+                // A delimiter is not a character of the date. Include an adjacent
+                // digit in the native deletion or formatting would put it back.
+                int caret = CaretIndex;
+                if (!IsReadOnly && SelectionStart == SelectionEnd)
+                {
+                    if (e.Key == Key.Back && caret > 0 && !char.IsDigit(text[caret - 1]))
+                    {
+                        SelectionStart = Math.Max(0, caret - 2);
+                        SelectionEnd = caret;
+                    }
+                    else if (e.Key == Key.Delete && caret < text.Length && !char.IsDigit(text[caret]))
+                    {
+                        SelectionStart = caret;
+                        SelectionEnd = Math.Min(text.Length, caret + 2);
+                    }
+                }
+            }
+            base.OnKeyDown(e);
         }
 
         private AnimationChildScope? _focusScope;
@@ -270,40 +321,8 @@ internal sealed partial class DateEntryController
             base.OnDetachedFromVisualTree(e);
         }
 
-        protected override string? CoerceText(string? value)
-        {
-            string input = value ?? "";
-            string digits = new(input.Where(Char.IsDigit).ToArray());
-            if (digits.Length > format.Digits.Length || input.Any(c => !Char.IsDigit(c) && c != _delimiter))
-            {
-                _unformatted = null;
-                return base.CoerceText(Text);
-            }
-
-            string formatted = format.Format(digits);
-            _unformatted = input == formatted ? null : input;
-            return base.CoerceText(formatted);
-        }
-
-        internal void MapEditPositions()
-        {
-            if (_unformatted is not { } input) return;
-            _unformatted = null;
-            int first = format.Pattern.IndexOf(_delimiter);
-            int second = format.Pattern.LastIndexOf(_delimiter);
-
-            int Map(int offset)
-            {
-                int original = input.Take(offset).Count(Char.IsDigit);
-                return Math.Min(Text?.Length ?? 0, original < first ? original : original < second ? original + 1 : original + 2);
-            }
-
-            int caret = Map(CaretIndex);
-            int start = Map(SelectionStart);
-            int end = Map(SelectionEnd);
-            CaretIndex = caret;
-            SelectionStart = start;
-            SelectionEnd = end;
-        }
+        // External Text assignment and native keyboard deletion bypass InsertUserText.
+        protected override string? CoerceText(string? value) =>
+            base.CoerceText(format.Normalize(value ?? "") ?? Text);
     }
 }

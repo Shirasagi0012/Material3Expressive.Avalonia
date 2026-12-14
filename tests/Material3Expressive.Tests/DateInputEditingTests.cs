@@ -121,7 +121,9 @@ public class DateInputEditingTests
             Assert.Equal("02/2", field.Text);
             Assert.True(field.IsFocused);
             Assert.Equal((1, 3), (field.SelectionStart, field.SelectionEnd));
-            Assert.False(MaterialTextField.GetIsError(field));
+            // The fixed Core revalidates nonempty partial drafts in rememberSaveable(text).
+            Assert.True(MaterialTextField.GetIsError(field));
+            Assert.Contains("MM/DD/YYYY", MaterialTextField.GetErrorMessage(field));
 
             field.Text = "02292024";
             Dispatcher.UIThread.RunJobs();
