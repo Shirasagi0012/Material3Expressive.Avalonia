@@ -67,7 +67,12 @@ class TimePickerPointerCases {
                 writer.submit(host.snapshot(id, id, listOfNotNull(picker, period)))
             }
             val frameGrid = FrameGrid(host)
-            fun input(time:Long,action:String,x:Float,y:Float){frameGrid.advanceTo(time);host.input(action,coordinates.localToWindow(Offset(x,y)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat());host.draw();sample("$action-$time")}
+            fun input(time: Long, action: String, x: Float, y: Float) {
+                frameGrid.advanceTo(time)
+                val scale = ComposeHost.RenderScale.toFloat()
+                host.input(action, coordinates.localToWindow(Offset(x, y) * scale) / scale, touch = c.action == "touch-tap")
+                host.draw(); sample("$action-$time")
+            }
             fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             sample("initial")
             if (c.action == "invoke") {

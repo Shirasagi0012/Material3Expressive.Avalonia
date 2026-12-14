@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextLayoutResult
@@ -116,10 +115,7 @@ class TimeSideControlCases {
                 val coords = periodCoordinates(picker).last()
                 val point=Offset(if(c.action.endsWith("edge"))-3f*ComposeHost.RenderScale else coords.size.width/2f,coords.size.height/2f)
                 val position=coords.localToWindow(point)
-                if(c.action.startsWith("touch-")) {
-                    host.sendTouchPx(if(action=="down")PointerEventType.Press else PointerEventType.Release, position)
-                    host.scheduler.runCurrent();writer.record(time,"input","touch $action (${position.x/ComposeHost.RenderScale},${position.y/ComposeHost.RenderScale})")
-                } else host.input(action,position/ComposeHost.RenderScale.toFloat())
+                host.input(action, position / ComposeHost.RenderScale.toFloat(), touch = c.action.startsWith("touch-"))
                 host.draw();sample("$action-$time")
             }
             sample("initial")

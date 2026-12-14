@@ -36,7 +36,9 @@ Input 本身不发送动画帧、不主动绘制，场景继续显式调用 Draw
 不要用 Headless `Window.MouseMove/MouseDown/MouseUp` 编写需要时间一致的主键场景：这些扩展从真实秒表取时间，
 会使速度受截图和机器耗时影响。右键与键盘仍使用各自入口。
 
-触摸和滚轮也先推进场景时间。Avalonia 用 `host.SendTouch(RawPointerEventType.TouchBegin, point)` 和 `host.SendWheel(point, delta)`，位置单位为 DIP。Core 用 `host.sendTouchPx(PointerEventType.Press, position)` 和 `host.sendWheelPx(position, delta)`，位置单位为场景物理像素。两端各自的滚轮方向和单位不变。这些入口及 `host.SendMouse` 只投递输入，不排空调度器，不记录场景事件。用例负责记录并安排 Draw、Frame，适合同一时刻连续输入。保留一个窗口内的设备和捕获，设备在窗口关闭前释放。
+单点触摸可在同一个 DIP 入口使用 Avalonia `host.Input("down", position, touch: true)` 和 Core `host.input("down", position, touch = true)`。移动和抬起时也传入该参数。它们按相同规则投递事件、处理待执行任务并记录 `pointerType = touch` 和 `button = null`。不要用鼠标主键代替触摸，桌面 Core 会根据 button 选择输入模式。
+
+直接投递触摸和滚轮也先推进场景时间。Avalonia 用 `host.SendTouch(RawPointerEventType.TouchBegin, point)` 和 `host.SendWheel(point, delta)`，位置单位为 DIP。Core 用 `host.sendTouchPx(PointerEventType.Press, position)` 和 `host.sendWheelPx(position, delta)`，位置单位为场景物理像素。两端各自的滚轮方向和单位不变。这些入口及 `host.SendMouse` 只投递输入，不排空调度器，不记录场景事件。用例负责记录并安排 Draw、Frame，适合同一时刻连续输入。保留一个窗口内的设备和捕获，设备在窗口关闭前释放。
 
 输入需要经过合成线程事务时，应明确比较相同的事件完成阶段。若 Core 在输入后调用
 `scheduler.runCurrent()` 再发送动画帧，Avalonia 场景在 raw input 后先调用 `host.Draw()`，

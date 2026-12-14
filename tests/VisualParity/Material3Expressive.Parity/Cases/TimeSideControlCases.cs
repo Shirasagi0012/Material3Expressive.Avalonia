@@ -5,8 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -120,12 +118,7 @@ public sealed class TimeSideControlCases
             var button = picker.GetVisualDescendants().OfType<TimePeriodButton>().Last();
             var surface = button.GetVisualDescendants().OfType<MaterialSurface>().Single();
             var point = surface.TranslatePoint(new Point(c.Action.EndsWith("edge") ? -3 : 20, 20), host.Window)!.Value;
-            if (c.Action.StartsWith("touch-"))
-            {
-                host.SendTouch(action == "down" ? RawPointerEventType.TouchBegin : RawPointerEventType.TouchEnd, point);
-                writer.Record(time, "input", $"touch {action} ({point.X},{point.Y})");
-            }
-            else host.Input(action, point);
+            host.Input(action, point, touch: c.Action.StartsWith("touch-", StringComparison.Ordinal));
             host.Draw(); Sample($"{action}-{time}");
         }
         Sample("initial");

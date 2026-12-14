@@ -30,6 +30,7 @@ public sealed class TimePickerPointerCases
             new("period-hover", false, true, Vibrant: true, Horizontal: true));
         yield return new("dynamic.invoke", "Accessible tick activation uses a snap animation", new("invoke"));
         yield return new("dynamic.tap.12h", "12-hour clock tap", new("tap", false));
+        yield return new("dynamic.touch-tap.12h", "12-hour clock tap without a mouse button", new("touch-tap", false));
         foreach (var gesture in new[] { "quick-tap", "quick-drag" })
             yield return new($"dynamic.{gesture}.12h", "Release before the first input-mode frame, then tap again",
                 new(gesture, false));
@@ -81,7 +82,8 @@ public sealed class TimePickerPointerCases
         }
         void Input(long time, string action, double x, double y)
         {
-            host.AdvanceWithFrames(time); host.Input(action, dial.TranslatePoint(new Point(x, y), host.Window)!.Value);
+            host.AdvanceWithFrames(time);
+            host.Input(action, dial.TranslatePoint(new Point(x, y), host.Window)!.Value, touch: c.Action == "touch-tap");
             host.Draw(); Sample($"{action}-{time}");
         }
         void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }

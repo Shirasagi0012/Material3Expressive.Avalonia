@@ -58,7 +58,7 @@ public sealed class ToggleButtonCases
             yield return Data($"dynamic.press.{style}", new(style, Action: "press"));
             yield return Data($"dynamic.hover.{style}", new(style, Action: "hover"));
         }
-        foreach (var action in new[] { "reverse", "third", "shape", "first-press", "jump-press", "quick", "cancel", "disable", "disabled-input", "space", "enter", "theme" })
+        foreach (var action in new[] { "reverse", "third", "shape", "first-press", "jump-press", "touch", "touch-after-mouse", "quick", "cancel", "disable", "disabled-input", "space", "enter", "theme" })
             yield return Data($"dynamic.{action}", new(Enabled: action != "disabled-input", Action: action));
         yield return Data("dynamic.outlined.reverse", new("outlined", Action: "reverse"));
         yield return Data("dynamic.press.checked", new(Checked: true, Action: "press"));
@@ -85,7 +85,10 @@ public sealed class ToggleButtonCases
         void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image: id != "time-32000"));
         void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Mutate(long time, string id, Action change) { host.AdvanceWithFrames(time); change(); writer.Record(time, "mutation", id); host.Draw(); Sample(id); }
-        void Input(long time, string action, Point point) { host.AdvanceWithFrames(time); host.Input(action, point); host.Draw(); }
+        void Input(long time, string action, Point point, bool touch = false)
+        {
+            host.AdvanceWithFrames(time); host.Input(action, point, touch); host.Draw();
+        }
         var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), host.Window)!.Value;
         var outside = new Point(415, 203); Sample("initial");
         switch (config.Action)
@@ -108,14 +111,19 @@ public sealed class ToggleButtonCases
             case "hover":
                 Input(1000, "move", center); Sample("hover"); Times(16000, 64000, 160000); Input(161000, "move", outside); Sample("exit"); Times(176000, 400000); break;
             default:
-                if (config.Action != "first-press")
+                var touch = config.Action is "touch" or "touch-after-mouse";
+                if (config.Action == "touch-after-mouse")
+                {
+                    Input(500, "down", outside); Input(1000, "up", outside);
+                }
+                else if (!touch && config.Action != "first-press")
                     Input(1000, "move", config.Action == "jump-press" ? outside : center);
-                Input(2000, "down", center); Sample("press");
+                Input(2000, "down", center, touch); Sample("press");
                 if (config.Action is "quick" or "disabled-input") { Input(5000, "up", center); Sample("release"); Times(16000, 80000, 240000, 400000); break; }
                 Times(16000, 32000, 64000);
                 if (config.Action == "cancel") Input(65000, "move", outside);
                 if (config.Action == "disable") Mutate(65000, "disabled", () => button.IsEnabled = false);
-                Times(80000, 160000, 240000); Input(241000, "up", config.Action == "cancel" ? outside : center); Sample("release"); Times(256000, 400000, 800000); break;
+                Times(80000, 160000, 240000); Input(241000, "up", config.Action == "cancel" ? outside : center, touch); Sample("release"); Times(256000, 400000, 800000); break;
         }
     }
 

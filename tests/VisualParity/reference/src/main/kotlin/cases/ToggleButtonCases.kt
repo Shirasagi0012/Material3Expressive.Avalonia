@@ -46,7 +46,9 @@ class ToggleButtonCases {
             fun sample(id:String)=writer.submit(host.snapshot(id,id,s.measure(),image=id!="time-32000"))
             fun times(vararg times:Long) { times.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
             fun mutate(time:Long,id:String,change:()->Unit) { frameGrid.advanceTo(time); change(); writer.record(time,"mutation",id); host.draw(); sample(id) }
-            fun input(time:Long,action:String,point:Offset) { frameGrid.advanceTo(time); host.input(action,point); host.draw() }
+            fun input(time: Long, action: String, point: Offset, touch: Boolean = false) {
+                frameGrid.advanceTo(time); host.input(action, point, touch); host.draw()
+            }
             val coordinates=checkNotNull(s.button.coordinates)
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(415f,203f); sample("initial")
@@ -68,15 +70,19 @@ class ToggleButtonCases {
                 }
                 "hover" -> { input(1000,"move",center); sample("hover"); times(16000,64000,160000); input(161000,"move",outside); sample("exit"); times(176000,400000) }
                 else -> {
-                    if (c.action != "first-press")
+                    val touch = c.action == "touch" || c.action == "touch-after-mouse"
+                    if (c.action == "touch-after-mouse") {
+                        input(500, "down", outside); input(1000, "up", outside)
+                    } else if (!touch && c.action != "first-press") {
                         input(1000, "move", if (c.action == "jump-press") outside else center)
-                    input(2000,"down",center); sample("press")
+                    }
+                    input(2000, "down", center, touch); sample("press")
                     if(c.action=="quick" || c.action=="disabled-input") { input(5000,"up",center); sample("release"); times(16000,80000,240000,400000) }
                     else {
                         times(16000,32000,64000)
                         if(c.action=="cancel") input(65000,"move",outside)
                         if(c.action=="disable") mutate(65000,"disabled") { s.enabled=false }
-                        times(80000,160000,240000); input(241000,"up",if(c.action=="cancel") outside else center); sample("release"); times(256000,400000,800000)
+                        times(80000,160000,240000); input(241000,"up",if(c.action=="cancel") outside else center, touch); sample("release"); times(256000,400000,800000)
                     }
                 }
             }
