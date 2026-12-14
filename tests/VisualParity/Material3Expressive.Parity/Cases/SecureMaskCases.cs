@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -99,6 +100,9 @@ public sealed class SecureMaskCases
             host.Frame(time);
             var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
             var line = presenter.TextLayout.TextLines.Single();
+            var clip = presenter.GetVisualAncestors().Prepend(presenter).First(v => v.ClipToBounds);
+            var clipTop = clip.TranslatePoint(default, host.Window)!.Value.Y;
+            var metrics = ((EditorTextLine)line).MeasuredLine ?? throw new InvalidOperationException("Expected a standalone line style.");
             if (state.Selection.Start != field.SelectionStart || state.Selection.End != field.SelectionEnd)
                 throw new InvalidOperationException("Secure selection and editing state diverged.");
             writer.Submit(host.Snapshot(id, id, [new("field", "secure-field", null, [
@@ -107,6 +111,13 @@ public sealed class SecureMaskCases
                 Measurement.Numeric("rawStart", state.Selection.Start, "utf16"),
                 Measurement.Numeric("rawEnd", state.Selection.End, "utf16"),
                 Measurement.Numeric("lineWidth", line.WidthIncludingTrailingWhitespace, "dip", definition: "text.advance-width"),
+                Measurement.Numeric("baseline", line.Baseline, "dip", definition: "text.first-baseline"),
+                // The paragraph may be taller than the constrained layout box.
+                Measurement.Numeric("paragraphHeight", presenter.TextLayout.Height, "dip", definition: "text.paragraph-height"),
+                Measurement.Numeric("height", presenter.Bounds.Height, "dip", definition: "text.layout-height"),
+                Measurement.Numeric("lineBottom", metrics.LineEdges(host.Window.RenderScaling).Bottom, "dip", definition: "text.line-bottom"),
+                Measurement.Numeric("clipTop", clipTop, "dip", "scene", "geometry", "editor.viewport.top"),
+                Measurement.Numeric("clipBottom", clipTop + clip.Bounds.Height, "dip", "scene", "geometry", "editor.viewport.bottom"),
                 Measurement.Numeric("caretX", presenter.CursorRectangle.X, "dip", definition: "text.caret-left")])]));
         }
     }
