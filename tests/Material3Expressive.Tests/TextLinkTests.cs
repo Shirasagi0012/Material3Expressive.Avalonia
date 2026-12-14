@@ -110,6 +110,82 @@ public class TextLinkTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(150, 1, "Start read", false)]
+    [InlineData(50, 1, "Start …", false)]
+    [InlineData(50, 3, "more…", true)]
+    public void EllipsisUsesParagraphWidthAndTheLastVisibleSpan(int width, int lines, string lastText, bool onLink)
+    {
+        // Fixed Desktop Text(AnnotatedString), text-link.ellipsis and text-link.pointer/narrow.
+        var text = new MaterialTextBlock
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LetterSpacing = 0, Foreground = Brushes.Black,
+            TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = lines
+        };
+        var link = new TextLink { Foreground = Brushes.Red, Inlines = { new Run("read\nmore") } };
+        text.Inlines!.Add(new Run("Start "));
+        text.Inlines.Add(link);
+        text.Inlines.Add(new Run(" and help"));
+        var host = new TextLinkHost { Width = width, Content = text, HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top };
+        var window = DialogTests.Show(host, 90, width: 180);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            var line = text.TextLayout.TextLines[^1];
+            var shown = string.Concat(line.TextRuns.Select(r => r.Text.ToString())).TrimEnd('\r', '\n');
+            Assert.Equal(lastText, shown);
+            Assert.Equal(lastText.EndsWith('…'), line.HasCollapsed);
+            Assert.InRange(line.WidthIncludingTrailingWhitespace, 0, width);
+            if (line.HasCollapsed)
+            {
+                var brush = Assert.IsAssignableFrom<ISolidColorBrush>(line.TextRuns[^1].Properties!.ForegroundBrush);
+                Assert.Equal(onLink ? Colors.Red : Colors.Black, brush.Color);
+            }
+            var targets = host.GetVisualChildren().OfType<Button>().ToList();
+            if (lastText == "Start …") Assert.Empty(targets);
+            else
+            {
+                var target = Assert.Single(targets);
+                var y = target.Bounds.Bottom - 6;
+                Assert.Same(target, host.InputHitTest(new Point(width == 50 ? 35 : 66, y)));
+                Assert.NotSame(target, host.InputHitTest(new Point(width == 50 ? 45 : 75, y)));
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void RtlEllipsisKeepsTheLeadingStyleAndNeverSplitsACluster()
+    {
+        const string leading = "אבגדהוזחטיכל";
+        var text = new MaterialTextBlock { FontSize = 16, FlowDirection = FlowDirection.RightToLeft,
+            TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+        text.Inlines!.Add(new Run(leading) { Foreground = Brushes.Red });
+        text.Inlines.Add(new Run("desktop") { Foreground = Brushes.Blue });
+        text.Measure(new Size(46, 90));
+        var line = Assert.Single(text.TextLayout.TextLines);
+        Assert.True(line.HasCollapsed);
+        var symbol = Assert.Single(line.TextRuns, run => run.Text.Span.SequenceEqual("…"));
+        Assert.Same(Brushes.Red, symbol.Properties!.ForegroundBrush);
+        var prefix = string.Concat(line.TextRuns.Except([symbol]).Select(r => r.Text.ToString()));
+        Assert.NotEmpty(prefix);
+        Assert.StartsWith(prefix, leading);
+        Assert.True(line.WidthIncludingTrailingWhitespace <= 46);
+
+        text.Inlines.Clear();
+        text.Text = "😀😀😀😀😀";
+        text.Measure(new Size(42, 90));
+        line = Assert.Single(text.TextLayout.TextLines);
+        Assert.True(line.HasCollapsed);
+        Assert.All(line.TextRuns, run => Assert.DoesNotContain(run.Text.ToString().EnumerateRunes(),
+            rune => rune == System.Text.Rune.ReplacementChar));
+        text.Measure(new Size(1, 90));
+        Assert.Empty(Assert.Single(text.TextLayout.TextLines).TextRuns);
+    }
+
     [AvaloniaFact]
     public void HiddenAndEmptyRangesLeaveTheTabOrderAndReturnOnWidening()
     {

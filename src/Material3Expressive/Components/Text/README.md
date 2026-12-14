@@ -21,6 +21,10 @@
 
 例如 Roboto 16、行高 24、4 倍缩放，普通文本预留三行从 72 DIP 改为 67.25 DIP。依赖原有高度、基线和绘制坐标的调用方可设置 `UseNativeLineMetrics="True"`。调整后的显示基线从 `TextLayoutChanged` 读取，回调中的 `Layout` 仍提供原生字形和行坐标。内联链接可用 `TextLinkHost` 自动换算命中范围。
 
+### 末行省略迁移（本轮授权）
+
+`MaterialTextBlock` 的 `TextTrimming="CharacterEllipsis"` 用段落宽度为省略号留位。显式换行本身不会截短已经放得下的末行。软换行或横向越界时，省略号沿用剩余文字末端的样式，点击省略号不会激活链接。依赖旧版行框和截断行为时可用 `UseNativeLineMetrics="True"`。原生 `TextBlock` 和其他省略策略不变。
+
 ## 按可用空间选择字号
 
 在约束宽高内，以指定步长选择能够容纳内容的最大基础字号。若最小字号也放不下，保留最小字号并使用现有的换行、最大行数和裁切设置。

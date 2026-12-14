@@ -12,7 +12,7 @@ public partial class MaterialTextBlock
     public static readonly StyledProperty<bool> UseNativeLineMetricsProperty =
         AvaloniaProperty.Register<MaterialTextBlock, bool>(nameof(UseNativeLineMetrics));
 
-    /// <summary>Preserve Avalonia's original line heights and baselines, including leading at both edges.</summary>
+    /// <summary>Preserve Avalonia's line heights, baselines and native character ellipsis placement.</summary>
     public bool UseNativeLineMetrics
     {
         get => GetValue(UseNativeLineMetricsProperty);
@@ -41,24 +41,35 @@ public partial class MaterialTextBlock
         {
             // Like SkikoParagraph, impose MaxLines first. Clip is a paint constraint.
             _constraint = original.WithHeight(double.PositiveInfinity);
-            var layout = base.CreateTextLayout(text);
             var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+            var trimming = TextTrimming == TextTrimming.CharacterEllipsis
+                ? new ParagraphEllipsis(GetMaxSizeFromConstraint().Width)
+                : TextTrimming;
+            var layout = Format();
             var overrides = !empty && _textRuns is not { Count: > 0 } && text is not null
                 ? FallbackWeights.Resolve(layout, text, null, typeface, [])
                 : null;
             if (overrides is not null)
             {
                 layout.Dispose();
-                layout = LayoutWithFallback();
+                layout = Format(overrides);
             }
-            TextLayout LayoutWithFallback()
+
+            TextLayout Format(IReadOnlyList<Avalonia.Utilities.ValueSpan<TextRunProperties>>? styles = null)
             {
+                if (styles is null && trimming == TextTrimming) return base.CreateTextLayout(text);
                 var size = GetMaxSizeFromConstraint();
-                return new TextLayout(text, typeface, FontSize, Foreground,
-                    IsMeasureValid ? TextAlignment : TextAlignment.Left, TextWrapping, TextTrimming,
-                    TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
-                    FontFeatures, overrides);
+                var alignment = IsMeasureValid ? TextAlignment : TextAlignment.Left;
+                if (_textRuns is not { Count: > 0 })
+                    return new TextLayout(text, typeface, FontSize, Foreground, alignment, TextWrapping, trimming,
+                        TextDecorations, FlowDirection, size.Width, size.Height, LineHeight, LetterSpacing, MaxLines,
+                        FontFeatures, styles);
+                var defaults = new GenericTextRunProperties(typeface, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
+                var paragraph = new GenericTextParagraphProperties(FlowDirection, alignment, true, false,
+                    defaults, TextWrapping, LineHeight, 0, LetterSpacing);
+                return new TextLayout(new InlinesTextSource(_textRuns), paragraph, trimming, size.Width, size.Height, MaxLines);
             }
+
             var boxes = MeasureLines(layout, scale, empty);
             if (boxes is null && double.IsFinite(original.Height))
             {
@@ -72,7 +83,7 @@ public partial class MaterialTextBlock
                 // Let Avalonia collapse its own last visible line at the equivalent native boundary.
                 _constraint = original.WithHeight(boxes[count].NativeTop);
                 layout.Dispose();
-                layout = overrides is null ? base.CreateTextLayout(text) : LayoutWithFallback();
+                layout = Format(overrides);
                 boxes = MeasureLines(layout, scale, empty);
             }
             _boxes = boxes;
@@ -88,7 +99,11 @@ public partial class MaterialTextBlock
     private Size MeasureParagraph(Size available)
     {
         var measured = base.MeasureOverride(available);
-        return _boxes is null ? measured : measured.WithHeight(measured.Height - TextLayout.Height + ParagraphHeight);
+        if (_boxes is null) return measured;
+        // Avalonia caches paragraph width before the vertical truncation pass.
+        if (TextTrimming == TextTrimming.CharacterEllipsis && TextLayout.TextLines[^1] is { HasCollapsed: true } last)
+            measured = measured.WithWidth(measured.Width + Math.Max(0, last.WidthIncludingTrailingWhitespace - TextLayout.WidthIncludingTrailingWhitespace));
+        return measured.WithHeight(measured.Height - TextLayout.Height + ParagraphHeight);
     }
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)
