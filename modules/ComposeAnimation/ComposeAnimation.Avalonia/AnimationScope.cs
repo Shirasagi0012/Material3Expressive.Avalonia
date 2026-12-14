@@ -139,11 +139,7 @@ public class AnimationScope : FrameScope
             if (CurrentOperation.Value?.Active != true) ReportFailure(error);
         };
         parent?._children.Add(this);
-        if (_root == this)
-        {
-            _stale = new StaleSet(this);
-            _stale.Hook = _frameClock.RegisterBeforeFrame(DrainStale);
-        }
+        if (_root == this) _stale = new StaleSet(this);
         if (kind != Kind.Child) host.PropertyChanged += OnHostPropertyChanged;
         switch (kind)
         {
@@ -631,16 +627,9 @@ public class AnimationScope : FrameScope
             set.Draining = false;
             // Deferred entries are never stranded: a host rebuilt in this drain waits for the next
             // frame (D18), so request one; an entry waiting on its ancestor retries in the fallback post.
-            if (nextFrame) RequestFrame();
+            if (nextFrame) set.RequestFrame();
             if (retry) set.ArmFallback();
         }
-    }
-
-    private void RequestFrame()
-    {
-        if (_ending) return;
-        try { _ = _frameClock.WaitAsync(_token); }
-        catch (Exception error) { Report(error, "Scope rebuild", null); }
     }
 
     // Get on an ended scope: rebuild this one scope now (its ended ancestors first), outside the drain.
@@ -753,7 +742,7 @@ public class AnimationScope : FrameScope
         Host.AttachedToLogicalTree -= OnLogicalTreeChanged;
         Host.DetachedFromLogicalTree -= OnLogicalTreeChanged;
         Host.PropertyChanged -= OnHostPropertyChanged;
-        if (_stale is not null) TryCleanup(_stale.Hook!.Dispose);
+        if (_stale is not null) TryCleanup(_stale.Dispose);
         if (Host is TopLevel top) top.Closed -= OnClosed;
         foreach (var child in _children.ToArray()) child.StartCleanup();
         TryCleanup(_lifecycle.Cancel);
@@ -985,15 +974,34 @@ public class AnimationScope : FrameScope
     private sealed record Failure(Guid Id, HashSet<Guid> Ancestors, bool FrameSource, string? Trace);
 
     // One per window, held on the root. Buffers are reused across drains.
-    private sealed class StaleSet(AnimationScope root)
+    private sealed class StaleSet(AnimationScope root) : IDisposable
     {
         public readonly List<AnimationScope> Scopes = [];
         public readonly List<AnimationScope> Deferred = [];
         public readonly HashSet<Visual> Rebuilt = [];
-        public IDisposable? Hook;
+        private readonly IDisposable _hook = root._frameClock.RegisterBeforeFrame(root.DrainStale);
+        private FrameClock.Registration? _wake;
         public bool PostPending;
         public bool Draining;
         public int MovesOpen;
+
+        public void RequestFrame()
+        {
+            if (root._ending) return;
+            // A request from a before-frame hook still joins that frame's batch. Check for
+            // outstanding work inside the batch, where a request really targets the next frame.
+            _wake ??= root._frameClock.CreateRegistration(_ =>
+            {
+                if (Scopes.Count != 0 && MovesOpen == 0) RequestFrame();
+            }, error => root.Report(error, "Scope rebuild", null));
+            _wake.Request();
+        }
+
+        public void Dispose()
+        {
+            _hook.Dispose();
+            _wake?.Dispose();
+        }
 
         public void ArmFallback()
         {

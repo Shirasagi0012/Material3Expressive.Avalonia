@@ -296,6 +296,32 @@ public sealed class AnimationScopeRebuildTest
     });
 
     [Fact]
+    public Task ConsecutiveHandlerMovesRequestEachDeferredFrameEvenWithoutOtherAnimations() => OnUi(() =>
+    {
+        var host = new Border();
+        using var scene = new ReparentFixture(host);
+        var changes = 0;
+        AnimationScope.AddScopeChangedHandler(host, (_, _) =>
+        {
+            if (++changes == 5) return;
+            if ((changes & 1) == 1) scene.MoveBack();
+            else scene.Move();
+        });
+
+        scene.Move();
+        Dispatcher.UIThread.RunJobs();
+        for (var i = 1; i < 5; i++)
+        {
+            Assert.Equal(i, changes);
+            Assert.Equal(1, scene.Frames.PendingFrameCount);
+            scene.Step(16);
+        }
+        Assert.Equal(5, changes);
+        Assert.False(AnimationScope.Get(host).Diagnostics.IsStale);
+        Assert.Equal(0, scene.Frames.PendingFrameCount);
+    });
+
+    [Fact]
     public Task IdleDrain_ReturnsImmediately_WithoutAllocating() => OnUi(() =>
     {
         var clock = new ManualFrameSource();
