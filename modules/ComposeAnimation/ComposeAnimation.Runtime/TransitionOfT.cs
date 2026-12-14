@@ -39,11 +39,6 @@ public partial class Transition<TState> : Transition
     /// </summary>
     internal TState ChangingTarget { get; private set; } = default!;
 
-    // Presentation coordinators reserve existing content before descendants see the new target.
-    // Internal synchronous hooks: public PropertyChanged is deliberately published later.
-    internal event Action? TargetChanging;
-    internal event Action? TargetChanged;
-
     private protected override bool HasStateChange
         => !EqualityComparer<TState>.Default.Equals(CurrentState, TargetState);
 
@@ -110,13 +105,13 @@ public partial class Transition<TState> : Transition
         if (EqualityComparer<TState>.Default.Equals(_targetState, targetState)) return;
         if (ParentTransition is null) PrepareTargetChange(pendingReset: false);
         ChangingTarget = targetState;
-        TargetChanging?.Invoke();
+        NotifyTargetChanging();
         var oldTarget = _targetState;
         _targetState = targetState;
         Segment = new(oldTarget, targetState);
         WriteState(() => _transitionState.CurrentState = oldTarget);
         ReconfigureAnimations(true);
-        TargetChanged?.Invoke();
+        NotifyTargetChanged();
         ChangingTarget = default!;
         NotifyPhase(nameof(CurrentState));
         NotifyPhase(nameof(TargetState));
@@ -181,8 +176,6 @@ public partial class Transition<TState> : Transition
 
     private protected override void RemoveState()
     {
-        TargetChanging = null;
-        TargetChanged = null;
         _transitionState.Changed -= OnStateChanged;
         _transitionState.TransitionRemoved();
     }
@@ -211,6 +204,9 @@ public partial class Transition<TState> : Transition
         });
         return animation;
     }
+
+    internal override Transition<TChild> CreateConstantChild<TChild>(TChild state, string label)
+        => CreateChildTransition(_ => state, label);
 
     public Transition<TChild> CreateChildTransition<TChild>(Func<TState, TChild> transformToChildState,
         string label = "ChildTransition")
@@ -297,7 +293,7 @@ public partial class Transition<TState> : Transition
         SetRunningRecursively(isRunning);
         SetSeekTime(playTime);
         ChangingTarget = targetState;
-        TargetChanging?.Invoke();
+        NotifyTargetChanging();
         _targetState = targetState;
         Segment = new(initialState, targetState);
         WriteState(() =>

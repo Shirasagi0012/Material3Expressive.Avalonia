@@ -183,7 +183,9 @@ public partial class MainWindow : Window
 
 ### `SharedTransitionScope`（低层）
 
-`SharedTransitionHost` 的正常入口已足够；只有绕过 host 自建协调时才直接使用它。abstract、`IDisposable`；`static SharedTransitionScope Create<TState>(Transition<TState> parent)` 创建；公开 `ParentTransition`、`Generation`、`IsUpdating`、`IsPreparing`、`LastPreparationError`/`LastSessionError`、`BeginUpdate()`。它不启动/停止父 transition 的帧循环，自身也不负责渲染。
+本轮授权把不读取状态值的生命周期通知放回过渡基类。原实现为了从非泛型属性创建子时间线，通过反射寻找封闭泛型和私有工厂。现在按同一个父过渡直接创建，共享作用域不再需要按状态类型派生。旧构造器仅限程序集内部的派生类型，外部继续使用原工厂。如果应用依赖反射判断抽象类，请改用公开类型和工厂。定位播放时连接宿主会直接抛出与工厂相同的 `InvalidOperationException`，原先捕获 `TargetInvocationException` 并读取内部异常的地方应直接捕获原异常。需要兼容两版时保留旧分支并增加直接捕获。
+
+`SharedTransitionHost` 的正常入口已足够；只有绕过 host 自建协调时才直接使用它。`sealed`、`IDisposable`；`static SharedTransitionScope Create<TState>(Transition<TState> parent)` 创建；公开 `ParentTransition`、`Generation`、`IsUpdating`、`IsPreparing`、`LastPreparationError`/`LastSessionError`、`BeginUpdate()`。它不启动/停止父 transition 的帧循环，自身也不负责渲染。
 
 ### `SharedTransitionUpdate : IDisposable`
 

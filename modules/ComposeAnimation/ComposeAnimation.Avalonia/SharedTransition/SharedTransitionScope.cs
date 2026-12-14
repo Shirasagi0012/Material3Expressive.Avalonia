@@ -9,7 +9,7 @@ namespace ComposeAnimation;
 /// Does not start, stop, seek, or dispose the parent's frame loop. Visual participant registration
 /// and drawing are internal integration points; this class alone does not render shared content.
 /// </summary>
-public abstract class SharedTransitionScope : IDisposable
+public sealed class SharedTransitionScope : IDisposable
 {
     private readonly List<SharedTransitionParticipant> _participants = [];
     private readonly List<SharedTransitionUpdate> _updates = [];
@@ -22,18 +22,20 @@ public abstract class SharedTransitionScope : IDisposable
     private long _batchRevision;
     private int _pendingCommits;
 
-    private protected SharedTransitionScope(Transition parent)
+    internal SharedTransitionScope(Transition parent)
     {
         parent.VerifyAccess();
         if (parent.IsSeeking) throw new InvalidOperationException("Shared preparation cannot attach during seeking.");
         ParentTransition = parent;
         parent.PropertyChanged += ParentChanged;
+        parent.TargetChanging += BeforeTargetChange;
+        parent.TargetChanged += AfterTargetChange;
     }
 
     public static SharedTransitionScope Create<TState>(Transition<TState> parent)
     {
         ArgumentNullException.ThrowIfNull(parent);
-        return new ParentScope<TState>(parent);
+        return new SharedTransitionScope(parent);
     }
 
     public Transition ParentTransition { get; }
@@ -118,7 +120,6 @@ public abstract class SharedTransitionScope : IDisposable
                      !_sessions.Any(s => !s.IsClosed && s.Uses(p))).ToArray())
             participant.Dispose();
     }
-    internal abstract Transition<int> CreateSessionTransition();
 
     public SharedTransitionUpdate BeginUpdate()
     {
@@ -237,14 +238,14 @@ public abstract class SharedTransitionScope : IDisposable
         }
     }
 
-    private protected void BeforeTargetChange()
+    private void BeforeTargetChange()
     {
         if (_disposed || IsUpdating || _participants.Count == 0) return;
         if (ParentTransition.IsSeeking) return;
         BeginPreparation();
     }
 
-    private protected void AfterTargetChange()
+    private void AfterTargetChange()
     {
         if (!_disposed && !IsUpdating && _preparation is not null) PublishPreparation();
     }
@@ -374,7 +375,8 @@ public abstract class SharedTransitionScope : IDisposable
         if (_disposed) return;
         _disposed = true;
         ParentTransition.PropertyChanged -= ParentChanged;
-        Disconnect();
+        ParentTransition.TargetChanging -= BeforeTargetChange;
+        ParentTransition.TargetChanged -= AfterTargetChange;
         try { CancelCurrent(); }
         finally
         {
@@ -387,26 +389,6 @@ public abstract class SharedTransitionScope : IDisposable
             Disposed = null;
             disposed?.Invoke();
         }
-    }
-
-    private protected abstract void Disconnect();
-
-    private sealed class ParentScope<TState> : SharedTransitionScope
-    {
-        private readonly Transition<TState> _parent;
-        public ParentScope(Transition<TState> parent) : base(parent)
-        {
-            _parent = parent;
-            parent.TargetChanging += BeforeTargetChange;
-            parent.TargetChanged += AfterTargetChange;
-        }
-        private protected override void Disconnect()
-        {
-            _parent.TargetChanging -= BeforeTargetChange;
-            _parent.TargetChanged -= AfterTargetChange;
-        }
-        internal override Transition<int> CreateSessionTransition()
-            => _parent.CreateChildTransition(_ => 0, "SharedSession");
     }
 
     private sealed class Preparation(long generation, SharedParticipantSnapshot[] before, Action<Exception> reportError) : IDisposable

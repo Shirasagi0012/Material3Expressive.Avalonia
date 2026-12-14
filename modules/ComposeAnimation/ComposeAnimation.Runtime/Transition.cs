@@ -116,6 +116,17 @@ public abstract class Transition : ObservableObject, IDisposable
     }
     internal bool IsDisposed => _disposed;
     internal Action? SynchronizeWithParent { get; set; }
+    // Presentation coordinators reserve existing content before descendants see the new target.
+    // Internal synchronous hooks: public PropertyChanged is deliberately published later.
+    internal event Action? TargetChanging;
+    internal event Action? TargetChanged;
+
+    private protected void NotifyTargetChanging() => TargetChanging?.Invoke();
+    private protected void NotifyTargetChanged() => TargetChanged?.Invoke();
+
+    // A child with its own timeline still follows the parent's seek and disposal.
+    internal abstract Transition<TChild> CreateConstantChild<TChild>(TChild state, string label);
+
     // One delivery per mutation batch, after that batch. Play time, segment, duration, and
     // sampled values stay on PropertyChanged.
     internal event Action? PhaseChanged;
@@ -648,6 +659,8 @@ public abstract class Transition : ObservableObject, IDisposable
             _lastFrameTime = AnimationConstants.UnspecifiedTime;
             _origin = null;
         }
+        TargetChanging = null;
+        TargetChanged = null;
         RemoveState();
         SynchronizeWithParent = null;
         if (ParentTransition is { } parent)

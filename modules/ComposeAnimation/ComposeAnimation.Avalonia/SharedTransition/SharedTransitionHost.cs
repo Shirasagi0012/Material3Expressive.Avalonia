@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -164,7 +163,7 @@ public class SharedTransitionHost : ContentControl
             return;
         }
         _diagnostics.Clear();
-        _scope = CreateScope(parent);
+        _scope = new SharedTransitionScope(parent);
         _backend = new SharedVisualBackend(this);
         _coordinator = new SharedTransitionCoordinator(_scope, _backend, BoundsSpec);
         _scope.PreparationRequested += OnPreparation;
@@ -229,20 +228,4 @@ public class SharedTransitionHost : ContentControl
         _endpoints.Clear();
         _overlay?.Clear();
     }
-
-    private static SharedTransitionScope CreateScope(Transition parent)
-    {
-        for (var type = parent.GetType(); type is not null; type = type.BaseType)
-        {
-            if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Transition<>)) continue;
-            return (SharedTransitionScope)typeof(SharedTransitionHost)
-                .GetMethod(nameof(CreateScopeCore), BindingFlags.NonPublic | BindingFlags.Static)!
-                .MakeGenericMethod(type.GetGenericArguments()[0])
-                .Invoke(null, [parent])!;
-        }
-        throw new ArgumentException("A typed Transition<TState> is required.", nameof(parent));
-    }
-
-    private static SharedTransitionScope CreateScopeCore<TState>(Transition<TState> parent)
-        => SharedTransitionScope.Create(parent);
 }

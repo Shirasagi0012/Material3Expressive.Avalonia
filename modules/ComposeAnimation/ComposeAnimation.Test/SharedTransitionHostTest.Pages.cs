@@ -75,6 +75,18 @@ public partial class SharedTransitionHostTest
     }
 
     [Fact]
+    public Task SharedHostReportsTheSameSeekErrorAsTheTypedFactory() => OnUi(() =>
+    {
+        using var parent = new Transition<int>(0);
+        parent.SetPlaytimeAfterInitialAndTargetStateEstablished(0, 1, Ms(24));
+        var expected = Assert.Throws<InvalidOperationException>(() => SharedTransitionScope.Create(parent));
+        var host = new SharedTransitionHost();
+        var actual = Assert.Throws<InvalidOperationException>(() => host.EnsureCoordinator(parent));
+        Assert.Equal(expected.Message, actual.Message);
+        Assert.Null(host.Scope);
+    });
+
+    [Fact]
     public Task InferredPageScopeCanBeReplacedAfterTheOwningConnectionEnds() => OnUi(() =>
     {
         using var scene = new PageScene(explicitParent: false);
