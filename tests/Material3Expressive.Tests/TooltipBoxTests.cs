@@ -197,6 +197,145 @@ public class TooltipBoxTests
         Assert.Equal(0, clock.PendingFrameCount); Assert.Null(window.MotionRoot.Diagnostics.LastError);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ActionTabIsExplicitAndDismissalRestoresTheAnchor(bool programmatic, bool beforeMount)
+    {
+        using var clock = new MotionTestClockScope();
+        using var state = new TooltipState(initialIsVisible: programmatic, mutatorMutex: new());
+        var anchor = new Button { Content = "Anchor" };
+        var action = new Button { Content = "Got it" };
+        var count = 0;
+        action.Click += (_, _) => { count++; state.Dismiss(); };
+        var box = new TooltipBox
+        {
+            Content = anchor, HasAction = true, EnableUserInput = !programmatic, State = state,
+            Tooltip = new RichTooltip { Content = "Hint", Action = action }
+        };
+        var window = DialogTests.Show(new StackPanel { Children = { box, new Button { Content = "Next" } } });
+        try
+        {
+            anchor.Focus(NavigationMethod.Tab);
+            Flush(window);
+            if (!beforeMount) Advance(clock, window, 4);
+            Assert.Same(anchor, window.FocusManager!.GetFocusedElement());
+            Assert.True(state.Transition.TargetState);
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "Tab");
+            window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "Tab");
+            Advance(clock, window, 4);
+            Assert.Same(action, window.FocusManager.GetFocusedElement());
+            Assert.True(state.Transition.TargetState);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Flush(window);
+            Assert.Equal(1, count);
+            Assert.Same(anchor, window.FocusManager.GetFocusedElement());
+            Advance(clock, window, 80);
+            Assert.False(box.IsPresented);
+            Assert.False(state.Transition.TargetState);
+            Assert.Equal(1, count);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("disable")]
+    [InlineData("replace")]
+    [InlineData("outside")]
+    [InlineData("pending")]
+    public void TooltipActionCannotRetakeFocusAfterLosingItsOwner(string change)
+    {
+        using var clock = new MotionTestClockScope();
+        using var state = new TooltipState(mutatorMutex: new());
+        using var replacement = new TooltipState(mutatorMutex: new());
+        var anchor = new Button { Content = "Anchor" };
+        var outside = new Button { Content = "Outside" };
+        var action = new Button { Content = "Action" };
+        var box = new TooltipBox
+        {
+            Content = anchor, HasAction = true, State = state,
+            Tooltip = new RichTooltip { Content = "Hint", Action = action }
+        };
+        var window = DialogTests.Show(new StackPanel { Children = { box, outside } });
+        try
+        {
+            anchor.Focus(NavigationMethod.Tab);
+            if (change != "pending") Advance(clock, window, 4);
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            if (change != "pending") Assert.Same(action, window.FocusManager!.GetFocusedElement());
+            switch (change)
+            {
+                case "disable": box.HasAction = false; break;
+                case "replace": box.State = replacement; break;
+                default: outside.Focus(); break;
+            }
+            var expected = change is "outside" or "pending" ? outside : anchor;
+            Flush(window);
+            Assert.Same(expected, window.FocusManager!.GetFocusedElement());
+            state.Dismiss();
+            Advance(clock, window, 40);
+            Assert.Same(expected, window.FocusManager.GetFocusedElement());
+            Assert.False(replacement.IsVisible);
+            Assert.False(box.IsPresented);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ActionTabOrderSkipsDisabledAndCanExitInBothDirections()
+    {
+        using var clock = new MotionTestClockScope();
+        using var state = new TooltipState(mutatorMutex: new());
+        var previous = new Button { Content = "Previous" };
+        var anchor = new Button { Content = "Anchor" };
+        var next = new Button { Content = "Next" };
+        var first = new Button { Content = "First", TabIndex = 1 };
+        var last = new Button { Content = "Last", TabIndex = 2 };
+        var buttons = new StackPanel { Children = { last, new Button { IsEnabled = false }, new Button { IsTabStop = false }, first } };
+        var box = new TooltipBox
+        {
+            Content = anchor, HasAction = true, State = state,
+            Tooltip = new RichTooltip { Content = "Hint", Action = buttons }
+        };
+        var window = DialogTests.Show(new StackPanel { Children = { previous, box, next } });
+        try
+        {
+            anchor.Focus(NavigationMethod.Tab);
+            Advance(clock, window, 4);
+            Tab(first);
+            Tab(last);
+            Tab(first, backwards: true);
+            Tab(anchor, backwards: true);
+            Tab(previous, backwards: true);
+            Assert.False(state.Transition.TargetState);
+            Tab(anchor);
+            Advance(clock, window, 4);
+            Tab(first);
+            Tab(last);
+            Tab(next);
+            Assert.False(state.Transition.TargetState);
+            anchor.Focus(NavigationMethod.Tab);
+            Advance(clock, window, 4);
+            Tab(first);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Flush(window);
+            Assert.Same(anchor, window.FocusManager!.GetFocusedElement());
+            Assert.False(state.Transition.TargetState);
+        }
+        finally { window.Close(); }
+
+        void Tab(Control expected, bool backwards = false)
+        {
+            var modifiers = backwards ? RawInputModifiers.Shift : RawInputModifiers.None;
+            window.KeyPress(Key.Tab, modifiers, PhysicalKey.Tab, "Tab");
+            window.KeyRelease(Key.Tab, modifiers, PhysicalKey.Tab, "Tab");
+            Flush(window);
+            Assert.Same(expected, window.FocusManager!.GetFocusedElement());
+        }
+    }
+
     [AvaloniaFact]
     public void FocusEscapeAndHasActionTab_PreserveCoreDesktopBehavior()
     {
@@ -255,13 +394,22 @@ public class TooltipBoxTests
         using var clock = new MotionTestClockScope();
         var box = Box(new PlainTooltip { Content = "Tooltip" }, new(mutatorMutex: new()));
         var window = DialogTests.Show(new Grid { Children = { box } });
-        var peer = ControlAutomationPeer.CreatePeerForElement(box);
-        ((IInvokeProvider)peer).Invoke(); Flush(window);
-        Assert.True(box.State.Transition.TargetState);
-        var presenter = box.Tooltip is Control tooltip ? tooltip.GetVisualAncestors().OfType<TooltipPresenter>().Single() : throw new Exception();
-        var popupPeer = ControlAutomationPeer.CreatePeerForElement(presenter);
-        Assert.Equal(AutomationControlType.ToolTip, popupPeer.GetAutomationControlType());
-        Assert.Equal(AutomationLiveSetting.Assertive, popupPeer.GetLiveSetting());
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(box);
+            ((IInvokeProvider)peer).Invoke(); Flush(window);
+            Assert.True(box.State.Transition.TargetState);
+            var tooltip = Assert.IsType<PlainTooltip>(box.Tooltip);
+            Assert.False(box.IsPresented);
+            Assert.False(tooltip.IsAttachedToVisualTree());
+            Advance(clock, window, 1);
+            Assert.True(box.IsPresented);
+            var presenter = Assert.Single(tooltip.GetVisualAncestors().OfType<TooltipPresenter>());
+            var popupPeer = ControlAutomationPeer.CreatePeerForElement(presenter);
+            Assert.Equal(AutomationControlType.ToolTip, popupPeer.GetAutomationControlType());
+            Assert.Equal(AutomationLiveSetting.Assertive, popupPeer.GetLiveSetting());
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

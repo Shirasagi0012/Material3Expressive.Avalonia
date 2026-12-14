@@ -57,7 +57,7 @@ Avalonia 12.1.5 的 MouseDown 重新按可用元素命中，PointerOverPreProces
 Avalonia 默认 HoldWaitDuration 为 300ms，不是同一桌面基线，不能直接替代。组件级覆盖对应上游 LocalViewConfiguration 的这一个输入，
 不创建公共共享配置框架；按下时捕获时长，运行中修改只影响下一手势。经作用域 DelayAsync 使用根 TimeProvider，不依赖动画帧或 DurationScale；触发后消费释放。
 PointerCaptureLost 是 Direct 事件，必须以 Direct 订阅；Avalonia 在真实捕获转移时向旧捕获路径逐项投递，不能等待 Bubble。Escape KeyDown 关闭并消费，
-HasAction 且可见时消费 Tab，但固定 Core Popup 不抢焦点，也不把焦点送入动作。
+主动进入动作的键盘处理见[本轮取舍](#3-已确认决定与已知差异)。
 外部按下默认 Dismiss；存在 DismissRequested 订阅者时转交应用决定，外部点击仍传递。
 Automation Invoke 表达锚点的长按显示，提示提供 ToolTip / Assertive live setting。
 
@@ -111,7 +111,16 @@ internal/BasicTooltip.kt 的 BasicTooltipBox 在组合读取 state.isVisible，�
 
 ## 3. 已确认决定与已知差异
 
-- TooltipBox 保留固定 Core 不抢焦点与 HasAction/Tab 的桌面语义。原生 ToolTip 使用原生输入、定位、尺寸和无动画显示，目标是 Material 静态外观。
+- 原生 ToolTip 使用原生输入、定位、尺寸和无动画显示，目标是 Material 静态外观。
+- 本轮授权修订 HasAction 的键盘行为。固定 AndroidX 的 `internal/BasicTooltip.kt` 在 Tab 后设置
+  `forceKeyboardFocusable` 并交给 Popup。固定 Core 因 CMP-963 强制 `focusable = false`，
+  之前沿用该桌面限制，两个展示入口的真实按钮均无法靠锚点上的 Tab 进入。保留打开时不抢焦点。
+  [TooltipBox.Keyboard.cs](TooltipBox.Keyboard.cs) 只在主动按 Tab 后使用弹层内的实际次序。
+  早于组合帧的按键等到挂载时复核锚点。退出时若焦点已移到别处，不取回焦点。向前离开末项
+  时先回到锚点，由窗口继续处理同一次 Tab。回退只需撤销键盘接入，或对单个提示关闭 HasAction。
+  `ActionTabIsExplicitAndDismissalRestoresTheAnchor`、`ActionTabOrderSkipsDisabledAndCanExitInBothDirections`、
+  `TooltipActionCannotRetakeFocusAfterLosingItsOwner` 与两个 Catalog 的动作回归覆盖此适配。
+  双端 `tooltip-box.dynamic.focus` 只验证固定参考中的非交互标记。
 - 本轮授权修订原先接受的目标时机差异。外部 TargetState 立即可读。固定 Core 在 501ms 到期时有显示请求而尚无节点，512ms 帧才有弹层。弹层按已提交的 CurrentState 和 TargetState 挂载，Transition 通过 [RunFrameCommittedAsync](../../../../docs/DECISIONS.md#61-共享过渡状态的提交本轮授权) 在采样后读取新目标。帧间的多个写入合并，退场仍等待 CurrentState。PlainTooltip 字符串走 MaterialLabelPresenter，控件及模板沿用原槽位。
 
 `CaretSize` 提供默认三角形及尺寸变体，`TooltipCaret` 按 `layoutCaret` / `caretX` 计算六方向、RTL 和窗口边界。

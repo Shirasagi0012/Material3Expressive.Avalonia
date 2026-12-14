@@ -213,6 +213,9 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 
 ## 弹层与滚动体系
 
+[OverlayFocus.TabStops](../src/Material3Expressive/Foundation/Overlays/OverlayFocus.cs) 从实际挂载的视觉树中取可见、启用、可聚焦的 Tab 停靠点。
+逻辑父级可能仍是弹层外的声明控件。相同 TabIndex 保持视觉树次序。菜单自行决定循环，带动作提示则允许回到锚点和页面。
+
 - **弹层宿主**：模态弹窗通过顶层窗口的 `PART_VisualLayerManager` 接入统一的覆盖图层，共享遮罩与输入阻挡行为。可能嵌在其他弹层内的声明在新建宿主前调用 `OverlayMount.DeferNestedOpen(this, UpdatePresentation)`，回调重新读取当前请求。见[决定 71](DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权)。
 - **平滑滚动**：为滚动容器提供物理惯性支持，滚动条与视口测量保留原生行为，通过统一的增量接入点处理位移积分。
 - **视口联动**：应用栏和搜索顶栏通过同一滚动作用域与主物理滚动视口协同，共享动态范围和合成输出。搜索保留整笔预滚动消费与反向布局分支，普通应用栏沿用实际位移消费；Scaffold 只连接正文中唯一的主视口。具体接入范围见决定 18。

@@ -145,7 +145,11 @@ PlainTooltip/RichTooltip 的箭头定位规则仍适用；不把它当作交互�
 ## 使用限制与注意事项
 
 窗口模板需提供原生 popup layer，相关要求见 [Overlays](../../Foundation/Overlays/README.md)。两类提示表面均可独立放入普通布局；指向锚点的箭头需搭配 TooltipBox 或 TooltipLabel。
-TooltipBox 显示时保持原焦点，HasAction=True 且可见时会消费 Tab，动作按钮的完整键盘导航尚未提供。需要完整键盘操作时使用合适的弹层组件。
+TooltipBox 显示时保持原焦点。**本轮授权的键盘迁移**适用于 `HasAction="True"` 的提示。
+在锚点按 Tab 可进入第一个可用动作。多个按钮按 TabIndex 排序，Shift+Tab 从首个动作回到锚点，
+最后一个动作之后按 Tab 继续到页面下一项。Escape 或按钮调用 `State.Dismiss()` 时，若焦点还在提示内，会回到锚点。
+即使 `EnableUserInput="False"` 禁用了自动显示，程序打开后仍可按 Tab 进入按钮。
+只做说明的提示保持默认 `HasAction="False"`，不需要给锚点添加键盘事件。
 触摸或笔长按默认等待 500ms，可用 `LongPressDuration="0:0:0.75"` 设置为 750ms；时长在按下时确定，修改只影响下一手势。
 短按、捕获丢失、关闭 EnableUserInput 或卸载会取消尚未触发的长按。
 等待时间不随动画速度改变。Catalog 的无焦点长按区域可单独体验这一交互。

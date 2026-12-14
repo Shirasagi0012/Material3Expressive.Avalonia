@@ -386,13 +386,7 @@ public class DropdownMenuPopup : ItemsControl, IOverlayBackTarget
         }
         else if (e.Key == Key.Tab || this is DropdownMenu && e.Key is Key.Up or Key.Down)
         {
-            // Avalonia 12.1.2 FocusHelpers.GetFocusParent follows Visual.Parent (logical
-            // ownership), while its child search is visual. Items kept by the declaration
-            // therefore restart at the first popup item. Traverse this popup's actual content
-            // in tab order, preserving arbitrary focusable content and excluding disabled items.
-            var candidates = _layer!.GetVisualDescendants().OfType<Control>()
-                .Where(c => c.Focusable && c.IsTabStop && c.IsEffectivelyEnabled && c.IsEffectivelyVisible)
-                .OrderBy(KeyboardNavigation.GetTabIndex).ToArray();
+            var candidates = OverlayFocus.TabStops(_layer!);
             var focused = _topLevel?.FocusManager?.GetFocusedElement();
             var index = Array.FindIndex(candidates, c => ReferenceEquals(c, focused));
             var backwards = e.Key == Key.Up || e.Key == Key.Tab && e.KeyModifiers.HasFlag(KeyModifiers.Shift);
