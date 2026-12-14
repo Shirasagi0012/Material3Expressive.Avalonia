@@ -160,6 +160,15 @@ Clickable 要等下次离开再进入才发出 HoverInteraction.Enter。更换�
 移动判定。两种情况的 [真实交互源对照](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemCases.cs)
 和[按住切换](../tests/VisualParity/Material3Expressive.Parity/Cases/ListItemLongClickCases.cs)保留原命中路径。
 
+后续重放 `icon-button.dynamic.content-ink.filled` 发现另一条路径。Avalonia 12.1.5 的
+`PointerOverPreProcessor.SceneInvalidated` 在重新启用后从绘制触发 `PointerEntered`，时间戳为零且
+属性为 `PointerPointProperties.None`。即使没有移动也会让旧 Hover 回来。只看标记会把移开遮挡物
+后第一次真正命中的场景一同过滤。现在启用时用 `TopLevel.LastPointerPosition` 及包含禁用控件的
+命中测试核对原目标，仅抑制该位置已有目标的这次刷新。外部事件、原生 `IsPointerOver` 和重新进入照常。
+升级 Avalonia 时复核内部 getter、刷新事件及 `EnablingUnderTheMouseNeedsARealExitAndReentryToStartHover`
+和 `OnlyTheTargetAlreadyUnderThePointerCanSkipTheSceneEnter`。调用方无需迁移。若回退，移除重新启用
+时的检查，保留呈现器替换时的重检。
+
 <a id="ripple-首次绘制几何与尺寸动画衔接"></a>
 
 ## 13. Ripple 首次绘制几何与尺寸动画衔接
