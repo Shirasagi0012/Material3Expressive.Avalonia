@@ -82,6 +82,14 @@ C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/s
 
 构建冻结到独立目录，选中用例、配置、环境与参考身份写入运行计划。用例结果校验后逐例原子发布，追加进度日志，结束时生成完整索引。执行错误或自检不稳定时保留相应的临时证据。`recompare` 只比较已有证据，不沿用旧重复性结论。共享产物库、并行执行与断点续跑属于后续扩展，是否引入须依据分阶段计时。产物和清理范围见[缓存与完整性](README.md#缓存与完整性)。
 
+### 可执行副本与进程寿命（本轮授权）
+
+旧设计为复用固定构建保留每次重建的完整目录。一次连续开发产生 409 份 Avalonia 与 150 份 Compose 构建，文件长度之和约 252 GiB。正式结果已携带配置、环境、原始图像和哈希，离线重比无需这些可执行副本。
+
+[BuildSnapshot.ForRun](Material3Expressive.Parity/Execution/BuildSnapshot.cs) 先校验已有持久构建。未命中时各会话使用独立目录，逐个复制并核对哈希，避免源目录原地写入或另一会话退出影响当前捕获。默认在 .NET 子进程或 JVM 退出后释放本次副本。代价是相同构建多次运行可能重复复制。需要复用时见[持久缓存选项](README.md#缓存与完整性)。原 `BuildSnapshot.Create` 仍返回持久目录。持久发布遇到并发写入时复核对方的文件集合与内容。旧缓存、参考快照、失败现场与正式结果均不在清理范围内。
+
+Windows 清单键使用正斜杠，传给文件系统时恢复原生分隔符，识别冻结子进程时兼容扩展路径前缀。[定向检查](Material3Expressive.Parity.Tests/Capture/BuildSnapshotTests.cs) 覆盖两个同时持有的副本、源文件重写、长路径和旧缓存损坏。实测 280 字符入口下的 `loading-indicator.dynamic.mode.plain` 与 `loading-indicator.dynamic.detach.contained` 双端重复稳定，退出后两处临时构建都为空，再执行 `recompare --require-match` 通过。
+
 <a id="2026-11-05输入坐标与基线变更夹具的等价性修复"></a>
 <a id="2026-11-06buttongroup-自绘内容的颜色失效"></a>
 

@@ -203,7 +203,8 @@ case manifest 包含所有权威数据和图像，排除 manifest 本身和派�
 
 ```text
 artifacts/visual-parity/
-  builds/<producer>/<hash>/ # 按内容冻结的可执行构建，避免运行中重建覆盖二进制
+  builds/<producer>/run-<id>/ # 当前进程独占的可执行副本，退出时清理
+  builds/<producer>/<hash>/   # 显式保留或原有的可复用构建，读取前逐文件校验
   references/
     current.json            # 最近成功准备的快照，run 启动时固定
     snapshots/<id>.json     # 不可变参考清单，记录定义哈希、捕获位置和 manifest 哈希
@@ -230,7 +231,10 @@ C# 控件库的实现和 DLL 不参与 Compose 参考身份；配置按冻结的
 导出使用内存中的比较事实，不反复解析刚生成的 YAML；格式 round-trip 由测试覆盖。
 `verify-reference` 和公开结果独立回读仍完整解码校验。PNG 是唯一持久化像素来源。
 旧 cache/reference 不再作为隐式参考来源；执行 prepare-reference 建立新快照，不自动迁移或删除旧产物。
-构建快照、参考快照、捕获及历史运行由使用者管理。删除参考捕获前应检查保留快照的引用；公开 run 不依赖它们。
+**本轮授权调整构建缓存。** 旧的构建快照仍按内容校验并复用。默认只为未命中的构建创建临时副本，子进程结束后由启动者移除该副本。
+若频繁运行同一构建或需要调试，先在当前终端设置 `$env:M3E_PARITY_KEEP_BUILDS = '1'` 恢复持久缓存，结束后恢复该环境变量的原值。
+旧版始终保留构建，回退时无需转换旧目录。进程被强制结束或文件被占用时可能留下 `run-<id>`，需先确认对应进程已结束。
+持久构建、参考快照、捕获及历史运行由使用者管理。删除参考捕获前应检查保留快照的引用，公开 run 不依赖它们。[隔离范围与验证](DECISIONS.md#可执行副本与进程寿命本轮授权)
 
 阶段耗时以毫秒记录在 progress.jsonl 和最终 run.yaml：referenceRead/referenceCapture、actualCapture、
 comparison、export、selfTest（适用时）、total；run 另记录 startup 和执行 wall。
