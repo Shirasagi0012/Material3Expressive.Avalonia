@@ -166,7 +166,7 @@ Toggle 与仅有 ToggleTemplate 都参与侧栏分支；字段高度与 120/136d
 
 ## 尚未实现或未验证
 
-- `time-input-presentation` 在语言和锁定主字体相同的场景仍可见排版差异。中文错误提示高度为 Core 32.5、本地 32 DIP，阿萨姆语 12 小时模式为 50.25 和 48 DIP。平台默认输入另作诊断。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
+- `time-input-presentation.localized.*` 在 Linux 的 11 种区域、两种样式和两种时制下，可比文本与几何读数一致。中文错误提示高 33 DIP，阿萨姆语 12 小时制高 51 DIP。整图仍有差异，实际回退字体受环境影响。运行中切换区域另见[提示文字的字距与行高](#提示文字的字距与行高)。共享译表见 [日期与时间共享译表](../DatePicker/INTERNALS.md#日期与时间共享译表)。
 - `time-picker-side-control` 中模板移除/恢复和时段释放的状态提交帧仍有差异。钟面切换后立即读取的标签 selected、个别中断时刻的 Float 角度和字段基线仍需对照。
 - `release-jump` 改变鼠标坐标并直接释放时，固定 Core `SyntheticEventSender.skiko.kt` 在 release 前合成 move，Avalonia Headless 不合成，时间结果可能不同。正常轨迹显式发送 Move、Up；该合成分歧没有已确认的共享适配。
 - `time-scroll.dynamic.detach` 和 `detach-shared` 的卸载、重挂请求当刻可见挂载状态不同。Avalonia 立即更新视觉树，Core 在下一帧重组。单侧不存在的节点保留未比较。数字和冒号排版、`scroll-field-touch` 的首次按压波纹仍有图像差异。

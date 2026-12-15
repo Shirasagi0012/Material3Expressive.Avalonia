@@ -21,7 +21,7 @@ Padding 位于段落外。整个文本的自然高度仍可超过所得下限；
 `MaterialTextBlockTests` 覆盖布局和参数变化，`TimeInputPresentationTests` 覆盖实际时间输入提示。
 `./tests/VisualParity/parity.ps1 self-test --family material-text-lines` 对照真实文本的外框、行数、限制高度与图像。
 
-`material-text-lines` 的行数相同时，原生首尾行度量仍可与 Core 不同。显式 24 DIP 行高时，三行下限在 Core 为 67.25 DIP，本地为 72 DIP。两端首尾行的 LineHeightStyle 裁剪尚未对齐。
+`material-text-lines` 的行数相同时，原生首尾行度量仍可与 Core 不同。Linux 上 `explicit` 使用 24 DIP 行高，三行下限在 Core 为 66.75 DIP，本地为 72 DIP。两端首尾行的 LineHeightStyle 裁剪尚未对齐。这与 `MinLines` 在分数缩放下换回 DIP 的取整是两个独立问题。
 
 ## 自动字号
 
