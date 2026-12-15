@@ -101,8 +101,7 @@ Avalonia 没有 Compose 的 dismiss 语义入口，当前项 Pane AutomationPeer
 ## 一致性边界与验证
 
 BadgedBox 和其他已排列子项的组合已通过 `badge-baseline.snackbar.*.composite` 验证。清空锚点时保留可见动作，差异及回退见[共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
-未实现 Compose dismiss 语义入口，以 Invoke 暴露当前项关闭；实际辅助技术
-体验未经验证。文字像素、实体桌面、其他操作系统也未经验证。
+Avalonia 没有专用 dismiss 模式。[SnackbarPresenter 的自动化节点](SnackbarHost.cs) 通过 Invoke 调用当前数据的 Dismiss。真实辅助技术、实体桌面与其他操作系统的行为仍待实机验证。阴影和缩放的双端结果不覆盖任意字体的文字栅格。
 
 - [SnackbarHostStateTests](../../../../tests/Material3Expressive.Tests/SnackbarHostStateTests.cs)：默认时长、FIFO、当前/排队取消、结果交付前取消、通知异常后的队列交接、自定义数据与幂等结果
 - `SnackbarTimeoutTests` 用现有 ManualTimeProvider 检查精确期限、动画速度独立性、队列、状态/模板替换、卸载和重挂；默认系统时间仍由 SnackbarHostTests 覆盖。

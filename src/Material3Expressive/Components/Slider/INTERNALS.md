@@ -108,7 +108,7 @@ Range 的显式 State 与调用者写回职责、内容模板方案同日获确�
 保留原规则。选择转移同时转移反馈，继续保留 slop、非交叉约束、取消和完成通知。
 固定 Compose 在按下已选定 Thumb，只能朝被选端允许的方向拉开；真实差异必须保留。
 
-## 尚未实现与未经验证
+## 焦点约束、轨道与验证范围
 
 `LegacySliderTrack` 与命名主题复用原生 Slider 或 RangeSliderState。旧重载的 SliderPositions 只存储绘制 fractions。
 纵向原生主题将相同画法沿轴转置；固定上游旧 Track 本身只有横向，纵向属于沿用本地原生方向适配。
