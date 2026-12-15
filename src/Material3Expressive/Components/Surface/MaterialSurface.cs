@@ -203,7 +203,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         UpdateShape(force: true);
     }
 
-    private void UpdateShape(bool force = false)
+    private void UpdateShape(bool force = false, bool sizeChanged = false)
     {
         var geometryChanged = false;
         if (!UsesRoundOutline && SelectedPath is { } shape && _shapeSize.Width > 0 && _shapeSize.Height > 0)
@@ -269,6 +269,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
             _interactionOverlay.InvalidateVisual();
         if (geometryChanged || cornersChanged || force)
             UpdateFocusRingGeometry();
+        if (ClipChildToShadow && (geometryChanged || cornersChanged || sizeChanged)) UpdateShadowClip();
     }
 
     // Tooltip's union outline: background, child clip and shadow share the same shape.
@@ -455,6 +456,18 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     // background itself passes through the clip. Surface.kt paints it outside.
     internal bool ClipBackground { get; init; }
 
+    // Modifier.shadow(clip = true).clip(shape) applies coverage twice. Use only
+    // when the template owns the child and its clip. Keep the shadow outside.
+    internal bool ClipChildToShadow { get; init; }
+
+    private void UpdateShadowClip()
+    {
+        if (Child is not { } child) return;
+        child.Clip = ShadowElevation <= 0 || _shapeSize.Width <= 0 || _shapeSize.Height <= 0 ? null :
+            EffectiveGeometry ?? (EffectiveCornerRadius == default ? null :
+                RoundedRectangleGeometry.Create(new Rect(_shapeSize), EffectiveCornerRadius));
+    }
+
     public override void Render(DrawingContext context)
     {
         DrawShadow(context);
@@ -530,10 +543,11 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        var sizeChanged = _shapeSize != finalSize;
         _shapeSize = finalSize;
         if (_shapeMorph is not null)
             _shapeMorph.Size = finalSize;
-        UpdateShape();
+        UpdateShape(sizeChanged: sizeChanged);
         var rect = new Rect(finalSize);
         _chrome.Arrange(rect);
         _interactionOverlay.Arrange(rect);
@@ -553,7 +567,10 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         base.OnPropertyChanged(change);
 
         if (change.Property == ShadowElevationProperty)
+        {
             UpdateShadowViewport();
+            if (ClipChildToShadow) UpdateShadowClip();
+        }
 
         if (change.Property == ShapeProperty || change.Property == PressedShapeProperty || change.Property == CheckedShapeProperty)
         {

@@ -220,6 +220,10 @@ ListItem 的单一 indication 在 clip(shape) 内，独立 Surface 焦点 indica
 
 <a id="公开逻辑圆角与混合形状2026-11-08"></a>
 
+### 阴影与内容分别裁剪（本轮授权）
+
+普通 Surface 仍只对内容裁剪一次。只有同时拥有内部子控件和其 Clip 的模板可以使用 `ClipChildToShadow`。当前只由[浮层窗格](../PaneScaffold/INTERNALS.md#浮层拖拽尺寸)选择。两层共用当前方向和尺寸下的路径或圆角。透明背景不遮盖阴影，零高度不留第二层裁剪。
+
 ## 公开逻辑圆角与混合形状
 
 RoundedCornerShape 按固定 Foundation RoundedCornerShape.kt/CornerBasedShape.kt 保留逻辑 DIP/百分比，

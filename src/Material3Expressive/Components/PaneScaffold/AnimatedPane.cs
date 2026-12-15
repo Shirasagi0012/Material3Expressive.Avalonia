@@ -37,9 +37,12 @@ public sealed class AnimatedPane : Control
     public IFiniteAnimationSpec<Rect> BoundsAnimationSpec { get => GetValue(BoundsAnimationSpecProperty); set => SetValue(BoundsAnimationSpecProperty, value); }
 
     internal AnimatedVisibility Visibility { get; } = new() { Enter = ComposeAnimation.EnterTransition.None, Exit = ComposeAnimation.ExitTransition.None };
-    // Pane.kt applies levitatedProperties before the content clip. Surface clips
-    // its child inside the shadow, so never clip the whole AnimatedPane.
-    private readonly MaterialSurface _surface = new() { Background = Avalonia.Media.Brushes.Transparent, ApplyTonalElevation = false };
+    // Pane.kt clips at both the levitated shadow and the inner content.
+    // Keep both clips inside the shadow. Visibility is the pane's own child.
+    private readonly MaterialSurface _surface = new()
+    {
+        Background = Avalonia.Media.Brushes.Transparent, ApplyTonalElevation = false, ClipChildToShadow = true
+    };
     private static readonly SpringSpec VisibilitySpec = new(.8f, 380f);
     private readonly Decorator _content = new();
     private AnimatedVisibility? _scrim;
