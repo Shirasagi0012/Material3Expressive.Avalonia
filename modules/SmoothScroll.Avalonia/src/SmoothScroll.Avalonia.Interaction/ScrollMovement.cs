@@ -30,17 +30,41 @@ public readonly record struct ScrollBounds(double Minimum, double Maximum);
 
 /// <summary>
 /// Optional single-axis release trajectory sampled on the compositor thread.
-/// Time starts at the first new clock frame. Distance is cumulative signed DIP, velocity is DIP/s.
+/// By default time starts at the first new clock frame. Distance is cumulative signed DIP, velocity is DIP/s.
 /// The clock and sampler must be thread-safe and independent of controls and dispatcher work.
 /// A remainder larger than UnconsumedTolerance ends the trajectory at the current velocity.
 /// </summary>
 public sealed record VerticalScrollFling(TimeProvider Clock, TimeSpan Duration, double UnconsumedTolerance,
-    Func<TimeSpan, (double Distance, double Velocity)> Sample);
+    Func<TimeSpan, (double Distance, double Velocity)> Sample)
+{
+    /// <summary>Use the timestamp at which the release starts, including a tick at that
+    /// timestamp. Leave false if the release resumed inside an existing frame.</summary>
+    public bool StartAtRelease { get; init; }
 
-/// <summary>Creates the participant on the compositor thread, in tracker request order.</summary>
+    /// <summary>Optional physical pixels per DIP for integer body movement. The body
+    /// carries fractional pixels between samples. Nested consumers see the raw delta.</summary>
+    public float? BodyPixelScale
+    {
+        get;
+        init => field = value is { } scale && (!float.IsFinite(scale) || scale <= 0)
+            ? throw new ArgumentOutOfRangeException(nameof(BodyPixelScale)) : value;
+    }
+}
+
+/// <summary>Estimates vertical pointer velocity in DIP/s. Samples are chronological window
+/// coordinates in DIP, from down through recognized moves, without the release event.
+/// Timestamps are monotonic milliseconds. Positive velocity points down.</summary>
+public delegate double VerticalTouchVelocityEstimator(
+    ReadOnlySpan<(ulong Timestamp, double RootY)> samples, ulong releaseTime, double density);
+
 public interface IScrollMovementParticipantFactory
 {
+    /// <summary>Creates the participant on the compositor thread, in tracker request order.</summary>
     IScrollMovementParticipant Create();
+
+    /// <summary>Optional estimator for single-axis touch/pen drags using VerticalTouchSlop.
+    /// Read on the UI thread during configuration. Null retains the native estimator.</summary>
+    VerticalTouchVelocityEstimator? VerticalTouchVelocity => null;
 }
 
 /// <summary>

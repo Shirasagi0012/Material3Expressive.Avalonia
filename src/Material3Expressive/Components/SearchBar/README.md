@@ -211,8 +211,10 @@ Catalog 可切换模拟 Insets，并在设置图标槽中演示嵌套消费。
 
 主视口需使用库的物理滚动主题、填满扣除 `ContentPadding` 的正文区域；内嵌滚动器独立处理自己的输入。
 不支持原生 snap points、逻辑滚动、固定高度正文或额外变换时保留视口自身滚动。
-正文惯性由平滑滚动器拥有；`FlingAnimationSpec` 用于直接拖动与显式 `OnPostFlingAsync`，
-自动正文吸附支持默认或显式 spring，其他 snap 规格使用下面的显式接入。自定义宿主仍可按顺序调用：
+正文惯性由平滑滚动器拥有。触摸或笔松开后，`FlingAnimationSpec` 处理正文留下的速度，随后按 `SnapAnimationSpec` 吸附。
+本轮授权增加非 spring 规格的自动连接。已有标准布局若为此手动转发滚动或松手事件，请移除重复转发。需要保留手动转发时可[关闭该视口的自动联动](../../Foundation/Input/README.md#嵌套滚动)。
+滚轮仍使用合成端的 spring 吸附。非 spring 规格只作用于拖动释放和显式调用。
+自定义宿主仍可按顺序调用下列方法。
 
 ```csharp
 var scrolling = new SearchBarScrollBehavior();

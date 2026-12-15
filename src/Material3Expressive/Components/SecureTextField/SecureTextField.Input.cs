@@ -186,7 +186,14 @@ public partial class SecureTextField
     private void FilterSelection(TextSelection original)
     {
         var next = new TextSelection(SelectionStart, SelectionEnd);
-        if (InputTransformation is null || IsReadOnly || original == next) return;
+        if (original == next) return;
+        // A user selection runs PasswordInputTransformation even without a custom
+        // filter. There is no inserted unit to reveal. State.Edit bypasses this path.
+        if (InputTransformation is null || IsReadOnly)
+        {
+            HideRevealedCharacter();
+            return;
+        }
         var buffer = new TextFieldBuffer(Text ?? string.Empty, original) { Selection = next };
         if (!TransformInput(buffer)) return;
         CommitFilteredInput(buffer);

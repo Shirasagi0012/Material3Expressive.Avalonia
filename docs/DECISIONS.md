@@ -296,9 +296,11 @@ Avalonia 12.1.5 的 `PointerOverPreProcessor` 会在按下前从命中元素向�
 - **适用范围与影响**：物理主视口、内置滚动行为与标准栏目模板。
 - **确认依据**：2026-10-04 维护者明确授权实现；2026-10-05 维护者批准完成公开协议与辅助接口的命名规范化。
 
+- **释放顺序（本轮授权）** 原合成端独立弹簧能在 UI 停顿时继续运行，却会跳过底栏和顶栏之间的余速传递，非 spring 甚至无法连接。固定两端的嵌套 post-fling 逐层等待。触摸及笔释放现在复用 [AppBarScrollScope 的后置阶段](../src/Material3Expressive/Components/Scaffold/Scrolling/AppBarScrollScope.Dispatch.cs)，依次完成底栏和顶栏吸附。正文惯性仍由合成器采样。栏自身的衰减和吸附需要 UI 帧，滚轮保留旧策略。回退见 [AppBar 维护说明](../src/Material3Expressive/Components/AppBar/INTERNALS.md#物理正文与合成连接)。
+- **手动接管（本轮授权）** 原 `NestedScrollEnabled` 只影响直接调用 Input 入口的子控件。标准布局使用自定义吸附也能接入后，应用原有的手动转发可能与自动连接重复。协调器现在也遵循同一开关。关闭后主视口保留原生滚动，释放自动参与者。父级设 false 仅为排除某个子控件的应用，可改为只在该子控件设置，或显式给主视口设 true。回退可恢复首次注册时无条件附加。[迁移与接入](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)
 - **物理正文越界（本轮授权）** 固定 Core 桌面默认工厂为空，继续默认关闭。物理主视口可[显式开启](../src/Material3Expressive/Components/AppBar/README.md#验证边界)，所有参与者须同意。只把触摸和笔的剩余距离交给 SmoothScroll，保持业务状态与视觉拉伸独立。关闭开关回退，不改变自定义正文的消耗协议。[边界与验证](../src/Material3Expressive/Components/AppBar/INTERNALS.md#触摸越界和正文范围本轮授权)
 - **物理正文缩放（本轮授权）** 旧参与者不能在 UI 更新前取得缩放后高度，故拒绝了缩放。现在合成器在同一请求内提供长度，视口高度由唯一的动态范围所有者计算。协调器只在所有已接入参与者同意时允许缩放，独立跟踪器默认不变。应用栏、下拉刷新、底部面板和浮动工具栏已接入。后三种只观察视口中的实际位移，不把缩放中心变化记成手势消费。[用法与回退](../src/Material3Expressive/Components/AppBar/README.md#验证边界) · [扩展契约](../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)
-- **搜索顶栏**：Scaffold 选择实际呈现的顶栏。`AppBarScrollScope.SearchScrollBehavior` 复用相同连接和物理正文，但搜索状态以 DIP 表示，按整笔 pre 消费、reverse post 剩余量和 contentOffset 生命周期计算。搜索自定义 fling 用于直接拖动或显式 post-fling，自动吸附支持 spring。[搜索栏用法](../src/Material3Expressive/Components/SearchBar/README.md)
+- **搜索顶栏**：Scaffold 选择实际呈现的顶栏。`AppBarScrollScope.SearchScrollBehavior` 复用相同连接和物理正文，但搜索状态以 DIP 表示，按整笔 pre 消费、reverse post 剩余量和 contentOffset 生命周期计算。本轮授权将搜索的正文松手接入同一个 post-fling。正文先完成自己的衰减，搜索的自定义 fling 只处理余速。自定义 snap 在窗口时钟执行，合成端仍仅接收 spring。[搜索栏用法](../src/Material3Expressive/Components/SearchBar/README.md)
 
 ---
 
@@ -455,6 +457,7 @@ FrameClock 只在有等待者时请求帧。当最后一个等待者取消且旧
 - `MaterialShape.CreateOutline(size, layoutDirection, density)` 返回闭合的物理 DIP 路径。逻辑切角和圆角支持绝对 DIP 或短边百分比，按当前尺寸、密度和方向解析；实际 1000 DIP 与旧 `CornerRadius` 的 Full 约定分别处理。`RoundedPolygonShape` 随尺寸独立缩放两轴，保留源多边形的物理方向。Surface 在轮廓消费点抵消 RTL 镜像，子内容继续使用原生布局方向。
 - Shape 为空时沿用 `CornerRadius`。已知圆角走 RoundRect 分支，其他显式路径只接受均匀描边。通用描边沿用 §29 的 doubled stroke、逆路径 Clear 与整数缓存；焦点环执行 inset Clear（含零宽 hairline），按固定 ripple 的单一可重录图层回放两次最终外环。独立 Surface 焦点指示位于裁剪外，ListItem 的单一 ripple 位于裁剪内。形状、尺寸、方向或挂载点改变时重新求值，卸载时释放订阅与缓存。
 - 各组件继续拥有自己的状态、动画和 indication 身份。Button、IconButton、ToggleButton、SplitButton、ListItem 与 Menu 的角形动画使用值快照；同族逐角插值，各自支持的异族按固定 `Interpolatable.lerp` 在中点切换，任意路径按实例身份切换。SplitButton 的 pressed 回退到 rest，选中层按当前轮廓绘制；SegmentedButton 只向形状计算传递逻辑方向，保留内容的物理放置。Chip 的显式 Shape 覆盖选择形变，清除后恢复。DragHandle 的三态切换保留当前 ripple/hover；ListItem 自己管理 indication。
+- **本轮授权补充负半径边界。** 原来先计算弹簧再按短边缩放，和上游相同地假定插值结果非负。两端合法的 152→7 DIP 会越过零。固定 Core 在 144 ms 拒绝负值，本地圆角和切角却把 −1.521 DIP 交给轮廓。现在两条路径共用 [CornerShape.FitSide](../src/Material3Expressive/Foundation/Interaction/CornerShape.cs)，生成轮廓时把负角归零后再按短边等比缩小同侧两角。原始进度、速度、中途反向和公开属性不变。若上游改变此边界，复查 [ToggleButton 复现](../src/Material3Expressive/Components/ToggleButton/INTERNALS.md#一致性边界)，回退只需去掉两处非负限制。
 - 形状接在拥有容器的控件上。DropdownMenu（含 Exposed）、Group 和专用菜单项分别拥有容器、组状态及项目状态形状。Snackbar 的槽和 Data 入口、普通及 Extended FAB、FloatingToolbar 及其配套 FAB、AlertDialog 和日期/时间 Dialog 均把形状交给各自的 Surface；BasicAlertDialog 由调用方组合。内置下拉刷新指示器的继承形状、Baseline 菜单项的形状是本地便利入口。普通 FAB 的 Shape 不扩展到 Toggle FAB 或 FAB 菜单项。
 - RTL 键盘首次触发时，固定 Core 的起点为物理零点。尚无指针位置且未自定义位置映射时，指示层从本地右上角映射回 owner；已有指针的中心与导航项映射各自生效。Snackbar 退出层只在 opacity 正常完成且未取消时移除，宽槽按逻辑起点对齐。IconButton 的非空 `Content` 或 `ContentTemplate` 优先于 `Symbol`，依赖旧图标显示的调用方应清除这两个值。
 
@@ -497,8 +500,8 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 
 - 同一轮释放贯穿 pre-fling、正文惯性和 post-fling。先在 UI 上按序送达之前的位移，再等待 pre 消费速度，正文以余量启动惯性。碰边或自然衰减后排空最后的位移，再由内向外发出 `postFling(consumed, available, cancellationToken)`。consumed 只累计正文和更内层 post 的速度，各层完成后才进入 idle/settling。合成线程不等待 UI。新输入、取消、重配或卸载使旧事务失效；非法消费或异常由 UI 的 `ScrollReleaseFailed` 报告，无订阅者时重新抛出。原两参数重载及无消费者的直接路径继续可用。[SmoothScroll 的接口、来源及包迁移](../modules/SmoothScroll.Avalonia/README.md)
 - PullToRefresh 只自动接入唯一纵向物理视口，也支持显式策略。两种入口共用固定 `PullToRefresh.kt` 的 Float 像素距离、0.5 倍率、张力和严格越阈值规则。协议边界以 Double 钳制舍入误差，整笔消费返回原 Double 值。状态替换保留累积距离，取消旧本地操作；旧代次回调不能写入新状态。BottomSheet 用 post-fling 的实际余速吸附。FloatingToolbar 在与正文最近的共同视觉祖先处观察累计消费，用可用速度吸附，自身不消费位移。[释放生命周期](../tests/Material3Expressive.Tests/PullToRefreshReleaseLifetimeTests.cs) · [面板与正文滚动](../tests/Material3Expressive.Tests/BottomSheetScrollTests.cs)
-- PullToRefreshBox 向纵向 touch/pen 贡献固定 Core 的 18 DIP slop，首笔越阈值后投递剩余位移，断开时恢复属性原来源。已开始的拖动丢失捕获时，有异步释放消费者的视口按零速度释放，对应 Core `processDragCancel`。普通滚轮按固定 Core 的默认行为跳过 pre-fling，原生滚轮惯性沿用 §18 的桌面适配。
-- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；速度仍由 SmoothScroll 估计。正文惯性原先沿用 SmoothScroll 指数衰减，纵向拖动范围由 [§50](#50-嵌套正文的纵向释放) 修订。
+- 纵向 touch/pen 采用固定 Core 的 18 DIP slop，首笔越阈值后投递剩余位移。本轮授权将原由刷新、面板及工具栏各自设置的阈值交给共享正文连接。单独连接应用栏时旧策略漏掉 24 DIP 初次移动的 6 DIP 余量。显式本地值优先，需恢复平台阈值可在 presenter 上设置本地值 `VerticalTouchSlop = null`。最后一个连接断开时恢复原属性来源。已开始的拖动丢失捕获时，有异步释放消费者的视口按零速度释放，对应 Core `processDragCancel`。普通滚轮按固定 Core 的默认行为跳过 pre-fling，原生滚轮惯性沿用 §18 的桌面适配。
+- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间计算拖动量。连接了 Material 协调器的纵向手势按原始根坐标估速。未提供估速器时沿用 SmoothScroll 的累计位移。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；使用共享正文时的估速见 [§78](#78-绝对位置的速度估算本轮授权)。正文惯性原先沿用 SmoothScroll 指数衰减，纵向拖动范围由 [§50](#50-嵌套正文的纵向释放) 修订。
 
 ## 40. 应用默认排版使用自动行高
 
@@ -611,9 +614,9 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 `DefaultFlingBehavior.performFling` 以物理像素累积距离，超过半像素未消费即中止。
 原 `pull-refresh-host.reverse` 受绘制次数影响，停止在约 695 DIP，参考到达 880 DIP。
 
-- [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按累计位移取整，对应 `ScrollState` 的小数累积。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
+- [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按 `Scroll.kt` 的顺序，先交付未取整的位移，再在正文内累积物理像素余量。先给整段样条取整会丢失父层的实际消费量。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
 - 该规则适用于共享正文的 AppBar、下拉刷新、BottomSheet 和 FloatingToolbar。应用显式设置 `ScrollPresenter.ScrollInertiaDecayRate` 后仍走原路径。普通未连接视口、缩放、滚轮不受影响。回退可设置原默认值 0.865536561006143，或移除 Material 提供的采样函数。
-- 虚拟时间下同一时间戳的重复绘制不增加里程。三组双端用例核验连贯帧、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。
+- 虚拟时间下同一时间戳的重复绘制不增加里程。原先等首个新时间戳再起步，搜索栏松手后比 Core 慢一帧。输入队列中同步完成的释放以当次时间为起点，挂起等待刷新等动画的释放仍从下一帧开始。回退可省略 `StartAtRelease`。搜索栏正反向、下拉刷新分别核验同步释放、延后释放、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。
 
 ## 51. 内嵌 Roboto 的中间字重（本轮授权）
 
@@ -985,7 +988,11 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 [测试](../modules/ComposeAnimation/ComposeAnimation.Test/Lsq2VelocityTrackerTest.cs)的样本取自
 `VelocityTracker1D(false, Strategy.Lsq2)` 的实测结果。指针抬起时额外检查最后移动到松手
 是否超过 40 ms。仅采样位置的动效没有这条检查。差分滚轮仍由 Input 的 Impulse 实现处理。
-若撤销共享，先迁移动画交接，再把原类型与十处手势字段迁回 Foundation。
+本轮授权将连接的纵向触摸与笔手势也接入该算法。原 SmoothScroll 以累计位移做双精度拟合，并把非零速度限制在 50–8000 DIP/s。
+固定 `PlatformVelocityTracker.kt` 以 `originalEventPosition` 的物理像素做 Float 拟合。实测 250→82 DIP、密度 4 时应为 5999.9946 px/s，
+从零累计得到 6000.009 px/s。相同栅格下，搜索栏的内容偏移末值已能区分两者。
+[模块接口](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)只负责提供输入样本，避免滚动引擎反向依赖 Runtime。
+移除协调器工厂的 `VerticalTouchVelocity` 可恢复原估算。若撤销共享，先迁移动画交接与滚动估速，再把原类型与各手势字段迁回 Foundation。
 
 ## 79. 令牌别名与派生深度（本轮授权）
 
@@ -1023,3 +1030,9 @@ AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正
 [LazyLayoutFocus](../src/Material3Expressive/Foundation/Input/LazyLayoutFocus.cs) 持有一次搜索的初始矩形，
 共享候选比较和额外项数上限。每个控件仍然拥有自己的视口与临时项，不引入共享列表基类。
 不改变外部调用签名。若回退，先撤销日历接入，再把算法移回轮播。按行跳转与越界查找的差异将重新出现。
+
+## 82. 线形进度和范围滑块的语义边界（本轮授权）
+
+原来两处都按本地 10 DIP 扩展可读区域，适用于每侧可以表示为整数像素的缩放比例。固定两仓 `internal/AccessibilityUtil.kt` 在扩展前用 `roundToPx` 取整一侧，再把两倍的像素值让给语义节点。125% 下每侧是 13 px。原写法两侧合计少 1 px。
+
+[SemanticsBounds.Expand](../src/Material3Expressive/Foundation/SemanticsBounds.cs) 在控件局部沿指定轴扩展，再转换到视觉根。线形进度条沿纵轴，范围滑块的两个独立节点沿横轴。焦点环额外空间在上游语义修饰符之外。圆形进度、原生单值 Slider、原生 ProgressBar 均保留原有节点。若需回退，仅将共享函数的单侧距离恢复为 10 DIP。系统读屏软件的最终展示需另验。

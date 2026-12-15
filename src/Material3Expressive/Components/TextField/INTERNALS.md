@@ -200,7 +200,7 @@ TextFieldImpl.kt 的 calculateHeight 在 Inside 聚焦端取最小化行高与�
 
 **已观察到但未消除的差异**
 
-- `OutputTransformation` 的样式若只覆盖代理对的一半或同一簇中具有共同来源索引的多个标记，仍可能造成字形、局部着色或点击位置差异。详见[输出转换的字符样式](#输出转换的字符样式)。
+- `OutputTransformation` 的样式只覆盖代理对的一半时，固定 Core 在指定坐标点击再删除会留下孤立的高代理单元。本地有意保留完整标量。多个标记共享来源索引时，已修复能匹配字形与位置的情况。具体差异见[簇内着色和标量边界](#簇内着色和标量边界本轮授权)。
 - `text-field-source` 真实指针时间线中，原生 TextBox 在 Press 时聚焦，固定 Core 新版字段在 Release 后聚焦；
   保留已确认的原生编辑职责，不延迟或伪造 Focus 事件。外部 Focus 在新版 Core 还会显示 caret，本地仅驱动装饰；
   caret 由原生真实焦点控制。这些截图如实保留，不隐藏光标或将原生编辑边界说成逐像素等价。
@@ -262,8 +262,9 @@ ExposedDropdownMenuBox 在其可聚焦弹层存活期间保留 primary 字段的
 固定 AndroidX 与 Core 的 `TextFieldTextLayoutModifier.kt` 用实际首行 `getLineBottom(0)` 防止单行字形裁切。Core 的 `SkikoParagraph.nonAndroid.kt` 取基线与下降部之和并向下取整。
 原先仅搜索框按这个值保留高度，普通、状态和安全字段都按原生行高。相同字体、字号和行限制下的空编辑器因此少了一段下降部。
 
-[视口计算](TextFieldLayout.Metrics.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。此处只处理角色行高下的单段快速路径。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体在这条路径中保留原生度量。独立行高的编辑器见下节。
-只替换原生段落对高度的贡献，仍遵守内容最小值、父级紧约束和更大的自定义槽。回退时可单独撤销本批，恢复只由搜索框提供的内部覆盖。
+[首行测量](SecureTextPresenter.Measure.cs) 直接读取排版后的转换结果或包含预编辑的原生输入。空行按 `SkikoParagraphBuilder.emptyLineMetrics` 使用字体下降部，加上行高与字号差的一半。非空、无空白、同一字型的单个字形段按 SkParagraph 单段路径合并已取整的段落度量与未取整的字形段度量。此处只处理角色行高下的单段快速路径。混排、带空白、多段、多行、无法读取字体数据或含 MVAR 的字体在这条路径中保留原生度量。独立行高的编辑器见下节。
+**本轮授权修正裁剪。** 先前由外层装饰在原生测量后修正槽高，未改变实际裁剪框。4 倍缩放下阿拉伯文遮蔽的自然段高 85 px，首行下缘只有 84 px。24 DIP 最小槽高又把裁剪推到了 96 px。现在呈现器保留排版段落，只用首行下缘作为测量高度。[单行视口](TextFieldViewport.cs) 在槽内按物理像素对齐，默认居中，显式上下对齐和拉伸仍生效。
+Avalonia 12.1.5 的 TextBox.MeasureOverride 每次测量都按虚拟行设置 PART_ScrollViewer 的最小和最大高度。单行且不换行时忽略这两个内部约束，外层最小槽和父级紧约束照常生效。改变换行、行数或回车策略会重新求值。多行保留原生上下限。安全限制与状态式输入共用 [TextFieldLineLimits](TextFieldLineLimits.cs)，安全模式使用临时值并在退出时恢复绑定。回退可撤销此批，恢复装饰层高度修正和安全模式独立的属性列表，会重现短行过度绘制。
 
 固定 Core 另以 `LocalDensity provides Density(1f)` 测量 Roboto BodyLarge、默认留白和水平约束。单行填充框与无标签描边框的空值为 280×57，显示数字 5 为 280×56。带 Cutout 标签的描边框另加 8 DIP。旧测试把 56 DIP 最小值当作空行自然高度，或把有值数字框与空文本框比较。本轮按上述实测分别断言，仍比较相同输入的边缘及内部像素。
 双端 `text-field.static.roboto-{empty,value}.*` 在统一的 4× 宿主中复查两种内容。原始 `static.empty.*` 继续使用各端默认字体，行高差保留。
@@ -442,7 +443,7 @@ Avalonia 的 `FormattedTextSource` 会把区段长度向上取整到整个字素
 
 ### 选区背景与输入方式（本轮授权）
 
-固定两仓 `TextFieldCoreModifier.kt` 都用 `getPathForRange(min, max)` 绘制背景。原生 `HitTestTextRange` 把 `office` 中单个 f 扩大到整个 ffi，并且只选择重音时也覆盖整个字素。现在先用当前 `OutputTextLine` 的映射和亲和方向投影，再在底层显示行读取 [GraphemeBounds](../../Foundation/Typography/GraphemeBounds.cs)。普通和格式化输入共用连字边缘和完整字素规则。安全输入只读显示投影，遮挡时由字形索引决定边界。选区范围由 `SecureTextPresenter.SelectionBounds` 算出，由当前布局首行保存。选区端点变化使原生布局失效，画刷变化复用矩形。回退可恢复在绘制时读取原生范围。显式选区前景沿用上段原生规则，测试在独立背景和光标画刷下比较每个前景像素。
+固定两仓 `TextFieldCoreModifier.kt` 都用 `getPathForRange(min, max)` 绘制背景。原生 `HitTestTextRange` 把 `office` 中单个 f 扩大到整个 ffi，并且只选择重音时也覆盖整个字素。现在先用当前 `OutputTextLine` 的映射和亲和方向投影，再在底层显示行读取 [GraphemeBounds](../../Foundation/Typography/GraphemeBounds.cs)。普通和格式化输入共用连字边缘和完整字素规则。安全输入只读显示投影，按[遮蔽字符与原文偏移表](../SecureTextField/INTERNALS.md)恢复原生边界。选区范围由 `SecureTextPresenter.SelectionBounds` 算出，由当前布局首行保存。选区端点变化使原生布局失效，画刷变化复用矩形。回退可恢复在绘制时读取原生范围。显式选区前景沿用上段原生规则，测试在独立背景和光标画刷下比较每个前景像素。
 
 固定 Core 的 `BasicTextField.kt` 按 `outputTransformation` 重建 `transformedState` 和 `TextFieldSelectionState`。新的 `isDirectTouchInteraction` 默认开启，已聚焦的编辑器没有再次经过 `applyCurrentInputMode`，鼠标移动前可能绘制 Skiko 手柄。本轮选择保留 [Avalonia 原生触摸手柄](../Primitives/INTERNALS.md#触摸文本选区手柄)。更换格式化器不伪造触摸，不抢占鼠标命中和已有捕获。`state-text-field.dynamic.cluster-selection` 同时保留换绑和收到鼠标移动后的对照。
 

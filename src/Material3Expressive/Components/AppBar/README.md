@@ -262,17 +262,20 @@ C# 使用相同实例类型：`new TopAppBarScrollBehavior(TopAppBarScrollMode.E
 
 Width/Height 绑定让正文根填满 Scaffold；Scaffold 不会自动应用 Padding。
 Material 的 ScrollViewer 主题提供 SmoothScroll presenter，详见 [ScrollViewer](../ScrollViewer/README.md)。
-自动联动只连接唯一的物理主 ScrollViewer，使用标准栏模板和上述正文结构；支持默认/显式 spring snap 或 null。
+自动联动只连接唯一的物理主 ScrollViewer，使用标准栏模板和上述正文结构。
+本轮授权增加自定义吸附规格的自动连接。已手动转发这类正文输入的应用请移除重复分发，
+或在主视口调用 [MaterialScrollInput.SetNestedScrollEnabled(viewer, false)](../../Foundation/Input/README.md#嵌套滚动) 保留手动接管。
 TopBarTemplate / BottomBarTemplate 的根节点直接为 AppBar 时同样自动接入。
 内层滚动器独立滚动，不直接驱动外层栏，到边界后的后续输入才按原生链路冒泡。
 外层显式 Scope 不会重复接管标准 Scaffold 的正文；它暂时保留用于显式组合。
-逻辑主正文、不同正文布局、非 spring snap、主正文原生 snap points 暂不自动联动。
+逻辑主正文、不同正文布局、主正文原生 snap points 不自动联动。
 Scaffold 外的自定义正文可以显式分发滚动和 fling，见下节。
 Scope 不替换调用方的 ScrollViewer 主题或模板；替换 Scaffold 模板时需保留 PART_ScrollScope 与五槽合约以保持自动连接。
 
 ## 验证边界
 
-正文惯性来自 SmoothScroll，栏在正文结束后独立 spring 吸附，不承诺与 Compose decay 曲线相同。
+触摸或笔松开时，正文先按 SmoothScroll 的纵向轨迹滑动。底栏先处理余速并吸附，再交给顶栏。
+`FlingAnimationSpec` 只影响栏本身的衰减。滚轮仍由合成端处理惯性和内置 spring 吸附，其他规格只在拖动释放和显式调用时执行。
 直接设置 Offset、键盘定位、BringIntoView、滚动条定位和定位动画不进入 pre/post 位移消费协议。
 UI 忙碌时只能合成移动已呈现内容；公开状态、命中测试、辅助功能与虚拟化新内容仍依赖 UI 更新。
 本轮授权接入平滑物理正文缩放。默认不启用缩放手势。已加载后可这样开启。

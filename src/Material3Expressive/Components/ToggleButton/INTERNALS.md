@@ -100,8 +100,9 @@ Surface。切角族保留固定 ToggleButton.kt 的 CornerBasedShape 三状态�
 非圆角边框复用共享 PathBorderMask，仍由既有 AnimatedButtonBorder 提供动画线宽/颜色。
 `ToggleSplitButtonTests` 和双端 `material-shape.*.toggle-*` 覆盖四种主题的固定切角、按压、三状态切换、
 RTL 与中途缩放；另验证原生 Click 顺序、清除恢复、配置变更及卸载。Catalog 主窗口提供 Cut toggle。
-`toggle-button` 的属性/主题/禁用变更与原生 Enter 在事件当帧分别比较。既有 hover 样本在 64ms 报告过微小 elevation 尾差；若复核残差，需使用当前共享高度运算，不能套用其他组件的精度决定。
-非常大的非对称角、运行中约束更换、任意自定义内容组合尚未验证完整 Shape 等价性。
+`toggle-button` 的属性、主题、禁用变更与原生 Enter 在事件当帧分别比较。当前 `dynamic.hover.{filled,elevated}` 的 64 ms 高度两端分别同为 0.2780538499 与 1.5561076403 DIP。两组重复采集稳定。
+`dynamic.resize.{asymmetric,before-overshoot}.{ltr,rtl}` 在选中动画中把 148×72 改为 96×48，再改为 72×104。逻辑角使用 152 DIP、25%、95 DIP、3 DIP，目标为 24 或 7 DIP、120 DIP、11 DIP、95%。四组 46 次采样中，34 次读数相同且整图在原容差内。另 12 个样本在选中或调整约束的事件当帧，Avalonia 原生赋值立即可读，Core 到下帧重组。保留同步属性，未给原生布局加一帧延迟。任意自定义内容组合仍未完整验证。
+**本轮授权的边界。** 7 DIP 目标在 128 ms 后继续送到 144 ms，固定 Core 的 CornerBasedShape.createOutline 会报告 topStart = −6.0840073 px。复现时在参考端 ToggleButtonCases 的 before-overshoot 分支追加该帧。该组只对比可完成的前缀，24 DIP 目标仍完整对比到 400 ms。本地 `OvershootingCornersStayInsideTheOutlineWithoutStoppingTheSpring` 用 7 DIP 跑到收敛，圆角和切角均按[决定 §35](../../../../docs/DECISIONS.md#35-surface-与-card-的显式路径形状)处理。
 无字形 marker 不证明字体栅格、系统屏幕阅读器或真实桌面体验一致。
 
 `MaterialButton.InteractionSource` 复用 Button 模板局部的 `ButtonInteraction`，shape 的 press 列表与

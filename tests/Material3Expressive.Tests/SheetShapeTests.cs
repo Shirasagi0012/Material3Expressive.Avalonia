@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 using Xunit;
 
@@ -13,6 +14,54 @@ namespace Material3Expressive.Tests;
 
 public class SheetShapeTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DrawerItem_KeepsKeyboardFeedbackWhenItsOutlineChanges(bool ring)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new NavigationDrawerItem { Shape = new CutCornerShape(24), Content = "Inbox" };
+        if (ring) MaterialInteraction.SetFocusFeedback(item, FocusFeedback.InsetRing);
+        var window = DialogTests.Show(item);
+        try
+        {
+            var surface = item.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            var clicks = 0;
+            item.Click += (_, _) => clicks++;
+            Assert.True(item.Focus(NavigationMethod.Tab));
+            CheckFocus();
+            item.Shape = new RoundedCornerShape(12);
+            CheckFocus();
+            item.Shape = null;
+            CheckFocus();
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Assert.Equal(1, clicks);
+            item.IsEnabled = false;
+            CheckFocus(false);
+
+            void CheckFocus(bool active = true)
+            {
+                for (var i = 0; i < 60; i++)
+                {
+                    clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                    window.UpdateLayout();
+                }
+                Assert.Equal(active, item.IsFocused);
+                if (ring)
+                {
+                    var focus = item.GetVisualDescendants().OfType<InsetFocusRingPresenter>().Single();
+                    Assert.Equal(active ? 1f : 0f, focus.Progress);
+                    if (item.Shape is CutCornerShape) Assert.NotNull(focus.ShapePath);
+                    if (item.Shape is null) Assert.Null(focus.ShapePath);
+                    Assert.Equal(surface.EffectiveCornerRadius, focus.Corners);
+                }
+                else Assert.Equal(active ? .1 : 0, surface.CurrentStateLayerOpacity!.Value, 6);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("plain")] [InlineData("modal")] [InlineData("scaffold")]
     public void SheetShapeChangesPreserveAnchorsAndRestoreThemedOutline(string kind)

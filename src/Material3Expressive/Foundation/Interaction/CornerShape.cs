@@ -71,11 +71,20 @@ internal abstract record CornerShape
         // A template can publish its target before its first nonempty arrange.
         if (size.Width <= 0 || size.Height <= 0) return corners;
         var extent = (float)Math.Min(size.Width, size.Height);
-        var left = (float)corners.TopLeft + (float)corners.BottomLeft;
-        var right = (float)corners.TopRight + (float)corners.BottomRight;
-        var leftScale = left > extent ? extent / left : 1f;
-        var rightScale = right > extent ? extent / right : 1f;
-        return new((float)corners.TopLeft * leftScale, (float)corners.TopRight * rightScale,
-            (float)corners.BottomRight * rightScale, (float)corners.BottomLeft * leftScale);
+        var (tl, bl) = FitSide((float)corners.TopLeft, (float)corners.BottomLeft, extent);
+        var (tr, br) = FitSide((float)corners.TopRight, (float)corners.BottomRight, extent);
+        return new(tl, tr, br, bl);
+    }
+
+    internal static (float Top, float Bottom) FitSide(float top, float bottom, float extent)
+    {
+        // A spring can cross zero between two valid endpoints. Core rejects
+        // that outline. Bound only the painted corners, before sharing space
+        // with the other corner. The animation keeps its position and velocity.
+        top = MathF.Max(0, top);
+        bottom = MathF.Max(0, bottom);
+        if (top + bottom <= extent) return (top, bottom);
+        var scale = extent / (top + bottom);
+        return (top * scale, bottom * scale);
     }
 }

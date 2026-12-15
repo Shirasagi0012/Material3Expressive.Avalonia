@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -60,6 +61,12 @@ public sealed class ToggleButtonCases
         }
         foreach (var action in new[] { "reverse", "third", "shape", "first-press", "jump-press", "touch", "touch-after-mouse", "quick", "cancel", "disable", "disabled-input", "space", "enter", "theme" })
             yield return Data($"dynamic.{action}", new(Enabled: action != "disabled-input", Action: action));
+        foreach (var rtl in new[] { false, true })
+        {
+            var direction = rtl ? "rtl" : "ltr";
+            yield return Data($"dynamic.resize.asymmetric.{direction}", new(Rtl: rtl, Width: 148, Height: 72, Action: "resize"));
+            yield return Data($"dynamic.resize.before-overshoot.{direction}", new(Rtl: rtl, Width: 148, Height: 72, Action: "before-overshoot"));
+        }
         yield return Data("dynamic.outlined.reverse", new("outlined", Action: "reverse"));
         yield return Data("dynamic.press.checked", new(Checked: true, Action: "press"));
     }
@@ -93,6 +100,16 @@ public sealed class ToggleButtonCases
         var outside = new Point(415, 203); Sample("initial");
         switch (config.Action)
         {
+            case "resize": case "before-overshoot":
+                Mutate(1000, "selected", () => button.IsChecked = true);
+                Times(16000, 48000);
+                Mutate(49000, "wide", () => { button.Width = 96; button.Height = 48; });
+                Times(64000, 96000);
+                Mutate(97000, "tall", () => { button.Width = 72; button.Height = 104; });
+                // At 144 ms the pinned Core rejects the 152 -> 7 spring's negative radius.
+                Times(112000, 128000);
+                if (config.Action == "resize") Times(144000, 160000, 400000);
+                break;
             case "selection": case "reverse": case "third": case "shape":
                 Mutate(1000, "selected", () => button.IsChecked = true); Times(16000, 32000, 64000);
                 if (config.Action == "reverse") Mutate(65000, "reverse", () => button.IsChecked = false);
@@ -141,6 +158,19 @@ public sealed class ToggleButtonCases
             Button = new ToggleButton { IsChecked = config.Checked, IsEnabled = config.Enabled, Width = config.Width ?? double.NaN,
                 Height = config.Height ?? double.NaN, FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
             Button.Theme = (ControlTheme)host.Window.FindResource($"Material{char.ToUpperInvariant(config.Style[0])}{config.Style[1..]}ToggleButtonTheme")!;
+            if (config.Action is "resize" or "before-overshoot")
+            {
+                MaterialButton.SetShape(Button, new RoundedCornerShape
+                {
+                    TopStart = new(152, RelativeUnit.Absolute), TopEnd = new(.25, RelativeUnit.Relative),
+                    BottomEnd = new(95, RelativeUnit.Absolute), BottomStart = new(3, RelativeUnit.Absolute)
+                });
+                ToggleButtonAppearance.SetCheckedShape(Button, new RoundedCornerShape
+                {
+                    TopStart = new(config.Action == "resize" ? 24 : 7, RelativeUnit.Absolute), TopEnd = new(120, RelativeUnit.Absolute),
+                    BottomEnd = new(11, RelativeUnit.Absolute), BottomStart = new(.95, RelativeUnit.Relative)
+                });
+            }
             if (config.Stroke is { } width)
             {
                 Button.BorderThickness = new Thickness(width);
@@ -163,6 +193,9 @@ public sealed class ToggleButtonCases
         {
             var surface = Button.GetVisualDescendants().OfType<MaterialSurface>().Single();
             var corners = surface.EffectiveCornerRadius;
+            // Report physical root corners, including Avalonia's visual mirroring.
+            if (surface.TranslatePoint(new Point(1, 0), host.Window)!.Value.X < surface.TranslatePoint(default, host.Window)!.Value.X)
+                corners = new(corners.TopRight, corners.TopLeft, corners.BottomLeft, corners.BottomRight);
             return [new("button", "toggle-button", null, [.. Layout(Button), Measurement.Flag("checked", Button.IsChecked == true, definition: "toggle-button.checked"), Measurement.Flag("enabled", Button.IsEffectivelyEnabled, definition: "toggle-button.enabled"), Measurement.Flag("focused", Button.IsFocused, definition: "button.focused"), Measurement.Numeric("clicks", clicks, "count", definition: "toggle-button.click-count")]),
                 new("container", "container", "button", [.. Layout(surface), Measurement.Vector("corners", "rect", [corners.TopLeft, corners.TopRight, corners.BottomRight, corners.BottomLeft], "dip", "container", "motion", "toggle-button.visual-corner-radii", components: ["topLeft", "topRight", "bottomRight", "bottomLeft"]), Measurement.Numeric("shadowElevation", surface.ShadowElevation, category: "motion", definition: "button.shadow-elevation"), AvaloniaMeasurements.ButtonStateLayer(surface)]),
                 .. marker is null ? Array.Empty<ProbePoint>() : new[] { new ProbePoint("content", "content", "container", Layout(marker)) },

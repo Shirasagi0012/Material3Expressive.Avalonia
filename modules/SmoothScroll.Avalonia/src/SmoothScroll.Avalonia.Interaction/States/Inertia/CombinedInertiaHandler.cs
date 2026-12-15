@@ -163,10 +163,10 @@ internal sealed class CombinedInertiaHandler(
             // advance a release on a new timestamp and use absolute play time.
             _lastTick = now;
             var stamp = motion.Clock.GetTimestamp();
-            if (stamp == _lastTimestamp) return;
+            if (stamp == _lastTimestamp && (_firstTimestamp.HasValue || !motion.StartAtRelease)) return;
             var frame = motion.Clock.GetElapsedTime(_lastTimestamp, stamp);
+            _firstTimestamp ??= motion.StartAtRelease ? _lastTimestamp : stamp;
             _lastTimestamp = stamp;
-            _firstTimestamp ??= stamp;
             var playTime = motion.Clock.GetElapsedTime(_firstTimestamp.Value, stamp);
             var finished = playTime >= motion.Duration;
             var sample = motion.Sample(finished ? motion.Duration : playTime);
@@ -174,7 +174,7 @@ internal sealed class CombinedInertiaHandler(
             _distance = sample.Distance;
             PositionVelocity = interactionTracker.ApplyScrollDelta(movement, ScrollMovementSource.Inertia,
                 requestId, elapsedSeconds: frame.TotalSeconds, velocity: PositionVelocity,
-                decayedVelocity: new Vector3D(0, sample.Velocity, 0), unconsumedTolerance: motion.UnconsumedTolerance);
+                decayedVelocity: new Vector3D(0, sample.Velocity, 0), fling: motion);
             if (!finished && PositionVelocity.Y != 0) return;
             _remainingVerticalVelocity = sample.Velocity;
         }

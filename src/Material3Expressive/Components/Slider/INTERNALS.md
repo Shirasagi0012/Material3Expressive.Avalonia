@@ -108,7 +108,7 @@ Range 的显式 State 与调用者写回职责、内容模板方案同日获确�
 保留原规则。选择转移同时转移反馈，继续保留 slop、非交叉约束、取消和完成通知。
 固定 Compose 在按下已选定 Thumb，只能朝被选端允许的方向拉开；真实差异必须保留。
 
-## 尚未实现与未经验证
+## 焦点约束、轨道与验证范围
 
 `LegacySliderTrack` 与命名主题复用原生 Slider 或 RangeSliderState。旧重载的 SliderPositions 只存储绘制 fractions。
 纵向原生主题将相同画法沿轴转置；固定上游旧 Track 本身只有横向，纵向属于沿用本地原生方向适配。
@@ -120,7 +120,7 @@ AndroidX/Core 固定 Slider.kt 的焦点实现一致。环复用共享呈现器�
 因此 48 DIP 横截面下 4 × 44 变为 4 × 40，轨道收到的轴向尺寸为 −4 DIP。80 DIP 时核心未变，轨道仍收到 4 DIP。
 两者都用实际核心定位。原生 Track 保留轴向输入密度，Range 状态按参考端使用回报尺寸更新 min/max。
 布局直接传给画笔，移除了每次绘制时的视觉树搜索。回退可还原本批测量及回报逻辑，保留测量探针。
-Range 的原生自动化和焦点目标仍是核心 presenter，未另增自动化节点；内容的 hover 命中盒保持核心尺寸。额外 padding 区域的辅助技术边界未验证。
+Range 的原生自动化和焦点目标仍是核心 presenter。内容的 hover 命中盒保持核心尺寸。固定 Slider.kt 把语义挂在焦点 padding 之内。`slider.focus.range` 比较 SemanticsNode 的未裁剪位置和尺寸与 AutomationPeer.GetBoundingRectangle。四倍缩放下 48 DIP 高度中，活动端 24×40，另一端 24×44，焦点切换后互换。左右方向、自定义和紧约束共 60 次观测的 120 个节点边界相同。分数缩放的水平扩展见[决定 §82](../../../../docs/DECISIONS.md#82-线形进度和范围滑块的语义边界本轮授权)。系统读屏软件的实际框选仍未验证。
 轨道先给各端 thumbTrackGapSize 加焦点 padding，再判断是否大于零，因此原始 gap=0 时仍要计入半拇指宽。自定义 Track 也在焦点变化时重新绘制。
 共享呈现器增加内部交互源接入，不增加公共 API；源替换、卸载及 focus mode 切换清理独立动画收藏器，见共享决定 §1。
 真实桌面、触屏/触控笔、原生屏幕阅读器、平台 numpad 映射未经完整验收；

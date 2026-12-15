@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation;
 using SkiaSharp;
 
 namespace Material3Expressive.Components;
@@ -337,12 +338,9 @@ public abstract class ProgressIndicator : Control
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ProgressBar;
         protected override object? GetProviderCore(Type providerType) =>
             providerType == typeof(IRangeValueProvider) ? owner.IsIndeterminate ? null : this : base.GetProviderCore(providerType);
-        protected override Rect GetBoundingRectangleCore()
-        {
-            if (owner.Circular) return base.GetBoundingRectangleCore();
-            if (TopLevel.GetTopLevel(owner) is not { } root || owner.TransformToVisual(root) is not { } transform) return default;
-            return new Rect(owner.Bounds.Size).Inflate(new Thickness(0, 10)).TransformToAABB(transform);
-        }
+        protected override Rect GetBoundingRectangleCore() => owner.Circular
+            ? base.GetBoundingRectangleCore()
+            : SemanticsBounds.Expand(owner, Orientation.Vertical);
         public bool IsReadOnly => true;
         public double Minimum => 0;
         public double Maximum => 1;

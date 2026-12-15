@@ -277,8 +277,9 @@ public sealed class NativeNotificationThemeTests
 
     private static (Window Window, WindowNotificationManager Manager) Show(Control? content = null, ControlTheme? managerTheme = null)
     {
-        var window = new MotionTestWindow { Width = 600, Height = 420, RequestedThemeVariant = ThemeVariant.Light, Content = content };
+        var window = new MotionTestWindow { Width = 600, Height = 420, RequestedThemeVariant = ThemeVariant.Light };
         window.Styles.Add(new MaterialTheme());
+        window.Content = content;
         window.Show();
         var manager = new WindowNotificationManager(window) { Theme = managerTheme };
         Layout(window);

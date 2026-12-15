@@ -59,3 +59,4 @@ MaterialScrollInput.RaisePan(target, id, PanPhase.End, new(default, 148));
 - 自定义子控件用 `MaterialScrollInput.DispatchScroll(child, Orientation.Vertical, delta, Consume)` 分发。正值代表内容向下，横轴正值向右。返回值与回调返回值都是实际消费的物理像素。
 - 释放时用 `await MaterialScrollInput.DispatchFlingAsync(child, axis, velocity, ConsumeVelocityAsync, token)`，消费量单位为物理像素每秒。回调在衰减期间调用上述位移入口，并传 `isUserInput: false`。
 - 若应用本来就处理了父级滚动，调用 `MaterialScrollInput.SetNestedScrollEnabled(child, false)` 避免重复分发。设置可继承。直接写位置和 `DispatchRawDelta` 不触发嵌套分发。
+- 本轮授权将此开关扩展至共享物理视口。在主 `ScrollViewer` 上调用 `MaterialScrollInput.SetNestedScrollEnabled(viewer, false)` 会一并退出应用栏、刷新、底部面板和浮动工具栏的自动联动。原生滚动仍可用。只想跳过一个子控件时请只对该子控件设置。调用 `viewer.ClearValue(MaterialScrollInput.NestedScrollEnabledProperty)` 恢复继承。

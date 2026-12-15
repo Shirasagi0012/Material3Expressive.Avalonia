@@ -14,6 +14,7 @@ internal partial class ServerInteractionTracker
     private Func<double, CancellationToken, Task<double>>? _preFling;
     private Func<double, double, CancellationToken, Task<double>>? _postFling;
     private PendingRelease? _pendingRelease;
+    private float _flingRemainderPx;
 
     private enum ReleasePhase { PreFling, Body, PostFling }
     private sealed record PendingRelease(int Id, Point Velocity, bool StartInertia, bool ExplicitCompletion,
@@ -30,6 +31,7 @@ internal partial class ServerInteractionTracker
         // Custom scroll trajectories describe in-range body motion, not boundary return.
         if (participant.SupportsOverscroll && Position.Y != ClampPosition(Position).Y)
             return null;
+        _flingRemainderPx = 0;
         return participant.CreateVerticalFling(velocity.Y);
     }
 
@@ -213,7 +215,7 @@ internal partial class ServerInteractionTracker
     internal Vector3D ApplyScrollDelta(Vector3D delta, ScrollMovementSource source, int requestId,
         bool allowOverscroll = false, double elapsedSeconds = 0,
         Vector3D velocity = default, Vector3D decayedVelocity = default, bool isManipulation = false,
-        double? unconsumedTolerance = null)
+        VerticalScrollFling? fling = null)
     {
         var participant = _movementParticipant;
         var context = MovementContext(delta.Y, velocity.Y, elapsedSeconds, source);
@@ -264,7 +266,7 @@ internal partial class ServerInteractionTracker
             }
         }
 
-        var result = MoveParticipant(participant, context with { Position = initial });
+        var result = MoveParticipant(participant, context with { Position = initial }, fling?.BodyPixelScale);
         if (canStretch && isManipulation)
         {
             stretch += result.Remaining;
@@ -273,7 +275,7 @@ internal partial class ServerInteractionTracker
                 stretch = 0;
         }
         // The participant can keep moving even at a stationary body boundary.
-        var stopped = unconsumedTolerance is { } tolerance
+        var stopped = fling?.UnconsumedTolerance is { } tolerance
             ? Math.Abs(result.Remaining) > tolerance
             : result.PreConsumed + result.SelfConsumed + result.PostConsumed == 0;
         var next = Commit(result.Position, stopped ? 0 : decayedVelocity.Y, stretch);
@@ -308,7 +310,8 @@ internal partial class ServerInteractionTracker
         }
     }
 
-    private ScrollMovementResult MoveParticipant(IScrollMovementParticipant participant, ScrollMovementContext context)
+    private ScrollMovementResult MoveParticipant(IScrollMovementParticipant participant, ScrollMovementContext context,
+        float? bodyPixelScale)
     {
         var requested = context.Delta;
         var pre = ValidateConsumption(participant.PreScroll(in context), requested);
@@ -318,6 +321,19 @@ internal partial class ServerInteractionTracker
         var available = requested - pre;
         var end = Math.Clamp(start + available, _minimumPosition.Y, _maximumPosition.Y);
         var self = end - start;
+        if (bodyPixelScale is { } scale)
+        {
+            // Pre-scroll can consume a fractional part of a sample. Accumulate
+            // only what reaches the body, and round only the visible displacement.
+            var origin = (float)(start * scale);
+            var desired = origin + (float)(available * scale) + _flingRemainderPx;
+            var limited = Math.Clamp(desired, (float)(_minimumPosition.Y * scale), (float)(_maximumPosition.Y * scale));
+            var consumed = limited - origin;
+            var pixels = MathF.Floor(consumed + .5f);
+            _flingRemainderPx = consumed - pixels;
+            end = Math.Clamp(start + pixels / (double)scale, _minimumPosition.Y, _maximumPosition.Y);
+            if (desired == limited) self = available;
+        }
         available -= self;
         context = context with { Delta = available, Position = end };
         var post = ValidateConsumption(participant.PostScroll(in context, self), available);

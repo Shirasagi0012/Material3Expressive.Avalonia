@@ -34,7 +34,10 @@ fallback 字体、bidi、advance 和 offset。最终 TextRun 只持有安全占�
 普通输入和单字符预编辑都在失效当下撤销，后续编辑会使用新作用域，详见
 `EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit`。旧版本应在主动重建作用域前切到 Hidden。
 失焦、Hidden/Visible、卸载取消并隐藏；System 与 RevealLastTyped 互换保持已揭示位置，下一次 System 用户编辑隐藏。
-程序替换和撤销重做不走 input transformation。直接更新 Text 或从状态拉取新文字时立即隐藏。原生快捷键撤销重做在原截止时间内只允许显示同位置的原输入单元。键盘删除隐藏，导航与选区变化本身不隐藏。
+程序替换和撤销重做不走 input transformation。直接更新 Text 或从状态拉取新文字时立即隐藏。原生快捷键撤销重做在原截止时间内只允许显示同位置的原输入单元。键盘删除隐藏。
+本轮授权修订“导航与选区变化不隐藏”。固定两仓的 `TransformedTextFieldState.selectCharsIn` 经 `editAsUser` 应用过滤器。
+`BasicSecureTextField.kt` 的 `PasswordInputTransformation` 在没有单次插入时结束揭示。`secure-mask.bidi` 用方向键验证了这一点，`paired-ligature` 则验证直接写选区保留揭示。
+旧实现仅在应用提供过滤器时处理用户选区变更。现在没有应用过滤器也会隐藏，点击、拖选和键盘移动都复用 `FilterSelection`。应用直接设置选区或调用 `SelectAll()` 仍保留原截止时间。
 粘贴拦截后重新进入同一原生 OnTextInput，保留首行、最大长度和选区替换，并让单字符粘贴采用相同显示规则。
 拦截位于公开 PastingFromClipboardEvent.RouteFinished，先允许控件及祖先处理器取消，再接管原生 Paste 后续动作；
 进程级订阅仅根据事件 Source 分派，不持有控件实例。
@@ -59,7 +62,9 @@ IME 组合输入的事务边界采用下文确认的原生清除规则。
 原生 `TextBox.HandleTextInput` 在 `TextChanging` 返回后还会通过双向模板再写入原文字及光标。回调中切换账号时，最外层编辑结束后才同步新状态，旧提案不能回写新历史、选区或发起揭示。
 旧 TextBox 和新控件均由安全样式的附加行为包装原生 IME 客户端。焦点内切换样式时请求输入法重新查询客户端，卸载样式时恢复原生行为。旧 TextBox 路径仍无末字符揭示，原生显示和自动化的边界见下节。
 **未经验证**：真实系统 IME、屏幕阅读器、触摸、平台剪贴板失败和跨平台；原生 UTF-16 编辑、Visible 失焦行为与目标不声明一致。
-非常规遮蔽字符的连字、复杂双向文字与字体回退组合仍未经验证；不能从默认 bullet 的通过推断任意 glyph cluster 分组。
+**本轮授权修正遮蔽连字。** 旧实现为防止检查原文，遇到遮蔽投影就按整个字形处理。Roboto 的 `ffi` 可以同时包含两个遮蔽符和一个输入字母。按 Delete 会把还应保留的字母也删掉。字形为 `fi` 且第二个位置对应补充字符时也会多删。
+现在用实际显示串查找字素边界，必要时通过已有的显示到原文偏移表转换。字形、宽度和原生编辑器的 UTF-16 索引都保留。字形段内不放隐藏文字。
+`secure-mask` 直接读取两端实际显示串、原文长度与选区、行宽和光标，六种合成输入的 39 个样本这些读数均相同。覆盖默认遮蔽、拉丁连字、希伯来文与最后输入的拉丁字母、阿拉伯文回退。**本轮授权修正单行视口。** 固定 `BasicSecureTextField.kt` 指定 `TextFieldLineLimits.SingleLine`。本地过去在安全策略内重写了一份属性清单，漏掉两个滚动方向。现在直接复用 [TextFieldLineLimits](../TextField/TextFieldLineLimits.cs) 并在卸载时恢复绑定。[实际裁剪区和首行下缘](../TextField/INTERNALS.md#单行编辑视口本轮授权) 分别观测，阿拉伯文的 7 张图不再多出最下方一排，39 张图均在原容差内。其他字体、任意组合和系统输入法仍需分别验证。
 TextField 标签尺寸插值、空编辑行高度和禁用状态回落的既有差异继续按其文档报告。
 
 ### 显示与自动化隔离（本轮授权）

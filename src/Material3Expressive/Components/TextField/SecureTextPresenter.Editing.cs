@@ -35,7 +35,7 @@ internal sealed partial class SecureTextPresenter
 
     // TextFieldCoreModifier.drawDefaultSelectionHighlight uses the visible paragraph path,
     // not TextLayout.HitTestTextRange which expands a partial ligature to a whole glyph.
-    internal List<Rect>? SelectionBounds(TextLayout layout, string? text)
+    internal List<Rect>? SelectionBounds(TextLayout layout, string? text, List<int>? sourceOffsets)
     {
         if (!ShowSelectionHighlight || SelectionStart == SelectionEnd) return null;
         var bounds = new List<Rect>();
@@ -54,7 +54,7 @@ internal sealed partial class SecureTextPresenter
             if (line.FirstTextSourceIndex >= end) break;
             var limit = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
             if (limit > start)
-                GraphemeBounds.AppendRanges(bounds, GraphemeBounds.Read(line, text, limit),
+                GraphemeBounds.AppendRanges(bounds, GraphemeBounds.Read(line, text, limit, sourceOffsets),
                     start, end, 0, top, displayed.Height);
             top += displayed.Height;
         }

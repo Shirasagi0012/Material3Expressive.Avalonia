@@ -94,10 +94,27 @@ public class AnimatedPaneTests
             var contentClip = Assert.IsType<Border>(overlay.Visibility.GetVisualParent());
             Assert.True(contentClip.ClipToBounds);
             Assert.Equal(new Avalonia.CornerRadius(12), contentClip.CornerRadius);
+            Assert.NotNull(overlay.Visibility.Clip);
+            Assert.Null(overlay.Clip);
+
             await state.SnapToAsync(open);
+            var cut = new CutCornerShape(8);
+            overlay.Shape = cut;
+            window.UpdateLayout();
+            var first = Assert.IsType<Avalonia.Media.PathGeometry>(overlay.Visibility.Clip);
+            Assert.Same(surface.ContainerGeometry, first);
+            cut.TopStart = new(.75, Avalonia.RelativeUnit.Relative);
+            var changed = Assert.IsType<Avalonia.Media.PathGeometry>(overlay.Visibility.Clip);
+            Assert.NotSame(first, changed);
+            Assert.Same(surface.ContainerGeometry, changed);
+            overlay.Shape = null;
+            Assert.Null(overlay.Visibility.Clip);
+            overlay.Shape = cut;
+            Assert.Same(surface.ContainerGeometry, overlay.Visibility.Clip);
             await state.SeekToAsync(.2f, closed);
             window.UpdateLayout();
             Assert.Equal(0, surface.ShadowElevation);
+            Assert.Null(overlay.Visibility.Clip);
             Assert.True(overlay.Visibility.IsContentPresent);
         }
         finally { window.Close(); }

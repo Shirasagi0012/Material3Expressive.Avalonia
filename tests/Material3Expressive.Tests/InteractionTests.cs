@@ -740,6 +740,15 @@ public class MaterialInteractionControllerTests
 /// </summary>
 public class AnimatedCornerRadiusTests
 {
+    [Fact]
+    public void NegativeOvershootCannotLendSpaceToItsOppositeCorner()
+    {
+        var raw = AnimatedCornerRadius.Lerp(new(120, 16, 88, 8), new(8, 40, 4, 48), 1.125);
+        Assert.Equal(new CornerRadius(-6, 43, -6.5, 53), raw);
+        Assert.Equal(new CornerRadius(0, 40, 0, 40), CornerShape.Normalize(raw, new Size(104, 40)));
+        Assert.Equal(new CornerRadius(0, 43, 0, 53), CornerShape.Normalize(raw, new Size(104, 72)));
+    }
+
     [AvaloniaFact]
     public void DipCorners_AreInterpolatedBeforeOutlineNormalization()
     {

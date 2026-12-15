@@ -106,7 +106,7 @@ if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
 </m3:ListDetailPaneScaffold.ListPane>
 ```
 
-`Value` 和 `ScaffoldState` 两种入口均可驱动动画。左右滑动、延迟滑入、中心展开／收缩或模态淡入淡出由本次新旧窗格组合及物理顺序决定，`Motion` 可读出选择结果。使用 `EnterTransition`、`ExitTransition` 自定义进出场。`BoundsAnimationSpec` 控制持续显示的窗格，Rect 的四边使用物理像素。`Shape` 控制裁剪和浮层阴影的外形。退出时保留子控件至过渡完成。Catalog 的 **Adaptive panes** 会在窄窗口打开邮件时演示滑动切换。
+`Value` 和 `ScaffoldState` 两种入口均可驱动动画。左右滑动、延迟滑入、中心展开／收缩或模态淡入淡出由本次新旧窗格组合及物理顺序决定，`Motion` 可读出选择结果。使用 `EnterTransition`、`ExitTransition` 自定义进出场。`BoundsAnimationSpec` 控制持续显示的窗格，Rect 的四边使用物理像素。`Shape` 控制裁剪和浮层阴影的外形。本轮授权修正了浮层圆角和切角边缘的抗锯齿覆盖，现有调用保持不变。退出时保留子控件至过渡完成。Catalog 的 **Adaptive panes** 会在窄窗口打开邮件时演示滑动切换。
 
 ### 浮层遮罩
 

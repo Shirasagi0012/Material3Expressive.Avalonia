@@ -303,6 +303,43 @@ public sealed class SliderTests
         state.ActiveRangeStart = 5; Assert.Equal(state.ActiveRangeEnd, state.ActiveRangeStart);
         state.ActiveRangeEnd = -5; Assert.Equal(state.ActiveRangeStart, state.ActiveRangeEnd);
     }
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void RangeAutomationRoundsEachSideAndFollowsTheFocusedCore(FlowDirection direction)
+    {
+        using var clock = new MotionTestClockScope();
+        var slider = new RangeSlider { Width = 280, Height = 48, RangeStart = .25f, RangeEnd = .75f, FlowDirection = direction };
+        MaterialInteraction.SetFocusFeedback(slider, FocusFeedback.InsetRing);
+        var window = Show(slider);
+        try
+        {
+            var peers = ControlAutomationPeer.CreatePeerForElement(slider)!.GetChildren()!;
+            Control[] thumbs = [slider.StartPresenter!, slider.EndPresenter!];
+            window.SetRenderScaling(1.25);
+            foreach (var active in thumbs)
+            {
+                Assert.True(active.Focus(NavigationMethod.Tab));
+                window.UpdateLayout();
+                for (var i = 0; i < thumbs.Length; i++)
+                {
+                    var rect = peers[i].GetBoundingRectangle();
+                    var thumb = thumbs[i];
+                    var center = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+                    Assert.Equal(center.X, rect.Center.X, 6);
+                    Assert.Equal(center.Y, rect.Center.Y, 6);
+                    Assert.Equal(active == thumb ? 40 : 44, rect.Height, 6);
+                    // Core rounds the two 12.5 px sides independently, without the focus ring.
+                    Assert.Equal(26, (rect.Width - thumb.Bounds.Width) * 1.25, 6);
+                }
+            }
+            window.SetRenderScaling(1.5);
+            window.UpdateLayout();
+            Assert.Equal(20, peers[0].GetBoundingRectangle().Width - thumbs[0].Bounds.Width, 6);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void RangeAutomation_ExposesIndependentFocusableNonCrossingThumbs()
     {

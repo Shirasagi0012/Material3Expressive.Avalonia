@@ -63,6 +63,29 @@ public sealed class ProgressIndicatorTests
 
     [AvaloniaTheory]
     [InlineData("linear")]
+    [InlineData("linear-wavy")]
+    [InlineData("circular")]
+    public void ProgressAutomationRoundsOnlyLinearVerticalPadding(string kind)
+    {
+        var indicator = Create(kind);
+        var window = Show(new ManualFrameSource(Dispatcher.UIThread.VerifyAccess), indicator);
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(indicator)!;
+            window.SetRenderScaling(1.25);
+            Draw(window);
+            var rect = peer.GetBoundingRectangle();
+            var origin = indicator.TranslatePoint(default, window)!.Value;
+            var padding = kind == "circular" ? 0 : 13;
+            Assert.Equal(indicator.Bounds.Width, rect.Width, 6);
+            Assert.Equal(padding, (origin.Y - rect.Top) * 1.25, 6);
+            Assert.Equal(padding, (rect.Bottom - origin.Y - indicator.Bounds.Height) * 1.25, 6);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("linear")]
     [InlineData("circular")]
     [InlineData("linear-wavy")]
     [InlineData("circular-wavy")]

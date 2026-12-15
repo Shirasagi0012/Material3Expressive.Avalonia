@@ -81,7 +81,11 @@ AndroidX 在 directive、策略或历史感知设置变化时将状态吸附到�
 
 固定两端的 `DragToResizeState.kt` 在首次创建时按布局方向解析 Start / End。只在指定轴更新尺寸，使用 Float 保留小数，布局读取时截断。默认态点击直接到目标，其他状态从当前尺寸、零速度起播默认 Float 弹簧；拖拽不带惯性。句柄和整窗格复用同一输入实现，前者接入 MaterialSurface 的 indication。`PaneResizeTests` 及双端 `pane-resize` 检查四种边缘、RTL、点击、拖拽和回到最后拖动尺寸。
 
-AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本地按 AndroidX 提供 Shape；双端手柄场景使用两端共有的默认矩形，自定义外形尚未双端验证。
+AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本地按 AndroidX 提供 Shape。双端手柄场景使用两端共有的默认矩形。
+
+**本轮授权修正浮层边缘。** AndroidX 的 Pane.kt 先应用正高度的 `shadow(15.dp, shape)`，然后在内容上应用 `clip(shape)`。Shadow.kt 默认 `clip = elevation > 0.dp`。原先只裁一次内容，边缘像素会比参考端更接近内容色。现在在内部持有的 Visibility 上叠加同形裁剪，形状和边界仍由 MaterialSurface 计算。离开浮层时清除，阴影外缘不受限制。回退可单独关闭 `ClipChildToShadow`。
+
+`pane-outline.levitated.{ltr,rtl}` 在固定 Core 的真实 Scaffold 槽中单独组合 AndroidX 静止浮层的阴影和裁剪修饰符，核对普通圆角、方向切角、原位切换到短边百分比、改宽高和恢复矩形。该对照只证明这段绘制逻辑，不能证明 Core 的 AnimatedPane API 支持自定义形状。运动期间的图像尚无等价桌面入口。进退时的裁剪、内容存活和阴影高度另由 `LevitatedPaneClipsContentInsideTheUnclippedShadow` 检查。
 
 `pane-resize` 在 4× 下的单像素漂移源于空平台的固定 18px 阈值。改用桌面 18 DIP 后，首个回调从 31.875px 变为 31.5px，
 与原生手柄一致。两方向及底部场景共 48 帧，原始 Float、模式与几何一致，阴影等栅格在原容差内。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。

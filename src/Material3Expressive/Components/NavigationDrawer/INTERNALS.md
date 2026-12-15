@@ -101,7 +101,12 @@ DrawerState 保留最近锚点与 settledValue 的区别。位置阈值为半宽
 ## 换状态与验证边界
 
 换绑 State 时解除旧订阅并绑定新状态。旧状态失去最后一个容器时由 `Detach` 取消动画并保留最后位置。
-焦点等待使用控件子作用域，卸载立即释放等待。模板替换断开旧布局 Owner。
+固定两仓的 `NavigationDrawer.kt` 用 `LaunchedEffect(drawerState.isOpen)` 在重组后请求焦点。
+本轮授权改为在抽屉已有的挂载作用域上使用 `ScheduleFrameCommit`。旧的“等下一帧”能处理帧间 snap，却让动画结束也多等了一帧。
+关闭和换绑撤销尚未执行的提交，卸载直接结束作用域。模板替换断开旧布局 Owner。
+挂载即打开的抽屉没有前一次重组。原本也等一次提交，首帧前的 Enter 找不到目标。本轮授权按 Core 实测改为 OnLoaded 时移到第一个有效目标，此时模板已布局。保留已在窗格中的焦点，不再安排稍后的重复请求。加载后发生的状态切换仍在帧提交执行。
+两种抽屉及双方向的 `dynamic.shape.*.shape-change.*` 在 mounted 和 initial 分别记录首次绘制和第一毫秒的反馈。回退此处时可移除 OnLoaded 路径与 IsLoaded 守卫。
+如须回退，恢复旧的等待及请求序号，动画完成后会再次晚一帧。
 
 真实字体、操作系统触控投递和屏幕阅读器尚未经验证。
 
@@ -153,11 +158,18 @@ snap、veto、遮罩、键盘和动态配置。配置变更在下一重组帧读
 
 ### 显式形状
 
-三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向；形状切换的事件帧焦点状态仍有差异。
+三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向。
+
+本轮授权保留桌面原生焦点。固定两仓的可选择 Surface 把 shape 交给 ripple。四种 `dynamic.shape.*.shape-change.*` 组合从切角改为圆角时，Core 的状态层归零。恢复默认形状后到 400 ms 仍没有焦点，按 Enter 也没有点击。
+本地控件身份不变，始终可激活一次。旧模板重置了反馈，用户看不到键盘目标。现在仅在该项仍聚焦时保留反馈，内缩环随轮廓更新。失焦或禁用照常退出。
+这一处有意的状态与图像差异继续由双端用例报告。回退时去掉项模板中的 `ResetIndicationOnShapeChange` 绑定，会恢复焦点不可见的问题。
 
 ## 调用方指定的锚点动画
 
-固定两端的 DrawerState.animateTo 将调用方的规格和当前速度交给 anchoredDrag。活动动画调整锚点时先采样位移，再采用该帧最后的宽度及密度；`NavigationDrawerTests` 覆盖同帧多次改宽。`drawer-custom-motion` 的改宽用例曾在 576ms 观察到选中项底色超差，欠阻尼过冲仍需单独比较变换几何。
+固定两端的 DrawerState.animateTo 将调用方的规格和当前速度交给 anchoredDrag。活动动画调整锚点时先采样位移，再采用该帧最后的宽度及密度；`NavigationDrawerTests` 覆盖同帧多次改宽。
+
+`drawer-custom-motion` 的改宽用例在 528 ms 转为 Open。修复前本地在 544 ms 移焦，576 ms 的状态层透明度只有 0.03556，固定 Core 已达 0.07111。修复后两个方向各 29 个样本一致，保留原始截图时点。
+欠阻尼过冲另读取外层和内容列的实际变换。304 ms 时偏移 98.673 DIP，外层放大约 1.27409，内容反向缩放约 0.78487。两种容器的各帧比例、局部尺寸和偏移一致，26 张图都在原容差内。各有 5 帧的根坐标仍有上文所述的矩阵精度差异。
 
 ### 遮罩绘制和关闭操作
 

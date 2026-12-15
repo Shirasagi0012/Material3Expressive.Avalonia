@@ -115,6 +115,8 @@ ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹
 普通反馈仍用 TranslatePoint 直接跨控件映射。只有需要固定 Compose 的物理坐标时才转换。Tooltip 等需要跳过锚点自身变换的场景从父级选起点。
 窗口切换、FlowDirection 变更及原生坐标策略的例外不能通过读取一个 RTL 标志推断，见[决定 63](DECISIONS.md#63-镜像与滚动退出位置本轮授权)。
 
+[SemanticsBounds](../src/Material3Expressive/Foundation/SemanticsBounds.cs) 供对应上游 `IncreaseHorizontalSemanticsBounds` 或 `IncreaseVerticalSemanticsBounds` 的自动化节点使用。传入实际语义主体和扩展轴，不改变布局、输入或焦点环的范围。[决定 §82](DECISIONS.md#82-线形进度和范围滑块的语义边界本轮授权)
+
 ## 横向内容排列
 
 `MaterialHorizontalArrangement` 提供固定 Foundation Horizontal 的物理像素排列，当前由 Chip、ButtonGroup、BottomAppBar、独立及原生 Expressive 菜单项、DateRangePickerHeadline 消费。
@@ -133,7 +135,7 @@ Arrange 输出各子项物理左坐标。组件仍负责自己的槽存在规则
 - **字距与分行**　[GlyphSpacing](../src/Material3Expressive/Foundation/Typography/GlyphSpacing.cs) 在硬换行与连写片段需要更正时为显示段落和编辑器准备原生字形。每次排版独占一份缓存，按段落绝对起点写入。 [显示与命中](../src/Material3Expressive/Components/Text/INTERNALS.md#字距与段落宽度本轮授权) · [编辑与遮蔽](../src/Material3Expressive/Components/TextField/INTERNALS.md#连写与显示坐标本轮授权)
 - **文字绘制**　[GlyphDrawing](../src/Material3Expressive/Foundation/Typography/GlyphDrawing.cs) 为普通段落与编辑器的显示投影计算字形位置及阴影。文字选项和阴影走[样式投影](../src/Material3Expressive/Foundation/Typography/README.md#字形阴影本轮授权)。新增字段时用 `AllStyleFieldsMergeBindAndReachInheritedText` 检查合并、绑定与继承，再单独验证端点插值和实际绘制。
 - **段落度量**　[ParagraphLine](../src/Material3Expressive/Foundation/Typography/ParagraphLine.cs) 在物理像素下计算塑形段的原生行位置、目标行框和绘制基线。文字控件负责测量、绘制和交互，编辑器负责把需要的行框写入原生布局。角色行高及独立行高的范围见 [§54](DECISIONS.md#54-排版角色的行距继承本轮授权)。
-- **字形与字素**　[GlyphCluster](../src/Material3Expressive/Foundation/Typography/GlyphCluster.cs) 保留塑形后原有的字形顺序和字节比例，供编辑器着色和段落查询共用。[GraphemeBounds](../src/Material3Expressive/Foundation/Typography/GraphemeBounds.cs) 按 UTF-16 来源组合可见的完整字素。密码投影只传显示字形，不向排版层提供原文。
+- **字形与字素**　[GlyphCluster](../src/Material3Expressive/Foundation/Typography/GlyphCluster.cs) 保留塑形后原有的字形顺序和字节比例，供编辑器着色和段落查询共用。[GraphemeBounds](../src/Material3Expressive/Foundation/Typography/GraphemeBounds.cs) 按 UTF-16 来源组合可见的完整字素。密码投影只传显示字形、遮蔽后的显示串及必要的 UTF-16 边界表，不向排版层提供原文。
 - **文字基线**：自定义槽根通过 `MaterialTextBaseline.First/Last` 发布相对自身顶边、排除 Margin 的 DIP 基线，供对齐该内容的布局消费；属性不继承，变化使祖先重新测量。共享读取器处理显式值、原生文字、内容呈现器及内部可选提供接口；BadgedBox 通过该接口仅转发锚点的测量基线。显式覆盖优先。Panel、Decorator、UserControl 的组合基线按可见子项的实际排列位置合并，布局后按需重新测量祖先。ContentControl 只从已注册的内容呈现器转发，不猜测模板内部类型和留白。用法见 [Typography](../src/Material3Expressive/Foundation/Typography/README.md#自定义内容的文字基线)。
 
 ---

@@ -81,7 +81,7 @@
             <m3:MaterialLabelPresenter Name="Suffix" Content="{TemplateBinding m3:MaterialTextField.Suffix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SuffixTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap" />
             <Border Name="Editor" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}">
-              <ScrollViewer Name="PART_ScrollViewer"
+              <m3:TextFieldViewport Name="PART_ScrollViewer"
                             HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
                             VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
                             IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
@@ -96,7 +96,7 @@
                     EditorSelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
                     EditorCaretBrush="{TemplateBinding CaretBrush}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-              </ScrollViewer>
+              </m3:TextFieldViewport>
             </Border>
             <m3:MaterialLabelPresenter Name="Placeholder" Content="{TemplateBinding PlaceholderText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PlaceholderTemplate}"
                               Foreground="{TemplateBinding PlaceholderForeground}" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap"

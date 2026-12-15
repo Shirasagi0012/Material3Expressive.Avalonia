@@ -76,6 +76,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <m3:MaterialSurface x:Name="PART_Surface" CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}" TextElement.Foreground="{TemplateBinding Foreground}"
+              ResetIndicationOnShapeChange="{TemplateBinding IsFocused, Converter={x:Static BoolConverters.Not}}"
               StateLayerBrush="{m3:ContentColorFor AmbientContentColor={Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type m3:NavigationDrawerItem}}}}">
             <m3:NavigationDrawerItemLayout
                 ItemHorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.ItemHorizontalPadding}}"

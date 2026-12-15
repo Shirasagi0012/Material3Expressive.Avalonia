@@ -1,6 +1,5 @@
 using Avalonia;
-using Avalonia.Controls;
-using Avalonia.VisualTree;
+using Avalonia.Layout;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -8,15 +7,6 @@ using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
-internal static class SliderSemanticsBounds
-{
-    internal static Rect Get(Control control, bool vertical)
-    {
-        if (TopLevel.GetTopLevel(control) is not { } root || control.TransformToVisual(root) is not { } transform) return default;
-        var padding = vertical ? new Thickness(0, 10) : new Thickness(10, 0);
-        return new Rect(control.Bounds.Size).Inflate(padding).TransformToAABB(transform);
-    }
-}
 internal sealed class RangeSliderAutomationPeer(RangeSlider owner) : ControlAutomationPeer(owner)
 {
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
@@ -28,7 +18,7 @@ internal sealed class SliderThumbAutomationPeer(SliderThumbPresenter thumb) : Co
 {
     // SliderRangeStart/End in Compose Multiplatform Core skikoMain l10n (a9e47e8).
     private static readonly MaterialTranslations Strings = new("Material3Expressive.Components.Slider.SliderStrings.json");
-    protected override Rect GetBoundingRectangleCore() => SliderSemanticsBounds.Get(thumb, false);
+    protected override Rect GetBoundingRectangleCore() => SemanticsBounds.Expand(thumb, Orientation.Horizontal);
     internal void NotifyState(RangeSliderState oldState, RangeSliderState newState)
     {
         RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty,

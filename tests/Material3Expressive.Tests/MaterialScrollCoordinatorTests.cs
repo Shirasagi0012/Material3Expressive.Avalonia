@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
 using Material3Expressive.Styles;
 using SmoothScroll.Avalonia.Controls;
@@ -14,6 +15,35 @@ namespace Material3Expressive.Tests;
 
 public class MaterialScrollCoordinatorTests
 {
+    [AvaloniaFact]
+    public void DisabledViewerDoesNotOccupyTheManualAttachmentSlot()
+    {
+        using var clock = new MotionTestClockScope();
+        var viewer = new ScrollViewer { Content = new Border { Height = 1000 },
+            HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        MaterialScrollInput.SetNestedScrollEnabled(viewer, false);
+        var box = new PullToRefreshBox { Content = viewer };
+        var window = new MotionTestWindow { Width = 240, Height = 320 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = box;
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            using (window.CaptureRenderedFrame()) { }
+            var presenter = Assert.IsType<ScrollViewerPresenter>(viewer.Presenter);
+            Assert.False(box.IsScrollConnected);
+            Assert.Null(presenter.VerticalTouchSlop);
+            var attached = 0;
+            using (presenter.AttachVerticalScroll(_ => { attached++; return new EmptyDisposable(); }))
+                Assert.Equal(1, attached);
+            viewer.ClearValue(MaterialScrollInput.NestedScrollEnabledProperty);
+            Assert.True(box.IsScrollConnected);
+            Assert.Equal(18d, presenter.VerticalTouchSlop);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ReleaseUsesAncestorPreAndDescendantPostOrderWithCumulativeConsumption()
     {
@@ -92,6 +122,40 @@ public class MaterialScrollCoordinatorTests
     }
 
     private sealed class EmptyDisposable : IDisposable { public void Dispose() { } }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SplineDeliversRawPhysicalMotionAndHonorsTheOnePixelCutoff(bool immediate)
+    {
+        var participants = new MaterialScrollCoordinator.Participants
+        {
+            FlingSettings = (TimeProvider.System, 4f, immediate)
+        };
+        var slow = Assert.IsType<VerticalScrollFling>(participants.CreateVerticalFling(.25));
+        Assert.Equal(immediate, slow.StartAtRelease);
+        Assert.Equal(TimeSpan.Zero, slow.Duration);
+        Assert.Equal((0d, .25), slow.Sample(TimeSpan.Zero));
+        var fast = Assert.IsType<VerticalScrollFling>(participants.CreateVerticalFling(1500));
+        Assert.Equal(immediate, fast.StartAtRelease);
+        Assert.Equal(4, fast.BodyPixelScale);
+        Assert.Equal(.125, fast.UnconsumedTolerance);
+        Assert.InRange(fast.Sample(TimeSpan.FromMilliseconds(16)).Distance, 23.96, 23.97);
+    }
+
+    [Theory]
+    [InlineData(100.123456789)]
+    [InlineData(-100.123456789)]
+    public void FloatFlingConsumptionPreservesExactOffsetsAndDirection(double available)
+    {
+        var offered = (float)-available;
+        Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, offered));
+        Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, (float)(-available * 1.25), 1.25));
+        Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, offered * 2));
+        Assert.Equal(-offered / 2, MaterialScrollCoordinator.ConsumedVelocity(available, offered / 2));
+        Assert.Equal(0, MaterialScrollCoordinator.ConsumedVelocity(available, -offered));
+        Assert.Equal(0, MaterialScrollCoordinator.ConsumedVelocity(double.Epsilon, 0));
+    }
 
     [Fact]
     public void NestedDispatchUsesAncestorOrderAndIncludesInnerPostConsumption()
