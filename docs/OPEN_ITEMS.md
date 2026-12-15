@@ -49,6 +49,8 @@
 | 空编辑行与换行约定 | `4644e9b6` 删除搜索专用的单行视口覆盖，复用到普通、状态式和密码框。3 项先失败，修复后 28 项通过。Roboto 下 `secure-keyboard-action.{next.delegate,done.replace}` 和 `text-field-keyboard-action.next.delegate` 的 12 帧在原容差内。默认系统字体与本地 Roboto 的初始高度仍为 58.5 / 57.5 DIP，保留各自的字体选择。Windows 原生多行 Enter 沿用 `TextBox.NewLine` 的 CRLF，状态框已默认 LF。见 [迁移](../src/Material3Expressive/Components/TextField/README.md#单行高度迁移本轮授权)。 |
 | 段落与最小行数 | `3f5754ed` 使用物理字体度量和首尾行裁剪，保持 Material 角色的行距。原生模式保留旧断言，另用固定 Skiko 1 倍与 4 倍测量校验新默认值。18 项定向回归通过，`material-text-lines` 六例 12 帧均在原容差内。回调中首末基线、行数和高度相同。固定高度内首行墨迹纵坐标均为 14.25 DIP，字形边缘仍有横向子像素差异。见 [迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。 |
 | 自动字号与省略 | `3f5754ed` 修复原生折叠仍报告完整源长度时漏报溢出，4 项复验通过。`text-auto-size.custom.ellipsis` 的三档试排溢出标志一致。固定 Core `SkikoParagraph.isLineEllipsized` 恒为 false，保留本地实际省略状态及窄宽度下较小字号。[取舍](../src/Material3Expressive/Components/Text/INTERNALS.md#自定义选择策略) |
+| 平台接口与严格编译 | `67b129d8` 用 CI 的 -warnaserror 复现采集端 AVA3001 失败。公开引用程序集拒绝实现调度器。两个无头宿主共用不打包的配置，只为核验过的 12.1.5 保留可见提示。其他版本求值无豁免。采集 2 项和控件 8 项通过，另按方法核对 5 项输入、光标和调度回归。[依据](../tests/VisualParity/DECISIONS.md#headless-平台接口本轮授权) |
+| 框架回归按文件名漏选 | `03b5a7a6` 拆开同一个 ParityTests 下的 17 份套件，移出共享夹具。静态比对 69 个方法与断言未变。按两个类和一个方法筛选的 6 项通过。旧类名配合空集检查按预期失败。[迁移与核验](../tests/VisualParity/AUTHORING.md#单独验证框架改动本轮授权) |
 
 ### 组件依赖、搜索、日期与本地化
 
