@@ -376,8 +376,20 @@ Compose probe 使用普通 holder，不能通过采集回调触发重组。
 | [Comparison/](Material3Expressive.Parity/Comparison) | 比较结果模型、事实配对与精确差分 | 参考端不负责比较 |
 | [Results/](Material3Expressive.Parity/Results) | YAML、Markdown 概览和 run 索引；交互前端在 report/ | 参考端不负责报告 |
 
-C# Program.cs 和 Kotlin Main.kt 保留为运行入口。框架测试按 Cases、Protocol、Capture、Comparison、Results 归类，
-测试项目根目录 ParityTests.cs 保存共享夹具，TestAssembly.cs 配置测试宿主。
+C# Program.cs 和 Kotlin Main.kt 保留为运行入口。框架测试按 Cases、Protocol、Capture、Comparison、Results 归类。
+[TestAssembly.cs](Material3Expressive.Parity.Tests/TestAssembly.cs) 配置测试宿主与串行执行。
+
+### 单独验证框架改动（本轮授权）
+
+旧版 17 份测试文件共用 `ParityTests`，按文件名选中零项时仍可能得到成功退出码。现有测试类与文件同名，测试方法和断言保持不变。新建同名测试类，按需引入 [ParityFixture](Material3Expressive.Parity.Tests/Fixtures/ParityFixture.cs) 的样例或实际捕获入口。单个套件使用的帮助函数留在该套件。
+
+只检查指针注入时可以从仓库根目录运行
+
+```powershell
+dotnet test tests/VisualParity/Material3Expressive.Parity.Tests -c Release -m:1 --filter 'FullyQualifiedName~PointerTimeTests' -- RunConfiguration.TreatNoTestsAsError=true
+```
+
+外部筛选器由 `ParityTests.方法名` 改为 `文件名去掉扩展名.方法名`。需要兼容前后版本时用唯一的方法名。上例的运行设置只拒绝整次没有匹配项，合并多个筛选条件后仍需核对测试名和数量。该命令不运行 Gradle 和双端视觉用例。
 
 场景、输入、取样时间及测量内容均由作者决定。框架不自动发现控件属性，也不声明覆盖完整。
 专用读数器也应明确来源与语义限制，不能用推测值替代无法采集的事实。

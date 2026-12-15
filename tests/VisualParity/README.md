@@ -117,7 +117,7 @@ YAML 读写使用锁定的 YamlDotNet。以下命令从仓库根目录执行；`
 此前重复传值只取第一项，本轮授权下改为显式校验，防止漏验。旧脚本可改为每次仅传一个 ID。
 prepare-reference、self-test 自动构建双端；run、recompare、list、capture-actual 只构建 C# 项目。
 普通 run 不启动 JVM，不隐式补采 Compose；参考缺失、配置或参考实现改变时，在 Avalonia 采集前列出问题。
-verify-reference 不自动构建，首次使用前执行 build。test 同时运行 Gradle hostTest 的真实 Compose 宿主时序自测和 .NET 框架测试。
+verify-reference 不自动构建，首次使用前执行 build。test 同时运行 Gradle hostTest 的真实 Compose 宿主时序自测和 .NET 框架测试。仅修改 .NET 框架时可[按类或方法名运行](AUTHORING.md#单独验证框架改动本轮授权)。
 报告需要 Node.js 22.12+ 或 24+；仅查看已有结果无需启动 .NET 或 JVM。npm 依赖由 package-lock.json 锁定。
 
 ```powershell

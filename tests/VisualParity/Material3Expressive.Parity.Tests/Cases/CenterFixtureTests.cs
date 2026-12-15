@@ -3,10 +3,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class CenterFixtureTests
 {
     [AvaloniaFact]
     public async Task CenterFixtureUsesPhysicalHalfTiesAndPreservesChildAlignment()
