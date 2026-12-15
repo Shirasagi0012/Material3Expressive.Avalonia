@@ -2,8 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 
@@ -16,6 +18,8 @@ public sealed class SearchAppBarScrollCases
 {
     public static IEnumerable<CaseData<SearchAppBarScrollConfig>> Configurations()
     {
+        yield return new("touch.fling", "Drag the main viewport through the search bar limit and coast", new("fling", Stretch: true));
+        yield return new("touch.reverse", "Fling the main viewport with a reverse search policy", new("fling", Reverse: true, Stretch: true));
         // Keep explicit-width inputs as a regression for minimum constraints on caller
         // controls. Stretch inputs isolate the scroll integration without fixing its size.
         foreach (var stretch in new[] { false, true })
@@ -33,7 +37,8 @@ public sealed class SearchAppBarScrollCases
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<SearchAppBarScrollConfig>();
-        await using var host = new AvaloniaHost(writer, 400, 300);
+        var fling = c.Action == "fling";
+        await using var host = new AvaloniaHost(writer, 400, 300, fling ? new ManualTimeProvider() : null);
         CaseDefaults.SetThemeColors(host, false);
         var behavior = new SearchBarScrollBehavior { ReverseLayout = c.Reverse };
         Border input = c.Stretch ? new FillWidthMarker() : new Border();
@@ -43,7 +48,7 @@ public sealed class SearchAppBarScrollCases
         var rows = new StackPanel();
         foreach (var i in Enumerable.Range(0, 20))
             rows.Children.Add(new Border { Height = 40, Background = i % 2 == 0 ? Brushes.Cyan : Brushes.Yellow });
-        var viewer = new ScrollViewer { Content = rows, IsScrollInertiaEnabled = false,
+        var viewer = new ScrollViewer { Content = rows, IsScrollInertiaEnabled = fling,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
         var screen = new Scaffold { TopBar = bar, FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
         var body = new Border { Child = viewer };
@@ -69,6 +74,28 @@ public sealed class SearchAppBarScrollCases
         void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Delta(double value) => Connection().Tracker!.ApplyVerticalScrollDelta(value);
         Sample("initial");
+        if (fling)
+        {
+            _ = Connection();
+            for (var frame = 1; frame <= 64; frame++)
+            {
+                var time = frame * 16000L;
+                host.AdvanceTo(time);
+                if (frame is 1 or 2 or 3 or 4 or 6 or 8 or 10)
+                {
+                    var type = frame == 1 ? RawPointerEventType.TouchBegin :
+                        frame == 10 ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
+                    // 1500 DIP/s, 32 ms between the last move and release.
+                    var point = new Point(200, 250 - (Math.Min(frame, 8) - 1) * 24);
+                    host.SendTouch(type, point);
+                    writer.Record(time, "input", $"{type} {point}");
+                    host.Draw();
+                }
+                host.Frame(time);
+                if (frame <= 16 || frame % 4 == 0) Sample($"time-{time}");
+            }
+            return;
+        }
         Change(1000, "up-20", () => Delta(20)); At(16000);
         if (c.Action == "snap")
         {

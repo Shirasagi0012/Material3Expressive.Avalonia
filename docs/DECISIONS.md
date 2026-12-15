@@ -612,9 +612,9 @@ zh-Hant-HK 的父链遗漏 zh-HK，导致上述两个控件读英文而同屏菜
 `DefaultFlingBehavior.performFling` 以物理像素累积距离，超过半像素未消费即中止。
 原 `pull-refresh-host.reverse` 受绘制次数影响，停止在约 695 DIP，参考到达 880 DIP。
 
-- [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按累计位移取整，对应 `ScrollState` 的小数累积。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
+- [MaterialScrollCoordinator](../src/Material3Expressive/Foundation/Input/MaterialScrollCoordinator.cs) 在手势开始时取得密度与窗口时钟。连接的单轴触摸和笔释放在 pre-fling 之后用同一 ComposeAnimation 样条，按 `Scroll.kt` 的顺序，先交付未取整的位移，再在正文内累积物理像素余量。先给整段样条取整会丢失父层的实际消费量。合成线程继续负责位移分发与碰边余速。[模块入口及验证](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)。
 - 该规则适用于共享正文的 AppBar、下拉刷新、BottomSheet 和 FloatingToolbar。应用显式设置 `ScrollPresenter.ScrollInertiaDecayRate` 后仍走原路径。普通未连接视口、缩放、滚轮不受影响。回退可设置原默认值 0.865536561006143，或移除 Material 提供的采样函数。
-- 虚拟时间下同一时间戳的重复绘制不增加里程。三组双端用例核验连贯帧、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。
+- 虚拟时间下同一时间戳的重复绘制不增加里程。原先等首个新时间戳再起步，搜索栏松手后比 Core 慢一帧。输入队列中同步完成的释放以当次时间为起点，挂起等待刷新等动画的释放仍从下一帧开始。回退可省略 `StartAtRelease`。搜索栏正反向、下拉刷新分别核验同步释放、延后释放、自由滑动和触边，实际多屏切换、笔和触控板需目标设备。自定义密度变化从下一次手势生效。
 
 ## 51. 内嵌 Roboto 的中间字重（本轮授权）
 

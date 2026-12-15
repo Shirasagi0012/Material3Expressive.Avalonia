@@ -70,7 +70,7 @@ internal sealed class MaterialScrollCoordinator
             !_presenter.IsSet(ScrollPresenter.ScrollInertiaDecayRateProperty) &&
             TopLevel.GetTopLevel(_presenter) is { } window
             ? AnimationScope.GetRoot(window).TimeProvider : null;
-        _tracker?.RunOnScrollParticipant(item => ((Participants)item).FlingSettings = (clock, density));
+        _tracker?.RunOnScrollParticipant(item => ((Participants)item).FlingSettings = (clock, density, true));
     }
 
     private void UpdateRelease() => _tracker?.ConfigureVerticalScrollRelease(
@@ -83,8 +83,15 @@ internal sealed class MaterialScrollCoordinator
         foreach (var registration in _registrations.OrderBy(item => item.Depth).ToArray())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (registration.PreFling is { } callback)
-                consumed += await callback(available - consumed, cancellationToken);
+            if (registration.PreFling is not { } callback) continue;
+            var pending = callback(available - consumed, cancellationToken);
+            if (!pending.IsCompleted)
+            {
+                // A suspended pre-fling (e.g. PullToRefresh.animateToHidden)
+                // resumes inside a frame. The body then awaits the next one.
+                _tracker?.RunOnScrollParticipant(static item => ((Participants)item).FlingSettings.StartAtRelease = false);
+            }
+            consumed += await pending;
         }
         return consumed;
     }
@@ -196,24 +203,25 @@ internal sealed class MaterialScrollCoordinator
         private readonly List<Entry> _entries = [];
         public bool SupportsZoom => _entries.All(entry => entry.Value.SupportsZoom);
         public bool SupportsOverscroll => _entries.Count > 0 && _entries.All(entry => entry.Value.SupportsOverscroll);
-        internal (TimeProvider? Clock, float Density) FlingSettings { get; set; }
+        internal (TimeProvider? Clock, float Density, bool StartAtRelease) FlingSettings;
 
         public VerticalScrollFling? CreateVerticalFling(double velocity)
         {
             // Core Scrollable.desktop.kt + DefaultFlingBehavior.performFling.
-            var (clock, density) = FlingSettings;
+            var (clock, density, startAtRelease) = FlingSettings;
             if (clock is null) return null;
             var speed = (float)velocity * density;
-            if (Math.Abs(speed) <= 1) return new(clock, TimeSpan.Zero, 0, _ => (0, velocity));
+            if (Math.Abs(speed) <= 1)
+                return new(clock, TimeSpan.Zero, 0, _ => (0, velocity)) { StartAtRelease = startAtRelease };
             var decay = new SplineBasedFloatDecayAnimationSpec(density);
             var duration = decay.GetDuration(0, speed);
             return new(clock, duration, .5 / density, time =>
             {
-                // ScrollState carries the subpixel remainder between integer
-                // physical positions. Quantize cumulative distance, never each delta.
+                // ScrollState rounds after parent pre-consumption, so the full
+                // physical sample must reach nested dispatch before body rounding.
                 var distance = (float)decay.GetValue(time, 0, speed);
-                return (MathF.Floor(distance + .5f) / density, decay.GetVelocity(time, 0, speed) / density);
-            });
+                return (distance / (double)density, decay.GetVelocity(time, 0, speed) / density);
+            }) { StartAtRelease = startAtRelease, BodyPixelScale = density };
         }
 
         internal void Set(object key, int depth, bool ownsBounds, IScrollMovementParticipantFactory factory)

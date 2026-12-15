@@ -118,7 +118,11 @@ Avalonia 12.1.5 的 `StyledPropertyMetadata.GenerateTypeSafeMetadata` 会移除�
 本轮授权增加 `IScrollMovementParticipant.CreateVerticalFling(velocity)`。默认返回 null，沿用原指数衰减。
 纯纵向拖动可在 pre-fling 之后返回 `VerticalScrollFling`，提供线程安全的单调时钟、时长、边界容差
 和按播放时间返回累计位移与速度的采样函数。采样函数使用 DIP 和 DIP/s，输出须有限，不访问 UI。
-同一时间戳仅处理一次，首个新帧从播放时间零开始。超过边界容差就把当前速度留给 post-fling。
+同一时间戳仅处理一次，默认首个新帧从播放时间零开始。超过边界容差就把当前速度留给 post-fling。
+本轮授权增加两个可选的初始化属性。首帧在输入队列结束后立即可用时可设 `StartAtRelease = true`，
+如果 pre-fling 已经在当前帧中恢复则沿用默认值。需要整数物理滚动时设 `BodyPixelScale`（每 DIP 像素数），
+引擎只对正文可见位移取整，保留小数余量，pre/post 仍接收原始消费量。旧构造方式和默认值不变。
+从已取整的采样迁移时同时去掉自定义采样中的取整。回退可省略这两个属性并恢复原采样。
 普通滚轮、缩放、双轴释放和无参与者路径保持不变。提供自定义采样的应用若需回退，只需恢复 null。
 
 `ScrollReleaseFailed` 在 UI 线程报告非取消异常或非法消费量；无订阅者时异常通过 UI

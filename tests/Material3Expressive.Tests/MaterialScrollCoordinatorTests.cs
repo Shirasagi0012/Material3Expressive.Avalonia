@@ -93,6 +93,26 @@ public class MaterialScrollCoordinatorTests
 
     private sealed class EmptyDisposable : IDisposable { public void Dispose() { } }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SplineDeliversRawPhysicalMotionAndHonorsTheOnePixelCutoff(bool immediate)
+    {
+        var participants = new MaterialScrollCoordinator.Participants
+        {
+            FlingSettings = (TimeProvider.System, 4f, immediate)
+        };
+        var slow = Assert.IsType<VerticalScrollFling>(participants.CreateVerticalFling(.25));
+        Assert.Equal(immediate, slow.StartAtRelease);
+        Assert.Equal(TimeSpan.Zero, slow.Duration);
+        Assert.Equal((0d, .25), slow.Sample(TimeSpan.Zero));
+        var fast = Assert.IsType<VerticalScrollFling>(participants.CreateVerticalFling(1500));
+        Assert.Equal(immediate, fast.StartAtRelease);
+        Assert.Equal(4, fast.BodyPixelScale);
+        Assert.Equal(.125, fast.UnconsumedTolerance);
+        Assert.InRange(fast.Sample(TimeSpan.FromMilliseconds(16)).Distance, 23.96, 23.97);
+    }
+
     [Fact]
     public void NestedDispatchUsesAncestorOrderAndIncludesInnerPostConsumption()
     {

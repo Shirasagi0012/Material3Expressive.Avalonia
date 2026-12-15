@@ -9,6 +9,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -67,6 +68,27 @@ class SearchAppBarScrollCases {
                 dispatcher.dispatchPostScroll(used,afterPre-used,NestedScrollSource.UserInput)
             }
             sample("initial")
+            if (c.action == "fling") {
+                val scale = ComposeHost.RenderScale.toFloat()
+                for (frame in 1..64) {
+                    val time = frame * 16000L
+                    host.advanceTo(time)
+                    if (frame <= 4 || frame == 6 || frame == 8 || frame == 10) {
+                        val type = when (frame) {
+                            1 -> PointerEventType.Press
+                            10 -> PointerEventType.Release
+                            else -> PointerEventType.Move
+                        }
+                        val point = Offset(200f, 250f - (minOf(frame, 8) - 1) * 24f)
+                        host.sendTouchPx(type, point * scale)
+                        host.scheduler.runCurrent()
+                        writer.record(time, "input", "$type $point")
+                    }
+                    host.frame(time)
+                    if (frame <= 16 || frame % 4 == 0) sample("time-$time")
+                }
+                return
+            }
             change(1000,"up-20"){delta(20f)};at(16000)
             if(c.action=="snap"){
                 change(17000,"settle"){scope.launch {behavior.nestedScrollConnection.onPostFling(Velocity.Zero,Velocity.Zero)}}

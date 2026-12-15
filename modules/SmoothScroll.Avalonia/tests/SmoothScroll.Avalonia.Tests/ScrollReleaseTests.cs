@@ -72,6 +72,47 @@ public sealed class ScrollReleaseTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void ImmediateFlingRoundsOnlyTheBodyAfterNestedConsumption(int direction)
+    {
+        using var host = new Host();
+        var clock = new FrameTime { Now = 100 };
+        var participant = new Participant { Clock = clock, StartAtRelease = true, BodyPixelScale = 2, PreFraction = .5 };
+        host.Tracker.ConfigureVerticalScroll(new Factory(participant));
+        host.Tracker.ApplyVerticalScrollDelta(20);
+        host.Render();
+        var start = host.Tracker.Position.Y;
+        participant.Results.Clear();
+        host.Tracker.BeginUserManipulation(default, new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true));
+        host.Tracker.StartInertia(new Point(0, direction * 40), false);
+        host.Render();
+        host.Render();
+        Assert.Equal(0, Assert.Single(participant.Results).Requested);
+
+        // A 20 ms sample would move .792 DIP. Only .396 reaches the body. Its
+        // visible position moves by one pixel and the extra .104 carries over.
+        clock.Now += 20;
+        host.Render();
+        host.Render();
+        var first = participant.Results[1];
+        Assert.Equal(direction * .792, first.Requested, 9);
+        Assert.Equal(direction * .396, first.PreConsumed, 9);
+        Assert.Equal(first.PreConsumed, first.SelfConsumed, 9);
+        Assert.Equal(start + direction * .5, first.Position);
+        Assert.Equal(0, first.Remaining);
+
+        clock.Now += 10;
+        host.Render();
+        Assert.Equal(3, participant.Results.Count);
+        Assert.Equal(direction * .591, participant.Results.Sum(result => result.SelfConsumed), 9);
+        Assert.Equal(start + direction * .5, host.Tracker.Position.Y);
+        clock.Now += 10;
+        host.Render();
+        Assert.Equal(start + direction, host.Tracker.Position.Y);
+    }
+
     private sealed class FrameTime : TimeProvider
     {
         internal long Now;
@@ -544,6 +585,9 @@ public sealed class ScrollReleaseTests
         internal Action? Publish;
         internal TimeProvider? Clock;
         internal double ReleaseSpeed;
+        internal bool StartAtRelease;
+        internal float? BodyPixelScale;
+        internal double PreFraction;
         public bool SupportsZoom { get; init; }
         public VerticalScrollFling? CreateVerticalFling(double velocity)
         {
@@ -552,9 +596,9 @@ public sealed class ScrollReleaseTests
             {
                 var seconds = elapsed.TotalSeconds;
                 return (velocity * seconds * (1 - seconds / 2), velocity * (1 - seconds));
-            });
+            }) { StartAtRelease = StartAtRelease, BodyPixelScale = BodyPixelScale };
         }
-        public double PreScroll(in ScrollMovementContext context) => 0;
+        public double PreScroll(in ScrollMovementContext context) => context.Delta * PreFraction;
         public double PostScroll(in ScrollMovementContext context, double selfConsumed) => 0;
         public void OnScrollCompleted(in ScrollMovementResult result) { Results.Add(result); Publish?.Invoke(); }
         public void OnIdle(ScrollMovementSource source) => IdleCount++;
