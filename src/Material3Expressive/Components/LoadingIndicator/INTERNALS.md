@@ -28,6 +28,10 @@ Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0-alpha01`）提供桌�
 确定模式构造相邻 normalized polygon 的 Morph，进度选择区间，最终进度 1 保留末 Morph
 终点并旋转 `-progress × 180°`。默认 Circle 先旋转 18° 再到 SoftBurst。
 不确定模式增加末形状回首形状的 Morph，不能在最后一段突然跳回初始路径。
+同一序列每个输入只归一化一次，供前后两段共用。固定两仓 `LoadingIndicator.kt` 用
+bounds 与 maxBounds 的比值计算旋转余量，点形状会得到 0/0，让整个序列的缩放变成 NaN。
+本轮授权保留[退化端点](../../../../modules/MaterialShapes/README.md#small-and-collapsed-shapes)并跳过它的缩放约束，
+全为点时保留 1。回归检查 48 DIP 路径的中心、半途宽度与反向终点。回退时需先从自定义列表移除退化项。
 
 不确定形状 spring 为 damping .6、stiffness 200、阈值 .1。每次并发启动 spring 与 650ms
 普通协程等待，再等待 spring 完成；随后前进索引、snapTo(0)、旋转目标加 90°。
@@ -62,9 +66,12 @@ DurationScale 或动画帧不能改变这段 delay；确定测试显式推进两
 
 ## 一致性边界与验证
 
-尚未提供 Compose InfiniteAnimationPolicy 的平台协程上下文拦截入口；现有 DurationScale
-继续由共享环境处理。实际桌面播放、辅助技术客户端、任意用户 polygon/geometry 未全面验证，
+**本轮授权决定**　固定 `LoadingIndicator.kt` 的 `onInfiniteOperation` 在形变和旋转两个任务启动前包裹一次。
+由当前运行上下文读取 [AnimationScope 的策略](../../../../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画) 提供上下文，
+全局旋转的无限帧请求另行经过同一策略。切换模式还要取消尚未提交的新多边形列表。实际桌面播放、辅助技术客户端、任意用户 polygon/geometry 未全面验证，
 不能把默认路径测试推广到所有输入。
+
+**本轮授权故障处理。** 原来在启动和旋转任务外再等待一次，捕获异常后关闭多边形作用域。未请求停止时策略抛出的 `OperationCanceledException` 因重复抛出被标为已取消，根收不到故障。现在直接把原任务交给 `Launch`，失败后仍结束同一轮的形变、计时与旋转。应用只想跳过时应从策略直接返回。回退时勿依赖旧版对这类异常的报告。`PolicyFaultIsReportedOnceAndStopsBothLoops` 分别验证启动、第一和第二次旋转取帧及恢复播放。
 
 [LoadingIndicatorTests](../../../../tests/Material3Expressive.Tests/LoadingIndicatorTests.cs) 覆盖尺寸、
 automation、模式/列表变更、Token、XAML、延时/帧与清理。

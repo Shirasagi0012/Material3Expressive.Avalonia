@@ -8,6 +8,7 @@ using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Motion;
 using Material3Expressive.Tokens;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -42,9 +43,7 @@ public sealed class TextFieldContainerCases
         void Theme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[MaterialTokens.Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[MaterialTokens.Sys.Color.SurfaceContainerHighest] = Color.Parse(dark ? "#36343B" : "#E6E0E9");
-            host.Window.Resources[MaterialTokens.Sys.Color.Error] = Color.Parse(dark ? "#F2B8B5" : "#B3261E");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest, Sys.Color.Error);
         }
         Theme(false);
         TemplatedControl field = c.Indicator ? new TextFieldIndicatorLine { Content = new Border { Background = Brushes.Gold } }

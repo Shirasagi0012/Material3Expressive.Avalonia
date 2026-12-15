@@ -14,7 +14,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（v1.13.0-
 
 固定两端布局逻辑一致。`Scaffold` / `ScaffoldLayout` 对应 [Scaffold.cs](Scaffold.cs)、
 [ScaffoldLayout.cs](ScaffoldLayout.cs) 与 [Scaffold.axaml](Scaffold.axaml)；`FabPosition` 是本地同名枚举，
-`ScaffoldDefaults.contentWindowInsets` 映射为宿主提供的物理 ContentWindowInsets。
+`ScaffoldDefaults.contentWindowInsets` 映射为物理 ContentWindowInsets，默认取完整系统栏。
 固定上游没有 Scaffold 组件 Token 表。本地 ScaffoldTokenSource 保存已有 FAB 位置和桌面零 Insets
 默认参数，主题将它们绑定到有效属性；背景使用系统 Background，内容色使用共享 ContentColorFor。
 ContentPadding、已消费 Insets、槽存在性和实际位置属于运行状态，16 DIP FAB 间距属于布局算法。
@@ -54,15 +54,15 @@ ContentPadding 在测量正文前发布，正文由调用方应用 padding；原
 
 Insets 的原因、逐层累加与适用范围统一见
 [Padding 消费决定](../../../../docs/DECISIONS.md#4-padding-消费向嵌套-scaffold-传播)。
-系统栏和 IME 的 Insets 由宿主提供。Scaffold 正文按调用方选择应用 Padding。
+窗口系统栏默认值不含 IME。Scaffold 正文按调用方选择应用 Padding。
 Surface 绘制与 ContentColorFor 复用现有 Foundation，不能据此扩展新的容器色匹配规则。
 
 标准模板内置 PART_ScrollScope。Scaffold 提供宿主及顶/底 ContentPresenter，
 Scope 从实际 presenter.Child 取得根 AppBar 和 behavior，包含数据模板生成的栏；用户无需重复声明 Scope。
 重应用模板释放旧 Scope 的宿主与 behavior 引用。五槽测量、遍历和 Padding 发布顺序不变。
 
-AppBar 的合成连接读取本组件真实栏位置、ContentPadding 及 FAB/Snackbar 位置；
-它属于 [AppBar 接入](../AppBar/INTERNALS.md)，不是 Scaffold 自己的动画。
+本轮授权将 [主视口选择](Scrolling/AppBarScrollScope.cs)、[嵌套分发](Scrolling/AppBarScrollScope.Dispatch.cs)、[合成连接](Scrolling/AppBarSmoothScrollConnection.cs) 和 [滚动参与者](Scrolling/AppBarScrollParticipant.cs) 归到宿主。它们一起读取实际栏位、ContentPadding、FAB/Snackbar 位置和主视口约束。
+栏的几何、运动参数与消费规则仍归 [AppBar](../AppBar/INTERNALS.md) 和 [SearchBar](../SearchBar/INTERNALS.md)。显式创建的 AppBarScrollScope 同样可独立使用。
 更改正文结构、测量发布时机或槽位移时应同时运行 AppBarCompositionTests / AppBarSmoothScrollTests。
 
 ## 验证范围与限制

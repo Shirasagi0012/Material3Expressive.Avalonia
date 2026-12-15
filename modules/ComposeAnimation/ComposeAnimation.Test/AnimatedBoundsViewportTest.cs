@@ -45,7 +45,6 @@ public class AnimatedBoundsViewportTest
 
         public Fixture(Control content)
         {
-
             Window = new AnimationTestWindow(Frames) { Width = 420, Height = 320, Content = content };
             Window.Show();
             Layout();

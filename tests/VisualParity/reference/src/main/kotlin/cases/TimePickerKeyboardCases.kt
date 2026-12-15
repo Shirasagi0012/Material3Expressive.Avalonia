@@ -15,24 +15,23 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class TimePickerKeyboardConfig(val clock24:Boolean=false,val rtl:Boolean=false,val culture:String?=null)
+@Serializable data class TimePickerKeyboardConfig(val clock24:Boolean=false,val rtl:Boolean=false,val culture:String?=null,val fixedInputs:Boolean=false)
 
 @ParitySuite("time-picker-keyboard")
 class TimePickerKeyboardCases {
     @ParityScenario("keyboard") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimePickerKeyboardConfig>()
-        val previous = java.util.Locale.getDefault()
-        try {
-            if (c.culture != null) java.util.Locale.setDefault(java.util.Locale.forLanguageTag(c.culture))
+        withReferenceLocale(c.culture?.let { java.util.Locale.forLanguageTag(it) }) {
             captureKeyboard(writer, c)
-        } finally { java.util.Locale.setDefault(previous) }
+        }
     }
     private suspend fun captureKeyboard(writer:CaptureWriter, c:TimePickerKeyboardConfig) {
         val state=TimePickerState(11,55,c.clock24);val probe=Probe();var focus:FocusManager?=null
         var nextControlFocused=false
         ComposeHost(writer,360,480).use { host ->
             host.mount {
-                MaterialTheme(colorScheme=lightColorScheme()) {
+                val type = if (c.fixedInputs) Typography(fontFamily = remember { CaseDefaults.font(writer) }) else Typography()
+                MaterialTheme(colorScheme=lightColorScheme(), typography = type) {
                     focus=LocalFocusManager.current
                     Column(Modifier.fillMaxSize().background(Color.White)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -42,12 +41,12 @@ class TimePickerKeyboardCases {
                     }
                 }
             };host.frame(0)
+            val clock = if (c.fixedInputs) ClockProbe(probe) else null
             fun focusedTick(node:Any):Float? {
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(node)
                 if(semantics?.getOrElse(SemanticsProperties.Focused){false}==true)
                     return semantics.getOrElse(SemanticsProperties.TraversalIndex){0f}
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount==0 }.invoke(node) as List<*>
-                return children.firstNotNullOfOrNull { focusedTick(checkNotNull(it)) }
+                return layoutChildren(node).firstNotNullOfOrNull(::focusedTick)
             }
             fun sample(id:String) {
                 val root=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
@@ -58,14 +57,17 @@ class TimePickerKeyboardCases {
                     number("focusedTick",index.toDouble(),"index",definition="time-picker.focused-tick.one-based-or-zero"),
                     flag("nextControlFocused",nextControlFocused),
                     text("selection",if(state.selection==TimePickerSelectionMode.Hour)"hour" else "minute",definition="time-picker.selection"))))
+                if (clock != null) points += ProbePoint("dial", "clock", "picker", listOf(
+                    number("angle", clock.angle, "radian", category = "motion", definition = "time-picker.selector.current-angle"),
+                    number("labelCount", clock.labels.size.toDouble(), "count", definition = "time-picker.composed-label-count"),
+                    text("digits", clock.digits, definition = "time-picker.selector.visible-digits")))
                 if (c.culture != null && id in listOf("initial", "settled")) {
                     val descriptions = sortedMapOf<Int,String>()
                     fun collect(node:Any, ancestorTick:Int?) {
-                        val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                        val own=cachedSemantics(node)
                         val tick=own?.getOrNull(SemanticsProperties.TraversalIndex)?.toInt() ?: ancestorTick
                         if(tick != null && tick > 0) own?.getOrNull(SemanticsProperties.ContentDescription)?.singleOrNull()?.let { descriptions[tick]=it }
-                        val children=node.javaClass.methods.single { it.name.startsWith("getChildren$") && it.parameterCount==0 }.invoke(node) as List<*>
-                        children.forEach { collect(checkNotNull(it),tick) }
+                        layoutChildren(node).forEach { collect(it,tick) }
                     }
                     collect(root,null)
                     check(descriptions.size == if (state.selection == TimePickerSelectionMode.Hour && c.clock24) 24 else 12)
@@ -78,7 +80,10 @@ class TimePickerKeyboardCases {
                 time+=16000;host.advanceTo(time)
                 host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown,isShiftPressed=shift))
                 host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp,isShiftPressed=shift))
-                host.scheduler.runCurrent();host.draw();host.frame(time);sample(id)
+                host.scheduler.runCurrent();host.draw()
+                if (c.fixedInputs && id in listOf("activate-hour", "commit-hour", "activate-minute", "commit-settled"))
+                    sample("$id-input")
+                host.frame(time);sample(id)
             }
             sample("initial");checkNotNull(focus).moveFocus(FocusDirection.Next);host.draw()
             key("activate-hour",Key.Enter);key("next-ring",Key.DirectionRight);key("previous-ring",Key.DirectionUp)

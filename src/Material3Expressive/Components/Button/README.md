@@ -20,6 +20,15 @@
 
 后续 XAML 片段使用相同的命名空间。
 
+需要复现 Compose 单形状重载的内边距时，用 `Padding="{x:Static m3:ButtonDefaults.ContentPadding}"`。
+带前导图标时可选 `ButtonWithIconContentPadding`。文本按钮用 `TextButtonContentPadding`
+或 `TextButtonWithIconContentPadding`。显式设置后切换尺寸不会重算内边距。保留现有
+Expressive 尺寸默认值时无需修改。
+
+**尺寸迁移（本轮授权）** 同时设置 `Width` 和较小的 `MaxWidth` 时，背景和交互区域跟随最终宽度，
+高度同理。显式尺寸需要完整显示时，检查父级空间及最大值。无需改用新的属性。
+奇数物理像素的内容和交互留白从屏幕左侧计算居中，RTL 布局也如此。曾手工补偿 1 像素的模板可移除该偏移。
+
 ## 选择外观与尺寸
 
 通过 `Theme` 选择外观；五种主题共享尺寸 class 和内容布局：
@@ -104,6 +113,7 @@ Catalog 的 Interactive surfaces 窗口提供固定切角、按压变形和快�
 - 悬停、键盘焦点和按压自动显示状态层或 ripple，无需手动设置伪类
 - 按下后将指针移出交互范围会取消这次手势，移回再释放也不会点击；下一次按下可正常激活
 - Enter 按下时激活，重复 KeyDown 沿用原生处理；Space 遵循原生 `ClickMode`。已执行的命令不会因随后失焦或禁用而撤回，按压反馈则会清理
+- 本轮授权将桌面触摸的焦点请求提前到按下时。需要在抬起并命中后执行的逻辑应监听 `Click`。首次触摸按键盘模式显示焦点层，先用鼠标点击再触摸则沿用鼠标模式。
 - 程序化 `Focus()` 的视觉焦点反馈取决于当前输入模式；需要表达键盘导航焦点时，可在 C# 中调用 `button.Focus(NavigationMethod.Tab)`（`Avalonia.Input`）
 
 `MaterialButton.InteractionSource` 可附加到使用本库主题的原生 Button、ToggleButton 及 SplitButton 两个动作按钮。
@@ -117,7 +127,8 @@ label.InteractionSource = source;
 
 `saveButton` 和 `label` 是现有视图控件。Press / Release、HoverEnter / HoverExit、Focus / Unfocus
 必须用同一个开始对象配对。禁用只取消控件自己的输入；外部发出的按压仍由发送者结束。
-替换源不重放旧事件；已记住的形状和高度状态按上游各自收集器的生命周期处理，详见维护说明。
+本轮授权调整运行中换源的时机。初次挂载立即连接，替换源在帧末接入。提前发给新来源的事件不会重放。
+形状、高度和波纹的保留规则见维护说明。已有同步发送代码请参考[运行中更换交互源](../../Foundation/Interaction/README.md#运行中更换交互源本轮授权)。
 Catalog 的 Tooltip 示例展示普通、Toggle 和 Split 按钮共用提示标签。
 
 ## RepeatButton
@@ -199,8 +210,10 @@ M3 没有下拉按钮。原生 `DropDownButton` 未指定 `Theme` 时是 Filled 
 `MaterialSymbol.DefaultSize` 是可由图标实现消费的尺寸提示；显式 `Width` / `Height` 优先，任意控件内容不会被强制缩放。
 只设置图标时不会额外加入标签间距。图标槽不改变默认 `Padding`，也不从任意 `Content` 推断图标。
 需要完全自定义省略号或排列时，仍可把图标和文字组合为普通 `Content`。文字默认值通过
-`MaterialText.DefaultStyle` 传给内容，显式文字设置仍可覆盖；
+`MaterialText.Style` 传给内容，显式文字设置仍可覆盖；
 更多排版用法见 [Typography](../../Foundation/Typography/README.md)。
+
+本轮授权将自动字符串标签改为 `MaterialTextBlock`，按实际字体保留排版角色的行距。依赖原生文字行高或抗锯齿的调用方可直接传入 `TextBlock`，或提供 `ContentTemplate`。显式内容和应用自定义模板仍按原方式显示。
 
 ## 默认值与接入
 

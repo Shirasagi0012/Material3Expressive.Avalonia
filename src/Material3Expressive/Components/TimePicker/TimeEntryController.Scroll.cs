@@ -57,7 +57,7 @@ internal sealed partial class TimeEntryController
             _scrollToTime[index]?.Dispose();
             // LaunchedEffect(selectedOption): publish at the composition boundary,
             // not while Pager is updating its page and offset together.
-            _scrollToTime[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
+            _scrollToTime[index] = owner.ScheduleFrameCommit(() => {
                 _scrollToTime[index] = null;
                 if (index == 0) SetHour(HourFromOption(state.SelectedOption, clock24));
                 else SetMinute(state.SelectedOption);
@@ -78,9 +78,28 @@ internal sealed partial class TimeEntryController
 
     private void QueueTimeToScroll(int index, bool initial = false)
     {
-        if (_fields[index] is not ScrollField { State: { } state } || !owner.IsAttachedToVisualTree()) return;
+        if (_fields[index] is not ScrollField { State: { } state } field || !owner.IsAttachedToVisualTree()) return;
         _timeToScroll[index]?.Dispose();
-        _timeToScroll[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
+        // A running number has already invalidated this frame's composition.
+        // The new pager selection can join its pending SideEffect. An idle
+        // number observes LaunchedEffect's write on the following frame.
+        if (!initial && field.GetVisualDescendants().OfType<ScrollFieldNumber>().Any(n => n.IsAnimatingSelection))
+        {
+            var pending = AnimationScope.CreateAttachment(owner, "TimeScroll retarget");
+            _timeToScroll[index] = pending;
+            _ = pending.Launch(async token =>
+            {
+                try
+                {
+                    if (await pending.WaitForNextFrameAsync(token)) Apply();
+                }
+                finally { pending.Dispose(); }
+            }, "TimeScroll selection");
+        }
+        else _timeToScroll[index] = owner.ScheduleFrameCommit(Apply);
+
+        void Apply()
+        {
             _timeToScroll[index] = null;
             if (initial && _state is { } shared)
             {
@@ -93,6 +112,6 @@ internal sealed partial class TimeEntryController
             // scroll (rejected during a user drag); minute explicitly excludes scrolling.
             if (index == 0 || state.SelectedOption != option && !state.IsScrollInProgress)
                 _ = state.ScrollToOptionAsync(option);
-        });
+        }
     }
 }

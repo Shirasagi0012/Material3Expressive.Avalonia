@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Avalonia;
 using Avalonia.Styling;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -40,10 +41,8 @@ public class ShapeTokenSource : ITokenSource
         [Sys.Shape.ExtraLargeTop] = new CornerRadius(28, 28, 0, 0),
         [Sys.Shape.ExtraLargeIncreased] = new CornerRadius(32),
         [Sys.Shape.ExtraExtraLarge] = new CornerRadius(48),
-        // Stadium: deliberately far larger than any real control extent; rendering clamps the
-        // radii to a half-pill. CornerRadius is absolute DIPs — there is no percent form.
-        // TODO: Find if there is better way to express a 'full' corner radius
-        [Sys.Shape.Full] = new CornerRadius(1000),
+        // Keep the public CornerRadius contract. Material surfaces resolve Full at layout size.
+        [Sys.Shape.Full] = CornerShape.Full,
     }.ToFrozenDictionary();
 
     public bool TryGetToken(MaterialTokenKey key, ThemeVariant? theme, out object value) =>

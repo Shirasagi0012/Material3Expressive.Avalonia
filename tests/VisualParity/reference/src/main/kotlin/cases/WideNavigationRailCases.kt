@@ -207,7 +207,7 @@ class WideNavigationRailCases {
                 flag("isAnimating",state.isAnimating,definition="wide-navigation-rail.state.is-animating")))
             if(config.empty) return points
             val node=checkNotNull(field(checkNotNull(item.coordinates),"layoutNode"))
-            val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(node))
             points+=ProbePoint("item","navigation-item",if(config.standalone) null else "rail",geometry(item)+listOf(
                 flag("selected",semantics[SemanticsProperties.Selected],definition="navigation-item.selected",source="cached selectable SemanticsConfiguration.Selected"),
                 flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="navigation-item.enabled",source="cached selectable SemanticsConfiguration.Disabled"),

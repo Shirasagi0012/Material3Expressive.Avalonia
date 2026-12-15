@@ -34,11 +34,11 @@
                 <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource MaterialSpinnerRepeatButtonTheme}"
                               IsTabStop="{TemplateBinding IsTabStop}" Content="{m3:Symbol Remove}"
                               Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedTrailingIconColor}}"
-                              AutomationProperties.Name="Decrease" />
+                              AutomationProperties.Name="{m3:ThemeText NumericUpDown.SpinnerAutomation, Decrease}" />
                 <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource MaterialSpinnerRepeatButtonTheme}"
                               IsTabStop="{TemplateBinding IsTabStop}" Content="{m3:Symbol Add}"
                               Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+OutlinedTextField.UnfocusedTrailingIconColor}}"
-                              AutomationProperties.Name="Increase" />
+                              AutomationProperties.Name="{m3:ThemeText NumericUpDown.SpinnerAutomation, Increase}" />
               </StackPanel>
               <ContentPresenter Name="PART_ContentPresenter"
                                 Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"

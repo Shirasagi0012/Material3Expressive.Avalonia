@@ -1,11 +1,9 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Interaction;
@@ -13,6 +11,7 @@ using Material3Expressive.Foundation.Motion;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -273,17 +272,6 @@ public class RippleAnimationTests
 /// </summary>
 public class MaterialInteractionControllerTests
 {
-    /// <summary>Reads one opaque pixel from a captured frame, honoring its byte order.</summary>
-    private static (int R, int G, int B) PixelAt(WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, buffer.RowBytes);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
-    }
-
     [AvaloniaFact]
     public void TheMostRecentlyEnteredNonPressInteraction_Wins()
     {
@@ -335,8 +323,11 @@ public class MaterialInteractionControllerTests
         Assert.Equal(0, controller.StateLayerOpacity, 6);
     }
 
-    [AvaloniaFact]
-    public void PointerPress_RaisesARippleThatReleaseFadesOut()
+    [AvaloniaTheory]
+    [InlineData("enter")]
+    [InlineData("jump")]
+    [InlineData("direct")]
+    public void PointerPress_RaisesARippleThatReleaseFadesOut(string beforePress)
     {
         using var clock = new MotionTestClockScope();
         var window = ButtonThemeFixture.ShowWindow(out var button);
@@ -345,8 +336,13 @@ public class MaterialInteractionControllerTests
         var origin = button.TranslatePoint(default, window)!.Value;
         var point = origin + new Point(12, button.Bounds.Height / 2);
 
+        if (beforePress == "enter") window.MouseMove(point);
+        if (beforePress == "jump") window.MouseMove(new Point(1, 1));
         window.MouseDown(point, MouseButton.Left);
 
+        // Core cannot synthesize the initial Move until it has a previous position.
+        var hadPosition = beforePress != "direct";
+        Assert.Equal(hadPosition, controller.Interaction.HasFlag(InteractionState.Hovered));
         Assert.True(controller.Interaction.HasFlag(InteractionState.Pressed));
         Assert.Equal(1, controller.RippleCount);
         // Core Desktop emits FocusInteraction for pointer focus as well.
@@ -356,18 +352,67 @@ public class MaterialInteractionControllerTests
         clock.SendFrame(clock.Now);
         clock.AdvanceBy(TimeSpan.FromMilliseconds(225));
         Assert.Equal(1, controller.RippleCount); // held at full expansion while pressed
-        Assert.Equal(.08, controller.StateLayerOpacity, 6); // Desktop filters pointer focus from indication.
+        Assert.Equal(hadPosition ? .08 : 0, controller.StateLayerOpacity, 6);
 
         window.MouseUp(point, MouseButton.Left);
         Assert.False(controller.Interaction.HasFlag(InteractionState.Pressed));
-        Assert.Equal(InteractionState.Focused, controller.LastInteraction);
+        Assert.True(controller.Interaction.HasFlag(InteractionState.Hovered));
+        Assert.Equal(hadPosition ? InteractionState.Focused : InteractionState.Hovered, controller.LastInteraction);
 
         clock.SendFrame(clock.Now);
-        clock.AdvanceBy(TimeSpan.FromMilliseconds(200));
+        // Elevation samples its first value on the frame after the target commits.
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(184));
         Assert.Equal(0, controller.RippleCount);
         // Desktop filters mouse Focus only from the indication source, retaining hover ink.
         Assert.Equal(0.08, controller.StateLayerOpacity, 6);
-        Assert.Equal(0, button.GetVisualDescendants().OfType<MaterialSurface>().Single().ShadowElevation);
+        Assert.Equal(hadPosition ? 0 : 1, button.GetVisualDescendants().OfType<MaterialSurface>().Single().ShadowElevation);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("move", true)]
+    [InlineData("layout", true)]
+    [InlineData("later-layout", true)]
+    [InlineData("moved-away", false)]
+    [InlineData("outside", false)]
+    [InlineData("disable", false)]
+    [InlineData("detach", false)]
+    public void FirstMousePressRechecksHoverOnlyWhileTheOriginalTargetIsActive(string action, bool hovered)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = ButtonThemeFixture.ShowWindow(out var button);
+        try
+        {
+            var controller = MaterialInteraction.GetOrCreate(button);
+            var point = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            Assert.False(controller.Interaction.HasFlag(InteractionState.Hovered));
+            switch (action)
+            {
+                case "move": window.MouseMove(point + new Vector(1, 0), RawInputModifiers.LeftMouseButton); break;
+                case "layout": button.InvalidateArrange(); break;
+                case "later-layout":
+                    clock.SendFrame(clock.Now);
+                    Assert.False(controller.Interaction.HasFlag(InteractionState.Hovered));
+                    button.InvalidateArrange();
+                    break;
+                case "moved-away": button.Margin = new Thickness(200, 0, 0, 0); break;
+                case "outside": window.MouseMove(new Point(1, 1), RawInputModifiers.LeftMouseButton); break;
+                case "disable": button.IsEnabled = false; break;
+                case "detach": window.Content = null; break;
+            }
+            window.UpdateLayout();
+            if (action == "moved-away")
+                Assert.False(new Rect(button.Bounds.Size).Contains(window.TranslatePoint(point, button)!.Value));
+            // Only a real Move can enter before the first composition. A later
+            // layout already follows that frame and must not wait for another.
+            Assert.Equal(action is "move" or "later-layout", controller.Interaction.HasFlag(InteractionState.Hovered));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(hovered, controller.Interaction.HasFlag(InteractionState.Hovered));
+            window.MouseUp(action == "outside" ? new Point(1, 1) : point, MouseButton.Left);
+            Assert.Equal(hovered, controller.Interaction.HasFlag(InteractionState.Hovered));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -545,6 +590,59 @@ public class MaterialInteractionControllerTests
     }
 
     [AvaloniaFact]
+    public void ScrollFieldPageMeasuresOnceBeforeTheFirstRippleAndForgetsItOnDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var page = new ScrollFieldPage { Width = 120, Height = 60, Foreground = Brushes.Black };
+        var host = new Grid { Background = Brushes.White, Children = { page } };
+        var window = DialogTests.Show(host);
+        try
+        {
+            var controller = MaterialInteraction.GetOrCreate(page);
+            var center = new Point(60, 30);
+            var sample = page.TranslatePoint(center, window)!.Value;
+            int Red()
+            {
+                using var image = window.CaptureRenderedFrame()!;
+                return PixelAt(image, (int)sample.X, (int)sample.Y).R;
+            }
+            void Tick(int ms = 16) => clock.AdvanceBy(TimeSpan.FromMilliseconds(ms));
+
+            clock.SendFrame(TimeSpan.Zero);
+            var rest = Red();
+            controller.StartPress(center);
+            Tick(); Tick();
+            Assert.Equal(rest, Red());
+            Tick();
+            Assert.True(Red() < rest);
+            controller.EndPress(cancelled: true);
+            for (var i = 0; i < 32; i++) Tick();
+            Assert.Equal(0, controller.RippleCount);
+
+            controller.StartPress(center);
+            Tick(); Tick();
+            Assert.True(Red() < rest);
+            host.Children.Clear();
+            Assert.Equal(0, controller.RippleCount);
+            host.Children.Add(page);
+            window.UpdateLayout();
+            controller.StartPress(center);
+            controller.EndPress();
+            Assert.Equal(rest, Red());
+            Tick();
+            Assert.True(Red() < rest);
+            host.Children.Clear();
+            host.Children.Add(page);
+            window.UpdateLayout();
+            controller.StartPress(center);
+            host.Children.Clear();
+            Tick();
+            Assert.Equal(0, controller.RippleCount);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Press_PaintsRippleInkOverTheContainer()
     {
         using var clock = new MotionTestClockScope();
@@ -642,6 +740,15 @@ public class MaterialInteractionControllerTests
 /// </summary>
 public class AnimatedCornerRadiusTests
 {
+    [Fact]
+    public void NegativeOvershootCannotLendSpaceToItsOppositeCorner()
+    {
+        var raw = AnimatedCornerRadius.Lerp(new(120, 16, 88, 8), new(8, 40, 4, 48), 1.125);
+        Assert.Equal(new CornerRadius(-6, 43, -6.5, 53), raw);
+        Assert.Equal(new CornerRadius(0, 40, 0, 40), CornerShape.Normalize(raw, new Size(104, 40)));
+        Assert.Equal(new CornerRadius(0, 43, 0, 53), CornerShape.Normalize(raw, new Size(104, 72)));
+    }
+
     [AvaloniaFact]
     public void DipCorners_AreInterpolatedBeforeOutlineNormalization()
     {

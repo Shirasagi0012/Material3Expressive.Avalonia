@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Reactive;
 using Avalonia.Utilities;
 using Avalonia.VisualTree;
@@ -92,6 +93,41 @@ public sealed class ScrollViewerPresenter : ScrollPresenter
 
     /// <inheritdoc />
     protected override Vector GetArrangeOffset() => -Offset;
+
+    internal override Vector ArrangePhysicalContent(Size size)
+    {
+        // ContentPresenter uses its own viewport-constrained DesiredSize for
+        // non-stretch alignments. Preserve the child's full scrollable size.
+        var insets = ContentInsets;
+        var child = Child!;
+        var desired = child.DesiredSize.Inflate(insets).Constrain(size);
+        var width = HorizontalContentAlignment == HorizontalAlignment.Stretch ? size.Width : desired.Width;
+        var height = VerticalContentAlignment == VerticalAlignment.Stretch ? size.Height : desired.Height;
+        var x = HorizontalContentAlignment switch
+        {
+            HorizontalAlignment.Center => (size.Width - width) / 2,
+            HorizontalAlignment.Right => size.Width - width,
+            _ => 0
+        };
+        var y = VerticalContentAlignment switch
+        {
+            VerticalAlignment.Center => (size.Height - height) / 2,
+            VerticalAlignment.Bottom => size.Height - height,
+            _ => 0
+        };
+        var origin = new Point(x, y);
+        var displacement = GetArrangeOffset();
+        if (UseLayoutRounding)
+        {
+            var scale = LayoutHelper.GetLayoutScale(this);
+            origin = LayoutHelper.RoundLayoutPoint(origin, scale);
+            displacement = (Vector)LayoutHelper.RoundLayoutPoint((Point)displacement, scale);
+        }
+        child.Arrange(new Rect(origin + displacement, new Size(width, height)).Deflate(insets));
+        // The server subtracts the live tracker position. Do not include the
+        // UI thread's last scroll displacement in the captured origin.
+        return (Vector)child.Bounds.Position - displacement;
+    }
 
     /// <inheritdoc />
     protected override void SynchronizeLogicalScrollState()

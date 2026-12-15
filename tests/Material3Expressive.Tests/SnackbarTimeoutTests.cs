@@ -1,12 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -177,7 +177,7 @@ public sealed class SnackbarTimeoutTests
         public Host()
         {
             Window = new(Clock, Time) { Width = 240, Height = 160 };
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Root.Children.Add(Snackbar); Window.Content = Root; Window.Show(); Draw();
         }
         public void Draw() { Window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }

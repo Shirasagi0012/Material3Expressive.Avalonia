@@ -5,6 +5,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
+using ComposeAnimation;
+using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.TestSupport;
 using Material3Expressive.Styles;
@@ -137,6 +139,34 @@ public class AppBarScrollTests
     }
 
     [AvaloniaFact]
+    public async Task RebuildingTheScopeWhileTheBodyConsumesVelocity_PreservesPostFlingSnap()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new TopAppBarState(-64, -20, -30);
+        var scope = new AppBarScrollScope
+        {
+            Child = new Border(),
+            TopScrollBehavior = new TopAppBarScrollBehavior(TopAppBarScrollMode.EnterAlways)
+            {
+                State = state, SnapAnimationSpec = new TweenSpec<float>(TimeSpan.FromMilliseconds(100))
+            }
+        };
+        var window = Show(scope);
+        try
+        {
+            var body = new TaskCompletionSource<Vector>();
+            var release = scope.DispatchFlingAsync(new Vector(3, 10), (_, _) => body.Task);
+            await AnimationScope.Get(scope).Diagnostics.EndAsync();
+            body.SetResult(new Vector(3, 10));
+            for (var i = 0; i < 12; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(release.IsCompleted);
+            Assert.Equal(new Vector(3, 10), await release);
+            Assert.Equal(0, state.HeightOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task ReplacingAnOuterBehaviorCancelsAnInnerCustomViewportFlingBeforePostScroll()
     {
         using var clock = new MotionTestClockScope();
@@ -180,8 +210,8 @@ public class AppBarScrollTests
         var bar = new MediumTopAppBar { ScrollBehavior = behavior };
         var scope = new AppBarScrollScope { TopScrollBehavior = behavior, Child = new Scaffold { TopBar = bar } };
         using var clock = new MotionTestClockScope(); var window = Show(scope);
-        using var touch = new TouchDevice();
-        void Send(ulong time, RawPointerEventType type, double y) => window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time, (IInputRoot)window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!, type, new Point(200, y), RawInputModifiers.None, 1));
+        using var touch = new HeadlessTouchInput(window);
+        void Send(ulong time, RawPointerEventType type, double y) => touch.Send(time, type, new Point(200, y));
         try
         {
             using (window.CaptureRenderedFrame()) { } Send(100, RawPointerEventType.TouchBegin, 90); Send(116, RawPointerEventType.TouchUpdate, 58);

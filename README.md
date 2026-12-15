@@ -15,7 +15,10 @@ Avalonia 的 Material 3 Expressive 主题/控件库，以尽可能在视觉效�
 到目前为止已经实现了多数基础组件，较全面的基础能力，不过很多依赖复杂功能的组件还没有实现。
 
 - [全部组件](docs/COMPONENTS.md)：按用途浏览组件用法与维护说明，也是当前覆盖范围的完整清单
-- [待处理清单](docs/OPEN_ITEMS.md)：仍有差异的场景、待决设计和实机验证入口
+- [待处理清单](docs/OPEN_ITEMS.md)列出已核验的修复、保留差异和实机验证入口
+- [Button](src/Material3Expressive/Components/Button/README.md) 和 [TextField](src/Material3Expressive/Components/TextField/README.md) 提供常见的按钮、文本绑定和输入示例
+
+[ControlCatalog 首页示例](docs/images/control-catalog-home.png)展示了导航、组件和接入指南。截图中使用了显式窗口时钟，当前源码的默认时钟按需建立。
 
 ## 安装与使用
 
@@ -27,7 +30,7 @@ dotnet add package Shirasagi0012.Material3Expressive.Avalonia
 
 安装时以包源实际可用版本为准，不要把源码项目文件中声明的默认 Version 当作已经发布的证明；配套模块的版本也不能推断主库的可用版本，见[接入指南的发布说明](docs/GETTING_STARTED.md#源码接入与发布包)。使用随仓库提供的 Roboto 字体时，再安装独立包 `Shirasagi0012.MaterialTypography.Roboto`。
 
-最小接入只需要三件事，完整工程（含六个文件的放置位置与中文输入示例）见[最小桌面应用](docs/GETTING_STARTED.md#最小桌面应用)：
+完整工程、文件放置位置和中文输入示例见[最小桌面应用](docs/GETTING_STARTED.md#最小桌面应用)。从旧源码升级时，请先按[应用用法检查兼容性](docs/GETTING_STARTED.md#从-1d9bdc0c-升级本轮授权)。
 
 应用级只加载 `MaterialTheme`，它已经覆盖 Avalonia 默认 Fluent 主题所包含的原生类型主题，不需要另行引用 `Avalonia.Themes.Fluent`：
 
@@ -53,7 +56,7 @@ AppBuilder.Configure<App>()
     .LogToTrace();
 ```
 
-每个 TopLevel 窗口在加载 XAML 或内容前初始化动画作用域，不要遗漏，也不要为单个控件各建一个作用域：
+当前源码中，普通窗口和弹窗首次使用动画时自动取得共享时钟。已有显式初始化仍可保留。需要自定义时钟时，在窗口加载 XAML 或内容前调用一次初始化，并传入自定义帧源。下例适用于仍需手动初始化的旧包。
 
 ```csharp
 public MainWindow()
@@ -73,8 +76,8 @@ public MainWindow()
 ## 仓库结构
 
 - `src/Material3Expressive`：控件库，内含 `Components/`（具体控件与主题样式）、`Foundation/`（跨组件共享能力）、`Tokens/` 与 `Baseline/`（Token 定义与默认资源）。
-- `src/Material3Expressive.Catalog`：按组件组织的 Demo 展示应用。
-- `examples/ControlCatalog`：上图的应用，按章节组织的交互式组件与能力指南；`examples/Reply` 是用本库改编的 Compose Reply 桌面示例。
+- [src/Material3Expressive.Catalog](src/Material3Expressive.Catalog/README.md) 按组件组织演示窗口。
+- [ControlCatalog](examples/ControlCatalog) 按章节组织交互式组件和能力指南。[Reply](examples/Reply/README.md) 是用本库改编的 Compose Reply 桌面示例。
 - `modules/MaterialShapes`：形状库、Gallery、测试和文档。
 - `modules/ComposeAnimation`：Runtime、Avalonia、TestSupport、Catalog、测试和文档。
 - `modules/MaterialSkiaShadow`、`modules/MaterialTypography.Roboto`：阴影与字体模块。
@@ -96,7 +99,7 @@ dotnet restore Material3Expressive.slnx
 dotnet build Material3Expressive.slnx --no-restore
 dotnet test Material3Expressive.slnx --no-restore
 dotnet run --project src/Material3Expressive.Catalog --no-restore
-# ControlCatalog（上图的指南应用）：
+# ControlCatalog 交互指南
 dotnet run --project examples/ControlCatalog --no-restore
 ```
 
@@ -104,9 +107,13 @@ dotnet run --project examples/ControlCatalog --no-restore
 避免 `--no-restore` 复用另一配置的资源清单。
 
 PR 和 `main` 的 Windows CI 用 .NET 10 构建 Debug、Release，检查 Release 产物不含诊断工具，并运行解决方案内全部测试。
-构建将告警视为错误。控件测试通过固定 Avalonia 平台接口投递带时间戳的原始触摸事件，
-仅该测试项目保留 SDK 的 `AVA3001` 提示。CI 还使用 Node.js 24 检查 VisualParity 报告的格式、测试和构建，
+构建将告警视为错误。控件测试与 VisualParity 采集端通过[共用配置](tests/Shared/HeadlessPlatform.props)接入固定的 Avalonia 平台输入与计时接口。
+仅这两个不打包的项目在核对过的版本上保留 SDK 的 `AVA3001` 提示。CI 还使用 Node.js 24 检查 VisualParity 报告的格式、测试和构建，
 用 .NET 测试输出验证报告的 PNG 比较。双端捕获的独立运行方式见[测试文档](tests/VisualParity/README.md)。
+
+## 版本与发布
+
+各包在自己的项目文件中声明版本。[手动发布工作流](.github/workflows/publish-nuget.yml)按依赖顺序打包和发布。版本核对与发布配置见[接入指南](docs/GETTING_STARTED.md#源码接入与发布包)。
 
 ## 许可证
 

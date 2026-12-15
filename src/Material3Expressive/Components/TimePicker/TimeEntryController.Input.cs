@@ -4,6 +4,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
@@ -15,6 +17,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Foundation.Typography;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -36,11 +39,41 @@ internal sealed partial class TimeEntryController
         internal int Number;
         internal (int Start, int End) Selection;
         internal bool IsValid = true;
+        internal bool UserText;
+        internal bool Pending;
 
         internal void ResetText(int display)
         {
             Text = DateTimeStrings.FormatNumber(display, 2);
+            UserText = Pending = false;
             Selection = default;
+        }
+    }
+
+    private sealed class TimeEditor : TextBox
+    {
+        protected override Type StyleKeyOverride => typeof(TextBox);
+
+        static TimeEditor() =>
+            AutomationProperties.HelpTextProperty.Changed.AddClassHandler<TimeEditor>(TextFieldThemeDefaults.PublishHelpChange);
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new EditorPeer(this);
+
+        // Avalonia's native peer publishes text and property changes but its
+        // IValueProvider setter assigns Text without checking editability or
+        // moving the selection. Keep the native read and notification paths.
+        private sealed class EditorPeer(TimeEditor editor) : TextBoxAutomationPeer(editor), IValueProvider
+        {
+            void IValueProvider.SetValue(string? value)
+            {
+                // SetText proposes the entire string, with its selection at the end.
+                // Reject before TextBox can trim a newline or coerce the caret.
+                var text = value ?? "";
+                if (Owner.IsReadOnly || !Owner.IsEffectivelyEnabled ||
+                    !TryParseProposal(text, text.Length, out _)) return;
+                base.SetValue(text);
+                if (Owner.Text == text) Owner.SelectionStart = Owner.SelectionEnd = text.Length;
+            }
         }
     }
 
@@ -49,11 +82,15 @@ internal sealed partial class TimeEntryController
         var draft = _drafts[index];
         // Fill the editor viewport and center the text within it. Centering a narrow
         // presenter instead loses its layout offset to SmoothScroll's composition translation.
-        var field = new TextBox {
+        var field = new TimeEditor {
+            [MaterialText.LineHeightStyleProperty] = LineHeightStyle.Material,
+            // timeInputOnChange must still see the whole three-character proposal.
+            [TextFieldThemeDefaults.MaxTextLengthProperty] = 2,
             Name = index == 0 ? "PART_HourInput" : "PART_MinuteInput", MinWidth = 0,
             Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
         };
+        MaterialTextField.SetEditorTextOptions(field);
         BindDimension(field, Control.WidthProperty, width);
         TextInputOptions.SetContentType(field, TextInputContentType.Digits);
         TextInputOptions.SetReturnKeyType(field, index == 0 ? TextInputReturnKeyType.Next : TextInputReturnKeyType.Done);
@@ -67,6 +104,11 @@ internal sealed partial class TimeEntryController
             Converter = new TimeInputCaretBrushConverter()
         });
         field.GotFocus += (_, _) => Select((TimeSelection)index);
+        // TextChanging is synchronous. TextChanged is posted after the native
+        // selection settles, so another binding may run in the interval.
+        field.TextChanging += (_, _) => {
+            if (!_updating && _fields[index] == field) draft.Pending = field.Text != draft.Text;
+        };
         field.TextChanged += (_, _) => InputChanged(field, index);
         field.PropertyChanged += (_, e) => {
             // Selection-only changes are accepted by timeInputOnChange too.
@@ -97,12 +139,14 @@ internal sealed partial class TimeEntryController
                 e.Handled = true;
             }
         };
-        field.SetValue(EditorNameProperty, EditorName(index));
         field.Bind(AutomationProperties.NameProperty, field.GetObservable(EditorNameProperty), BindingPriority.Template);
         _fields[index] = field;
         // TimePickerTextField retains its editor but only exposes it for the
         // selected field. The other field is a clickable TimeSelector.
-        var selector = new TimeSelectorButton { Name = index == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector" };
+        var selector = new TimeSelectorButton {
+            Name = index == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector",
+            [TextBlock.TextAlignmentProperty] = TextAlignment.Center
+        };
         BindDimension(selector, Control.WidthProperty, width);
         BindDimension(selector, Control.HeightProperty, fieldHeight);
         selector[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
@@ -138,6 +182,11 @@ internal sealed partial class TimeEntryController
             draft.IsValid = true;
         }
 
+        // A new value for this component supersedes its own uncommitted edit.
+        // A sibling update, focus move or locale refresh must not overwrite it.
+        else if (draft.Pending) return;
+        else if (!draft.UserText)
+            draft.Text = DateTimeStrings.FormatNumber(draft.IsValid ? display : draft.Number, 2);
         box.Text = draft.Text;
         box.SelectionStart = Math.Min(draft.Selection.Start, box.Text?.Length ?? 0);
         box.SelectionEnd = Math.Min(draft.Selection.End, box.Text?.Length ?? 0);
@@ -160,24 +209,45 @@ internal sealed partial class TimeEntryController
         // Kotlin/JVM digitOf accepts Unicode decimal digits; .NET Int32.TryParse
         // accepts ASCII digits only, even when the culture advertises native digits.
         var digits = DateTimeStrings.NormalizeDigits(text);
-        return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
+        // Int32.TryParse tolerates trailing NULs, unlike Kotlin's toInt().
+        return Int32.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number)
+            && !digits.EndsWith('\0');
     }
 
-    private void InputChanged(TextBox field, int index)
+    private static bool TryParseProposal(string text, int selectionStart, out int number)
     {
-        // A 12/24-hour or template switch can replace the field before its
+        // timeInputOnChange handles overwrite-at-start before parsing. All
+        // other replacements are parsed in full before reducing the text.
+        if (text.Length == 3 && selectionStart == 1) text = text[..1];
+        number = 0;
+        return text.Length == 0 || TryParseInputNumber(text, out number) && number <= 99;
+    }
+
+    private void ChangeInputFormat()
+    {
+        // TextChanged is posted. Convert a pending hour with the format used
+        // when the user typed it, then present the absolute hour in the new format.
+        var draft = _drafts[0];
+        if (draft.Pending && _fields[0] is TextBox hour) InputChanged(hour, 0, !Is24Hour);
+        draft.IsValid = TimePickerState.IsValidHour(draft.Number, Is24Hour, IsPm);
+        var display = draft.IsValid ? HourForDisplay : draft.Number;
+        if (draft.Text is null || !TryParseInputNumber(draft.Text, out var previous) || previous != display)
+            draft.ResetText(display);
+        UpdatePeriods();
+        Update();
+    }
+
+    private void InputChanged(TextBox field, int index, bool? inputFormat24Hour = null)
+    {
+        // A state or template switch can replace the field before its
         // posted TextChanged event is delivered.
         if (_updating || _fields[index] != field) return;
         var draft = _drafts[index];
+        draft.Pending = false;
         string text = field.Text ?? "";
         string old = draft.Text ?? "";
         if (text == old) return;
-        // Preserve timeInputOnChange's overwrite-at-start branch before parsing.
-        // The value is parsed before the text is reduced; leading zeros and a sign
-        // are therefore not interchangeable with a blanket two-character limit.
-        string parsedText = text.Length == 3 && field.SelectionStart == 1 ? text[..1] : text;
-        int number = 0;
-        if (parsedText.Length > 0 && (!TryParseInputNumber(parsedText, out number) || number > 99))
+        if (!TryParseProposal(text, field.SelectionStart, out var number))
         {
             var selection = draft.Selection;
             _updating = true;
@@ -187,18 +257,20 @@ internal sealed partial class TimeEntryController
         }
 
         draft.Text = text.Length <= 2 ? text : text[..1];
+        draft.UserText = true;
         _input = true;
         try
         {
             if (index == 0)
             {
-                int hour = number == 12 && IsPm ? 12 : number == 12 && !Is24Hour ? 0 : number + (!Is24Hour && IsPm ? 12 : 0);
+                var clock24 = inputFormat24Hour ?? Is24Hour;
+                int hour = number == 12 && IsPm ? 12 : number == 12 && !clock24 ? 0 : number + (!clock24 && IsPm ? 12 : 0);
                 draft.Number = hour;
-                draft.IsValid = TimePickerState.IsValidHour(hour, Is24Hour, IsPm);
-                if (_state is { } state) state.HourInput = hour;
+                draft.IsValid = TimePickerState.IsValidHour(hour, clock24, IsPm);
+                if (_state is { } state) state.SetHourInput(hour, clock24);
                 else if (draft.IsValid) SetHour(hour);
-                if (draft.IsValid && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
-                     || (!Is24Hour && number is >= 2 and <= 9 && text.Length >= old.Length)))
+                if (draft.IsValid && !TouchExplorationEnabled && (text.Length == 2
+                     || (!clock24 && number is >= 2 and <= 9 && text.Length >= old.Length)))
                 {
                     Select(TimeSelection.Minute);
                     _fields[1]?.Focus();
@@ -245,14 +317,15 @@ internal sealed partial class TimeEntryController
                 MaterialTextField.SetIsError(field, !draft.IsValid);
                 MaterialTextField.SetErrorMessage(field, draft.IsValid ? "" : DateTimeStrings.Get(errorKey));
                 var selected = (int)Selection == i;
-                if (selected && !field.IsVisible) field.SetValue(EditorNameProperty, EditorName(i));
+                field.SetValue(EditorNameProperty, EditorName(i));
                 field.IsVisible = selected;
                 selector.IsSelected = field.IsVisible;
                 selector.IsVisible = !field.IsVisible;
                 selector.Classes.Set("invalid", !draft.IsValid);
                 var value = i == 0 ? HourForDisplay : Value.Minute;
                 if (!draft.IsValid) value = draft.Number;
-                selector.UpdateValue(value, i == 0, Is24Hour);
+                selector.ShowNumber(value);
+                selector.UpdateDescription(value, i == 0, Is24Hour);
             }
             if (_supportingLabels[i] is { } label)
             {

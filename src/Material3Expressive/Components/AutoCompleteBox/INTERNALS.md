@@ -29,8 +29,17 @@ Material 外观复用填充式文字字段和菜单 Token。建议保持原生 P
 候选生命周期、取消时序、焦点和文本选择由固定版本 Avalonia 的原生实现决定。
 桌面作用域显式启用 Compact 时，默认建议行使用 40 DIP 的最小高度。见 [Compact 布局密度预设](../../../../docs/DECISIONS.md#42-compact-布局密度预设)。
 
+**本轮授权核验。** 原建议行测试假定清空前后的单行字段等高。固定 Core 在 1 倍密度、Roboto、宽 220、无标签时实测空行高 57 DIP，输入 `De` 后高 56，原因见[单行编辑视口](../TextField/INTERNALS.md#单行编辑视口本轮授权)。比较建议行局部覆写时保持文本与密度不变。Compact 的字段键另将该非空编辑器收至 48 DIP。需要外框高度稳定时可为宿主设置容纳空行的最小高度，回退时移除即可。
+
 ## 4. 验证入口
 
 `NativeAutoCompleteBoxThemeTests` 使用 Headless Skia 驱动原生文字、键盘和鼠标输入。
 固定 240 DIP 内层视口时，短建议行由 5 个完整行增至 6 个。
 ControlCatalog 的 **Native → Inputs & Selection → AutoCompleteBox** 提供原生入口。
+
+### 安全区与测量（本轮授权）
+
+原模板绑定 Popup.MinWidth 为编辑器宽度。父级最小宽度可超过子级的安全区上限，且仅随布局读取系统值会漏掉同尺寸平移。
+现在由 AutoCompleteSuggestionsViewport 统一限制宽度上下界，按变换后的锚点矩形计算上下可用空间。离开视觉树即释放系统栏订阅。
+系统值仍由 Avalonia 12.1.5 的 OverlayPopupHost.Screens 与 ManagedPopupPositioner 定位。只有宿主指定覆盖值时，原生 Screens 无法读到它，
+才按同版本 BottomEdgeAlignedLeft 的翻转、平移顺序定位。清空覆盖值恢复原生定位。原生文字输入和候选协议保持不变。

@@ -90,6 +90,16 @@ class ListItemCases {
                     input(1000,"move",p);input(2000,"down",p);sample("child-pressed");times(16000,64000)
                     input(65000,"up",p);sample("child-released");times(80000,240000,400000)
                 }
+                "enable-under-pointer" -> {
+                    input(1000, "move", center); times(16000, 64000)
+                    change(65000, "disabled") { scene.enabled = false }; times(80000, 400000)
+                    change(401000, "enabled") { scene.enabled = true }; times(416000, 560000)
+                    input(561000, "down", center); times(576000, 608000)
+                    input(609000, "up", center); times(624000, 1008000)
+                    input(1009000, "move", center + Offset(1f, 0f)); times(1024000, 1408000)
+                    input(1409000, "move", Offset(2f, 2f)); times(1440000)
+                    input(1441000, "move", center); times(1456000, 1824000)
+                }
                 "long"->{input(1000,"move",center);input(2000,"down",center);sample("pressed");times(16000,32000,501000,502000)
                     input(503000,"up",center);sample("released");times(512000,800000)}
                 "shapes"->{input(1000,"move",center);times(16000,64000)
@@ -135,11 +145,13 @@ class ListItemCases {
         var requests=0
         var longClicks=0
         var childClicks=0
+        var hovered: State<Boolean>? = null
         @Composable fun Marker(name:String,w:Double,h:Double) {
             val p=slots.getOrPut(name){Probe()};val color=LocalContentColor.current
             Canvas(p.modifier().size(w.toFloat().dp,h.toFloat().dp)){drawRect(color)}
         }
         @Composable fun Content() {
+            if (config.action=="enable-under-pointer") hovered = source.collectIsHoveredAsState()
             // Product MotionTokenSource supplies Expressive springs. MaterialTheme alone defaults
             // to Standard; use the same public theme input, not per-animation compensation.
             MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
@@ -195,12 +207,12 @@ class ListItemCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
+                    val graphics = ownedGraphicsLayer(layer)
                     // The clip layer has zero elevation; the separate shadow layer can
                     // carry a negative spring overshoot. Keep that signed runtime value.
-                    val layerElevation=(graphics.javaClass.methods.single {it.name=="getShadowElevation" && it.parameterCount==0}.invoke(graphics) as Number).toDouble()
+                    val layerElevation=graphics.shadowElevation.toDouble()
                     if(layerElevation!=0.0) elevation=layerElevation
-                    if(graphics.javaClass.methods.single {it.name=="getClip" && it.parameterCount==0}.invoke(graphics)==true) {
+                    if(graphics.clip) {
                         when(val outline=field(layer,"outline")) {
                             is Outline.Rounded -> corner=outline.roundRect.topLeftCornerRadius.x.toDouble()
                             is Outline.Generic -> {outlineKind="generic";pathStartY=outline.path.iterator().next().points[1].toDouble()/ComposeHost.RenderScale}
@@ -212,6 +224,7 @@ class ListItemCases {
             }
             return listOf(ProbePoint("item","list-item",null,probe.geometry().filter {it.name=="box" || it.name=="size"}+listOf(
             number("corner",corner/ComposeHost.RenderScale,"dip",category="motion",definition="list-item.top-left-outline-radius"))+
+            listOfNotNull(hovered?.let { flag("hovered", it.value, definition="list-item.hovered") })+
             (if(config.path!="none")listOf(text("outlineKind",outlineKind,definition="list-item.rendered-outline-kind"),number("pathStartY",pathStartY,"dip",category="motion",definition="list-item.generic-outline-first-move-y-or-zero"))else emptyList())+listOf(
             number("shadow",elevation/ComposeHost.RenderScale,"dip",category="motion",definition="list-item.shadow-elevation"),
             number("longClicks",longClicks.toDouble(),"count",definition="list-item.long-clicks"),

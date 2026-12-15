@@ -107,13 +107,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// Defines the <see cref="HorizontalAnchorRatio"/> property.
     /// </summary>
     public static readonly StyledProperty<double> HorizontalAnchorRatioProperty =
-        ScrollView.HorizontalAnchorRatioProperty.AddOwner<ScrollPresenter>();
+        ScrollView.HorizontalAnchorRatioProperty.AddOwner<ScrollPresenter>(new(coerce: ScrollView.CoerceAnchorRatio));
 
     /// <summary>
     /// Defines the <see cref="VerticalAnchorRatio"/> property.
     /// </summary>
     public static readonly StyledProperty<double> VerticalAnchorRatioProperty =
-        ScrollView.VerticalAnchorRatioProperty.AddOwner<ScrollPresenter>();
+        ScrollView.VerticalAnchorRatioProperty.AddOwner<ScrollPresenter>(new(coerce: ScrollView.CoerceAnchorRatio));
 
     /// <summary>
     /// Defines the <see cref="GestureBindings"/> property.
@@ -121,31 +121,21 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     public static readonly StyledProperty<ScrollGestureBindings> GestureBindingsProperty =
         AvaloniaProperty.Register<ScrollPresenter, ScrollGestureBindings>(nameof(GestureBindings));
 
-    public static readonly StyledProperty<double> ScrollInputMultiplierProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(ScrollInputMultiplier), 1);
+    public static readonly StyledProperty<double> ScrollInputMultiplierProperty;
 
-    public static readonly StyledProperty<double> ZoomInputMultiplierProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(ZoomInputMultiplier), 1);
+    public static readonly StyledProperty<double> ZoomInputMultiplierProperty;
 
     public static readonly StyledProperty<double?> VerticalTouchSlopProperty =
         AvaloniaProperty.Register<ScrollPresenter, double?>(nameof(VerticalTouchSlop),
             validate: value => value is null || double.IsFinite(value.Value) && value.Value >= 0);
 
-    public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(
-            nameof(ScrollInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate);
+    public static readonly StyledProperty<double> ScrollInertiaDecayRateProperty;
 
-    public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(
-            nameof(ZoomInertiaDecayRate),
-            ScrollPhysicsDefaults.LegacyWheelAndZoomInertiaDecayRate);
+    public static readonly StyledProperty<double> ZoomInertiaDecayRateProperty;
 
-    public static readonly StyledProperty<double> OverscrollElasticityProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(OverscrollElasticity), 0.5);
+    public static readonly StyledProperty<double> OverscrollElasticityProperty;
 
-    public static readonly StyledProperty<double> OverscrollBounceRateProperty =
-        AvaloniaProperty.Register<ScrollPresenter, double>(nameof(OverscrollBounceRate), 1);
+    public static readonly StyledProperty<double> OverscrollBounceRateProperty;
 
     /// <summary>
     /// Defines the <see cref="IsBringIntoViewAnimationEnabled"/> property.
@@ -158,6 +148,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private InteractionTracker? _interactionTracker;
     private InputElementInteractionSource? _interactionSource;
     private CompositionAnimationGroup? _animationGroup;
+    private Vector _contentOrigin;
     private bool _compositionUpdate;
     private bool _scaleChanged;
     private int? _requestId;
@@ -199,6 +190,22 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// </summary>
     static ScrollPresenter()
     {
+        // Keep distinct property identities for existing change observers. AddOwner alone
+        // would use Avalonia's type-safe fallback metadata, which omits coercion.
+        static StyledProperty<double> RegisterMotionSetting(StyledProperty<double> property)
+        {
+            var metadata = property.GetMetadata(typeof(ScrollView));
+            return AvaloniaProperty.Register<ScrollPresenter, double>(
+                property.Name, metadata.DefaultValue, coerce: metadata.CoerceValue);
+        }
+
+        ScrollInputMultiplierProperty = RegisterMotionSetting(ScrollView.ScrollInputMultiplierProperty);
+        ZoomInputMultiplierProperty = RegisterMotionSetting(ScrollView.ZoomInputMultiplierProperty);
+        ScrollInertiaDecayRateProperty = RegisterMotionSetting(ScrollView.ScrollInertiaDecayRateProperty);
+        ZoomInertiaDecayRateProperty = RegisterMotionSetting(ScrollView.ZoomInertiaDecayRateProperty);
+        OverscrollElasticityProperty = RegisterMotionSetting(ScrollView.OverscrollElasticityProperty);
+        OverscrollBounceRateProperty = RegisterMotionSetting(ScrollView.OverscrollBounceRateProperty);
+
         ClipToBoundsProperty.OverrideDefaultValue(typeof(ScrollPresenter), true);
         AffectsMeasure<ScrollPresenter>(
             CanHorizontallyScrollProperty,
@@ -394,19 +401,20 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// <summary>
     /// Gets or sets the minimum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(0.1)]
+    [GeneratedStyledProperty(InteractionTracker.DefaultMinScale, Coerce = nameof(CoerceZoomLimit))]
     public partial double MinZoomFactor { get; set; }
 
     /// <summary>
     /// Gets or sets the maximum zoom factor.
     /// </summary>
-    [GeneratedStyledProperty(10)]
+    [GeneratedStyledProperty(InteractionTracker.DefaultMaxScale, Coerce = nameof(CoerceZoomLimit))]
     public partial double MaxZoomFactor { get; set; }
 
     /// <summary>
-    /// Gets or sets the current zoom factor.
+    /// Gets or sets the current zoom factor without animation.
+    /// Use <see cref="ZoomTo(double, bool)"/> for an animated change.
     /// </summary>
-    [GeneratedStyledProperty(1)]
+    [GeneratedStyledProperty(1, Coerce = nameof(CoerceZoomFactor))]
     public partial double ZoomFactor { get; set; }
 
     /// <summary>
@@ -525,7 +533,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
 
         var rectangle = TransformTargetRectangle(
             targetRect.TransformToAABB(transform.Value),
-            child.Margin + Padding,
+            ContentInsets + ChildMargin,
             ZoomFactor);
         var viewport = new Rect(Offset.X, Offset.Y, Viewport.Width, Viewport.Height);
 
@@ -545,16 +553,12 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return true;
         }
 
-        if (_interactionState is ScrollingInteractionState.Interaction)
+        if (!PrepareNavigation(zoom: false))
             return false;
 
-        InterruptOperationsForTrackerRequest();
-        var correlationId = BeginScrollOperation(
-            startingPosition,
-            endPosition,
-            isAnimated: true,
-            ScrollChangeSource.Programmatic);
-        if (_scrollViewOwner is { } owner && !owner.IsScrollOperationActive(correlationId))
+        var tracker = _interactionTracker;
+        var owner = _scrollViewOwner;
+        if (!TryBeginScrollOperation(startingPosition, endPosition, true, ScrollChangeSource.Programmatic, out var correlationId))
             return true;
 
         var animation = visual.Compositor.CreateVector3DKeyFrameAnimation();
@@ -563,11 +567,12 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         animation.InsertKeyFrame(1f, new Vector3D(trackerEndPosition.X, trackerEndPosition.Y, 0), new CircularEaseOut());
         var args = new ScrollAnimationStartingEventArgs(animation, startingPosition, endPosition);
         ScrollAnimationStarting?.Invoke(this, args);
-        if (_scrollViewOwner is { } currentOwner && !currentOwner.IsScrollOperationActive(correlationId))
+        if (tracker != _interactionTracker || owner != _scrollViewOwner || HasActiveTrackerRequest
+            || owner is not null && !owner.IsScrollOperationActive(correlationId))
             return true;
 
         _changeSource = ScrollChangeSource.Programmatic;
-        _scroll.RequestId = _interactionTracker.TryUpdatePositionWithAnimation(args.Animation);
+        _scroll.RequestId = tracker.TryUpdatePositionWithAnimation(args.Animation);
         _requestId = _scroll.RequestId;
         return true;
 
@@ -664,6 +669,21 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         UpdateVerticalScrollAttachment();
     }
 
+    private static double CoerceZoomLimit(AvaloniaObject sender, double value) =>
+        ScrollView.CoercePositive(sender, value);
+
+    private static double CoerceZoomFactor(AvaloniaObject sender, double value)
+    {
+        var presenter = (ScrollPresenter)sender;
+        return InteractionTracker.ClampScale(value, presenter.MinZoomFactor, presenter.MaxZoomFactor);
+    }
+
+    private void UpdateZoomLimits()
+    {
+        if (_interactionTracker is not null)
+            (_interactionTracker.MinScale, _interactionTracker.MaxScale) = (MinZoomFactor, MaxZoomFactor);
+    }
+
     private void InitializeInteractionTracker()
     {
         var compositionVisual = GetCompositionVisual();
@@ -680,8 +700,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
             else
             {
-                _interactionTracker.MinScale = MinZoomFactor;
-                _interactionTracker.MaxScale = MaxZoomFactor;
+                UpdateZoomLimits();
                 return;
             }
         }
@@ -694,16 +713,15 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         _interactionTracker = compositionVisual.Compositor.CreateInteractionTracker(this);
         _interactionTracker.Position = initialPosition;
         _interactionTracker.Scale = ZoomFactor;
-        _interactionTracker.MinScale = MinZoomFactor;
-        _interactionTracker.MaxScale = MaxZoomFactor;
+        UpdateZoomLimits();
         _interactionSource = new InputElementInteractionSource(this, _interactionTracker);
     }
 
     private void DisposeInteractionTracker()
     {
         _verticalScrollAttachment?.Detach();
-        InterruptOperations();
-        SetInteractionState(ScrollingInteractionState.Idle);
+        StopNavigation();
+        _interactionState = ScrollingInteractionState.Idle;
         _interactionSource?.Dispose();
         _interactionSource = null;
         _interactionTracker?.Dispose();
@@ -727,9 +745,8 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     {
         if (ReferenceEquals(_scrollViewOwner, owner))
         {
-            InterruptOperations();
-            owner.UpdateInteractionState(ScrollingInteractionState.Idle);
-            _scrollViewOwner = null;
+            StopNavigation();
+            if (_scrollViewOwner == owner) _scrollViewOwner = null;
         }
     }
 
@@ -807,7 +824,8 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return result;
         }
 
-        var availableWithPadding = availableSize.Deflate(Padding);
+        var insets = ContentInsets;
+        var availableWithPadding = availableSize.Deflate(insets);
         var constraint = new Size(
             IsHorizontalMeasureInfinite ? double.PositiveInfinity : availableWithPadding.Width,
             IsVerticalMeasureInfinite ? double.PositiveInfinity : availableWithPadding.Height);
@@ -820,7 +838,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             UpdateSnapPoints();
         }
 
-        return Child.DesiredSize.Inflate(Padding).Constrain(availableSize);
+        return Child.DesiredSize.Inflate(insets).Constrain(availableSize);
     }
 
     /// <inheritdoc/>
@@ -846,32 +864,19 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         _arranging = true;
         try
         {
-            double width = 0;
-            double height = 0;
             UpdateComputedScrollMode(finalSize, useArrangedSize: false);
-            if (IsZoomEnabled)
-            {
-                width = (HorizontalContentAlignment == HorizontalAlignment.Stretch) ?
-                    Math.Max(Child!.DesiredSize.Inflate(Padding).Width, finalSize.Width) :
-                    finalSize.Width;
-                height = (VerticalContentAlignment == VerticalAlignment.Stretch) ?
-                    Math.Max(Child!.DesiredSize.Inflate(Padding).Height, finalSize.Height) :
-                    finalSize.Height;
-            }
-            else
-            {
-                width = CanHorizontallyScroll ? Math.Max(Child!.DesiredSize.Inflate(Padding).Width, finalSize.Width) : finalSize.Width;
-                height = CanVerticallyScroll ? Math.Max(Child!.DesiredSize.Inflate(Padding).Height, finalSize.Height) : finalSize.Height;
-            }
-
-            var size = new Size(width, height);
+            var desired = Child!.DesiredSize.Inflate(ContentInsets);
+            var expandWidth = IsZoomEnabled ? HorizontalContentAlignment == HorizontalAlignment.Stretch : CanHorizontallyScroll;
+            var expandHeight = IsZoomEnabled ? VerticalContentAlignment == VerticalAlignment.Stretch : CanVerticallyScroll;
+            var size = new Size(expandWidth ? Math.Max(desired.Width, finalSize.Width) : finalSize.Width,
+                expandHeight ? Math.Max(desired.Height, finalSize.Height) : finalSize.Height);
             var anchoring = GetAnchoringState();
             if (anchoring.ElementHorizontal || anchoring.ElementVertical)
                 EnsureAnchorElementSelection(anchoring.ElementHorizontal, anchoring.ElementVertical);
             else
                 ResetAnchorElement();
 
-            _ = ArrangeOverrideImpl(size, GetArrangeOffset());
+            var origin = ArrangePhysicalContent(size);
             var anchoredOffset = Offset + TrackAnchor(anchoring.ElementHorizontal, anchoring.ElementVertical);
 
             UpdateComputedScrollMode(finalSize, useArrangedSize: true);
@@ -897,10 +902,10 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             if (!Offset.NearlyEquals(targetOffset))
             {
                 ApplyAnchoredOffset(targetOffset, scrollableArea);
-                _ = ArrangeOverrideImpl(size, GetArrangeOffset());
+                origin = ArrangePhysicalContent(size);
             }
 
-            SynchronizeCompositionVisualBeforeFirstAnimation();
+            SynchronizeCompositionAfterArrange(origin);
             SynchronizeScrollViewOwner(ScrollChangeSource.Layout);
         }
         finally
@@ -992,7 +997,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private void UpdateComputedScrollMode(Size finalSize, bool useArrangedSize)
     {
         var childSize = useArrangedSize ? Child!.Bounds.Size : Child!.DesiredSize;
-        var contentSize = useArrangedSize ? childSize.Inflate(Child.Margin + Padding) : childSize.Inflate(Padding);
+        var contentSize = childSize.Inflate(useArrangedSize ? ChildMargin + ContentInsets : ContentInsets);
         var scale = IsZoomEnabled ? ZoomFactor : 1;
         var scaledContentSize = new Size(contentSize.Width * scale, contentSize.Height * scale);
         UpdateCanScroll(
@@ -1089,11 +1094,6 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
             finally { _compositionUpdate = previousCompositionUpdate; }
         }
-        else if (change.Property == PaddingProperty)
-        {
-            ClearScrollAnimation(GetCompositionVisual());
-            EnsureScrollAnimation();
-        }
         else if (change.Property == CanVerticallyScrollProperty ||
                  change.Property == CanHorizontallyScrollProperty)
         {
@@ -1125,16 +1125,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             if (!_compositionUpdate && _interactionTracker is not null)
             {
                 var scale = change.GetNewValue<double>();
-                _ = ZoomTo(scale);
+                _ = ZoomTo(scale, isAnimated: false);
             }
         }
-        else if (change.Property == MinZoomFactorProperty)
+        else if (change.Property == MinZoomFactorProperty || change.Property == MaxZoomFactorProperty)
         {
-            _interactionTracker?.MinScale = change.GetNewValue<double>();
-        }
-        else if (change.Property == MaxZoomFactorProperty)
-        {
-            _interactionTracker?.MaxScale = change.GetNewValue<double>();
+            UpdateZoomLimits();
+            CoerceValue(ZoomFactorProperty);
         }
 
         base.OnPropertyChanged(change);
@@ -1173,6 +1170,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             compositionVisual?.ImplicitAnimations = null;
         }
 
+        _contentOrigin = default;
         OnChildChanged(e.NewValue as Control);
         if (e.NewValue is Control newChild)
             newChild.AttachedToVisualTree += ChildAttachedToVisualTree;
@@ -1455,7 +1453,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             return;
         }
 
-        var scale = Math.Clamp(
+        var scale = InteractionTracker.ClampScale(
             args.ModifiedRestingScale ?? args.NaturalRestingScale,
             MinZoomFactor,
             MaxZoomFactor);
@@ -1737,13 +1735,13 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
             }
         }
 
-        if (Dispatcher.UIThread.CheckAccess())
+        if (Dispatcher.CheckAccess())
         {
             ApplyValues();
         }
         else
         {
-            Dispatcher.UIThread.Post(ApplyValues, DispatcherPriority.Render);
+            Dispatcher.Post(ApplyValues, DispatcherPriority.Render);
         }
     }
 
@@ -1758,15 +1756,16 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     void IInteractionTrackerOwner.IdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args)
     {
         _inertiaArgs = null;
-        SetInteractionState(ScrollingInteractionState.Idle);
         // Stopping a previous animation can enqueue idle before the next request is processed.
+        // Publish the state but leave the later request and its change source alone.
         if (args.RequestId > 0 && (args.RequestId < _scroll.RequestId || args.RequestId < _zoom.RequestId))
+        {
+            SetInteractionState(ScrollingInteractionState.Idle);
             return;
+        }
 
-        CompleteScrollOperation(_scroll.ResultOnIdle(args.RequestId));
-        CompleteZoomOperation(_zoom.ResultOnIdle(args.RequestId));
-        _changeSource = ScrollChangeSource.Layout;
-        Dispatcher.UIThread.Post(InvalidateArrange);
+        CompleteOnIdle(args.RequestId);
+        Dispatcher.Post(InvalidateArrange);
     }
 
     void IInteractionTrackerOwner.InertiaStateEntered(InteractionTracker sender, InteractionTrackerInertiaStateEnteredArgs args)
@@ -1858,15 +1857,24 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         if (Child is not { } child)
             return default;
 
-        var childMargin = child.Margin + Padding;
-        if (child.UseLayoutRounding)
-        {
-            var layoutScale = LayoutHelper.GetLayoutScale(child);
-            childMargin = LayoutHelper.RoundLayoutThickness(childMargin, layoutScale);
-        }
-
-        return child.Bounds.Size.Inflate(childMargin);
+        return child.Bounds.Size.Inflate(ChildMargin + ContentInsets);
     }
+
+    // ContentPresenter rounds the two insets and Layoutable rounds the
+    // child's margin independently. Keep measure, extent and placement in sync.
+    internal Thickness ContentInsets
+    {
+        get
+        {
+            if (!UseLayoutRounding) return Padding + BorderThickness;
+            var scale = LayoutHelper.GetLayoutScale(this);
+            return LayoutHelper.RoundLayoutThickness(Padding, scale) + LayoutHelper.RoundLayoutThickness(BorderThickness, scale);
+        }
+    }
+
+    private Thickness ChildMargin => Child is not { } child ? default : child.UseLayoutRounding
+        ? LayoutHelper.RoundLayoutThickness(child.Margin, LayoutHelper.GetLayoutScale(child))
+        : child.Margin;
 
     /// <summary>
     /// Gets the horizontal content alignment ratio used by scroll geometry calculations.
@@ -1952,13 +1960,14 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     private CompositionAnimationGroup CreateScrollAnimationGroup(CompositionVisual compositionVisual)
     {
         var scrollAnimation = compositionVisual.Compositor.CreateExpressionAnimation();
+        // The visual adds its layout offset to Translation. Cancel it explicitly,
+        // including on versions that parse equal-precedence operators differently.
         scrollAnimation.Expression =
-            "Vector3(Margin.X, Margin.Y, 0) - Vector3(Tracker.Position.X, Tracker.Position.Y, Tracker.Position.Z) + Vector3(this.Target.Offset.X, this.Target.Offset.Y, this.Target.Offset.Z)";
+            "Vector3(Origin.X, Origin.Y, 0) - (Vector3(Tracker.Position.X, Tracker.Position.Y, Tracker.Position.Z) + Vector3(this.Target.Offset.X, this.Target.Offset.Y, this.Target.Offset.Z))";
         scrollAnimation.Target = "Translation";
         scrollAnimation.SetReferenceParameter("Tracker", _interactionTracker!);
 
-        var margin = Child!.Margin + Padding;
-        scrollAnimation.SetVector2Parameter("Margin", new Vector2((float)margin.Left, (float)margin.Top));
+        scrollAnimation.SetVector2Parameter("Origin", new Vector2((float)_contentOrigin.X, (float)_contentOrigin.Y));
 
         var scaleAnimation = compositionVisual.Compositor.CreateExpressionAnimation();
         scaleAnimation.Expression = "Vector3(Tracker.Scale, Tracker.Scale, Tracker.Scale)";
@@ -1971,16 +1980,30 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         return animationGroup;
     }
 
-    private void SynchronizeCompositionVisualBeforeFirstAnimation()
+    // ScrollView puts underflow alignment in the tracker bounds. ScrollViewer
+    // arranges it in layout, outside its zero-based scroll range.
+    internal virtual Vector ArrangePhysicalContent(Size size)
     {
-        if (Child is null)
-            return;
+        _ = ArrangeOverrideImpl(size, GetArrangeOffset());
+        var margin = ChildMargin + ContentInsets;
+        return new Vector(margin.Left, margin.Top);
+    }
 
-        var compositionVisual = ElementComposition.GetElementVisual(Child);
-        if (compositionVisual is null || _animationGroup is not null)
-            return;
+    private void SynchronizeCompositionAfterArrange(Vector origin)
+    {
+        if (_animationGroup is not null && _contentOrigin.NearlyEquals(origin)) return;
+        _contentOrigin = origin;
 
-        SynchronizeCompositionVisual(compositionVisual);
+        if (GetCompositionVisual() is not { } visual) return;
+        if (_animationGroup is null)
+            SynchronizeCompositionVisual(visual);
+        else
+        {
+            // Geometry changed. Keep the live tracker and replace only the
+            // expression parameters captured for the previous layout.
+            ClearScrollAnimation(visual);
+            EnsureScrollAnimation();
+        }
     }
 
     private void SynchronizeCompositionVisual(CompositionVisual compositionVisual)
@@ -1993,12 +2016,11 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
         var scale = _interactionTracker?.Scale ?? ZoomFactor;
 
         var visualScale = new Vector3D(scale, scale, scale);
-        var margin = Child!.Margin + Padding;
         var offset = compositionVisual.Offset;
         var translation = new Vector3D(
-            margin.Left - position.X + offset.X,
-            margin.Top - position.Y + offset.Y,
-            offset.Z - position.Z);
+            _contentOrigin.X - (position.X + offset.X),
+            _contentOrigin.Y - (position.Y + offset.Y),
+            -(position.Z + offset.Z));
 
         compositionVisual.Scale = visualScale;
         compositionVisual.Translation = translation;
@@ -2047,7 +2069,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
     /// </summary>
     public IDisposable AttachVerticalScroll(Func<InteractionTracker, IDisposable> attach)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Dispatcher.VerifyAccess();
         ArgumentNullException.ThrowIfNull(attach);
         if (_verticalScrollAttachment is not null)
             throw new InvalidOperationException("A vertical scroll attachment is already registered.");
@@ -2091,7 +2113,7 @@ public partial class ScrollPresenter : ContentPresenter, IScrollable, IScrollAnc
 
         public void Dispose()
         {
-            Dispatcher.UIThread.VerifyAccess();
+            owner.Dispatcher.VerifyAccess();
             if (!ReferenceEquals(owner._verticalScrollAttachment, this))
                 return;
             Detach();

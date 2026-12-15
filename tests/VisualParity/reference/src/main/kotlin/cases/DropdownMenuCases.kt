@@ -123,23 +123,14 @@ class DropdownMenuCases {
         // calculated spring. Surface layers have identity scale/alpha; appearance owns
         // the nonidentity ancestor. This also observes interruption timing directly.
         private fun appearance():Pair<Float,Float>{
-            fun field(owner:Any,name:String):Any? {
-                var type:Class<*>?=owner.javaClass
-                while(type!=null){
-                    try{return type.getDeclaredField(name).apply{isAccessible=true}.get(owner)}
-                    catch(_:NoSuchFieldException){type=type.superclass}
-                }
-                error("Missing $name on ${owner.javaClass.name}")
-            }
             var parent=content.coordinates
             while(parent!=null){
                 var coordinator:Any?=parent
                 while(coordinator!=null){
                     val layer=field(coordinator,"layer")
                     if(layer!=null){
-                        val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                        fun value(name:String)=graphics.javaClass.methods.single{it.name==name&&it.parameterCount==0}.invoke(graphics) as Float
-                        val scale=value("getScaleX");val alpha=value("getAlpha")
+                        val graphics = ownedGraphicsLayer(layer)
+                        val scale=graphics.scaleX;val alpha=graphics.alpha
                         if(scale!=1f||alpha!=1f)return scale to alpha
                     }
                     coordinator=field(coordinator,"wrappedBy")

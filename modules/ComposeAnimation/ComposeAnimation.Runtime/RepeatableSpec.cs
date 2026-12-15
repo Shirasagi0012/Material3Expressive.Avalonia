@@ -185,11 +185,14 @@ internal readonly struct RepeatTimeline(
     StartOffset offset,
     int? iterations = null)
 {
-    private readonly TimeSpan _initialOffset = TimeSpan.FromMilliseconds(offset.Value);
-    private TimeSpan IterationDuration => animation.Delay + animation.Duration;
+    // Sample the child's phase in integer ticks. Offsetting TimeSpan.MaxValue
+    // (the infinite end-velocity query) and multiplying by an iteration count
+    // can both exceed Int64 even when the final TimeSpan is representable.
+    private readonly long _offsetTicks = offset.Value * TimeSpan.TicksPerMillisecond;
+    private Int128 IterationTicks => (Int128)animation.Delay.Ticks + animation.Duration.Ticks;
 
     internal TimeSpan Duration => iterations is int count
-        ? IterationDuration * count - _initialOffset
+        ? TimeSpan.FromTicks(checked((long)(IterationTicks * count - _offsetTicks)))
         : TimeSpan.MaxValue;
 
     internal void Sample(
@@ -202,41 +205,47 @@ internal readonly struct RepeatTimeline(
     {
         VectorValidation.Validate(initial, target, initialVelocity, destination.Length);
         Span<double> startVelocity = stackalloc double[initial.Length];
-        var localTime = RepetitionPlayTime(playTime);
-        var effectiveVelocity = GetEffectiveInitialVelocity(playTime, initial, target, initialVelocity, startVelocity);
+        var elapsed = (Int128)playTime.Ticks + _offsetTicks;
+        var period = IterationTicks;
+        var localTime = RepetitionPlayTime(elapsed, period);
+        var effectiveVelocity = GetEffectiveInitialVelocity(elapsed, period, initial, target, initialVelocity, startVelocity);
         if (velocity)
             animation.GetVelocity(localTime, initial, target, effectiveVelocity, destination);
         else
             animation.GetValue(localTime, initial, target, effectiveVelocity, destination);
     }
 
-    private TimeSpan RepetitionPlayTime(TimeSpan playTime)
+    private TimeSpan RepetitionPlayTime(Int128 elapsed, Int128 period)
     {
-        var postOffset = playTime + _initialOffset;
-        if (postOffset <= TimeSpan.Zero)
+        if (elapsed <= 0 || period == 0)
             return TimeSpan.Zero;
 
-        var repeats = (long)(postOffset / IterationDuration);
+        var repeats = elapsed / period;
         if (iterations is int count)
-            repeats = Math.Min(repeats, count - 1L);
-        return mode == RepeatMode.Restart || repeats % 2 == 0
-            ? postOffset - IterationDuration * repeats
-            : IterationDuration * (repeats + 1) - postOffset;
+            repeats = Int128.Min(repeats, count - 1);
+        var local = elapsed - period * repeats;
+        if (mode == RepeatMode.Reverse && repeats % 2 != 0)
+            local = period - local;
+        return TimeSpan.FromTicks(long.CreateSaturating(local));
     }
 
     private ReadOnlySpan<double> GetEffectiveInitialVelocity(
-        TimeSpan playTime,
+        Int128 elapsed, Int128 period,
         ReadOnlySpan<double> initial,
         ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity,
         Span<double> startVelocity)
     {
-        if (playTime + _initialOffset <= IterationDuration)
+        if (period == 0 || elapsed <= period)
             return initialVelocity;
 
-        // The .NET specs both sample the child directly after the first iteration.
-        // AndroidX's finite spec instead re-enters its own getVelocityFromNanos here.
-        animation.GetVelocity(IterationDuration - _initialOffset, initial, target, initialVelocity, startVelocity);
+        if (iterations is null)
+            animation.GetVelocity(TimeSpan.FromTicks(long.CreateSaturating(period - _offsetTicks)),
+                initial, target, initialVelocity, startVelocity);
+        else
+            // VectorizedRepeatableSpec re-enters at the first end. Its offset has
+            // already been applied, so the elapsed time is exactly one period.
+            animation.GetVelocity(RepetitionPlayTime(period, period), initial, initialVelocity, target, startVelocity);
         return startVelocity;
     }
 }

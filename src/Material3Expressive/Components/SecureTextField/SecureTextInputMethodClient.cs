@@ -9,6 +9,7 @@ internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisp
 {
     internal TextInputMethodClient Inner { get; }
     private readonly SecureTextField? _owner;
+    private bool _disposed;
     internal SecureTextInputMethodClient(TextInputMethodClient inner, SecureTextField? owner = null)
     {
         Inner = inner;
@@ -28,6 +29,7 @@ internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisp
     public override void SetPreeditText(string? text) => SetPreeditText(text, null);
     public override void SetPreeditText(string? text, int? cursorPos)
     {
+        if (_disposed) return;
         if (_owner?.InputTransformation is not null && !string.IsNullOrEmpty(text))
         {
             if (_owner.FilterPreedit(Inner, text, cursorPos)) RequestReset();
@@ -36,15 +38,14 @@ internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisp
     }
     public override void ExecuteContextMenuAction(ContextMenuAction action)
     {
-        if (action is ContextMenuAction.Copy or ContextMenuAction.Cut) return;
-        if (action == ContextMenuAction.SelectAll && _owner?.InputTransformation is not null)
-        {
-            var original = new TextSelection(_owner.SelectionStart, _owner.SelectionEnd);
-            Inner.ExecuteContextMenuAction(action);
-            _owner.FilterSelection(original);
-        }
+        if (_disposed || action is ContextMenuAction.Copy or ContextMenuAction.Cut) return;
+        if (action == ContextMenuAction.SelectAll && _owner is not null)
+            _owner.SelectAllFromIme(Inner);
         else Inner.ExecuteContextMenuAction(action);
     }
+    // InputMethodManager reads TextInputOptions on client installation and on reset.
+    internal void RefreshOptions() => RequestReset();
+
     private void VisualChanged(object? sender, EventArgs e) => RaiseTextViewVisualChanged();
     private void CursorChanged(object? sender, EventArgs e) => RaiseCursorRectangleChanged();
     private void SelectionUpdated(object? sender, EventArgs e) => RaiseSelectionChanged();
@@ -52,6 +53,7 @@ internal sealed class SecureTextInputMethodClient : TextInputMethodClient, IDisp
     private void Activate(object? sender, EventArgs e) => RaiseInputPaneActivationRequested();
     public void Dispose()
     {
+        _disposed = true;
         Inner.TextViewVisualChanged -= VisualChanged;
         Inner.CursorRectangleChanged -= CursorChanged;
         Inner.SelectionChanged -= SelectionUpdated;

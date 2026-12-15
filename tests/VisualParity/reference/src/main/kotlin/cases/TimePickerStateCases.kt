@@ -38,12 +38,7 @@ class TimePickerStateCases {
                     }
                 }
             };host.frame(0)
-            fun semantics(node:Any):List<SemanticsConfiguration> {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                return listOfNotNull(own)+children.flatMap { semantics(checkNotNull(it)) }
-            }
-            fun editor()=semantics(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode"))).single {
+            fun editor()=semanticsUnder(picker.coordinates).single {
                 it.getOrElse(SemanticsProperties.Focused){false}&&it.contains(SemanticsProperties.EditableText)
             }
             fun setText(value:String) { check(checkNotNull(editor()[SemanticsActions.SetText].action).invoke(AnnotatedString(value))) }

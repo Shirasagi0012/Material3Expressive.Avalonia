@@ -1,14 +1,20 @@
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Reactive;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Rendering.Composition.Transport;
-using Avalonia.Threading;
 
 namespace SmoothScroll.Avalonia.Interaction;
 
 public partial class InteractionTracker : CompositionObject, IDisposable
 {
+    public const double DefaultMinScale = .1;
+    public const double DefaultMaxScale = 10;
+    internal const double DefaultInertiaDecayRate = .95;
+    internal static readonly Vector3D DefaultPositionDecayRate =
+        new(DefaultInertiaDecayRate, DefaultInertiaDecayRate, DefaultInertiaDecayRate);
+
     private int _requestId = 0;
 
     private readonly List<InteractionTrackerRequest> _pendingRequests = [];
@@ -30,11 +36,31 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         ServerInteractionTracker server) : base(compositor, server)
     {
         Server = server;
+        _scale = 1;
+        _minScale = DefaultMinScale;
+        _maxScale = DefaultMaxScale;
+        _positionInertiaDecayRate = DefaultPositionDecayRate;
+        _scaleInertiaDecayRate = DefaultInertiaDecayRate;
         RunOnServerThread(serverTracker => serverTracker.AttachClient(this));
     }
 
 
     public IInteractionTrackerOwner? Owner { get; init; }
+
+    /// <summary>Observes the initial position and scale, then changes on the compositor,
+    /// without participating in movement or changing zoom or boundary behavior.</summary>
+    /// <remarks>Register and dispose on the UI thread. The callback runs under the compositor
+    /// lock, including during binding. Capture immutable data and compositor handles only.
+    /// Removal is ordered with other server jobs, so dispose dependent outputs afterwards.</remarks>
+    public IDisposable ObserveComposition(Action<Vector, double> observe)
+    {
+        Compositor.Dispatcher.VerifyAccess();
+        ArgumentNullException.ThrowIfNull(observe);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        var server = Server;
+        Compositor.PostServerJob(() => server.Observe(observe));
+        return Disposable.Create(() => Compositor.PostServerJob(() => server.Unobserve(observe)));
+    }
 
     /// <summary>
     /// Queues cancellation and participant detachment before composition-object disposal.
@@ -42,7 +68,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     /// </summary>
     public new void Dispose()
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         if (IsDisposed)
             return;
         CancelScrollRelease();
@@ -52,8 +78,9 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
     /// <summary>
     /// Installs a vertical scroll participant through the ordered request queue. Passing null
-    /// cancels movement and detaches it. An attached participant clamps the body and excludes zoom,
-    /// overscroll and inertia resting-value overrides. Absolute position updates bypass consumption.
+    /// cancels movement and detaches it. An attached participant clamps the body, excludes inertia
+    /// resting-value overrides and must opt into zoom via <see cref="IScrollMovementParticipant.SupportsZoom"/>.
+    /// Absolute position updates and zoom corrections bypass consumption.
     /// </summary>
     /// <param name="canConsumeAtBoundary">Optional UI-thread query for consumption outside the body.
     /// Positive DIP delta increases Offset. The query must not mutate state. Null or false preserves
@@ -83,10 +110,11 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         Func<double, CancellationToken, Task<double>>? preFling,
         Func<double, double, CancellationToken, Task<double>>? postFling)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         QueueRequest(new ConfigureVerticalScrollRequest(NextRequestId(), factory,
             factory is null ? null : preFling, factory is null ? null : postFling));
         HasVerticalScrollParticipant = factory is not null;
+        VerticalTouchVelocity = factory?.VerticalTouchVelocity;
         _canConsumeAtBoundary = factory is null ? null : canConsumeAtBoundary;
         _configuredPreFling = factory is null ? null : preFling;
         _configuredPostFling = factory is null ? null : postFling;
@@ -104,7 +132,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     public void ConfigureVerticalScrollRelease(Func<double, CancellationToken, Task<double>>? preFling,
         Func<double, double, CancellationToken, Task<double>>? postFling)
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         if (!HasVerticalScrollParticipant)
             throw new InvalidOperationException("Configure a vertical scroll participant before its release callback.");
         if (Equals(_configuredPreFling, preFling) && Equals(_configuredPostFling, postFling)) return;
@@ -151,6 +179,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     }
 
     internal bool HasVerticalScrollParticipant { get; private set; }
+    internal VerticalTouchVelocityEstimator? VerticalTouchVelocity { get; private set; }
     internal bool HasVerticalScrollRelease => _configuredPreFling is not null || _configuredPostFling is not null;
 
     internal void BeginScrollRelease(int id, double velocity,
@@ -172,9 +201,11 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
         async void CompleteAsync()
         {
+            Task<double>? operation = null;
             try
             {
-                var consumed = await callback(cancellation.Token);
+                operation = callback(cancellation.Token);
+                var consumed = await operation;
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!double.IsFinite(consumed) || consumed < Math.Min(0, velocity) - 1e-7 ||
                     consumed > Math.Max(0, velocity) + 1e-7)
@@ -184,6 +215,12 @@ public partial class InteractionTracker : CompositionObject, IDisposable
                         : new ResumeScrollReleaseRequest(NextRequestId(), id, Math.Clamp(consumed, Math.Min(0, velocity), Math.Max(0, velocity))));
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (operation?.IsCanceled == true)
+            {
+                // An animation may be superseded by the participant itself. End this
+                // release without resuming the body with a stale velocity.
+                if (!IsDisposed) QueueRequest(new AbortScrollReleaseRequest(NextRequestId(), id));
+            }
             catch (Exception error)
             {
                 if (!IsDisposed) QueueRequest(new AbortScrollReleaseRequest(NextRequestId(), id));
@@ -222,8 +259,57 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     public int TryUpdatePositionBy(Vector3D amount, InteractionTrackerClampingOption option)
         => TryUpdatePosition(Position + amount, option);
 
+    /// <summary>Clamps a target between positive limits, including while bindings cross.
+    /// Invalid limits fall back to one. NaN requests the identity scale. Infinite targets saturate at the corresponding limit.</summary>
+    public static double ClampScale(double value, double minimum, double maximum)
+    {
+        if (!IsValidScale(minimum)) minimum = 1;
+        if (!IsValidScale(maximum)) maximum = 1;
+        if (minimum > maximum) (minimum, maximum) = (maximum, minimum);
+        return Math.Clamp(double.IsNaN(value) ? 1 : value, minimum, maximum);
+    }
+
+    partial void ValidateMinScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MinScale));
+    partial void ValidateMaxScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(MaxScale));
+    partial void ValidateScaleChange(double oldValue, double newValue) => ValidateScale(newValue, nameof(Scale));
+
+    /// <summary>Returns the usable decay per 60 Hz frame, including for animated values.</summary>
+    public static double ClampInertiaDecayRate(double rate) =>
+        double.IsFinite(rate) ? Math.Clamp(rate, .01, .9999) : DefaultInertiaDecayRate;
+
+    partial void ValidateScaleInertiaDecayRateChange(double oldValue, double newValue) =>
+        ValidateFinite(newValue, nameof(ScaleInertiaDecayRate));
+
+    partial void ValidatePositionInertiaDecayRateChange(Vector3D oldValue, Vector3D newValue)
+    {
+        ValidateFinite(newValue.X, nameof(PositionInertiaDecayRate));
+        ValidateFinite(newValue.Y, nameof(PositionInertiaDecayRate));
+        ValidateFinite(newValue.Z, nameof(PositionInertiaDecayRate));
+    }
+
+    private static void ValidateFinite(double value, string name)
+    {
+        if (!double.IsFinite(value))
+            throw new ArgumentOutOfRangeException(name, value, "Motion parameters must be finite.");
+    }
+
+    private static bool IsValidScale(double value) => double.IsFinite(value) && value > 0;
+
+    private static void ValidateScale(double value, string name)
+    {
+        if (!IsValidScale(value))
+            throw new ArgumentOutOfRangeException(name, value, "Scale must be positive and finite.");
+    }
+
+    private static void ValidateCenter(Vector3D centerPoint)
+    {
+        if (!double.IsFinite(centerPoint.X) || !double.IsFinite(centerPoint.Y))
+            throw new ArgumentOutOfRangeException(nameof(centerPoint), centerPoint, "The zoom center must be finite.");
+    }
+
     public int TryUpdateScale(double scale, Vector3D centerPoint)
     {
+        ValidateCenter(centerPoint);
         var id = NextRequestId();
         QueueRequest(new TryUpdateScaleRequest(id, scale, centerPoint));
         return id;
@@ -249,6 +335,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
             throw new ArgumentException("Only DoubleKeyFrameAnimation and ExpressionAnimation are supported.", nameof(animation));
         }
 
+        ValidateCenter(centerPoint);
         animation.Target = nameof(Server.Scale);
         var id = NextRequestId();
         QueueRequest(new StartAnimationRequest(id, animation, centerPoint));
@@ -309,6 +396,8 @@ public partial class InteractionTracker : CompositionObject, IDisposable
 
     public void ConfigurePhysics(double overscrollElasticity, double overscrollBounceRate)
     {
+        ValidateFinite(overscrollElasticity, nameof(overscrollElasticity));
+        ValidateFinite(overscrollBounceRate, nameof(overscrollBounceRate));
         var id = NextRequestId();
         QueueRequest(new ConfigurePhysicsRequest(
             id,

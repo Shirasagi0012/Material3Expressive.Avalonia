@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
@@ -46,14 +45,7 @@ public sealed class AppBarOverflowCases
     {
         var config = writer.Metadata.ReadConfig<AppBarOverflowConfig>();
         await using var host = new AvaloniaHost(writer, 320, 280);
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var presenter = new ContentPresenter { Name = "PART_ContentPresenter" };
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            names.Register(presenter.Name, presenter);
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer();
         MenuCases.SetColors(host, config.Dark);
         AppBarRow bar = config.Vertical ? new AppBarColumn() : new AppBarRow();
         bar.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;

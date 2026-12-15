@@ -15,11 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.unit.*
@@ -36,13 +32,10 @@ data class ScrollFieldConfig(val count:Int=7,val index:Int=3,val height:Double=2
 class ScrollFieldCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer)
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=capture(writer)
-    suspend fun capture(writer:CaptureWriter) {
-        val c=writer.readConfig<ScrollFieldConfig>()
+    suspend fun capture(writer:CaptureWriter, pan: PagerPanConfig? = null) {
+        val c=pan?.field ?: writer.readConfig<ScrollFieldConfig>()
         ComposeHost(writer,200,280).use { host ->
             val d=ComposeHost.RenderScale.toFloat()
-            val desktopViewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18*d
-            }
             var replace by mutableStateOf(false)
             var registry = SaveableStateRegistry(null) { true }
             lateinit var state:ScrollFieldState
@@ -63,8 +56,7 @@ class ScrollFieldCases {
                 MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
                         CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                            LocalViewConfiguration provides desktopViewConfiguration) {
+                            LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             if (show) ScrollField(state,contentDescription="Options",modifier=Modifier.size(c.width.toFloat().dp,c.height.toFloat().dp).focusRequester(requester).then(viewport.modifier())) { index,isSelected ->
                                 Canvas(Modifier.size(32.dp,24.dp).then(if(isSelected)selected.modifier() else Modifier)) {
                                     drawRect(if(isSelected)Color(0xFF000080) else Color(0xFF6495ED))
@@ -92,6 +84,10 @@ class ScrollFieldCases {
                 writer.submit(host.snapshot(id,id,points))
             }
             sample("initial")
+            if (pan != null) {
+                pan.replay(host, ::sample)
+                return
+            }
             if (deferred) {
                 host.advanceTo(1000)
                 navigation = scope.launch {
@@ -140,7 +136,7 @@ class ScrollFieldCases {
                     if(time==16000L || c.action=="wheel-burst" && (time==32000L || time==48000L) || c.action=="wheel-reverse" && time==48000L) {
                         var delta=when(c.action) { "wheel-small"->.1f;"wheel-large"->12f;else->3f }
                         if(c.action=="wheel-reverse" && time==48000L)delta=-6f
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,Offset(84*d,124*d),scrollDelta=Offset(0f,delta),timeMillis=1000+time/1000)
+                        host.sendWheelPx(Offset(84*d,124*d), Offset(0f,delta))
                         host.scheduler.runCurrent();writer.record(time,"input","wheel $delta")
                     }
                     host.frame(time)
@@ -167,7 +163,7 @@ class ScrollFieldCases {
                         if(c.action=="touch-backward")distance=-distance
                         val point=Offset(84*d,((124-distance)*d).toFloat())
                         val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                        host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                        host.sendTouchPx(type, point)
                         host.scheduler.runCurrent();writer.record(time,"input","touch $type ($point)")
                     }
                     host.frame(time)

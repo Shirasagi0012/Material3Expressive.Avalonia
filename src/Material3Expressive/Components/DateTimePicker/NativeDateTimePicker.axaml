@@ -20,7 +20,7 @@
           <m3:MaterialSurface Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
                               Shape="{TemplateBinding m3:MaterialButton.Shape}"
                               BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+            <m3:MaterialLabelPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
                               Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalContentAlignment="Center" />
@@ -81,9 +81,9 @@
                       Foreground="{TemplateBinding Foreground}" BorderBrush="{TemplateBinding BorderBrush}"
                       BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
                 <Grid Name="PART_ButtonContentGrid" ColumnDefinitions="*,Auto,*,Auto,*">
-                  <TextBlock Name="PART_DayTextBlock" Text="Day" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  <TextBlock Name="PART_MonthTextBlock" Text="Month" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  <TextBlock Name="PART_YearTextBlock" Text="Year" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Name="PART_DayTextBlock" Text="{m3:ThemeText DateTimePicker.NativePickerAutomation, Day}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Name="PART_MonthTextBlock" Text="{m3:ThemeText DateTimePicker.NativePickerAutomation, Month}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Name="PART_YearTextBlock" Text="{m3:ThemeText DateTimePicker.NativePickerAutomation, Year}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   <Rectangle Name="PART_FirstSpacer" Grid.Column="1" Width="1" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldDividerMargin}}" Fill="{TemplateBinding BorderBrush}" />
                   <Rectangle Name="PART_SecondSpacer" Grid.Column="3" Width="1" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldDividerMargin}}" Fill="{TemplateBinding BorderBrush}" />
                 </Grid>
@@ -118,11 +118,11 @@
                       Foreground="{TemplateBinding Foreground}" BorderBrush="{TemplateBinding BorderBrush}"
                       BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
                 <Grid Name="PART_FlyoutButtonContentGrid" ColumnDefinitions="*,Auto,*,Auto,*,Auto,*">
-                  <Border Name="PART_FirstPickerHost" Grid.Column="0"><TextBlock Name="PART_HourTextBlock" Text="Hour" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                  <Border Name="PART_FirstPickerHost" Grid.Column="0"><TextBlock Name="PART_HourTextBlock" Text="{m3:ThemeText DateTimePicker.NativePickerAutomation, Hour}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                   <Rectangle Name="PART_FirstColumnDivider" Grid.Column="1" Width="1" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldDividerMargin}}" Fill="{TemplateBinding BorderBrush}" />
-                  <Border Name="PART_SecondPickerHost" Grid.Column="2"><TextBlock Name="PART_MinuteTextBlock" Text="Minute" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                  <Border Name="PART_SecondPickerHost" Grid.Column="2"><TextBlock Name="PART_MinuteTextBlock" Text="{m3:ThemeText DateTimePicker.NativePickerAutomation, Minute}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                   <Rectangle Name="PART_SecondColumnDivider" Grid.Column="3" Width="1" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldDividerMargin}}" Fill="{TemplateBinding BorderBrush}" />
-                  <Border Name="PART_ThirdPickerHost" Grid.Column="4"><TextBlock Name="PART_SecondTextBlock" Text="Second" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                  <Border Name="PART_ThirdPickerHost" Grid.Column="4"><TextBlock Name="PART_SecondTextBlock" Text="{m3:ThemeText DateTimePicker.NativePickerAutomation, Second}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                   <Rectangle Name="PART_ThirdColumnDivider" Grid.Column="5" Width="1" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.FieldDividerMargin}}" Fill="{TemplateBinding BorderBrush}" />
                   <Border Name="PART_FourthPickerHost" Grid.Column="6"><TextBlock Name="PART_PeriodTextBlock" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
                 </Grid>
@@ -159,10 +159,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_MonthSelector" PanelType="Month" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="True" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_MonthUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Month">
+                <RepeatButton Name="PART_MonthUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousMonth}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_MonthDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Month">
+                <RepeatButton Name="PART_MonthDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextMonth}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -170,10 +170,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_DaySelector" PanelType="Day" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="True" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_DayUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Day">
+                <RepeatButton Name="PART_DayUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousDay}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_DayDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Day">
+                <RepeatButton Name="PART_DayDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextDay}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -181,10 +181,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_YearSelector" PanelType="Year" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="False" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_YearUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Year">
+                <RepeatButton Name="PART_YearUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousYear}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_YearDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Year">
+                <RepeatButton Name="PART_YearDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextYear}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -192,8 +192,8 @@
 <Border Name="PART_SecondSpacer" Grid.Column="3" Width="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelColumnSpacing}}" />
               </Grid>
               <Grid Grid.Row="1" ColumnDefinitions="*,*" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.ActionPadding}}">
-                <Button Name="PART_DismissButton" Theme="{StaticResource MaterialTextButtonTheme}" Content="Cancel" HorizontalAlignment="Stretch" />
-                <Button Name="PART_AcceptButton" Grid.Column="1" Theme="{StaticResource MaterialTextButtonTheme}" Content="OK" HorizontalAlignment="Stretch" />
+                <Button Name="PART_DismissButton" Theme="{StaticResource MaterialTextButtonTheme}" Content="{m3:ThemeText DateTimePicker.NativePickerAutomation, Cancel}" HorizontalAlignment="Stretch" />
+                <Button Name="PART_AcceptButton" Grid.Column="1" Theme="{StaticResource MaterialTextButtonTheme}" Content="{m3:ThemeText DateTimePicker.NativePickerAutomation, OK}" HorizontalAlignment="Stretch" />
               </Grid>
             </m3:NativePickerPresenterGrid>
           </m3:MaterialSurface>
@@ -219,10 +219,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_HourSelector" PanelType="Hour" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="True" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_HourUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Hour">
+                <RepeatButton Name="PART_HourUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousHour}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_HourDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Hour">
+                <RepeatButton Name="PART_HourDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextHour}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -230,10 +230,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_MinuteSelector" PanelType="Minute" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="True" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_MinuteUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Minute">
+                <RepeatButton Name="PART_MinuteUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousMinute}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_MinuteDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Minute">
+                <RepeatButton Name="PART_MinuteDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextMinute}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -241,10 +241,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_SecondSelector" PanelType="Second" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="True" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_SecondUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Second">
+                <RepeatButton Name="PART_SecondUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousSecond}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_SecondDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Second">
+                <RepeatButton Name="PART_SecondDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextSecond}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -252,10 +252,10 @@
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
                   <DateTimePickerPanel Name="PART_PeriodSelector" PanelType="TimePeriod" ItemHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelItemHeight}}" ShouldLoop="False" />
                 </ScrollViewer>
-                <RepeatButton Name="PART_PeriodUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="Previous Period">
+                <RepeatButton Name="PART_PeriodUpButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Top" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, PreviousPeriod}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,6 L 6,0 L 12,6" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
-                <RepeatButton Name="PART_PeriodDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="Next Period">
+                <RepeatButton Name="PART_PeriodDownButton" Theme="{StaticResource MaterialNativePickerRepeatTheme}" VerticalAlignment="Bottom" AutomationProperties.Name="{m3:ThemeText DateTimePicker.NativePickerAutomation, NextPeriod}">
                   <Path Width="12" Height="6" Stretch="Fill" Data="M 0,0 L 6,6 L 12,0" Stroke="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" StrokeThickness="2" HorizontalAlignment="Center" />
                 </RepeatButton>
               </Panel>
@@ -264,8 +264,8 @@
 <Border Name="PART_ThirdSpacer" Grid.Column="5" Width="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.WheelColumnSpacing}}" />
               </Grid>
               <Grid Grid.Row="1" ColumnDefinitions="*,*" Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+NativePicker.ActionPadding}}">
-                <Button Name="PART_DismissButton" Theme="{StaticResource MaterialTextButtonTheme}" Content="Cancel" HorizontalAlignment="Stretch" />
-                <Button Name="PART_AcceptButton" Grid.Column="1" Theme="{StaticResource MaterialTextButtonTheme}" Content="OK" HorizontalAlignment="Stretch" />
+                <Button Name="PART_DismissButton" Theme="{StaticResource MaterialTextButtonTheme}" Content="{m3:ThemeText DateTimePicker.NativePickerAutomation, Cancel}" HorizontalAlignment="Stretch" />
+                <Button Name="PART_AcceptButton" Grid.Column="1" Theme="{StaticResource MaterialTextButtonTheme}" Content="{m3:ThemeText DateTimePicker.NativePickerAutomation, OK}" HorizontalAlignment="Stretch" />
               </Grid>
             </m3:NativePickerPresenterGrid>
           </m3:MaterialSurface>

@@ -30,6 +30,30 @@ Two deviations, both deliberate:
 - **The rotation is applied about the origin**, exactly as upstream does; the pivot only decides
   where the first anchor's angle is measured from.
 
+## Small and collapsed shapes
+
+This round's authorized decisions (本轮授权) follow the pinned `Point.kt` and
+`Utils.kt` for short, nonzero directions. The old length tolerance was intended
+to omit invisible contour segments. Applying it to a radial direction made
+fully smoothed 32- and 64-point stars with radius 0.001 at the corners produce
+NaN coordinates. The distance tolerance still applies to the final contour.
+An antipodal arc also clamps the cosine to its mathematical range before the square root.
+
+`CubicBezier.CircularArc` now throws `ArgumentException` if either endpoint
+coincides with the center, following the fixed upstream precondition. Previously it
+returned invalid coordinates. Validate both endpoints, or use
+`CubicBezier.StraightLine(p, p)` to represent a point. No repository caller
+requires an invalid arc.
+
+Both upstreams divide by the larger side in `normalized()`. A zero-size
+polygon now normalizes to the unit square's center and retains its features.
+A constant cubic also stays exactly constant when measured and split. This
+allows a loading indicator to morph from a point. Its scale is determined by
+the other polygons. For compatibility an explicit center still allows an empty
+feature list, unlike the upstream public factory. The existing measurement
+fallback uses the resulting single cubic. To roll back, guard zero-size inputs
+and zero radii in callers before reverting the shape and indicator changes.
+
 ## Known limitations
 
 - `MorphShapeView` builds a fresh `StreamGeometry` for every `Progress` change, i.e. once per

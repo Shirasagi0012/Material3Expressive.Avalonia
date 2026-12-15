@@ -53,7 +53,19 @@ public sealed class MultiAspectCarouselCases
     [ParityScenario("dynamic", Data = nameof(DynamicConfigurations))]
     public Task Dynamic(CaptureWriter writer) => Capture(writer);
 
-    internal static async Task Capture(CaptureWriter writer)
+    public static IEnumerable<CaseData<MultiAspectCarouselConfig>> SmoothConfigurations()
+    {
+        yield return Data("smooth.horizontal.border", new(Action: "scroll", Border: 2));
+        yield return Data("smooth.vertical.grid", new(Vertical: true, Grid: true, Action: "scroll"));
+        yield return Data("smooth.horizontal.rtl", new(Rtl: true, Action: "scroll", Shape: "asymmetric"));
+        yield return Data("smooth.vertical.replace", new(Vertical: true, Action: "replace-shape",
+            Border: 2.25, Shape: "asymmetric"));
+    }
+
+    [ParityScenario("smooth", Data = nameof(SmoothConfigurations))]
+    public Task Smooth(CaptureWriter writer) => Capture(writer, smooth: true);
+
+    internal static async Task Capture(CaptureWriter writer, bool smooth = false)
     {
         var config = writer.Metadata.ReadConfig<MultiAspectCarouselConfig>();
         await using var host = new AvaloniaHost(writer, 380, 380, new ManualTimeProvider());
@@ -91,8 +103,11 @@ public sealed class MultiAspectCarouselCases
             Content = config.Grid ? grid : stack,
             HorizontalScrollBarVisibility = config.Vertical ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = config.Vertical ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled,
-            // Native physical presenter: the component observes actual UI layout, not compositor-only offsets.
-            Template = new FuncControlTemplate<ScrollViewer>((owner, scope) => new ScrollContentPresenter
+        };
+        if (!smooth)
+        {
+            // Keep the native baseline independently of compositor coverage.
+            viewer.Template = new FuncControlTemplate<ScrollViewer>((owner, scope) => new ScrollContentPresenter
             {
                 // Foundation ClipScrollableContainer clips the scrolling axis and allows 30dp
                 // cross-axis elevation overflow. A rectangular clip hid oversized Shape paths.
@@ -100,9 +115,11 @@ public sealed class MultiAspectCarouselCases
                 Clip = new RectangleGeometry(config.Vertical ? new Rect(-30, 0, cross + 60, 300) : new Rect(0, -30, 300, cross + 60)),
                 CanHorizontallyScroll = !config.Vertical, CanVerticallyScroll = config.Vertical,
                 [!ScrollContentPresenter.OffsetProperty] = owner[!ScrollViewer.OffsetProperty],
-            }.RegisterInNameScope(scope)),
-        };
+            }.RegisterInNameScope(scope));
+        }
         host.Mount(new Grid { Margin = new Thickness(24), Children = { viewer } }); host.Frame(0);
+        if (smooth && viewer.Presenter is not SmoothScroll.Avalonia.Controls.ScrollViewerPresenter)
+            throw new InvalidOperationException("Expected the Material physical scroll presenter.");
         void Scroll(double offset) => viewer.Offset = config.Vertical ? new(0, offset) : new(offset, 0);
         Scroll(config.Offset); host.Draw();
         void Sample(string id)

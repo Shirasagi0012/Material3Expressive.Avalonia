@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
@@ -17,41 +18,54 @@ using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
 
-// Temporary diagnostics for the native Catalog. Only observes the existing layout
+// Opt-in diagnostics for the native Catalog. Only observes the existing layout
 // and animation values; it never sends frames, invalidates layout or changes sizing.
 internal sealed class RailLayoutTrace : IDisposable
 {
     private readonly Window _window;
-    private readonly WideNavigationRail[] _rails;
+    private readonly WideNavigationRail _rail;
+    private readonly string _directory;
+    private IWideNavigationRailState _state;
     private readonly Stopwatch _time = new();
     private readonly List<object> _samples = [];
     private readonly DispatcherTimer _finishTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly Dictionary<(Type Type, string Name), FieldInfo> _fields = [];
-    private WideNavigationRail? _activeRail;
     private double _lastMotionMs;
     private int _pass;
     private string? _path;
 
-    internal RailLayoutTrace(Window window, params WideNavigationRail[] rails)
+    internal RailLayoutTrace(Window window, WideNavigationRail rail, string? directory = null)
     {
         _window = window;
-        _rails = rails;
-        _window.LayoutUpdated += OnLayoutUpdated;
-        foreach (var rail in rails) rail.State.PropertyChanged += OnStateChanged;
+        _directory = directory ?? Path.Combine(Path.GetTempPath(), "Material3Expressive", "rail-layout-traces");
+        _rail = rail;
+        _state = rail.State;
+        _state.PropertyChanged += OnStateChanged;
+        _rail.PropertyChanged += OnRailChanged;
         _finishTimer.Tick += OnFinishTimer;
+    }
+
+    private void OnRailChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property != WideNavigationRail.StateProperty || ReferenceEquals(_state, _rail.State)) return;
+        if (_time.IsRunning) Flush("state-replaced");
+        _state.PropertyChanged -= OnStateChanged;
+        _state = _rail.State;
+        _state.PropertyChanged += OnStateChanged;
     }
 
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (null or "" or nameof(IWideNavigationRailState.TargetValue))) return;
-        var rail = _rails.First(r => ReferenceEquals(r.State, sender));
-        if (_activeRail is not null) Flush("interrupted-by-new-target");
-        _activeRail = rail;
+        if (!ReferenceEquals(_state, sender)) return;
+        if (_time.IsRunning) Flush("interrupted-by-new-target");
+        var rail = _rail;
+        _window.LayoutUpdated += OnLayoutUpdated;
         _pass = 0;
         _lastMotionMs = 0;
         _time.Restart();
-        var folder = Path.Combine(Path.GetTempPath(), "Material3Expressive", "rail-layout-traces");
-        _path = Path.Combine(folder, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}Z-{rail.Name}-{rail.State.TargetValue}-{Guid.NewGuid():N}.jsonl");
+        var fileName = $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}Z-{rail.Name}-{rail.State.TargetValue}-{Guid.NewGuid():N}.jsonl";
+        _path = Path.Combine(_directory, fileName);
         _samples.Add(new
         {
             kind = "start", rail = rail.Name, target = rail.State.TargetValue.ToString(),
@@ -67,12 +81,12 @@ internal sealed class RailLayoutTrace : IDisposable
 
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_activeRail is not null) Capture("layout-updated");
+        if (_time.IsRunning) Capture("layout-updated");
     }
 
     private void Capture(string stage)
     {
-        var rail = _activeRail!;
+        var rail = _rail;
         var scale = _window.RenderScaling;
         var items = rail.Items.OfType<WideNavigationRailItem>().Select((item, index) =>
         {
@@ -81,6 +95,9 @@ internal sealed class RailLayoutTrace : IDisposable
                 .FirstOrDefault(c => c.GetType().Name == "WideNavigationRailLayout");
             var itemsPanel = layout?.GetVisualAncestors().OfType<Control>()
                 .FirstOrDefault(c => c.GetType().Name == "WideNavigationRailItemsPanel");
+            var minimumHeightPx = railLayout is null ? (double?)null : item.GetValue(
+                (AttachedProperty<double>)railLayout.GetType().GetField("MinimumItemHeightProperty",
+                    BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!) * scale;
             var parts = layout?.GetVisualDescendants().OfType<Control>().ToArray() ?? [];
             var icon = parts.FirstOrDefault(c => c.Name == "PART_Icon");
             var indicator = parts.FirstOrDefault(c => c.Name == "PART_Indicator");
@@ -95,17 +112,13 @@ internal sealed class RailLayoutTrace : IDisposable
                 {
                     minimumHeightDp = Read<float>(railLayout, "_minimumHeight"),
                     spacingDp = Read<float>(railLayout, "_spacing"),
-                    minimumHeightPx = railLayout is null ? (double?)null : item.GetValue(
-                        (AttachedProperty<double>)railLayout.GetType().GetField("MinimumItemHeightProperty",
-                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!) * scale,
+                    minimumHeightPx,
                     spacingPx = itemsPanel is null ? (double?)null : (double)itemsPanel.GetType().GetProperty("Spacing", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(itemsPanel)!
                 },
                 calculated = layout is null ? null : new
                 {
                     positionProgress = (float)layout.GetType().GetProperty("IconPositionProgress")!.GetValue(layout)!,
-                    inheritedMinimumHeightPx = railLayout is null ? (double?)null : item.GetValue(
-                        (AttachedProperty<double>)railLayout.GetType().GetField("MinimumItemHeightProperty",
-                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!) * scale,
+                    inheritedMinimumHeightPx = minimumHeightPx,
                     paddingDp = Padding(Read<Thickness>(layout, "_tracePadding")),
                     innerSizePx = SizeArray(Read<Size>(layout, "_inner")),
                     innerHeightBeforeEndpointCorrectionPx = Read<double>(layout, "_traceInnerHeightRaw"),
@@ -142,17 +155,9 @@ internal sealed class RailLayoutTrace : IDisposable
 
     private void OnFinishTimer(object? sender, EventArgs e)
     {
-        if (_activeRail is not { } rail) return;
+        if (!_time.IsRunning) return;
         var now = _time.Elapsed.TotalMilliseconds;
-        var moving = rail.State.IsAnimating;
-        if (rail is ModalWideNavigationRail modal)
-            moving |= Running(modal, "_position", "_offset", "_alpha");
-        foreach (var item in rail.Items.OfType<WideNavigationRailItem>())
-        {
-            moving |= Running(item, "_position", "_selection");
-            if (FindItemLayout(item)?.GetVisualAncestors().FirstOrDefault(v => v.GetType().Name == "WideNavigationRailLayout") is { } layout)
-                moving |= Running(layout, "_minWidth", "_widthFullRange", "_itemSpacing", "_itemHeight");
-        }
+        var moving = HasPendingMotion();
         if (moving) _lastMotionMs = now;
         if (now > Math.Max(15_000, 5_000 * AnimationScope.GetDurationScale(_window)) || _samples.Count >= 20_000)
         {
@@ -166,6 +171,21 @@ internal sealed class RailLayoutTrace : IDisposable
         }
     }
 
+    internal bool HasPendingMotion()
+    {
+        var rail = _rail;
+        var moving = rail.State.IsAnimating;
+        if (rail is ModalWideNavigationRail modal)
+            moving |= Running(modal, "_position", "_offset", "_alpha", "_backProgress");
+        foreach (var item in rail.Items.OfType<WideNavigationRailItem>())
+        {
+            moving |= Running(item, "_position", "_selection", "_textColor");
+            if (FindItemLayout(item)?.GetVisualAncestors().FirstOrDefault(v => v.GetType().Name == "WideNavigationRailLayout") is { } layout)
+                moving |= Running(layout, "_minWidth", "_widthFullRange", "_itemSpacing", "_itemHeight");
+        }
+        return moving;
+    }
+
     private static Control? FindItemLayout(WideNavigationRailItem item) => item.GetVisualDescendants().OfType<Control>()
         .FirstOrDefault(c => c.GetType().Name == "WideNavigationRailItemLayout");
     private bool Running(object owner, params string[] names) => names.Any(name => InMotion(Read<object?>(owner, name)));
@@ -173,16 +193,25 @@ internal sealed class RailLayoutTrace : IDisposable
     {
         Animatable<float> animatable => animatable.IsRunning,
         AnimatedState<float> state => state.IsRunning || state.TargetValue != state.Value,
+        AnimatedState<Color> state => state.IsRunning || state.TargetValue != state.Value,
         _ => false
     };
 
     private T Read<T>(object owner, string name)
     {
-        var key = (owner.GetType(), name);
+        // Private fields belong to the component even when an application
+        // subclass declares a field with the same name. Layout parts are sealed.
+        var type = owner switch
+        {
+            ModalWideNavigationRail => typeof(ModalWideNavigationRail),
+            WideNavigationRailItem => typeof(WideNavigationRailItem),
+            _ => owner.GetType(),
+        };
+        var key = (type, name);
         if (!_fields.TryGetValue(key, out var field))
         {
-            field = key.Item1.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                ?? throw new InvalidOperationException($"Rail diagnostics expected {key.Item1.Name}.{name}; update the temporary reader to match the component.");
+            field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException($"Rail diagnostics expected {type.Name}.{name}.");
             _fields.Add(key, field);
         }
         return (T)field.GetValue(owner)!;
@@ -194,7 +223,7 @@ internal sealed class RailLayoutTrace : IDisposable
         _samples.Add(new { kind = "end", reason, tMs = _time.Elapsed.TotalMilliseconds, samples = _pass });
         var lines = _samples.Select(sample => JsonSerializer.Serialize(sample)).ToArray();
         _samples.Clear();
-        _activeRail = null;
+        _window.LayoutUpdated -= OnLayoutUpdated;
         _time.Stop();
         foreach (var line in lines) Debug.WriteLine($"RailTrace {line}");
         try
@@ -217,10 +246,9 @@ internal sealed class RailLayoutTrace : IDisposable
 
     public void Dispose()
     {
-        _window.LayoutUpdated -= OnLayoutUpdated;
-        foreach (var rail in _rails) rail.State.PropertyChanged -= OnStateChanged;
+        _rail.PropertyChanged -= OnRailChanged;
+        _state.PropertyChanged -= OnStateChanged;
         _finishTimer.Tick -= OnFinishTimer;
-        _finishTimer.Stop();
-        if (_activeRail is not null) Flush("window-closed");
+        if (_time.IsRunning) Flush("window-closed");
     }
 }

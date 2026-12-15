@@ -2,7 +2,6 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Rendering.Composition.Server;
 using Avalonia.Rendering.Composition.Transport;
-using Avalonia.Threading;
 
 namespace SmoothScroll.Avalonia.Composition;
 
@@ -16,7 +15,7 @@ public static class CompositionAnimationExtensions
     public static CompositionSolidColorVisual CreateAnimatedSolidColorVisual(this Compositor compositor)
     {
         ArgumentNullException.ThrowIfNull(compositor);
-        Dispatcher.UIThread.VerifyAccess();
+        compositor.Dispatcher.VerifyAccess();
         return new CompositionSolidColorVisual(compositor, new ColorInvalidatingVisual(compositor.Server));
     }
 
@@ -25,7 +24,7 @@ public static class CompositionAnimationExtensions
     {
         ArgumentNullException.ThrowIfNull(visual);
         ArgumentNullException.ThrowIfNull(animation);
-        Dispatcher.UIThread.VerifyAccess();
+        visual.Compositor.Dispatcher.VerifyAccess();
         visual.StartAnimation(property, animation);
         var serverVisual = visual.Server;
         visual.Compositor.PostServerJob(() =>

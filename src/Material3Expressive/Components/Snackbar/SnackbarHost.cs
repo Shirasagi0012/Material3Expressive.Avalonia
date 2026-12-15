@@ -9,11 +9,11 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Overlays;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
@@ -64,7 +64,7 @@ public class SnackbarHost : TemplatedControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Snackbar host");
+        _attachScope = AnimationScope.CreateAttachment(this, "Snackbar host");
         ObserveState(initial: true);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -98,8 +98,13 @@ public class SnackbarHost : TemplatedControl
     private void StateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (null or "" or nameof(SnackbarHostState.CurrentSnackbarData))) return;
-        if (Dispatcher.UIThread.CheckAccess()) RequestUpdate();
-        else Dispatcher.UIThread.Post(() => { if (ReferenceEquals(sender, _observedState)) RequestUpdate(); });
+        if (Dispatcher.CheckAccess()) UpdateIfObserved();
+        else Dispatcher.Post(UpdateIfObserved);
+
+        void UpdateIfObserved()
+        {
+            if (ReferenceEquals(sender, _observedState)) RequestUpdate();
+        }
     }
     private void RequestUpdate()
     {
@@ -156,6 +161,7 @@ public class SnackbarHost : TemplatedControl
                     new Animatable<float>(new FloatConverter(), .8f, VisibilityThresholds.Float, "Snackbar scale"));
                 _items.Add(item); _panel?.Children.Add(presenter);
                 itemScope.BindAnimatedValue(presenter, OpacityProperty, item.Opacity, static value => (double)value);
+                ScaledLayerClip.Bind(itemScope, presenter);
                 itemScope.BindAnimatedValue(presenter, RenderTransformProperty, item.Scale,
                     static value => new ScaleTransform(value, value));
             }

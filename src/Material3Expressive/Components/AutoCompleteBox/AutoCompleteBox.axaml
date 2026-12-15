@@ -31,16 +31,10 @@
 
               <Popup Name="PART_Popup" PlacementTarget="{TemplateBinding}"
                      Placement="BottomEdgeAlignedLeft"
-                     MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
                      IsLightDismissEnabled="True" ShouldUseOverlayLayer="True" WindowManagerAddShadowHint="False">
                 <Popup.Styles>
-                  <Style Selector="OverlayPopupHost">
-                    <Setter Property="ClipToBounds" Value="False" />
-                  </Style>
-                  <Style Selector="OverlayPopupHost /template/ LayoutTransformControl">
-                    <Setter Property="ClipToBounds" Value="False" />
-                  </Style>
+                  <m3:OverlayOverflowStyle />
                 </Popup.Styles>
                 <m3:AutoCompleteSuggestionsViewport>
                   <m3:MaterialSurface Name="PART_SuggestionsContainer"

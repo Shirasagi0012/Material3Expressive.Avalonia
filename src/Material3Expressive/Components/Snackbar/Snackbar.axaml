@@ -35,7 +35,7 @@
                     TwoLinesContainerHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Snackbar.TwoLinesContainerHeight}}" x:Name="PART_Layout" ActionOnNewLine="{TemplateBinding ActionOnNewLine}"
                     m3:MaterialText.Style="{m3:Token {x:Static m3:MaterialTokens+Comp+Snackbar.SupportingTextFont}}">
                   <!-- Reuse the paragraph-width/overflow handling already used by default labels. -->
-                  <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                  <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                       ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}"
                       HorizontalContentAlignment="Left" VerticalContentAlignment="Top" TextWrapping="Wrap" />
                   <Grid x:Name="PART_Action" IsVisible="False">
@@ -99,9 +99,7 @@
                   BasedOn="{StaticResource MaterialVibrantIconButtonTheme}">
       <Setter Property="Template">
         <ControlTemplate>
-          <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
-              MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-              HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
+          <m3:ButtonLayout HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
               ContainerMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+Snackbar.DismissContainerSize}}"
               ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Snackbar.DismissContainerSize}}">
             <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}"

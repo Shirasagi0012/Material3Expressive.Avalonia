@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 
@@ -20,7 +19,6 @@ public partial class PullToRefreshDemo : Window
     private bool _ready;
     public PullToRefreshDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         Circular.State = Expressive.State = _state;
         ExternalCircular.State = ExternalExpressive.State = _externalState;

@@ -9,11 +9,10 @@ namespace ComposeAnimation;
 
 internal sealed class ContentSlot : Control, IEnterExitScopeHost
 {
-    internal ContentSlot(AnimatedContent host, object? state, object? key)
+    internal ContentSlot(AnimatedContent host, object? state)
     {
         Host = host;
         State = state;
-        Key = key;
         Presenter = new ContentPresenter
         {
             HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -26,8 +25,7 @@ internal sealed class ContentSlot : Control, IEnterExitScopeHost
     }
 
     internal AnimatedContent Host { get; }
-    internal object? State { get; set; }
-    internal object? Key { get; set; }
+    internal object? State { get; private set; }
     internal ContentPresenter Presenter { get; }
     internal EnterExitLayout Layer { get; }
     private EnterExitMotion? _motion;
@@ -45,14 +43,14 @@ internal sealed class ContentSlot : Control, IEnterExitScopeHost
     }
     internal float ZIndexFloat { get; set; }
     internal bool IsTarget { get; set; }
+    internal bool IsPendingTarget { get; set; }
     internal IDataTemplate? FrozenTemplate { get; set; }
-    internal EnterExitStateMapper<object?>? Mapper { get; set; }
     public AnimatedVisibilityScope? Scope { get; private set; }
 
-    internal void AttachScope(AnimatedVisibilityScope scope)
+    internal void AttachScope(AnimatedVisibilityScope scope, EnterExitEffects? retainedExit)
     {
         Scope = scope;
-        _motion = new EnterExitMotion(scope, Host.Label ?? "AnimatedContent");
+        _motion = new EnterExitMotion(scope, Host.Label ?? "AnimatedContent", retainedExit);
         UpdateMotionTransitions();
         Layer.SetMotion(_motion);
         scope.Transition.PhaseChanged += Host.OnPhaseChanged;
@@ -64,10 +62,9 @@ internal sealed class ContentSlot : Control, IEnterExitScopeHost
         ZIndex = (int)Math.Round(z, MidpointRounding.AwayFromZero);
     }
 
-    internal void ReplaceState(object? state, object? key)
+    internal void ReplaceState(object? state)
     {
         State = state;
-        Key = key;
         Presenter.Content = state;
         Presenter.UpdateChild();
         Presenter.InvalidateMeasure();

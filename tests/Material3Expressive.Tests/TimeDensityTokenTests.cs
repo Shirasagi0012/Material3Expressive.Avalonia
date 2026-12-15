@@ -3,11 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
 using TimePicker = Material3Expressive.Components.TimePicker;
@@ -51,6 +51,70 @@ public class TimeDensityTokenTests
         Button Hour() => picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_HourSelector");
     }
 
+    [AvaloniaTheory]
+    [InlineData(TimePickerLayout.Automatic)]
+    [InlineData(TimePickerLayout.Vertical)]
+    public void MovingAPickerUsesTheNewClientSizeWithoutWaitingForAResize(TimePickerLayout layout)
+    {
+        var picker = new TimePicker { Is24Hour = true, Variant = TimePickerVariant.Vibrant, Layout = layout };
+        var portrait = Show(picker);
+        var landscape = Show(new Border());
+        try
+        {
+            // The same template can outlive its first host (e.g. an application-level theme).
+            picker.Template = picker.Template;
+            landscape.Width = 900;
+            landscape.Height = 600;
+            Flush(landscape);
+            Assert.Equal(132, Hour().Width);
+            portrait.Content = null;
+            Flush(portrait);
+            landscape.Content = picker;
+            Flush(landscape);
+            Assert.Equal(100, Hour().Width);
+            var clock = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+            Assert.Equal(layout == TimePickerLayout.Automatic ? Orientation.Horizontal : Orientation.Vertical,
+                Assert.IsType<StackPanel>(clock.GetVisualParent()).Orientation);
+
+            landscape.Content = null;
+            Flush(landscape);
+            portrait.Content = picker;
+            Flush(portrait);
+            Assert.Equal(132, Hour().Width);
+        }
+        finally
+        {
+            landscape.Close();
+            portrait.Close();
+        }
+
+        Button Hour() => picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_HourSelector");
+    }
+
+    [AvaloniaFact]
+    public void StandardSeparatorFollowsLocalTextStyleAndThePeriodSlotHeight()
+    {
+        var input = new TimeInput { Variant = TimePickerVariant.Standard, Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            var editor = input.GetVisualDescendants().OfType<TextBox>().Single(e => e.IsEffectivelyVisible);
+            var separator = input.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Classes.Contains("time-separator"));
+            var period = input.GetVisualDescendants().OfType<TimePeriodGroup>().Single();
+            Assert.Equal(45, editor.FontSize);
+            Assert.Equal(editor.FontSize, separator.FontSize);
+            input.Resources[Comp.TimeInput.PeriodSelectorContainerHeight] = 78d;
+            input.Resources[Comp.TimeInput.TimeFieldLabelTextFont] = new TokenRef(Sys.TypeScale.TitleLarge.Style);
+            Flush(window);
+            Assert.Equal(22, separator.FontSize);
+            Assert.Equal(editor.FontSize, separator.FontSize);
+            Assert.Equal(72, editor.Height);
+            Assert.Equal(78, period.Height);
+            Assert.Equal(78, Assert.IsType<Material3Expressive.Foundation.MaterialCenter>(separator.Parent).Height);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void InputDimensionsFollowAliasesWithoutReplacingFocusedInvalidDraft()
     {
@@ -89,8 +153,13 @@ public class TimeDensityTokenTests
             Assert.Equal(95d, hour.Height);
             Assert.Equal(95d, period.Height);
             Assert.All(period.Children, x => Assert.Equal(45d, x.Height));
-            Assert.Equal(95d, separator.Height);
-            Assert.Equal(15d, separator.Padding.Top);
+            // DisplaySeparator is a fixed-height Box centering the trimmed line.
+            // A static 15 DIP inset only worked for the old 64 DIP assumption.
+            var slot = Assert.IsType<Material3Expressive.Foundation.MaterialCenter>(separator.Parent);
+            Assert.Equal(95d, slot.Height);
+            Assert.Equal(95d, slot.Bounds.Height);
+            Assert.Equal(Math.Floor((95d - separator.Bounds.Height) / 2 + .5), separator.Bounds.Y);
+            Assert.Equal(-4, Assert.IsType<Avalonia.Media.TranslateTransform>(separator.RenderTransform).Y);
         }
         finally { window.Close(); }
     }
@@ -108,6 +177,8 @@ public class TimeDensityTokenTests
             var labels = face.Labels.ToArray();
             Assert.Equal(320d, face.Width);
             Assert.Equal(new Size(40, 40), labels[0].Bounds.Size);
+            var surface = labels[0].GetVisualDescendants().OfType<MaterialSurface>().Single();
+            Assert.Equal(new CornerRadius(20), surface.EffectiveCornerRadius);
             Assert.Equal(LayoutHelper.RoundLayoutValue(160d - 101 * 320d / 256 - 20,
                 LayoutHelper.GetLayoutScale(labels[0])), labels[0].Bounds.Y, 6);
             picker.Resources[Comp.TimePicker.ClockDialContainerSize] = 288d;
@@ -115,6 +186,7 @@ public class TimeDensityTokenTests
             Flush(window);
             Assert.Same(face, picker.GetVisualDescendants().OfType<ClockFace>().Single());
             Assert.Equal(new Size(36, 36), labels[0].Bounds.Size);
+            Assert.Equal(new CornerRadius(18), surface.EffectiveCornerRadius);
             Assert.Equal(LayoutHelper.RoundLayoutValue(144d - 101 * 288d / 256 - 18,
                 LayoutHelper.GetLayoutScale(labels[0])), labels[0].Bounds.Y, 6);
         }
@@ -177,7 +249,7 @@ public class TimeDensityTokenTests
     {
         var window = new MotionTestWindow { Width = 800, Height = 800 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment = HorizontalAlignment.Left;
         control.VerticalAlignment = VerticalAlignment.Top;
         window.Content = control;

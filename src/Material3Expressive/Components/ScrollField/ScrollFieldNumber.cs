@@ -12,8 +12,19 @@ namespace Material3Expressive.Components;
 
 // ScrollFieldDefaults.Item uses FastSpatial for color and typography metrics.
 /// <summary>The animated, localized numeric item used by <see cref="ScrollField"/>.</summary>
-public sealed class ScrollFieldNumber : TextBlock
+public sealed class ScrollFieldNumber : MaterialTextBlock
 {
+    protected override void RenderTextLayout(DrawingContext context, Point origin)
+    {
+        // GlyphRunImpl estimates ink at unscaled size with subpixel edging.
+        // The 4x, antialiased outline can extend past it. Include the line box in
+        // the retained drawing so a shrinking number invalidates its old edges.
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        base.RenderTextLayout(context, origin);
+    }
+
+    internal bool IsAnimatingSelection => _selection?.IsRunning == true;
+    protected override Type StyleKeyOverride => typeof(ScrollFieldNumber);
     public static readonly StyledProperty<int> IndexProperty = AvaloniaProperty.Register<ScrollFieldNumber, int>(nameof(Index));
     public static readonly StyledProperty<bool> IsSelectedProperty = AvaloniaProperty.Register<ScrollFieldNumber, bool>(nameof(IsSelected));
     public static readonly StyledProperty<Color> SelectedContentColorProperty = ScrollField.SelectedContentColorProperty.AddOwner<ScrollFieldNumber>();
@@ -30,23 +41,24 @@ public sealed class ScrollFieldNumber : TextBlock
     internal MotionSpring? SelectionAnimation { get => GetValue(SelectionAnimationProperty); set => SetValue(SelectionAnimationProperty, value); }
     private AnimatedState<float>? _selection;
     private AnimatedState<Color>? _color;
-    private readonly List<IDisposable?> _bindings = [];
+    private AnimationChildScope? _motion;
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         Text = Format(Index, 2);
-        _selection = AnimatedState.Create(this, IsSelected ? 1f : 0f, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
-        _color = AnimatedState.Create(this, IsSelected ? SelectedContentColor : UnselectedContentColor,
+        var motion = _motion = AnimationScope.CreateAttachment(this, "Scroll field number");
+        _selection = AnimatedState.Create(motion, IsSelected ? 1f : 0f, AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
+        _color = AnimatedState.Create(motion, IsSelected ? SelectedContentColor : UnselectedContentColor,
             AnimationCommitPhase.AfterFrame, AnimationInterruptionMode.Restart);
         _selection.ValueChanged += _ => ApplyStyle();
-        _bindings.Add(AnimationScope.Get(this).BindAnimatedValue(this, ForegroundProperty, _color, value => (IBrush)new SolidColorBrush(value)));
+        motion.BindAnimatedValue(this, ForegroundProperty, _color, static value => (IBrush)new SolidColorBrush(value));
         Update();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        foreach (var binding in _bindings) binding?.Dispose(); _bindings.Clear();
+        _motion?.Dispose(); _motion = null;
         _styleContribution?.Dispose(); _styleContribution = null;
-        _selection?.Dispose(); _color?.Dispose(); _selection = null; _color = null;
+        _selection = null; _color = null;
         base.OnDetachedFromVisualTree(e);
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -59,7 +71,7 @@ public sealed class ScrollFieldNumber : TextBlock
     internal void Update()
     {
         if (_selection is null || _color is null) return;
-        if (SelectionAnimation is { Stiffness: > 0, DampingRatio: > 0 } spec)
+        if (SelectionAnimation is { IsReady: true, DampingRatio: > 0 } spec)
         {
             _selection.UpdateTarget(IsSelected ? 1 : 0, new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f));
             _color.UpdateTarget(IsSelected ? SelectedContentColor : UnselectedContentColor, new SpringSpec<Color>(spec.DampingRatio, spec.Stiffness));
@@ -71,8 +83,11 @@ public sealed class ScrollFieldNumber : TextBlock
         if (_selection is null || UnselectedStyle is not { } from || SelectedStyle is not { } to) return;
         var p = Math.Clamp(_selection.Value, 0, 1);
         var discrete = p < .5 ? from : to;
-        // Intermediate weights can select a different static font face in Avalonia.
-        var weight = (IsSelected ? to : from).FontWeight ?? FontWeight.Normal;
+        // FontWeight.lerp uses the clamped Float fraction, widened before
+        // multiplying the integer delta. The font collection chooses the face.
+        var start = (int)(from.FontWeight ?? FontWeight.Normal);
+        var end = (int)(to.FontWeight ?? FontWeight.Normal);
+        var weight = MathUtils.LerpRoundToInt(start, end, p);
         // MaterialText.Style is an aggregate animation contribution, not a replacement
         // for the caller's underlying typography. Dispose it on detach.
         var style = discrete with
@@ -80,7 +95,7 @@ public sealed class ScrollFieldNumber : TextBlock
             FontSize = Lerp(from.FontSize, to.FontSize),
             LetterSpacing = Lerp(from.LetterSpacing, to.LetterSpacing),
             LineHeight = Lerp(from.LineHeight, to.LineHeight),
-            FontWeight = weight
+            FontWeight = (FontWeight)Math.Clamp(weight, 1, 1000)
         };
         // Replace the contribution before disposing it so frames cannot reset the weight.
         var previous = _styleContribution;

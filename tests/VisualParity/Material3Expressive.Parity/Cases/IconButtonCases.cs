@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -258,8 +259,7 @@ public sealed class IconButtonCases
             {
                 MaterialInteraction.SetFocusFeedback(Button, FocusFeedback.InsetRing);
                 // Match both default ring colors with the fixed Compose scheme (not MCU).
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Secondary] = Color.Parse(config.Dark ? "#CCC2DC" : "#625B71");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSecondary] = Color.Parse(config.Dark ? "#332D41" : "#FFFFFF");
+                CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.Secondary, Sys.Color.OnSecondary);
             }
             Button.Theme = (ControlTheme)host.Window.FindResource(config.Vibrant
                 ? config.Style == "outlined" ? "MaterialOutlinedVibrantIconButtonTheme" : "MaterialVibrantIconButtonTheme"

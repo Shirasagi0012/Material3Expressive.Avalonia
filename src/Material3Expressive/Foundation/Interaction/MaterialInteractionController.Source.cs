@@ -37,24 +37,17 @@ internal sealed partial class MaterialInteractionController
         _previousIndicationStarts.UnionWith(_sourceInteractions);
         ResetIndicationObservers();
         if (_motion is null || _motion.Lifetime.IsCancellationRequested)
-            _motion = ComposeAnimation.AnimationScope.Get(_owner).CreateChild("Interaction motion");
+            _motion = ComposeAnimation.AnimationScope.CreateAttachment(_owner, "Interaction motion");
         _presenter?.OnInteractionFrame();
     }
-
-    private static InteractionState StateOf(MaterialInteractionEvent interaction) => interaction switch
-    {
-        MaterialInteractionEvent.Press => InteractionState.Pressed,
-        MaterialInteractionEvent.Focus => InteractionState.Focused,
-        MaterialInteractionEvent.HoverEnter => InteractionState.Hovered,
-        MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-        _ => InteractionState.None,
-    };
 
     internal void ConnectSource(MaterialInteractionSource? source)
     {
         if (ReferenceEquals(_source, source)) return;
+        var previous = _source;
         CancelSourceInput();
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
+        if (!ReferenceEquals(previous, _source)) return; // Cancellation can unload or rebind the owner.
+        if (previous is not null) previous.Interaction -= ReceiveInteraction;
         _source = source;
         _sourceInteractions.Clear();
         _sourceRipples.Clear();
@@ -107,39 +100,31 @@ internal sealed partial class MaterialInteractionController
 
     private void CancelSourceInput()
     {
-        if (_source is null) return;
-        CancelSourceKeyPresses();
+        if (_source is not { } source) return;
+        // Detach the entire batch before the first callback. A cancellation
+        // handler may unmount the owner, but every end belongs to this stream.
         var starts = _nativeInteractions.Values.ToArray();
         _nativeInteractions.Clear();
-        if (_nativePress is { } press)
-        {
-            _nativePress = null;
-            _source.Emit(new MaterialInteractionEvent.CancelPress(press));
-        }
-        foreach (var start in starts) _source.Emit(End(start));
+        var press = _nativePress;
+        _nativePress = null;
+        CancelSourceKeyPresses();
+        if (press is not null) source.Emit(new MaterialInteractionEvent.CancelPress(press));
+        foreach (var start in starts) source.Emit(End(start));
     }
 
     private void CancelSourceKeyPresses()
     {
+        var source = _source;
         var presses = _nativeKeyPresses.Values.ToArray();
         _nativeKeyPresses.Clear();
-        foreach (var press in presses) _source?.Emit(new MaterialInteractionEvent.CancelPress(press));
+        foreach (var press in presses) source?.Emit(new MaterialInteractionEvent.CancelPress(press));
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        var start = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            _ => null as MaterialInteractionEvent,
-        };
-        if (start is null) _sourceInteractions.Add(interaction);
-        else { _sourceInteractions.Remove(start); _previousIndicationStarts.Remove(start); }
+        if (!interaction.UpdateActive(_sourceInteractions)) return;
+        var start = interaction.EndedStart;
+        if (start is not null) _previousIndicationStarts.Remove(start);
         var wasReceiving = _receivingSource;
         _receivingSource = true;
         try
@@ -155,7 +140,7 @@ internal sealed partial class MaterialInteractionController
             // Preserve identity and arrival order, including two overlapping starts of the same kind.
             // StateLayer uses the last surviving interaction; shape uses the aggregate flags.
             _interactions.Clear();
-            _interactions.AddRange(_sourceInteractions.Select(StateOf));
+            _interactions.AddRange(_sourceInteractions.Select(e => e.StartState));
             _interaction = _interactions.Aggregate(InteractionState.None, (flags, next) => flags | next);
             var indicationGeneration = _indicationGeneration;
             if (_deferSourceStateLayer && Motion is { } motion)

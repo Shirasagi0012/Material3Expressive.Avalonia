@@ -67,6 +67,9 @@ public static class ConstrainedMeasure
         }
         try
         {
+            // An invalidated control must acknowledge this pass even with an unchanged
+            // maximum. A previous successful pass cannot validate a skipped MeasureCore.
+            if (!control.IsMeasureValid) state.Applied = false;
             control.Measure(constraints.MaxSize);
             if (!state.Applied)
             {
@@ -242,6 +245,51 @@ public static class ConstrainedMeasure
         // DIP constraints take precedence if a fixed fractional size lies between physical pixels.
         return incoming.Constrain(effective.Constrain(size).Inflate(margin));
     }
+
+    internal static bool IsSizeInput(AvaloniaProperty p) =>
+        p == Control.WidthProperty || p == Control.HeightProperty || p == Control.MinWidthProperty ||
+        p == Control.MaxWidthProperty || p == Control.MinHeightProperty || p == Control.MaxHeightProperty ||
+        p == Control.MarginProperty || p == Control.IsVisibleProperty || p == Control.UseLayoutRoundingProperty;
+
+    internal static Size NativeDesired(Control control, Size measured, Size available, Thickness margin)
+    {
+        var desired = LayoutHelper.ApplyLayoutConstraints(control, measured);
+        if (control.UseLayoutRounding)
+            desired = LayoutHelper.RoundLayoutSizeUp(desired, LayoutHelper.GetLayoutScale(control));
+        return desired.Inflate(margin).Constrain(available);
+    }
+
+    // Match Decorator's physical, parent-rounded inset on both layout passes.
+    internal static Thickness Padding(Decorator owner)
+    {
+        var padding = owner.Padding;
+        ValidatePadding(padding);
+        return owner.UseLayoutRounding
+            ? LayoutHelper.RoundLayoutThickness(padding, LayoutHelper.GetLayoutScale(owner)) : padding;
+    }
+
+    internal static void ValidatePadding(Thickness padding)
+    {
+        if (!double.IsFinite(padding.Left) || !double.IsFinite(padding.Top) ||
+            !double.IsFinite(padding.Right) || !double.IsFinite(padding.Bottom) ||
+            padding.Left < 0 || padding.Top < 0 || padding.Right < 0 || padding.Bottom < 0)
+            throw new ArgumentOutOfRangeException(nameof(padding));
+    }
+
+    // Both passes use the same inset and constraints. Native maximum-only measurement
+    // clears any earlier request for minimum constraints on the content.
+    internal static Size MeasureContent(Decorator owner, LayoutConstraints constraints,
+        Func<Control, LayoutConstraints, Size> measure)
+    {
+        var padding = Padding(owner);
+        var inner = constraints.Deflate(padding);
+        var desired = owner.Child is { } child ? measure(child, inner) : inner.MinSize;
+        return constraints.Constrain(desired.Inflate(padding));
+    }
+
+    internal static Size MeasureContent(Decorator owner, Size available)
+        => MeasureContent(owner, LayoutConstraints.AtMost(available),
+            static (child, inner) => Measure(child, inner.MaxSize));
 
     internal static Thickness Margin(Control control) => control.UseLayoutRounding
         ? LayoutHelper.RoundLayoutThickness(control.Margin, LayoutHelper.GetLayoutScale(control)) : control.Margin;

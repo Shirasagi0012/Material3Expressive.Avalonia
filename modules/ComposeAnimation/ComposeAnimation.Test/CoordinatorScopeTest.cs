@@ -49,6 +49,57 @@ public sealed class CoordinatorScopeTest
         for (var i = 0; i < moved.Count; i++) Assert.Equal(still[i], moved[i], 6);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AnimatedProperties_ResumeRegardlessOfTheStartingDispatcherPriority(bool render) => OnUi(() =>
+    {
+        using var scene = Scene(Linear(160));
+        Dispatcher.UIThread.Post(() => scene.Content.Opacity = 0,
+            render ? DispatcherPriority.Render : DispatcherPriority.Normal);
+        scene.Step(0);
+        scene.Step(64);
+        Assert.Equal(.6, scene.Content.Opacity, 6);
+        scene.Move();
+        scene.Step(16);
+        Assert.Equal(.54, scene.Content.Opacity, 6);
+        scene.Step(16);
+        Assert.Equal(.48, scene.Content.Opacity, 6);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task MovingWindowsDoesNotCountTheDifferenceBetweenClockOriginsAsPlayTime(bool render) => OnUi(() =>
+    {
+        using var scene = Scene(Linear(160));
+        using var frames = new ManualFrameSource();
+        var slot = new StackPanel();
+        var other = new AnimationTestWindow(frames) { Width = 200, Height = 200, Content = slot };
+        other.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            AnimationScope.Get(slot);
+            Dispatcher.UIThread.Post(() => scene.Content.Opacity = 0,
+                render ? DispatcherPriority.Render : DispatcherPriority.Normal);
+            scene.Step(0);
+            scene.Step(64);
+            Assert.Equal(.6, scene.Content.Opacity, 6);
+            scene.Detach();
+            slot.Children.Add(scene.Content);
+            Dispatcher.UIThread.RunJobs();
+            frames.SendFrame(TimeSpan.FromSeconds(30));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(.6, scene.Content.Opacity, 6);
+            frames.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(.54, scene.Content.Opacity, 6);
+            Assert.Equal(0, scene.Frames.PendingFrameCount);
+        }
+        finally { other.Close(); }
+    });
+
     [Fact]
     public Task AnimatedProperties_DetachedWithoutReturn_IsReleasedAtTheDrain() => OnUi(() =>
     {

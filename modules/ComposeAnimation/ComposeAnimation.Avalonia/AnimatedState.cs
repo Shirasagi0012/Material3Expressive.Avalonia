@@ -273,12 +273,7 @@ public sealed class AnimatedState<T> : IAnimationValue<T>, IDisposable, IAnimate
             // finally blocks clearing the replacement's restored velocity/timebase.
             _animation = new Animatable<T>(_converter, _value, label: Label);
             if (_resumeState is { } snapshot)
-            {
-                // A different root has a different time origin; drop the old frame timebase.
-                if (!ReferenceEquals(_resumeClock, scope.FrameClock))
-                    snapshot.LastFrameTime = AnimationConstants.UnspecifiedTime;
-                _animation.ResumeFrom(snapshot);
-            }
+                _animation.ResumeFrom(snapshot, ReferenceEquals(_resumeClock, scope.FrameClock));
         }
 
         foreach (var connection in _connections.ToArray())

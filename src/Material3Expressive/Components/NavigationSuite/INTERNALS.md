@@ -16,12 +16,25 @@ AndroidX 和 Core 的 `compose/material3/material3-adaptive-navigation-suite/src
 
 布局采用一个目的地集合和可选的每类型配色。单个实际 Control 在 Avalonia 中只能有一个父级；切换模板前释放原呈现器，再交给新宿主。同一目的地对象保留选中状态、命令和应用交互源。数据模板的内容状态应位于数据模型中。导航类型 None 释放可见按钮，抽屉遵循上游省略 enabled 参数的行为。高层 Scaffold 用 MaterialSurface 设置 Background 和 OnBackground，复用布局与容器。它通过一个实际可见的主操作实例适配 Avalonia 的单父级约束。上游同一 composable 可以实例化两次，依赖未放置副本的组合副作用不在此映射内。传统 NavigationSuiteScope.item 重载通过 Classic 变体复用同一集合。它直接构造 NavigationBar/Item、无 header 的窄轨或抽屉；显式短栏及宽轨则转用上游的表现型分支，忽略传统配色与 alwaysShowLabel。底栏和窄轨复用现有按钮的选中动画与共享交互源。传统 Scaffold 仅消费传统底栏底部或侧面导航起侧的 Insets；短栏和宽轨的传统重载对正文消费零。
 
-正文 Insets 使用共享 ConsumeInsets 并集；短栏取底边加 64dp，传统栏取底边加 80dp，侧栏取逻辑起侧。None 或 Hidden 且动画停下时取消本层消费。正文实例可能由外层 ContentControl 逻辑持有，因此将它的消费父级显式接到正文呈现器；导航和主操作保留各自作用域。
+正文与导航组件使用相同的窗口读数。非零主题值按上游 Defaults 所属的组件选取，表现型 NavigationBar 使用加高的 ShortNavigationBar 绘制，正文仍从 NavigationBar 取底边。正文按 NavigationSuiteScaffold.kt 独立选边和计算消费，使用共享 ConsumeInsets 并集。短栏取底边加 64dp，传统栏取底边加 80dp，侧栏取逻辑起侧。None 或 Hidden 且动画停下时取消本层消费。正文由呈现器发布消费。嵌套控件沿实际布局父级读取，导航和主操作保留各自作用域。
 
 ## 4. 验证入口
 
-`NavigationSuiteLayoutTests` 和双端 `navigation-suite-layout` 覆盖断点、姿态、状态保存、主操作和显隐顺序。反转中 snap 后的布局进度曾相差一帧，状态端点相同。
+`NavigationSuiteLayoutTests` 和双端 `navigation-suite-layout` 覆盖断点、姿态、状态保存、主操作和显隐顺序。本轮授权修复反转后 snap 提前一帧改变布局的问题。固定两端的 `NavigationSuiteScaffold.kt` 由 animateFloatAsState 在组合读取 CurrentValue。
+过去布局轨走默认帧前提交，624 ms 的 snap 使 656 ms 的正文宽度从参考的 191.5 DIP 变成 199.5 DIP。
+现复用 AfterFrame 和 Restart。状态本身仍是可立即读取的 Animatable，只有布局目标等待帧末。
+回退时仅恢复布局的默认 `AnimatedState.Create` 重载。横栏、侧轨及高层 Scaffold 五组 62 帧全等。
 
-`NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。底栏默认容器色曾分别为 Core #F3EDF7 和 Avalonia #F2ECF5；显式使用相同颜色可分离主题与布局差异。选中反馈的中间帧另行比较。
+`NavigationSuiteTests`、`NavigationSuiteItemTests` 与双端 `navigation-suite` / `navigation-suite-item` 对照真实容器、控件类型、命令、内容所有权和受控选择。保留默认容器色对照，Core 取 #F3EDF7，Avalonia 的生成主题取 #F2ECF5。
+`.fixed` 同时保留槽中途移除、重新创建、自定义颜色与切回默认值。两种底栏和展开宽轨的 21 个容器样本全等。
+独立项目继承宿主前景，Core 默认黑色，本地 OnSurface。统一父前景后，原先的 RTL 波纹坐标和
+256 ms 指示器错位分别由[交互坐标](../../../../docs/ARCHITECTURE.md#物理坐标与镜像)与
+[短栏布局](../ShortNavigationBar/INTERNALS.md)修复，三种项目各 11 个样本都在原容差内。
+
+**本轮授权的前景继承修正。** 旧模板沿可视树向上找，先遇到正文 Surface 的 OnBackground。
+固定 NavigationSuiteScaffold.kt 在 Surface 外求 NavigationSuiteDefaults.colors，未知容器色的回退应取调用处 LocalContentColor。
+现在只把外层前景传给 PART_Navigation，正文不变。ShortNavigationBarDefaults 的独立内容色、匹配到主题角色的容器和显式内容色仍优先。
+需保留旧观感时显式指定对应的导航内容色为正文色，也可回退这一行绑定。
+经典底栏与普通轨 `.fixed` 用外层青色和米色容器，验证重新着色、选择、禁用及替换。默认宿主仍保留 Core 黑色和本地主题前景的不同。
 
 `NavigationSuiteScaffoldTests` 与双端 `navigation-suite-scaffold` 覆盖主操作换边、显式类型与自动选择、非零 Insets、RTL 和隐藏状态。`ClassicNavigationSuiteTests`、`classic-navigation-suite` 检查动态配色、标签、交互源和正文 Insets，包括底栏选中指示器。

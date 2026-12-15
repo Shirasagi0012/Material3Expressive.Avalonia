@@ -5,13 +5,15 @@ using Avalonia.Input;
 namespace Material3Expressive.Foundation.Interaction;
 
 // Kept on the individual Button, independent of MaterialInteractionController's feedback.
-// These selectable items track the first key only. ClickableSurface supports concurrent keys.
+// AbstractClickableNode.currentKeyPressInteractions tracks every held activation
+// key. Button.IsPressed is the aggregate, OnClick belongs to each matching pair.
 internal struct SelectableKeyActivation
 {
-    private Key? _key;
+    private HashSet<Key>? _keys;
+    internal bool IsActive => _keys is { Count: > 0 };
     internal bool SuppressClick { get; private set; }
 
-    internal void Cancel() => _key = null;
+    internal void Cancel() => _keys?.Clear();
 
     internal void KeyDown(Button owner, KeyEventArgs e, Action<KeyEventArgs> baseKeyDown)
     {
@@ -21,8 +23,9 @@ internal struct SelectableKeyActivation
             return;
         }
 
-        _key ??= e.Key;
-        ForwardSpace(owner, e, baseKeyDown);
+        if ((_keys ??= []).Add(e.Key) && _keys.Count == 1)
+            ForwardSpace(owner, e, baseKeyDown);
+        e.Handled = true;
     }
 
     internal void KeyUp(Button owner, KeyEventArgs e, Action<KeyEventArgs> baseKeyUp, Action click)
@@ -33,9 +36,10 @@ internal struct SelectableKeyActivation
             return;
         }
 
-        var invoke = _key == e.Key && owner.IsFocused && owner.IsEffectivelyEnabled;
-        _key = null;
-        ForwardSpace(owner, e, baseKeyUp);
+        if (_keys?.Remove(e.Key) != true) return;
+        var invoke = owner.IsFocused && owner.IsEffectivelyEnabled;
+        if (!IsActive) ForwardSpace(owner, e, baseKeyUp);
+        e.Handled = true;
         if (invoke) click();
     }
 
@@ -46,6 +50,5 @@ internal struct SelectableKeyActivation
         SuppressClick = true;
         try { forward(new KeyEventArgs { Key = Key.Space, KeyModifiers = e.KeyModifiers, Source = owner }); }
         finally { SuppressClick = false; }
-        e.Handled = true;
     }
 }

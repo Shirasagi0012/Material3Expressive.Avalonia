@@ -12,13 +12,19 @@
 
 应用使用不可变姿态与分区值。客户区以 DIP 提供铰链边界，在实际布局时换算成固定 Compose 使用的物理像素。真实折叠设备的姿态上报尚未经验证。普通内容槽保留调用方的 IsVisible，AnimatedPane 的进出场由父过渡驱动。
 
-固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。调用方可以从平台提供安全区；自动读取操作系统安全区尚未接入。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
+固定两端 PaneMarginsImpl 的四边合并相同。PaneMarginRuler 按标尺身份逐边读取最近的祖先，在提供者另一轴的中点将坐标变换到 Scaffold，再按物理像素取整。提供者与订阅者分开释放，换父级、替换窗格及撤销提供时重新求值。本轮授权按 `PaneMargins.Unspecified` 保留无标尺时的原布局。原先调用方只能复制系统边距，跨屏、换窗口及键盘显隐容易漏更新。现在由 Scaffold 为所有显式选择窗口边界的标尺共用一个 [PlatformWindowInsets](../../Foundation/Rendering/MaterialWindowInsets.Platform.cs) 订阅。显式提供者按边优先，未提供的边由窗口回填，沿用原有标尺的物理坐标换算。固定距离和多标尺取最严格值。旧调用可保持两项开关关闭。行为测试见 PaneMarginRulerTests。双端 `pane-margin-rulers` 比较嵌套提供、移动、撤销、固定边距与分区的组合。
 
 ## 4. 验证入口
 
 `PaneScaffoldDirectiveTests` 检查包括 1200/1600 在内的断点、两类 Medium 策略、铰链筛选及同一页面运行时姿态切换。双端运行 `./tests/VisualParity/parity.ps1 self-test --family pane-scaffold-directive`，参考端通过 LocalWindowInfo 传入客户区尺寸并读取实际分类与布局建议。
 
-双端 `three-pane-scaffold` 的 LTR/RTL、铰链、Reflow 与 Levitate 覆盖稳定布局及过渡。固定上游的 Value 重载由 LaunchedEffect 提交目标，本地普通布局即时采用新值；中间帧可能先显示新布局。
+**本轮授权的普通窗格提交时机。** 原实现为省去动效状态，普通内容直接读取最新 Value。固定两端
+`ThreePaneScaffold.kt` 由 LaunchedEffect 更新目标，布局在下一帧读取。原第 4 帧 preferred.ltr
+已提前隐藏第三栏，主栏宽 234.25 DIP，Core 仍为 191 DIP。现在在帧结束时合并请求，下一帧放置。
+不为普通槽创建动画，卸载或更换状态源取消未提交的请求。分区边界和显式首选尺寸仍即时参与布局。
+`ThreePaneScaffoldTests.PlainValueIsComposedOnTheNextFrameAndCoalescesWithinAFrame` 覆盖同帧改写、
+连续更新与重挂。双端首选宽度、铰链、两方向上下重排与浮层、角色键和边距对照共 68 个样本全等。
+Catalog 和场景宿主均自行持有 ScaffoldState。回退可在普通槽恢复直接读取 RequestedValue。
 
 ### 窗格分隔
 
@@ -28,7 +34,16 @@
 
 桌面 Core 的 `Scrollable.desktop.kt` 使用 `rememberSplineBasedDecay`，摩擦系数为 0.015。松手后先衰减，逐帧把实际消费量与请求量相减，绝对误差超过 0.5 px 时终止；按剩余速度（阈值 ±200 px/s）和当前物理位置选择锚点，再交给相同的弹簧。静止时在实际间距中心测量手柄，拖动或吸附中使用原始拖动位置；边缘扩大命中区域。默认语义动作仅供辅助技术调用，普通点击保持位置。默认名称、当前状态及动作提示按固定 Core 的 81 个区域映射取值。桌面没有 Android 系统手势避让区域；分栏换位时，固定两端的 AnimateWithFadingModifier.kt 均以当前窗格过渡进度采样从 −1 到 1 的默认 Tween。值大于零时将内容放在目标位置，否则保留上一个目标位置；整层透明度取绝对值。外层拖拽区始终在布局目标处。PaneExpansionHandleSlot 保留物理像素位置，按 RTL 转换局部坐标，并在独立子层上应用透明度。无交互的自定义分隔内容遵循普通布局。双端 `pane-handle-fade` 的 34 次采样覆盖正向、反向 seek、完成和返回，手柄几何与全图逐像素相等。
 
-`pane-expansion-gesture` 的带锚点释放在衰减和进入弹簧的中间帧仍可能有位移或目标切换时序差。触控／笔实机输入需单独验证。
+**本轮授权的手柄采样与惯性修正。** 旧实现只读原始移动并用视觉动画时钟衰减。固定 Core 的
+`SyntheticEventSender.skiko.kt` 在布局改变鼠标相对位置后沿用上一事件的时刻与根坐标。
+`Draggable.kt` 及 `Lsq2VelocityTracker` 也会接收这一采样。现在只在分隔手柄捕获鼠标且实际换位后向速度跟踪器和
+`consumeDragDelta` 提供这一零位移，不合成路由事件，触摸与笔不补。应用的预消费回调应对 0 返回 0。
+本机 4× 的 LTR 探针释放后第 16 ms 请求量由 113.09435 px 变为 112.767876 px，跨过 0.5 px 剩余量阈值，当帧切到锚点 1。
+固定桌面 `ViewConfiguration.maximumFlingVelocity` 沿用 Float.MAX_VALUE。原夹具与库额外仿照 Android 设了 8000 DIP/s 上限。
+本轮授权下删除该上限，`fast` 用例把释放首个请求量从 0.657931 px 校正到 0.695345 px。若应用想限制快速手势可在预消费回调中限制实际位移，完整回退需恢复手柄和夹具两处上限。
+复用 ScrollDecay 的未缩放帧对应 AbstractScrollableNode.kt 的 DefaultScrollMotionDurationScale，吸附仍用原弹簧。
+`pane-expansion-gesture` 两方向锚点、部分消费、自由、贴边和自定义动作共 72 帧，消费次数、末次请求量、锚点、几何及图像全等。
+回退可还原此手柄与状态的提交，保留帧探针。触控／笔实机输入需单独验证。
 
 ### 导航器与预测返回
 
@@ -51,7 +66,21 @@ pane to a different state or role discards the prior trajectory.
 
 `Transition.kt` 在无显式 spec 的续播中按剩余比例计算时长；显式 spec 控制自己的时长。验证入口为 `TransitionStateTest`、`AnimatedPaneTests` 和双端 `animated-pane`。
 
-打断反向、相邻窗格伸缩以及浮层阴影的中间帧曾有位置或栅格差异。后续导航和有作用域的 seek 也应对照[场景返回测试](../PaneScene/INTERNALS.md#快速取消与重复预览)。
+**本轮授权的中断和浮层修正。** 过去 `AnimateToAsync` 延用旧段时钟后立刻推进新段。按固定
+`Transition.kt` 的 `doOneFrame` 先更新移动中的起点，换向帧进度从 0.03354 回到 0。双端中断两方向、
+中栏与普通滑动对照共 56 帧全等。固定 `Pane.kt` 为了让 15 DIP 阴影独立于内容透明度，在阴影内裁剪。
+原来额外裁剪整个 AnimatedPane，导致浮层边缘没有阴影。本轮让 MaterialSurface 负责内容外形与裁剪，
+浮层和遮罩共用 `PaneMotionDefaults.VisibilityAnimationSpec` 的 Float 整毫秒采样。
+`animated-pane.modal` 两方向 28 帧通过既有阈值，阴影边缘仍有少量 1 级通道差。API 不变，
+需要显式限制阴影的应用可在父容器上裁剪。回退可分别撤销运行时换向提交与 AnimatedPane 的裁剪和透明度提交。
+**本轮授权的定位首测。** 活动效果才创建动画通道。相同约束下 Avalonia 可复用外层槽位的测量，
+退出面板的内部效果可能仍在等布局。定向测试中，宽度 300 的两个平移本应同时开始，
+第一次定位到 35% 后，第二次布局把总时长从 398 ms 延至 537.3 ms。
+现在 `MeasureMotionTarget` 在首次采样前让仍在显示的内容按槽位尺寸完成测量。
+这只发生在改变目标时，普通拖动不重复准备，不触发整窗刷新。对外接口不变。
+回退活动通道注册策略时可一同撤销这次首测。
+
+场景导航和有作用域的 seek 另见[场景返回测试](../PaneScene/INTERNALS.md#快速取消与重复预览)。
 
 `LevitatedPaneScrim.kt` 在两份固定源码使用 32% 黑色和无 indication 的 clickable。默认空动作保留点击语义；显式回调前的 clearAndSetSemantics 隐去其可访问性动作。Avalonia 复用 Button 的鼠标、焦点和键盘点击，只渲染全尺寸背景。`LevitatedPaneScrimTests` 及双端 `levitated-pane-scrim` 覆盖阻挡、释放后关闭和点击穿透时机。
 
@@ -59,9 +88,14 @@ pane to a different state or role discards the prior trajectory.
 
 固定两端的 `DragToResizeState.kt` 在首次创建时按布局方向解析 Start / End。只在指定轴更新尺寸，使用 Float 保留小数，布局读取时截断。默认态点击直接到目标，其他状态从当前尺寸、零速度起播默认 Float 弹簧；拖拽不带惯性。句柄和整窗格复用同一输入实现，前者接入 MaterialSurface 的 indication。`PaneResizeTests` 及双端 `pane-resize` 检查四种边缘、RTL、点击、拖拽和回到最后拖动尺寸。
 
-AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本地按 AndroidX 提供 Shape；双端手柄场景使用两端共有的默认矩形，自定义外形尚未双端验证。
+AndroidX 的 AnimatedPane 可指定 shape，固定 Core 的桌面重载通过 DefaultAnimatedPaneOverride 实现，未暴露 shape 参数。本地按 AndroidX 提供 Shape。双端手柄场景使用两端共有的默认矩形。
 
-锚定及方向组合的 `pane-resize` 在弹簧中途存在单物理像素的位置差，阴影与手柄状态层也需比较。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。
+**本轮授权修正浮层边缘。** AndroidX 的 Pane.kt 先应用正高度的 `shadow(15.dp, shape)`，然后在内容上应用 `clip(shape)`。Shadow.kt 默认 `clip = elevation > 0.dp`。原先只裁一次内容，边缘像素会比参考端更接近内容色。现在在内部持有的 Visibility 上叠加同形裁剪，形状和边界仍由 MaterialSurface 计算。离开浮层时清除，阴影外缘不受限制。回退可单独关闭 `ClipChildToShadow`。
+
+`pane-outline.levitated.{ltr,rtl}` 在固定 Core 的真实 Scaffold 槽中单独组合 AndroidX 静止浮层的阴影和裁剪修饰符，核对普通圆角、方向切角、原位切换到短边百分比、改宽高和恢复矩形。该对照只证明这段绘制逻辑，不能证明 Core 的 AnimatedPane API 支持自定义形状。运动期间的图像尚无等价桌面入口。进退时的裁剪、内容存活和阴影高度另由 `LevitatedPaneClipsContentInsideTheUnclippedShadow` 检查。
+
+`pane-resize` 在 4× 下的单像素漂移源于空平台的固定 18px 阈值。改用桌面 18 DIP 后，首个回调从 31.875px 变为 31.5px，
+与原生手柄一致。两方向及底部场景共 48 帧，原始 Float、模式与几何一致，阴影等栅格在原容差内。固定两端从折叠弹回手动尺寸时，起始帧仍在最小值并重设 Collapsed，下一次点击仍指向该手动尺寸；用例保留第四次点击。
 
 ### 按窗格组合保存分隔位置
 

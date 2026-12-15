@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -36,15 +36,7 @@ class SliderCases {
     suspend fun focus(writer:CaptureWriter) = capture(writer)
     private suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<SliderConfig>()
-        // Desktop's ComposeSceneMediator supplies density-scaled 18dp touch slop.
-        // PlatformContext.Empty has an unscaled pixel default, inappropriate at 4x.
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,320,320,desktop).use { host ->
+        ComposeHost(writer,320,320).use { host ->
             val s=SliderScene(c)
             host.mount { s.Content() }; host.frame(0)
             fun sample(id:String) { writer.submit(host.snapshot(id,id,s.measure())) }
@@ -191,14 +183,34 @@ class SliderCases {
         fun measure():List<ProbePoint> {
             val start=if(c.kind=="range") checkNotNull(range).activeRangeStart else single.value
             val end=if(c.kind=="range") checkNotNull(range).activeRangeEnd else single.value
+            fun thumbPoint(id: String, probe: Probe): ProbePoint {
+                val measurements = probe.geometry().toMutableList()
+                if (c.kind == "range" && c.focusRing) {
+                    // The first SetProgress ancestor owns this thumb, even if its value
+                    // coincides with the other one. Ask Core which coordinator sets its bounds.
+                    val node = generateSequence(checkNotNull(probe.coordinates)) { it.parentLayoutCoordinates }
+                        .map { checkNotNull(field(it, "layoutNode")) }
+                        .first { cachedSemantics(it)?.contains(SemanticsActions.SetProgress) == true }
+                    val semantics = Class.forName("androidx.compose.ui.semantics.SemanticsNodeKt")
+                        .getMethod("SemanticsNode", node.javaClass, java.lang.Boolean.TYPE)
+                        .invoke(null, node, true) as SemanticsNode
+                    val origin = semantics.positionInRoot
+                    val size = semantics.size
+                    measurements += vector("semanticsBox", "rect",
+                        listOf(origin.x, origin.y, size.width, size.height).map { it.toDouble() / ComposeHost.RenderScale },
+                        "dip", "scene", "geometry", "slider.thumb-semantics.unclipped",
+                        "SemanticsNode.positionInRoot and size / density")
+                }
+                return ProbePoint(id, "thumb", "slider", measurements)
+            }
             val points=mutableListOf(ProbePoint("slider","slider",null,slider.geometry()+listOf(
                 number("value",start.toDouble(),"value",definition="slider.active-start"),
                 number("end",end.toDouble(),"value",definition="slider.active-end"),
                 number("changes",changes.toDouble(),"count",definition="slider.value-change-callbacks"),
                 number("finished",finished.toDouble(),"count",definition="slider.value-finished-callbacks"),
                 number("feedback",if(feedback.isEmpty()) 0.0 else 1.0,"boolean",definition="slider.thumb-feedback-active"))),
-                ProbePoint("track","track","slider",track.geometry()),ProbePoint("thumb","thumb","slider",thumb.geometry()))
-            if(c.kind=="range") points+=ProbePoint("end-thumb","thumb","slider",endThumb.geometry())
+                ProbePoint("track","track","slider",track.geometry()),thumbPoint("thumb", thumb))
+            if(c.kind=="range") points+=thumbPoint("end-thumb", endThumb)
             return points
         }
     }

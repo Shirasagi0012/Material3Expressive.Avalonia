@@ -1,14 +1,6 @@
 # ComposeAnimation.Avalonia
 
-Add the Avalonia package and declare `xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"` in the view. Initialize one [animation environment](../docs/usage/animation-scope.md) per window before loading the view.
-
-```csharp
-public MainWindow()
-{
-    AnimationScope.Initialize(this);
-    InitializeComponent();
-}
-```
+Add the Avalonia package and declare `xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"` in the view. The [animation environment](../docs/usage/animation-scope.md) is created once per window on first use. Call `AnimationScope.Initialize(this, source)` before loading the view to provide a custom frame source.
 
 Use [the component guide](../docs/usage/README.md) to choose an animation. A few starting points are especially useful when adding motion to existing UI.
 

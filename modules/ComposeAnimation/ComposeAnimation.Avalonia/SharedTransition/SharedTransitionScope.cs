@@ -9,7 +9,7 @@ namespace ComposeAnimation;
 /// Does not start, stop, seek, or dispose the parent's frame loop. Visual participant registration
 /// and drawing are internal integration points; this class alone does not render shared content.
 /// </summary>
-public abstract class SharedTransitionScope : IDisposable
+public sealed class SharedTransitionScope : IDisposable
 {
     private readonly List<SharedTransitionParticipant> _participants = [];
     private readonly List<SharedTransitionUpdate> _updates = [];
@@ -22,18 +22,20 @@ public abstract class SharedTransitionScope : IDisposable
     private long _batchRevision;
     private int _pendingCommits;
 
-    private protected SharedTransitionScope(Transition parent)
+    internal SharedTransitionScope(Transition parent)
     {
         parent.VerifyAccess();
         if (parent.IsSeeking) throw new InvalidOperationException("Shared preparation cannot attach during seeking.");
         ParentTransition = parent;
         parent.PropertyChanged += ParentChanged;
+        parent.TargetChanging += BeforeTargetChange;
+        parent.TargetChanged += AfterTargetChange;
     }
 
     public static SharedTransitionScope Create<TState>(Transition<TState> parent)
     {
         ArgumentNullException.ThrowIfNull(parent);
-        return new ParentScope<TState>(parent);
+        return new SharedTransitionScope(parent);
     }
 
     public Transition ParentTransition { get; }
@@ -47,6 +49,7 @@ public abstract class SharedTransitionScope : IDisposable
     public Exception? LastSessionError { get; private set; }
 
     // The layout coordinator consumes these requests after the parent has updated all children.
+    internal event Action? Disposed;
     internal event Action<SharedTransitionPreparation>? PreparationRequested;
     internal event Action<SharedTransitionSession>? HandoffReady;
     internal IReadOnlyList<SharedTransitionSession> Sessions => _sessions;
@@ -110,14 +113,15 @@ public abstract class SharedTransitionScope : IDisposable
     internal void ReportPreparationError(Exception error) => LastPreparationError = error;
     internal void AddSession(SharedTransitionSession session) => _sessions.Add(session);
     internal void RemoveSession(SharedTransitionSession session) => _sessions.Remove(session);
+    internal bool Retains(SharedTransitionParticipant participant)
+        => _preparation?.Before.Any(p => p.Id == participant.Id && p.TargetState == EnterExitState.Visible) == true ||
+           _sessions.Any(s => !s.IsClosed && s.Uses(participant));
+
     internal void ReleaseDetachedParticipants()
     {
-        if (_preparation is not null) return;
-        foreach (var participant in _participants.Where(p => p.IsDetached &&
-                     !_sessions.Any(s => !s.IsClosed && s.Uses(p))).ToArray())
+        foreach (var participant in _participants.Where(p => p.IsDetached && !Retains(p)).ToArray())
             participant.Dispose();
     }
-    internal abstract Transition<int> CreateSessionTransition();
 
     public SharedTransitionUpdate BeginUpdate()
     {
@@ -212,48 +216,49 @@ public abstract class SharedTransitionScope : IDisposable
         if (!_participants.Remove(participant)) return;
         foreach (var session in _sessions.Where(s => s.Uses(participant)).ToArray())
             session.Cancel(SharedSessionEndReason.ParticipantRemoved);
-        // Scope recreation unregisters the old identity immediately before registering its
-        // replacement in the same notification drain. Cancelling synchronously here kills the
-        // preparation that was created for the navigation intent. Defer the removal decision until
-        // queued mutations have observed any replacement; a real removal (no same-key participant)
-        // still cancels the request.
-        if (_preparation is { } preparation)
-        {
-            var generation = preparation.Generation;
-            var key = participant.Key;
-            if (_participants.Any(candidate => Equals(candidate.Key, key) &&
-                ReferenceEquals(candidate.Visibility, participant.Visibility) && candidate.IsActive))
-            {
-                CancelCurrent();
-                return;
-            }
+        if (_preparation is not { } pending) return;
+        // Recycled list containers may remove a whole set of keys and add their
+        // replacements during the same navigation. Release only the unused branch.
+        // Matching already excludes inactive registrations and detects live duplicates.
+        if (!_participants.Any(p => p.Visibility == participant.Visibility) &&
+            pending.Leases.Remove(participant.Visibility, out var lease))
+            lease.Dispose();
+
+        if (_participants.Count == 0)
             ParentTransition.Mutate(() =>
             {
-                if (_preparation?.Generation == generation &&
-                    !_participants.Any(candidate => Equals(candidate.Key, key) && candidate.IsActive))
-                    CancelCurrent();
+                if (_participants.Count == 0 && ReferenceEquals(_preparation, pending)) CancelCurrent();
             });
-        }
     }
 
-    private protected void BeforeTargetChange()
+    private void BeforeTargetChange()
     {
         if (_disposed || IsUpdating || _participants.Count == 0) return;
         if (ParentTransition.IsSeeking) return;
         BeginPreparation();
     }
 
-    private protected void AfterTargetChange()
+    private void AfterTargetChange()
     {
         if (!_disposed && !IsUpdating && _preparation is not null) PublishPreparation();
     }
 
-    private void BeginPreparation()
+    // Cancelling an idle preview changes Segment without changing the committed TargetState.
+    // Reuse the regular matching, reservation and layout transaction for the return trip.
+    internal void ReturnFromPreview(IReadOnlyDictionary<SharedTransitionParticipant, EnterExitState> previous)
+    {
+        if (_disposed || IsUpdating || IsPreparing || ParentTransition.IsSeeking) return;
+        BeginPreparation(previous);
+        PublishPreparation();
+    }
+
+    private void BeginPreparation(IReadOnlyDictionary<SharedTransitionParticipant, EnterExitState>? previousTargets = null)
     {
         LastPreparationError = null;
         var next = new Preparation(++_generation,
             _participants.ToArray().Select(p => new SharedParticipantSnapshot(p.Id, p.Key,
-                p.Visibility.CurrentState, p.Visibility.TargetState, CaptureLayout(p))).ToArray(),
+                p.Visibility.CurrentState, previousTargets?.TryGetValue(p, out var target) == true
+                    ? target : p.Visibility.TargetState, CaptureLayout(p))).ToArray(),
             error => LastPreparationError = error);
         try
         {
@@ -373,7 +378,8 @@ public abstract class SharedTransitionScope : IDisposable
         if (_disposed) return;
         _disposed = true;
         ParentTransition.PropertyChanged -= ParentChanged;
-        Disconnect();
+        ParentTransition.TargetChanging -= BeforeTargetChange;
+        ParentTransition.TargetChanged -= AfterTargetChange;
         try { CancelCurrent(); }
         finally
         {
@@ -382,27 +388,10 @@ public abstract class SharedTransitionScope : IDisposable
             foreach (var participant in _participants.ToArray()) participant.Dispose();
             PreparationRequested = null;
             HandoffReady = null;
+            var disposed = Disposed;
+            Disposed = null;
+            disposed?.Invoke();
         }
-    }
-
-    private protected abstract void Disconnect();
-
-    private sealed class ParentScope<TState> : SharedTransitionScope
-    {
-        private readonly Transition<TState> _parent;
-        public ParentScope(Transition<TState> parent) : base(parent)
-        {
-            _parent = parent;
-            parent.TargetChanging += BeforeTargetChange;
-            parent.TargetChanged += AfterTargetChange;
-        }
-        private protected override void Disconnect()
-        {
-            _parent.TargetChanging -= BeforeTargetChange;
-            _parent.TargetChanged -= AfterTargetChange;
-        }
-        internal override Transition<int> CreateSessionTransition()
-            => _parent.CreateChildTransition(_ => 0, "SharedSession");
     }
 
     private sealed class Preparation(long generation, SharedParticipantSnapshot[] before, Action<Exception> reportError) : IDisposable
@@ -452,7 +441,8 @@ internal sealed class SharedTransitionParticipant : IDisposable
     internal void Detach()
     {
         IsDetached = true;
-        _owner?.ReleaseDetachedParticipants();
+        // Preparation retains the previous visible source, never a recycled destination.
+        if (_owner is { } owner && !owner.Retains(this)) Dispose();
     }
     internal event Action<SharedTransitionParticipant>? Unregistered;
     internal bool IsLayoutAffectedByAncestorFlight => IsActive && _isLayoutAffectedByAncestorFlight?.Invoke() == true;

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
@@ -13,9 +14,14 @@ public sealed class ClassicNavigationSuiteCases
     public static IEnumerable<CaseData<NavigationSuiteConfig>> Configurations()
     {
         foreach (var kind in Enum.GetValues<NavigationSuiteType>().Where(kind => kind != NavigationSuiteType.None))
-            yield return new(kind.ToString().ToLowerInvariant(), "Classic destinations, selection and layout replacement",
-                new(kind.ToString(), kind is NavigationSuiteType.NavigationRail or NavigationSuiteType.ShortNavigationBarMedium
-                    or NavigationSuiteType.WideNavigationRailExpanded));
+        {
+            var name = kind.ToString().ToLowerInvariant();
+            var config = new NavigationSuiteConfig(kind.ToString(), kind is NavigationSuiteType.NavigationRail
+                or NavigationSuiteType.ShortNavigationBarMedium or NavigationSuiteType.WideNavigationRailExpanded);
+            yield return new(name, "Classic destinations, selection and layout replacement", config);
+            if (kind is NavigationSuiteType.NavigationBar or NavigationSuiteType.NavigationRail)
+                yield return new(name + ".fixed", "Custom containers inherit the caller's content color", config with { FixedInputs = true });
+        }
     }
 
     [ParityScenario("page", Data = nameof(Configurations))]
@@ -41,7 +47,13 @@ public sealed class ClassicNavigationSuiteCases
             NavigationItems = { destination, new NavigationSuiteItem { Icon = new Border { Width = 16, Height = 16, Background = Brushes.Red } } },
             Content = new MaterialWindowInsetsPadding { Insets = new Thickness(4, 8, 10, 90), Child = marker }
         };
-        host.Mount(page);
+        if (config.FixedInputs)
+        {
+            var parent = new Border { Child = page };
+            TextElement.SetForeground(parent, Brushes.Teal);
+            host.Mount(parent);
+        }
+        else host.Mount(page);
         for (long t = 0; t <= 880000; t += 16000)
         {
             host.AdvanceTo(t);

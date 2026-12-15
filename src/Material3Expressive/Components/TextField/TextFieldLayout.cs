@@ -2,10 +2,8 @@
 // Copyright The Android Open Source Project. Apache-2.0.
 // Baseline: docs/upstream-baseline.json. Native TextBox owns all editing state.
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -27,17 +25,15 @@ internal sealed partial class TextFieldLayout : Panel
     private TextFieldDecoration? _decoration;
     private Border _editor = null!;
     private TextPresenter _text = null!;
-    private Animatable<float>? _labelProgress, _placeholderAlpha, _affixAlpha;
+    private Transition<TextFieldPhase>? _transition;
+    private Transition<TextFieldPhase>.TransitionAnimationState<float>? _labelProgress, _placeholderAlpha, _affixAlpha;
     private Animatable<Color>? _labelColor;
     private TextFieldContainerMotion? _containerMotion;
     private AnimationChildScope? _attachScope;
     private bool _pending, _pendingIndicatorUpdate;
-    private TextFieldPhase _phase;
     private double _cutoutTop, _aboveHeight, _supportingHeight, _containerHeight;
-    private double _editorHeight;
     private Thickness _padding;
     private Rect _containerBounds, _cutout;
-    private IDisposable? _nameBinding, _helpBinding;
 
     internal float LabelProgress => _labelProgress?.Value ?? LabelTarget;
     internal float IndicatorThickness => _containerMotion?.Thickness ?? ThicknessTarget;
@@ -82,18 +78,23 @@ internal sealed partial class TextFieldLayout : Panel
         _text = (TextPresenter)((ScrollViewer)_editor.Child!).Content!;
         _owner.PropertyChanged += OwnerChanged;
         _text.PropertyChanged += PresenterChanged;
-        foreach (var slot in new[] { _leading, _trailing, _prefix, _suffix, _supporting, _placeholder })
+        foreach (var slot in new[] { _prefix, _suffix, _supporting, _placeholder })
             slot.PropertyChanged += SlotChanged;
         _expandedLabelStyle.PropertyChanged += LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged += LabelEndpointChanged;
-        // Style priority preserves application-provided accessibility metadata.
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "TextField");
+        var transition = _transition = new Transition<TextFieldPhase>(Phase, "TextFieldInputState");
+        _labelProgress = transition.AnimateValue(new FloatConverter(), p => p.LabelProgress(ShowExpandedLabel),
+            _ => Spring(SpatialAnimation!.Value), "Label");
+        _placeholderAlpha = transition.AnimateValue(new FloatConverter(), p => p.PlaceholderOpacity(ShowExpandedLabel),
+            segment => Spring(segment.InitialState.PlaceholderAnimationTo(segment.TargetState,
+                FastEffectsAnimation!.Value, SlowEffectsAnimation!.Value)), "Placeholder");
+        _affixAlpha = transition.AnimateValue(new FloatConverter(), p => p.AffixOpacity(ShowExpandedLabel),
+            _ => Spring(FastEffectsAnimation!.Value), "PrefixSuffix");
+        _ = motion.Launch(ct => transition.RunAsync(motion, ct), "TextField phase");
 
-        UpdateAccessibility();
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("TextField");
-        _phase = Phase;
-        _labelProgress = new Animatable<float>(new FloatConverter(), LabelTarget, VisibilityThresholds.Float);
-        _placeholderAlpha = new Animatable<float>(new FloatConverter(), _phase.PlaceholderOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
-        _affixAlpha = new Animatable<float>(new FloatConverter(), _phase.AffixOpacity(ShowExpandedLabel), VisibilityThresholds.Float);
+        static SpringSpec<float> Spring(MotionSpring spec) => new(spec.DampingRatio, spec.Stiffness, .01f);
+
         _labelColor = new Animatable<Color>(new ColorConverter(), ColorOf(LabelBrush), default);
         _containerMotion = new TextFieldContainerMotion(motion, _owner.IsEffectivelyEnabled, ThicknessTarget,
             ContainerBrush, IndicatorBrush, () => InvalidateDecoration());
@@ -107,24 +108,24 @@ internal sealed partial class TextFieldLayout : Panel
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        // Release icon controls so a replacement template (e.g. a Theme change) can host them;
-        // UpdateSlots assigns them again on attach.
-        if (_leading != null) { _leading.Content = null; _leading.ContentTemplate = null; }
-        if (_trailing != null) { _trailing.Content = null; _trailing.ContentTemplate = null; }
         _pending = false;
         _pendingIndicatorUpdate = false;
         _attachScope?.Dispose(); _attachScope = null;
+        _transition?.Dispose(); _transition = null;
+        _labelProgress = _placeholderAlpha = _affixAlpha = null;
         if (_owner != null) _owner.PropertyChanged -= OwnerChanged;
         DetachInteractions();
         if (_text != null) _text.PropertyChanged -= PresenterChanged;
-        foreach (var slot in new[] { _leading, _trailing, _prefix, _suffix, _supporting, _placeholder })
+        foreach (var slot in new[] { _prefix, _suffix, _supporting, _placeholder })
             if (slot is not null) slot.PropertyChanged -= SlotChanged;
         _label.ClearValue(MaterialTextField.LabelMinimizedProgressProperty);
         _expandedLabelStyle.PropertyChanged -= LabelEndpointChanged;
         _floatingLabelStyle.PropertyChanged -= LabelEndpointChanged;
-        _nameBinding?.Dispose(); _helpBinding?.Dispose();
-        _nameBinding = _helpBinding = null;
         _owner = null;
+        // Icon presenters are outputs of UpdateSlots. Clearing a slot must never repopulate
+        // it in the middle of a detach, when the parent is already outside its TopLevel.
+        _leading.Content = _trailing.Content = null;
+        _leading.ContentTemplate = _trailing.ContentTemplate = null;
         _containerMotion = null;
         base.OnDetachedFromVisualTree(e);
     }
@@ -142,6 +143,10 @@ internal sealed partial class TextFieldLayout : Panel
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == MaterialTextField.ShapeProperty || e.Property == TextBox.CornerRadiusProperty) InvalidateDecoration();
+        if (e.Property == TextBox.AcceptsReturnProperty || e.Property == TextBox.MinLinesProperty ||
+            e.Property == TextBox.TextWrappingProperty)
+            (_editor.Child as TextFieldViewport)?.LineLimitsChanged();
+        if (e.Property == TextBox.VerticalContentAlignmentProperty) _editor.Child?.InvalidateArrange();
         if (e.Property == MaterialTextField.InteractionSourceProperty) ReplaceInteractionSource();
         if (e.Property == InputElement.IsEffectivelyEnabledProperty && _owner?.IsEffectivelyEnabled == false)
         {
@@ -156,21 +161,8 @@ internal sealed partial class TextFieldLayout : Panel
         }
         // Enabled changes keep the common AndroidX transition alive. The fixed Core desktop
         // context-menu branch instead rebuilds decoration; README records the maintainer's choice.
-        if (e.Property == MaterialTextField.IsErrorProperty || e.Property == MaterialTextField.ErrorMessageProperty ||
-            e.Property == MaterialTextField.SupportingTextProperty || e.Property == MaterialTextField.LabelProperty || e.Property == DataValidationErrors.HasErrorsProperty) UpdateAccessibility();
         UpdateSlots();
         Retarget();
-    }
-
-    private void UpdateAccessibility()
-    {
-        if (_owner == null) return;
-        _nameBinding?.Dispose();
-        _nameBinding = _owner.SetValue(AutomationProperties.NameProperty, MaterialTextField.GetLabel(_owner) as string, BindingPriority.Style);
-        _helpBinding?.Dispose();
-        var help = MaterialTextField.GetIsError(_owner) || DataValidationErrors.GetHasErrors(_owner)
-            ? MaterialTextField.GetErrorMessage(_owner) : MaterialTextField.GetSupportingText(_owner) as string;
-        _helpBinding = _owner.SetValue(AutomationProperties.HelpTextProperty, help, BindingPriority.Style);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e)
@@ -246,18 +238,16 @@ internal sealed partial class TextFieldLayout : Panel
         _ = motion.Launch(async ct =>
         {
             if (!await motion.WaitForNextFrameAsync(ct)) return; _pending = false;
-            if (_owner is null) return;
-            if (SpatialAnimation is not { } spatial || FastEffectsAnimation is not { } fast || SlowEffectsAnimation is not { } slow) return;
+            if (_owner is null || _transition is not { } transition) return;
+            if (SpatialAnimation is not { } spatial || FastEffectsAnimation is not { } fast || SlowEffectsAnimation is null) return;
             // Node parameters arrive during recomposition; interaction collection below is
             // immediate. Keep this update separate from IndicatorLineNode's focus collector.
             if (_pendingIndicatorUpdate) { _pendingIndicatorUpdate = false; RetargetFilledIndicator(); }
-            var previous = _phase;
-            _phase = Phase;
-            var idleColorChange = previous == _phase && !_labelProgress!.IsRunning && !_labelColor!.IsRunning;
-            Animate(_labelProgress!, _phase.LabelProgress(ShowExpandedLabel), spatial);
-            Animate(_placeholderAlpha!, _phase.PlaceholderOpacity(ShowExpandedLabel),
-                previous.PlaceholderAnimationTo(_phase, fast, slow));
-            Animate(_affixAlpha!, _phase.AffixOpacity(ShowExpandedLabel), fast);
+            var phase = Phase;
+            var idleColorChange = transition.TargetState == phase && _labelProgress!.IsFinished && !_labelColor!.IsRunning;
+            if (transition.TargetState != phase) transition.UpdateTarget(phase);
+            else if (_labelProgress!.TargetValue != phase.LabelProgress(ShowExpandedLabel))
+                transition.RefreshAnimations();
             _containerMotion?.Update(Outlined, _owner.IsEffectivelyEnabled, ThicknessTarget,
                 ContainerBrush, IndicatorBrush, spatial, fast);
             var labelColor = ColorOf(LabelBrush);
@@ -268,13 +258,6 @@ internal sealed partial class TextFieldLayout : Panel
                     if (!token.IsCancellationRequested)
                         await _labelColor.AnimateToAsync(motion, labelColor, new SpringSpec<Color>(fast.DampingRatio, fast.Stiffness), cancellationToken: token);
                 }, "TextField label color");
-
-            void Animate(Animatable<float> value, float target, MotionSpring spec)
-            {
-                if (value.TargetValue != target)
-                    _ = motion.Launch(token => value.AnimateToAsync(motion, target,
-                        new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, .01f), cancellationToken: token), "TextField scalar");
-            }
         }, "TextField targets");
     }
 
@@ -331,16 +314,7 @@ internal sealed partial class TextFieldLayout : Panel
         var effectiveTop = Cutout ? Math.Max(top, labelHeight / 2) : top + (HasLabel ? labelHeight : 0);
         Measure(_editor, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
         Measure(_placeholder, available.Width - occupied, maxHeight - effectiveTop - bottom - supportingIntrinsic);
-        _editorHeight = _editor.DesiredSize.Height;
-        if (_owner is StateTextField field && field.GetSingleLineViewportHeight(_text) is { } firstLine)
-        {
-            // Only replace the native paragraph contribution. Larger explicit editor chrome
-            // or a custom minimum can still determine the slot height.
-            var nativeLine = Math.Ceiling(_text.TextLayout.Height * Scale) / Scale;
-            var minimum = _editorHeight > Math.Max(_editor.MinHeight, nativeLine) ? _editorHeight : _editor.MinHeight;
-            _editorHeight = Math.Min(Math.Max(0, maxHeight - effectiveTop - bottom - supportingIntrinsic), Math.Max(minimum, firstLine));
-        }
-        occupiedY = Math.Max(occupiedY, Math.Max(_editorHeight, _placeholder.DesiredSize.Height) + effectiveTop + bottom);
+        occupiedY = Math.Max(occupiedY, Math.Max(_editor.DesiredSize.Height, _placeholder.DesiredSize.Height) + effectiveTop + bottom);
         var affixWidth = _prefix.DesiredSize.Width + _suffix.DesiredSize.Width;
         var middleWidth = Math.Max(Math.Max(_editor.DesiredSize.Width, _placeholder.DesiredSize.Width) + affixWidth,
             Cutout ? Lerp(_label.DesiredSize.Width, 0, p) : _label.DesiredSize.Width);
@@ -351,7 +325,7 @@ internal sealed partial class TextFieldLayout : Panel
         Measure(_supporting, width, maxHeight - occupiedY);
         _aboveHeight = Above ? _label.DesiredSize.Height : 0;
         _supportingHeight = _supporting.DesiredSize.Height;
-        var inputHeight = new[] { _editorHeight, _placeholder.DesiredSize.Height, _prefix.DesiredSize.Height, _suffix.DesiredSize.Height,
+        var inputHeight = new[] { _editor.DesiredSize.Height, _placeholder.DesiredSize.Height, _prefix.DesiredSize.Height, _suffix.DesiredSize.Height,
             Above ? 0 : Lerp(labelHeight, 0, p) }.Max();
         // Inside's non-overlapped label contribution uses EmphasizedAccelerate, not label progress directly.
         var labelContribution = HasLabel && !Above && !Cutout
@@ -400,15 +374,25 @@ internal sealed partial class TextFieldLayout : Panel
             startX = Align(MaterialTextField.GetExpandedLabelAlignment(_owner), labelWidth, width - lp - tp) + lp;
             endX = Align(MaterialTextField.GetMinimizedLabelAlignment(_owner), labelWidth, width - startPad - endPad) + startPad;
         }
-        var startY = Above ? 0 : SingleLine ? Center(labelHeight) : top + (Cutout ? 0 : Round(MinimizedLabelLineHeight / 2));
-        var endY = Above ? 0 : Cutout ? -Math.Truncate(labelHeight * Scale / 2) / Scale : top;
-        Place(_label, Lerp(startX, endX, p), _cutoutTop + Lerp(startY, endY, p));
-        double TextY(Control child) => yOffset + (HasLabel && !Cutout ? top + (Above ? 0 : labelHeight) :
-            Math.Max(SingleLine ? Center(child == _editor ? _editorHeight : child.DesiredSize.Height) : top, Cutout ? labelHeight / 2 : 0));
+        // Keep measurement stable during overshoot, but round both placement steps
+        // using the upstream label box: align the box, then center its wrapped content.
+        var placementHeight = labelHeight;
+        var contentOffset = 0d;
+        if (!Above && p is < 0 or > 1 && _label.Child is { } content)
+        {
+            var childHeight = content.DesiredSize.Height;
+            placementHeight = Math.Max(childHeight, Lerp(ExpandedLabelMinHeight, CollapsedLabelMinHeight, p));
+            contentOffset = Round((placementHeight - childHeight) / 2) - Round((labelHeight - childHeight) / 2);
+        }
+        var startY = Above ? 0 : SingleLine ? Center(placementHeight) : top + (Cutout ? 0 : Round(MinimizedLabelLineHeight / 2));
+        var endY = Above ? 0 : Cutout ? -Math.Truncate(placementHeight * Scale / 2) / Scale : top;
+        Place(_label, Lerp(startX, endX, p), _cutoutTop + Lerp(startY, endY, p) + contentOffset);
+        double TextY(Control child) => yOffset + (HasLabel && !Cutout ? top + (Above ? 0 : placementHeight) :
+            Math.Max(SingleLine ? Center(child.DesiredSize.Height) : top, Cutout ? placementHeight / 2 : 0));
         Place(_prefix, leading, TextY(_prefix));
         var inputX = leading + _prefix.DesiredSize.Width;
         var inputWidth = width - inputX - trailing - _suffix.DesiredSize.Width;
-        Place(_editor, inputX, TextY(_editor), inputWidth, Math.Min(_editorHeight, _editor.DesiredSize.Height));
+        Place(_editor, inputX, TextY(_editor), inputWidth);
         Place(_placeholder, inputX, TextY(_placeholder), inputWidth);
         Place(_suffix, width - trailing - _suffix.DesiredSize.Width, TextY(_suffix));
         Place(_supporting, 0, yOffset + height, width);

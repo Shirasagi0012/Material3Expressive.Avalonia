@@ -45,7 +45,7 @@
 
 带间隙变体仅在 `Progress > .1 && TargetValue == Expanded` 时让 AnimatedVisibility 进入。输入背景先绘制并按外层形状裁剪；结果背景在独立内容 alpha 之前，退出结果时背景不跟随淡出。滑动规格在组件内部将 Float 规格映射到物理像素 IntOffset；采样位置取整，速度不取整，并保留 SpringSpec 身份以复用已有反向中断机制。遮罩使用现有 MaterialInteraction / Surface 波纹；其按钮是搜索内容的祖先，指示层绘制在内容之后，颜色从声明父级继承而非搜索 Surface 的 contentColorFor。按钮自身的 Click 才关闭，子按钮的冒泡 Click 不关闭搜索；无罩时按钮仅作为布局宿主。有遮罩时主按钮 Release 关闭，无遮罩时沿用 Core Popup 外部任意按钮 Press 关闭。透明色哨兵省略遮罩，其他指定颜色（即便 alpha 为零）仍保留点击语义。有罩时严格保留 Core 的 relative offset + TopStart 定位：RTL 下会与收起锚点错位；无罩使用物理锚点坐标。该上游行为由用例保留，不擅自改成视觉对齐。
 
-全屏复用相同的零布局声明、ModalPresenter 焦点隔离与生命周期。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台默认宽度、平台 Insets、软件键盘 Insets、平台 scrim 与平台动画；本地窗口内 overlay 沿用仓内已确认桌面呈现边界，不创建新的公共弹层框架。桌面 Escape 对应离散返回，预测返回手势未实现。
+全屏复用相同的零布局声明、ModalPresenter 焦点隔离与生命周期。Core `BasicEdgeToEdgeDialog.skiko.kt` 强制关闭平台默认宽度、平台 Insets、软件键盘 Insets、平台 scrim 与平台动画；本地窗口内 overlay 沿用仓内已确认桌面呈现边界，不创建新的公共弹层框架。桌面 Escape 对应离散返回。连续手势由窗口宿主接入，见后文。
 
 普通全屏的表面宽高/偏移使用 clamped progress，输入宽度与中心使用 raw progress，保留过冲；输入高度使用锚点高度，零/无锚点分别回退到 360×56 DIP。默认 Full 圆角从 28 DIP 插值至矩形；自定义圆角在 .5 切换至矩形，不能擅自改成连续插值。contained 表面从一开始占满客户区并按 Progress 淡入，输入以相同中心算法移动，结果按独立 ContentProgress 淡入且无分隔线。两个全屏模板把 Insets 的 padding 放在输入 clip 外面，内容按先水平/底部 padding 再纵向 Column 的顺序测量；复用 MaterialWindowInsets 的消费协议。所有动画样式值使用 Animation 优先级贡献，分离时释放。
 
@@ -74,7 +74,7 @@
 ## 3. 已确认决定与已知差异
 
 `EffectiveInteractionSource` 发布 TextField 模板实际使用的源。状态式输入订阅同一 Release 流，配合窗口 `MaterialInputMode` 区分键盘聚焦和指针展开。换源不重放事件，setter 后同帧投递的新事件可能早于输入订阅。
-- **平台边界**：停靠弹层采用可聚焦模式。任意 PopupProperties 的 focusable、平台 Insets 选项及移动端 IME Insets 仍未接入；收起表面的平台输入拦截见下文。
+- **平台边界**：停靠弹层默认可聚焦，可显式保留页面的键盘所有权。系统栏与键盘见下文。触屏设备的系统事件仍需实机验证。
 - **停靠窗口宽度和定位**：普通和间隙变体在下一重组对应帧提交宽度与定位选项。平台宽度复用固定 Core `preferredDialogWidth` 的窗口短边分支；全屏 `BasicEdgeToEdgeDialog` 强制关闭平台限宽。有色遮罩以窗口为 Popup，遮罩先限宽，Box.offset 子内容可画到边界外；无遮罩时以实际面板尺寸和物理锚点逐轴钳制。见 `search-popup-width`、`search-popup-clipping`。
 - **未经验证**：触摸输入、复杂多弹层返回栈、屏幕阅读器遍历顺序及带间隙滑动的任意自定义 Keyframes 等规格；已双端验证的自定义规格为 tween、spring、snap 与独立内容淡入淡出。桌面单窗口 Escape、基本多容器顺序与 handled 事件有行为测试。
 - **共享适配**：动画尺寸沿用 ComposeAnimation 的 DIP/double 计算，Compose 的 IntSize 中间帧可能在像素取整上不同；不将检测到的视觉差异登记为新批准的近似。
@@ -85,7 +85,9 @@
 
 固定 AndroidX/Core `EnterAlwaysSearchBarScrollBehavior` 相同。参与器保留搜索的整笔 pre 消费、reverse pre=0、reverse 向下剩余量 post 消费、普通 post 累积，以及 idle 不清空 contentOffset。普通 AppBar 的既有实际位移消费规则不迁移到搜索。搜索公开状态为 DIP，普通栏状态为物理像素，仅在连接边界换算；尺寸量化使用同一 density。搜索全高 Surface 在缩高裁剪盒内平移，主视口尺寸和位置共享合成输出；UI mirror 保留颜色动画与公开状态。
 
-主正文沿既有 SmoothScroll 所有权处理触摸/滚轮惯性，idle 使用搜索 spring 吸附；直接拖动和显式 post-fling 仍调用固定上游的 decay→snap 流程。自定义 FlingAnimationSpec 不替换原生正文惯性，非 spring snap 不自动连接；这些是明确的接入范围，不是任意 Compose scrollable 的完整替代。新输入取消旧吸附，禁用只门控新输入，换 behavior / 模板 / 主视口和卸载释放连接。源码/行为/双端依据见 `SearchAppBarScrollConnectionTests`、`search-app-bar-scroll`；原生惯性全轨迹与真实设备仍未经双端验证。共享范围见 DECISIONS §18。
+本轮授权修订。原接入只在合成端 idle 时运行 spring，以便正文与栏的几何同步。短拖 38 DIP、停住 128 ms 后松手，旧路径会在同一个窗口时间戳内不断推进，双端捕获曾超过 20 次绘制仍未稳定。现在正文先按 [共享样条与窗口时间](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放) 滚动，再通过已排序的 post-fling 把余速交给 behavior。默认、显式 spring 与自定义规格都在窗口时钟执行，`FlingAnimationSpec` 不替换正文惯性。新输入取消旧吸附，禁用只门控新输入，换 behavior、模板、主视口和卸载释放连接。普通滚轮在固定 Core 的默认 `Scrollable.onScrollStopped` 跳过 fling，本地保留 §18 的合成 spring 适配，不在合成线程求值自定义规格。
+
+`SearchAppBarScrollConnectionTests` 覆盖换绑、中断和禁用。`search-app-bar-scroll.touch.{fling,reverse,snap,tween}` 用原始触摸、4 倍密度逐帧验证正文、栏偏移和内容累计量。真实笔、触控驱动和跨屏切换仍需设备。回退可恢复 spring 连接限制并移除搜索的 post-fling 回调，同时恢复自定义宿主的显式分发。
 
 换滚动策略的立即采样仍可能早于 Core 重组。固定宽度的原生子项也不一定接收 Compose 的 minimum constraints。`search-app-bar-scroll` 分别覆盖固定宽度及测量时消费可用宽度的输入。
 
@@ -126,9 +128,11 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 - Catalog：`SearchBarDemo`、`ExpandedSearchBarDemo` 的四种展开组合，以及 `SearchAppBarDemo` 的顶栏、搜索和显式滚动组合；可使用 README 中的启动参数。
 
 - `state-search-input`、`search-input-focus-ring`、`state-search-batched` 和 `shared-search-query` 覆盖交互源、焦点环、同帧编辑和共享草稿。外部 Focus 在 Core 可显示插入符，原生字段只在实际拥有键盘焦点时显示。
-- `search-bar-gap`、`expanded-search-bar`、`full-screen-search-bar`、`contained-search-bar` 和 `search-app-bar` 对照展开、关闭和中断。间隙结果槽退出时的位置、普通弹层阴影和动态锚点的立即采样仍有差异。Insets 的祖先消费在本地同步传播，Core 经重组提交。
-- `search-app-bar` 的 contained 组合关闭时，即使两端的可见性表达式与进度相同，Core 仍可能多画一帧收起胶囊。`search-visible` 记录请求值，实际图层应查该帧图像。原因仍待查明。同族非帧输入还可见搜索背景的提交时点差异。
-- 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。RTL 下镜像的角点枚举顺序也须与物理外框和图像分开解读。
+- 本轮授权将有间隙搜索的 AnimatedVisibility 目标改为 AfterFrame。旧值立即开始 slideOut，固定制品 1088ms 的结果顶边为 76.5 DIP，本地为 72 DIP。改后 `search-bar-gap.dynamic.gap-default.open-close` 和 reverse 的位置一致，图像达到原门限。普通弹层阴影另验。
+- `AppBarWithSearch` 的可见性请求由 SearchBarState 统一计算。原来直接写 Opacity。两端固定源码把 alpha 作为组合中的修饰符，关闭请求发生后，下次提交才应更新图层。程序状态与透明度分别验证。卸载撤销提交，当前批次按最后目标写入。
+- 本轮授权保留与组合顺序无关的隐藏行为。`search-app-bar.expansion.contained.ltr.open-close` 先组合应用栏，后设置全屏标记。在 1040 和 1088ms，Core 的 `search-visible` 为 false，`search-layer-alpha` 却为 1，后者还能从像素看到胶囊。预先设置标记的诊断和正式 `popup-first` 变体均使该层透明，后者 18 个样本双端精确一致。保留原用例及其差异，不重现参考端对首次读取顺序的依赖。
+- `search-bar-gap.dynamic.anchor` 的 move 和 resize-input 在送帧前有差异，16/32ms 的几何已一致。保留 Avalonia 原生 Margin、布局和命中的同步更新。RTL 有罩与无遮罩定向样本的边界和四角均相同。
+- 遮罩用例给两端根节点相同的内容色，避免把外层环境色差异算入波纹。四角保留独立变换测量，按[有序四角](../../../../tests/VisualParity/DECISIONS.md#rtl-几何的有序四角本轮授权)转换物理坐标。
 
 <a id="2026-11-08-路径形状增量"></a>
 
@@ -136,17 +140,20 @@ SearchBarPopupPresenter 继续拥有模态输入、焦点和关闭时点，组�
 
 搜索表面与输入装饰复用 `MaterialSurface` 和 `TextFieldDecoration`。间隙弹层的 `DropdownShape` 和主 `Shape` 各自独立。
 
-固定 AndroidX/Core `FullScreenSearchBarLayout` 的 GenericShape 仅记住 density/fullScreenShape，
-所以 FullScreenSearchShape 捕获首次 collapsedShape；输入仍用当前绑定。包装路径强制 NonZero，
-保持 Path.addOutline 的填充规则，.5 前后直接切换轮廓，不对任意形状作近似 morph。离屏卸载释放
-捕获对象订阅和动画优先级贡献，重开按新形状重新创建。显式 RoundedCornerShape(50%) 不能替代
-上游 CircleShape 单例身份。默认 legacy CornerRadius 的既有行为继续保留。
+**本轮授权决定**　固定 AndroidX/Core `FullScreenSearchBarLayout` 在同一组合中仅按 density/fullScreenShape
+记忆 GenericShape。原实现把组合寿命等同于整次打开。固定 Core 的动态用例中，读取布局节点和表面
+`lastShape` 身份可见，默认切显式时两者均重建，显式切显式只更新输入裁剪。Avalonia 以默认/显式分支、
+密度和挂载为轮廓的有效期，仅替换轮廓并释放旧订阅，避免重建编辑器夺走焦点。
+显式路径按 Path.addOutline 使用 NonZero，进度达到 .5 切换为矩形。默认 CircleShape 仍走连续半径，
+显式 RoundedCornerShape(50%) 不替代该单例。需要保留整次打开的外观时，关闭后再传新形状。
 
 输入焦点环复用 TextFieldDecoration 当前几何；visual-only 环在显式 Shape 下同步 FlowDirection，使用与背景
 相同的本地路径坐标；legacy CornerRadius 保留物理角语义。装饰的标签缺口裁剪覆盖实际路径范围，
 不截掉超出容器的 Generic 焦点环。非圆角输入背景不裁剪原生编辑器；容器输入槽的 clip 仍由各搜索模板负责。
 
-`search-shape` 的 `dynamic.full.default-to-shape` 与 `dynamic.contained.default-to-shape` 在展开后把默认 Circle 换为切角。Core 在后续稳定帧更新外层路径，Avalonia 要关闭重开才采用新形状。预读默认 getter 的对照同样复现；固定源码的 remember 键与发布字节码一致，仍需查明造成重建的生命周期。RTL 的 curve/hole 焦点环也可见轮廓边缘或孔洞像素差异。
+`search-shape.dynamic.{full,contained}` 中 default-to-shape、shape-to-default 和 replace-shape 的
+32/64/96 ms 采样均严格相等。非帧时刻的打开、换形、关闭与重开立即读数仍有同步提交差异，
+Core 此时仍保留上帧图像或节点，Avalonia 已响应原生属性变化。RTL 的 curve/hole 焦点环也可见轮廓边缘或孔洞像素差异。
 
 ## 布尔状态的原位全屏变体
 
@@ -160,13 +167,13 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 `search-bar-restore` 检查运行中恢复两个进度后再次开闭。间隙结果槽有独立的滑入和滑出，其位置差异也会出现在恢复轨迹。
 
-固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会立即更新命中区域。
+固定 Core 的 PopupProperties.consumePointerInputOutside 作用于实际弹层边界。普通和透明间隙变体使用内容边界，有色遮罩使用其限宽后的边界。允许穿透时，窗口隧道路由观察外部按下并向活动弹层请求关闭，原始事件仍继续交给命中的下层控件。带色遮罩保留自己的点击处理。在弹层已打开时切换该属性会在下个组合帧更新命中区域。
 
 `search-popup-wheel` 与停靠弹层的穿透用例同时观察实际底层按钮、滚轮次数和展开状态。
 
 ### 原位全屏的连续返回
 
-固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。独立的状态对象式全屏弹窗使用 Core Skiko 的 BasicEdgeToEdgeDialog，它只创建预测状态而没有连接连续分发。
+固定两仓的布尔 SearchBar 共享一个展开 Animatable。手势直接写入 1 − cubic(.1,.1,0,1)(progress)；取消时以无延迟退出曲线回到 1。完成发出 CollapseRequested，保留最后的进度与触点；应用接受收起时，用当前值 / 释放值衰减偏移。默认起始尺寸与窗口的 90% 尺寸插值，位移使用物理返回边、8dp 留白、触点纵差和 24dp 上限。结果槽仍在进度归零时卸载。状态对象式全屏弹窗的进度与手势分开，见下文。
 
 `inline-search-back` 检查取消、提交和应用保留展开。提交时的结果区中间帧仍有小幅色差；真实系统连续手势未经验证。
 
@@ -180,9 +187,9 @@ Avalonia 缺少 Compose 的 intrinsic 测量入口。布局先用无界宽度查
 
 固定 AndroidX `SearchBarDefaults.InputField` 把编辑样式传给 BasicTextField，Decoration 为占位、前后缀提供 BodyLarge 和相应的 FilledTextField 颜色。`search-anchor` 使用共享 Roboto 对照装饰与编辑器。
 
-Core `TextFieldTextLayoutModifier` 用首行 `getLineBottom(0)` 更新单行视口。`SearchBarInputField` 在 [视口测量](SearchBarInputField.Metrics.cs) 中提供这个高度，多行和无法确定首行高度的情况保留原生测量。空段落使用基线和原始字体下降部，将指定行高与字号差的一半分给下降部。搜索装饰为显示为空的编辑器保留相应空间，独立居中占位和前后缀。缺少字体数据或使用带 MVAR 的可变字体时采用原生测量。
+搜索输入使用 [TextField 共享单行视口](../TextField/INTERNALS.md#单行编辑视口本轮授权)。搜索装饰为显示为空的编辑器保留相应空间，独立居中占位和前后缀。
 
-无空白的单字型、单字形段查询可使用固定 SkParagraph 的快速路径。段落和字形段使用不同取整的行距，段落取各自最大的上升部和下降部。混合字型、多段或含空白的文本沿用原生度量。RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)
+RTL 混排的 `in:` 在两端有不同的标点位置。[ParagraphImpl.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/ParagraphImpl.cpp) · [Run.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/Run.cpp) · [TextLine.cpp](https://github.com/JetBrains/skia/blob/m152-2ca5fe6a81/modules/skparagraph/src/TextLine.cpp)
 
 两个全屏模板按固定 `Constraints.fixed(paddedInputFieldWidth, collapsedHeight)` 拉伸直接输入子项，收起锚点和独立输入保留首选宽度。全屏与停靠套件的 `static.real-*` 用例对照实际编辑器。
 
@@ -190,4 +197,51 @@ Core `TextFieldTextLayoutModifier` 用首行 `getLineBottom(0)` 更新单行视�
 
 布尔 `DockedSearchBar` 在 `TargetCommitPhase.AfterFrame` 提交 `AnimatedVisibility` 的目标。尺寸 tween 经 `PixelVectorAnimation` 在当前布局密度下取整，对应 `IntSize.VectorConverter`。
 
-`docked-search-bar.dynamic.content` 在进入途中增高应用内容。Core 在重组时读取新高度，Avalonia 对已挂载子项的重测请求在布局时读取。`dynamic.remeasure` 将 Core 的读取移至测量阶段，中断后仍可出现一个物理像素的 spring 尺寸差。在 `docked-search-results` 中，Catalog 用 `ContentTemplate` 保留视口，从 `Content` 接收筛选结果。开闭期间按帧末提交最后一批数据，空闲与首次呈现立即使用。替换已挂载控件会立即释放旧视觉对象。
+`docked-search-bar.dynamic.content` 在进入途中增高应用内容。Core 在重组时读取新高度，Avalonia 通过 [FrameCommittedContentPresenter](../../Foundation/FrameCommittedContentPresenter.cs) 在帧末提交数据。另一个 `dynamic.remeasure` 用例由已挂载子项在测量时读取新高度，直接更新尺寸目标。两者都在 209 ms 写入，分别验证首个后续帧和中断弹簧，双端尺寸已一致。在 `docked-search-results` 中，Catalog 用 `ContentTemplate` 保留视口，从 `Content` 接收筛选结果。开闭期间按帧末提交最后一批数据，空闲与首次呈现立即使用。替换已挂载控件会立即释放旧视觉对象。
+
+### 停靠筛选与快速反向（本轮授权）
+
+双端 `docked-search-results.filter` 与 `.reverse` 同时读取输入、视口和容器四角。
+原空结果提示使用原生默认排版，视口跟随父级拉伸。现在空集合用 BodyLarge 和 MaterialTextBlock，
+视口依内容靠起侧放置。256 ms 两端均为 147.5 × 56.5 DIP，有结果时仍占满行宽。
+中断的尺寸弹簧按[物理像素](../../../../docs/DECISIONS.md#62-显隐尺寸的像素投影与提交本轮授权)取结束阈值，
+640 ms 的 296 DIP 提前停止已消除。返回旧空结果布局可恢复原 TextBlock 并去掉 empty 样式。
+
+两例共 40 个样本，24 个定时帧的观测值一致。十次帧间写入或紧随的关闭、重开中，原生编辑器立即显示
+或移除占位文字，改变高度 1.5 DIP。Core 在下一帧重组时才更新。为保持输入、命中和编辑状态同步，
+保留即时测量。两端查询及呈现行数一致。整图仍有图标与文本栅格差异，Catalog 使用 Material Symbols，
+Core 试件使用 Filled.Search 与 Filled.Star 的矢量路径。未替换产品图标以迎合试件。
+
+内联与应用栏搜索按 `SearchBarDefaults.windowInsets` 读取系统栏水平和上边距。保留已有 Token 键，非零值优先于平台默认值。
+
+### 停靠系统栏与 IME（本轮授权）
+
+原来的全窗口布局按桌面零边距实现。固定 Core Popup.skiko.kt 的平台宽度取完整窗口短边，再与系统栏内的可用尺寸相交。
+两仓 ExpandedDockedSearchBarImpl 的提供器原样返回 collapsedBounds.topLeft，平台层随后加回物理左上边距。
+有遮罩时提供器返回零，遮罩内部才执行相对 TopStart 的偏移。两种无遮罩形式共用最外层的测量、裁剪和外部命中边界。
+
+两仓 DockedSearchBarLayoutImpl 在 Surface 外侧追加 imePadding。键盘占位参与最外层夹取，
+不会改变内部最大高度的窗口基数，也不会扩大有色表面。以 225 DIP 键盘和 240 DIP 表面为例，
+原逻辑只测得 240，新版与 Core 的 modifier 同为 465。弹层仅在挂载期间监听系统输入，待提交选项遇 AnimationScope 更换会在新时钟续排。
+`ExpandedDockedSearchBarTests.DockedInsetsArePhysicalAndSurviveAClockReplacement` 覆盖换绑、消费及关闭。
+`search-popup-clipping.insets` 对比 LTR/RTL、可见及透明遮罩、运行时开关与系统栏重设。
+
+### 停靠搜索的键盘归属（本轮授权）
+
+过去只提供固定可聚焦弹层。Core CanvasLayersComposeScene 与 PopupProperties 区分键盘归属、外部指针消费和返回处理。固定两仓 DockedSearchBarLayoutImpl 在内容中另设 BackHandler。保持原默认；显式关闭 IsPopupFocusable 后，ModalPresenter 退出键盘循环，允许外层对话框继续保持焦点。未消费的 Escape 仍交给最上层的停靠搜索。恢复默认值可回到原键盘归属。全屏 Dialog 不读取该停靠选项。
+
+`popup-focus` 的普通与间隙两个双端场景分别把五次按键分给页面三次、弹层两次，再验证 Escape 收起。SearchDismissalPolicyTests 另验页面按钮穿透、强制拦截、输入框主动聚焦、外层 Dialog 和已处理的 Escape。
+
+### 全屏安全区（本轮授权）
+
+过去假定桌面没有系统边距，沿用了页面的消费值。固定 Core 的 BasicEdgeToEdgeDialog.skiko.kt 同时关闭 Dialog 自带的 systemBars 和 ime 避让，在独立场景中把布局交给 FullScreenSearchBarLayout。SearchBarDefaults.fullScreenWindowInsets 使用 safeDrawing，Core 的 PlatformWindowInsets 对 systemBars、displayCutout、ime 逐边取最大值。Avalonia 的 SafeAreaPadding 提供平台安全区，InputPane 补充键盘遮挡。窗口观察与停靠搜索共用，PaddingScope 单独从零开始，并处理本层声明的消费。布局只读 UnconsumedInsets。
+
+以 full-screen-search-bar.static.parent-consumption 为依据，页面消费 (4,8,6,10)、弹层显式边距 (12,20,24,16) 时，Core 输入位置为 (12,28)，原断言 (8,20) 仅在弹层自身消费时成立。两种位置及超额消费都保留回归。动态 safe-drawing 另验键盘收起与系统栏变化。显式属性值（含零）优先级高于主题，清除后重新跟随。迁移及兼容设置见[用法](README.md)。
+
+### 全屏返回的布局与宿主（本轮授权）
+
+两仓 SearchBar.kt 的 FullScreenSearchBarLayout 保留第一个和最后一个 InProgress，取消进入 NotRunning，完成进入 Completed。AndroidX 的 BasicEdgeToEdgeDialog.android.kt 接入事件。Core Skiko 只创建状态，因此原实现跳过了连续分支。现在只有应用提供连续手势时才使用该分支，回退可停止转发。OverlayBackGesture 负责转换进度、计算触点纵差与锁定实际弹层。触点单位为窗口 DIP，测量时转换为物理像素。
+
+与内联搜索共用 90% 下限、8 DIP 边距与 24 DIP 最大纵移。全屏另用锚点宽高约束终点，横移受锚点左右限制，纵移加上顶部留白后不超过锚点顶部。手势只改变目标形状和几何，两条搜索动画不被直接写入。普通与 contained 继续保留不同的表面偏移、输入和内容插值。完成后保留最后布局直到卸载。应用中途重新展开时清掉完成值，防止后续同一弹层停在预览尺寸。
+
+[FullScreenBackLayout](../../../../tests/VisualParity/reference/src/main/kotlin/cases/FullScreenBackLayout.kt) 只用于 `dynamic.back-layout`。它向锁定制品的 PredictiveBackState 传入事件数据，并调用同一制品的 FullScreenSearchBarLayout。桌面没有真实手势输入，测试桥依赖该私有函数签名与状态 setter，升级须重新核对，调用失败直接报错。两个方向的 22 个布局样本覆盖取消、反向边缘和提交后的收起。系统派发、焦点和输入法不在该读数范围。窗口回归另含 BackRequested、禁用、重开和卸载，实机派发仍须单测。

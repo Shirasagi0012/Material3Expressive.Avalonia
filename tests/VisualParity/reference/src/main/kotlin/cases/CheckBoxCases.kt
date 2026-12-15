@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.*
@@ -135,7 +134,7 @@ class CheckBoxCases {
         }
         fun measure():List<ProbePoint> {
             val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-            val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(node))
             val actual=semantics[SemanticsProperties.ToggleableState]
             return listOf(ProbePoint("checkbox","checkbox",null,
                 probe.geometry().filter { it.name=="box" || it.name=="size" }+listOf(

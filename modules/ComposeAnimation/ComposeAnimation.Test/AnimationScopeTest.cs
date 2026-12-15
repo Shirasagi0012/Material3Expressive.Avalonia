@@ -18,12 +18,43 @@ public class AnimationScopeTest
         Dispatcher.UIThread.RunJobs();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task OrdinaryWindowSuppliesOneLazyEnvironmentUntilClose(bool rootFirst) => OnUi(() =>
+    {
+        var child = new Border();
+        var window = new Window { Content = child };
+        if (rootFirst) _ = AnimationScope.GetRoot(window);
+        window.Show();
+        try
+        {
+            var scope = AnimationScope.Get(child);
+            var root = AnimationScope.GetRoot(window);
+            Assert.Same(root, scope.Diagnostics.Parent);
+            Assert.Same(root, AnimationScope.GetRoot(window));
+            Assert.Null(window.GetValue(AnimationScope.ScopeProperty));
+            Assert.Throws<InvalidOperationException>(() => AnimationScope.Initialize(window));
+            var effect = root.CreateChild();
+            window.Close();
+            Assert.True(scope.Lifetime.IsCancellationRequested);
+            Assert.True(effect.Lifetime.IsCancellationRequested);
+            Assert.True(root.Lifetime.IsCancellationRequested);
+            Assert.Throws<InvalidOperationException>(() => AnimationScope.Initialize(window));
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
-    public Task Initialization_IsRequiredAndCannotBeReplaced() => OnUi(() =>
+    public Task ExplicitInitializationSelectsTheClockAndCannotBeReplaced() => OnUi(() =>
     {
         var window = new Window();
-        Assert.Throws<InvalidOperationException>(() => AnimationScope.Get(window));
-        var root = AnimationScope.Initialize(window, new ManualFrameSource());
+        using var clock = new ManualFrameSource();
+        var root = AnimationScope.Initialize(window, clock);
+        var frame = root.NextFrameAsync();
+        Assert.Equal(1, clock.PendingFrameCount);
+        Send(clock, 16);
+        Assert.True(frame.IsCompletedSuccessfully);
         Assert.Throws<InvalidOperationException>(() => AnimationScope.Initialize(window));
         // Get-owned: one scope per control, returned again on every call, parented to the root.
         var a = AnimationScope.Get(window);

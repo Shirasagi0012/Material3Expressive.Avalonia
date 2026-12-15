@@ -7,7 +7,8 @@ namespace Material3Expressive.Parity;
 
 public sealed record CardColumnConfig(double Height = 101, double Width = 101, double FirstWeight = 1,
     double SecondWeight = 2, double ThirdWeight = 3, bool Fill = true, bool AllUnfilled = false,
-    double FixedHeight = 13, bool Rtl = false, bool Unbounded = false, double Minimum = 0, string Action = "none");
+    double FixedHeight = 13, bool Rtl = false, bool Unbounded = false, double Minimum = 0, string Action = "none",
+    bool Direct = false, bool Intrinsic = false);
 
 [ParitySuite("card-column")]
 public sealed class CardColumnCases
@@ -17,6 +18,11 @@ public sealed class CardColumnCases
         foreach (var rtl in new[] { false, true })
         {
             var direction = rtl ? "rtl" : "ltr";
+            yield return new($"static.intrinsic.{direction}", "Weighted preferred height in a scrollable column",
+                new(FirstWeight: 2, SecondWeight: 1, ThirdWeight: 4, Unbounded: true, Rtl: rtl,
+                    Direct: rtl, Intrinsic: true));
+            yield return new($"static.direct.{direction}", "Weight applied to the child without a Box",
+                new(Width: 101.25, Height: 100.25, Rtl: rtl, Direct: true));
             yield return new($"static.ratio.{direction}", "Unequal weights and logical alignment", new(Rtl: rtl));
             yield return new($"static.fractional-pixel.{direction}", "Odd physical-pixel width and center rounding", new(Width: 101.25, Height: 100.25, Rtl: rtl));
             yield return new($"static.remainder-positive.{direction}", "Positive remainder goes to first weighted host", new(Height: 100, FirstWeight: 1, SecondWeight: 1, ThirdWeight: 1, FixedHeight: 0, Rtl: rtl));
@@ -34,7 +40,15 @@ public sealed class CardColumnCases
     {
         foreach (var rtl in new[] { false, true })
         foreach (var action in new[] { "weights", "fill", "constraints", "direction" })
-            yield return new($"dynamic.{action}.{(rtl ? "rtl" : "ltr")}", "Live weighted column updates", new(Rtl: rtl, Action: action));
+        {
+            var direction = rtl ? "rtl" : "ltr";
+            if (action == "weights")
+                yield return new($"dynamic.intrinsic.{direction}", "Recompute intrinsic height after changing weight",
+                    new(Height: 48, Rtl: rtl, Action: action, Direct: !rtl, Intrinsic: true));
+            yield return new($"dynamic.{action}.{direction}", "Live weighted column updates", new(Rtl: rtl, Action: action));
+            yield return new($"dynamic.direct.{action}.{direction}", "Live direct child updates",
+                new(Rtl: rtl, Action: action, Direct: true));
+        }
     }
     [ParityScenario("static", Data = nameof(StaticCases))]
     public Task Static(CaptureWriter writer) => Capture(writer, false);
@@ -46,15 +60,18 @@ public sealed class CardColumnCases
         var c = writer.Metadata.ReadConfig<CardColumnConfig>();
         await using var host = new AvaloniaHost(writer, 320, 240);
         host.Window.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        var column = new CardColumn { Width = c.Width, MinHeight = c.Minimum };
+        var column = new CardColumn { UseIntrinsicHeight = c.Intrinsic, Width = c.Width, MinHeight = c.Minimum };
         if (!c.Unbounded) column.MaxHeight = c.Height;
         var colors = new[] { Color.Parse("#336699"), Color.Parse("#996633"), Color.Parse("#339966") };
         var weights = new[] { c.FirstWeight, c.SecondWeight, c.ThirdWeight };
         var content = Enumerable.Range(0, 3).Select(i => new Marker(20 + i * 10, 10 + i, colors[i])).ToArray();
-        var items = Enumerable.Range(0, 3).Select(i => new CardColumnItem
+        var items = content.Select((marker, i) =>
         {
-            Weight = weights[i] > 0 ? weights[i] : double.NaN,
-            Fill = i == 0 ? c.Fill : !c.AllUnfilled, Alignment = (CardColumnAlignment)i, Child = content[i]
+            Control item = c.Direct ? marker : new CardColumnItem { Child = marker };
+            CardColumn.SetWeight(item, weights[i] > 0 ? weights[i] : double.NaN);
+            CardColumn.SetFill(item, i == 0 ? c.Fill : !c.AllUnfilled);
+            CardColumn.SetAlignment(item, (CardColumnAlignment)i);
+            return item;
         }).ToArray();
         var fixedChild = new Marker(51, c.FixedHeight, Color.Parse("#888888"));
         column.Children.AddRange([items[0], fixedChild, items[1], items[2]]);
@@ -75,8 +92,8 @@ public sealed class CardColumnCases
             host.AdvanceTo(step * 16000 - 1000);
             switch (c.Action)
             {
-                case "weights": items[0].Weight = step == 2 ? double.NaN : step * 2; break;
-                case "fill": items[0].Fill = step == 2; items[1].Fill = step != 3; break;
+                case "weights": CardColumn.SetWeight(items[0], step == 2 ? double.NaN : step * 2); break;
+                case "fill": CardColumn.SetFill(items[0], step == 2); CardColumn.SetFill(items[1], step != 3); break;
                 case "constraints": column.MaxHeight = step == 1 ? 77 : step == 2 ? 5 : 123; column.Width = step == 2 ? 73 : 101; break;
                 case "direction": host.Window.FlowDirection = (step % 2 == 1) != c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight; break;
             }

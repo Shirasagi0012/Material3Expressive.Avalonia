@@ -42,19 +42,41 @@ public class TextFieldTypographyTests
         Assert.NotNull(TopLevel.GetTopLevel(fixture.Layout));
     }
 
+    // FontWeight.kt uses MathHelpersKt.lerp(Int, Int, Float). These are
+    // actual desktop results either side of half-integer weight deltas.
+    [AvaloniaTheory]
+    [InlineData(.005f, 401, 699)]
+    [InlineData(.015f, 404, 696)]
+    [InlineData(.025f, 408, 692)]
+    public void LabelWeightsRoundTheDeltaBeforeAddingTheOrigin(float progress, int up, int down)
+    {
+        var normal = new ContentPresenter { FontWeight = FontWeight.Normal };
+        var bold = new ContentPresenter { FontWeight = FontWeight.Bold };
+        Assert.Equal((FontWeight)up, TextFieldLabelPresenter.InterpolateStyle(normal, bold, progress)!.FontWeight);
+        Assert.Equal((FontWeight)down, TextFieldLabelPresenter.InterpolateStyle(bold, normal, progress)!.FontWeight);
+    }
+
     [AvaloniaTheory]
     [InlineData(0f)] [InlineData(.49f)] [InlineData(.5f)] [InlineData(1f)]
     public void DiscreteTypography_ReachesBothEffectiveEndpoints_AndNativeOverridesClearToCurrentProgress(float progress)
     {
         using var fixture = new Fixture();
+        var plain = new FontFeatureCollection { FontFeature.Parse("pnum") };
+        var digits = new FontFeatureCollection { FontFeature.Parse("tnum") };
         fixture.Box.Resources[Sys.TypeScale.BodyLarge.Style] = new TextStyle
         {
             FontSize = 16, LineHeight = 24, FontStyle = FontStyle.Normal,
+            FontFeatures = plain, LineHeightStyle = LineHeightStyle.Material,
+            TextDecorations = TextDecorations.Underline,
+            TextOptions = new TextOptions { TextRenderingMode = TextRenderingMode.Alias },
             FontStretch = FontStretch.Condensed, TextAlignment = TextAlignment.Left,
         };
         fixture.Box.Resources[Sys.TypeScale.BodySmall.Style] = new TextStyle
         {
             FontSize = 12, LineHeight = 16, FontStyle = FontStyle.Italic,
+            FontFeatures = digits, LineHeightStyle = LineHeightStyle.Default,
+            TextDecorations = TextDecorations.Strikethrough,
+            TextOptions = new TextOptions { TextRenderingMode = TextRenderingMode.Antialias },
             FontStretch = FontStretch.Expanded, TextAlignment = TextAlignment.Right,
         };
         var expanded = fixture.Endpoint("ExpandedLabelStyle");
@@ -67,6 +89,10 @@ public class TextFieldTypographyTests
         Assert.Equal(expectedStyle, output.FontStyle);
         Assert.Equal(expectedStretch, output.FontStretch);
         Assert.Equal(expectedAlignment, output.TextAlignment);
+        Assert.Same(progress < .5f ? plain : digits, output.FontFeatures);
+        Assert.Equal(TextRenderingMode.Alias, output.TextOptions?.TextRenderingMode);
+        Assert.Same(progress < .5f ? TextDecorations.Underline : TextDecorations.Strikethrough, output.TextDecorations);
+        Assert.Equal(progress < .5f ? LineHeightStyle.Material : LineHeightStyle.Default, output.LineHeightStyle);
         MaterialText.SetStyle(label, output);
         Assert.Equal(expectedStyle, label.FontStyle);
         Assert.Equal(expectedStretch, label.FontStretch);
@@ -118,6 +144,23 @@ public class TextFieldTypographyTests
         fixture.Box.Resources[Sys.TypeScale.BodySmall.Style] = new TextStyle { LineHeight = 19 };
         Assert.Equal(16, floating.FontSize);
         Assert.Equal(19, floating.GetValue(TextBlock.LineHeightProperty));
+    }
+
+    [AvaloniaFact]
+    public void LabelShadowInterpolatesInOklabAndFadesMissingEndpointsInPlace()
+    {
+        var start = new ContentPresenter();
+        var stop = new ContentPresenter();
+        var end = new TextShadow { Color = Color.FromUInt32(0x800000ff), Offset = new(10, 8), BlurRadius = 4 };
+        MaterialText.SetStyle(stop, new() { Shadow = end });
+        Assert.Equal(end with { Color = Color.FromUInt32(0x400000ff) }, At(.5f));
+        MaterialText.SetStyle(start, new() { Shadow = new TextShadow { Color = Colors.Red, Offset = new(-2, 4) } });
+        Assert.Equal(new TextShadow { Color = Color.FromUInt32(0xC08C53A2), Offset = new(4, 6), BlurRadius = 2 }, At(.5f));
+        MaterialText.SetStyle(stop, null);
+        Assert.Equal(new TextShadow { Color = Color.FromUInt32(0x80ff0000), Offset = new(-2, 4) }, At(.5f));
+        MaterialText.SetStyle(start, null);
+        Assert.Null(At(.5f));
+        TextShadow? At(float p) => TextFieldLabelPresenter.InterpolateStyle(start, stop, p)!.Shadow;
     }
 
     [AvaloniaFact]

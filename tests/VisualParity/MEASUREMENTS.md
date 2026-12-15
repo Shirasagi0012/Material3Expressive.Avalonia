@@ -70,6 +70,12 @@ TextAnnotatedStringNode 当前绘制状态取得，按 brush、overrideColor、s
 不能通过猜测节点、近似计算或改写组件行为来补齐事实。
 当前通用读数没有完整命中区域、Compose 实际字体、真实文本绘制原点和 glyph ink。
 
+`icon-button-source` 将 pressed 与 hovered 分开判读。形变的 pressed 对应固定
+`PressInteraction.kt` 的 collectIsPressedAsState，换源后记忆值保留到新流的第一个事件。
+hovered 对应当前连接的活动 HoverEnter 集合。新连接的集合初始为空。原 Kotlin 探针仅在收到
+一个新事件时才把集合写回，导致悬停中换源后即使两端状态层均已消失、所有像素相同，80 和
+128 ms 仍报告旧连接的 hover。现在在新订阅开始时同步空集合。原 press 读数、事件时点和图像比较保持。
+
 ## 文字行范围
 
 | 字段 | definition / 精确含义 |

@@ -6,6 +6,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -147,6 +148,10 @@ public class ExposedDropdownMenuBox : ContentControl
     {
         RegisterAnchors();
         var anchor = _anchors.FirstOrDefault(c => GetAnchorType(c) != ExposedDropdownMenuAnchorType.SecondaryEditable) ?? _anchors.FirstOrDefault();
+        // Keep the native focus transfer synchronous so an immediate Escape still reaches
+        // the right modal. The material focus interaction belongs to the expansion SideEffect.
+        using var request = (anchor as TextBox)?.SetValue(
+            TextFieldThemeDefaults.CommitFocusInteractionProperty, true, BindingPriority.Animation);
         anchor?.Focus();
     }
     private void UpdateMenu()
@@ -186,15 +191,7 @@ public class ExposedDropdownMenuBox : ContentControl
     {
         if (e.Key == Key.Escape) HandleAnchorBack(e);
     }
-    private void OnBackRequested(object? sender, RoutedEventArgs e)
-    {
-        // The focusable popup handles its own window event. Inside a modal, give that
-        // same handler the modal's event before the parent applies its dismissal policy.
-        if (_enclosingModal is not null && IsExpanded && Menu is { IsPresented: true, IsPopupFocusable: true } menu)
-            menu.OnBackRequested(sender, e);
-        else
-            HandleAnchorBack(e);
-    }
+    private void OnBackRequested(object? sender, RoutedEventArgs e) => HandleAnchorBack(e);
     private void HandleAnchorBack(RoutedEventArgs e)
     {
         if (e.Handled || !IsExpanded || Menu is not { } menu) return;

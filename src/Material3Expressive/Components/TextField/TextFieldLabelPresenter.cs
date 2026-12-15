@@ -14,13 +14,11 @@ namespace Material3Expressive.Components;
 
 // Compose Alignment.CenterVertically rounds half pixels upward. Avalonia's ordinary
 // presenter uses midpoint-to-even, observable while the label's minimum line height animates.
-internal sealed class TextFieldLabelPresenter : ContentPresenter
+internal sealed class TextFieldLabelPresenter : MaterialLabelPresenter
 {
     internal static bool IsEndpointProperty(AvaloniaProperty property) =>
-        property == TextElement.FontFamilyProperty || property == TextElement.FontSizeProperty ||
-        property == TextElement.FontWeightProperty || property == TextElement.FontStyleProperty ||
-        property == TextElement.FontStretchProperty || property == TextElement.LetterSpacingProperty ||
-        property == TextBlock.LineHeightProperty || property == TextBlock.TextAlignmentProperty;
+        property != TextElement.ForegroundProperty && property != MaterialText.ProjectedLineHeightProperty &&
+        MaterialText.Projects(property);
 
     internal static void ApplyStyle(ContentPresenter label, ContentPresenter expanded, ContentPresenter floating,
         float progress, Color color)
@@ -50,17 +48,25 @@ internal sealed class TextFieldLabelPresenter : ContentPresenter
         var lineHeight = double.IsNaN(expandedLineHeight) || double.IsNaN(floatingLineHeight)
             ? p < .5f ? expandedLineHeight : floatingLineHeight
             : MathUtils.Lerp(expandedLineHeight, floatingLineHeight, p);
+        var endpoint = p < .5f ? expanded : floating;
         return new TextStyle
         {
             FontSize = MathUtils.Lerp(expanded.FontSize, floating.FontSize, p),
             LineHeight = lineHeight,
             LetterSpacing = MathUtils.Lerp(expanded.GetValue(TextElement.LetterSpacingProperty), floating.GetValue(TextElement.LetterSpacingProperty), p),
-            FontWeight = (FontWeight)MathUtils.RoundToInt(MathUtils.Lerp((int)expanded.FontWeight, (int)floating.FontWeight, p)),
-            FontFamily = p < 0.5 ? expanded.FontFamily : floating.FontFamily,
-            FontStyle = p < 0.5 ? expanded.FontStyle : floating.FontStyle,
+            FontWeight = (FontWeight)Math.Clamp(
+                MathUtils.LerpRoundToInt((int)expanded.FontWeight, (int)floating.FontWeight, p), 1, 1000),
+            LineHeightStyle = MaterialText.GetLineHeightStyle(endpoint),
+            // TextStyle.nonAndroid.kt retains the starting PlatformParagraphStyle during lerp.
+            TextOptions = MaterialText.GetTextOptions(expanded),
+            Shadow = TextShadow.Lerp(MaterialText.GetShadow(expanded), MaterialText.GetShadow(floating), p),
+            TextDecorations = endpoint.GetValue(Inline.TextDecorationsProperty),
+            FontFeatures = endpoint.GetValue(TextElement.FontFeaturesProperty),
+            FontFamily = endpoint.FontFamily,
+            FontStyle = endpoint.FontStyle,
             // Avalonia's additional font-stretch field uses the same discrete endpoint boundary.
-            FontStretch = p < 0.5 ? expanded.FontStretch : floating.FontStretch,
-            TextAlignment = (p < 0.5 ? expanded : floating).GetValue(TextBlock.TextAlignmentProperty),
+            FontStretch = endpoint.FontStretch,
+            TextAlignment = endpoint.GetValue(TextBlock.TextAlignmentProperty),
         };
     }
 

@@ -38,12 +38,18 @@
     <Setter Property="Margin" Value="0,12,0,8" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="m3|Card.email">
+  <Style Selector="m3|Card.email, m3|Card.thread">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Margin" Value="16,4" />
     <Setter Property="Padding" Value="20" />
     <Setter Property="CornerRadius" Value="12" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector=":is(Window).compact m3|Card.email, :is(Window).compact m3|Card.thread">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Margin" Value="16,2" />
+  </Style>
+  <Style Selector="m3|Card.email">
     <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceVariant}}" />
   </Style>
   <Style Selector="m3|Card.email.opened">
@@ -53,11 +59,6 @@
     <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.PrimaryContainer}}" />
   </Style>
   <Style Selector="m3|Card.thread">
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="Margin" Value="16,4" />
-    <Setter Property="Padding" Value="20" />
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}" />
   </Style>
   <Style Selector="m3|IconButton.star">

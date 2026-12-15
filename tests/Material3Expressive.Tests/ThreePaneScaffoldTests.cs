@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
@@ -72,6 +73,51 @@ public class ThreePaneScaffoldTests
         layout.Arrange(new Rect(0, 0, 200, 200));
         Assert.Equal(50, list.Bounds.Width);
         Assert.Equal(140, detail.Bounds.Width);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task PlainValueIsComposedOnTheNextFrameAndCoalescesWithinAFrame(int rebuildAfterFrames)
+    {
+        using var clock = new MotionTestClockScope();
+        ThreePaneScaffoldValue For(Role role) => ThreePaneScaffoldValue.Calculate(
+            PaneScaffoldDirective.Default, ThreePaneAdaptStrategies.ListDetail, role);
+        var detail = new Border();
+        var list = new Border();
+        var extra = new Border();
+        var layout = new ListDetailPaneScaffold
+        {
+            Value = For(Role.Primary), DetailPane = detail, ListPane = list, ExtraPane = extra
+        };
+        var window = DialogTests.Show(layout);
+        try
+        {
+            layout.Value = For(Role.Secondary);
+            layout.Value = For(Role.Tertiary);
+            if (rebuildAfterFrames == 0) await AnimationScope.Get(layout).Diagnostics.EndAsync();
+            Frame(detail);
+            if (rebuildAfterFrames == 1) await AnimationScope.Get(layout).Diagnostics.EndAsync();
+            layout.Value = For(Role.Secondary);
+            Frame(extra);
+            Frame(list);
+            layout.Value = For(Role.Primary);
+            Frame(list);
+            window.Content = null;
+            layout.Value = For(Role.Tertiary);
+            window.Content = layout;
+            Frame(extra);
+            Frame(extra);
+        }
+        finally { window.Close(); }
+
+        void Frame(Control expected)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Same(expected, Assert.Single(new[] { detail, list, extra }, p => p.IsEffectivelyVisible));
+        }
     }
 
     [AvaloniaFact]

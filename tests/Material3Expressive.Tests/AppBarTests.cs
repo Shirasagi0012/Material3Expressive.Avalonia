@@ -8,7 +8,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Typography;
 using Material3Expressive.TestSupport;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -72,6 +74,53 @@ public class AppBarTests
         using var clock = new MotionTestClockScope();
         var window = Show(bar);
         try { Assert.True(bar.Bounds.Height == height, $"height={bar.Bounds.Height}, desired={bar.DesiredSize}, template={bar.Template}, theme={bar.Theme}, hasTheme={bar.TryFindResource(typeof(TopAppBar), out var found)}, resource={found}, setters={(found as ControlTheme)?.Setters.Count}, key={bar.StyleKey}, initialized={bar.IsInitialized}"); }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 88, 28)]
+    [InlineData(true, 48, 24)]
+    public void ExpandedRowPlacesTheLastVisibleTitleLineWithinTheAvailableHeight(bool medium, int height, int bottom)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new Border { Width = 32, Height = 8 };
+        var second = new Border { Width = 32, Height = 8 };
+        var subtitle = new Border { Width = 40, Height = 12 };
+        MaterialTextBaseline.SetFirst(first, 5);
+        MaterialTextBaseline.SetFirst(second, 6);
+        MaterialTextBaseline.SetLast(subtitle, 9);
+        TopAppBar bar = medium ? new MediumTopAppBar() : new LargeTopAppBar();
+        bar.CollapsedTitle = null;
+        bar.CollapsedSubtitle = null;
+        bar.Title = new StackPanel { Spacing = 4, Children = { first, second } };
+        bar.Subtitle = subtitle;
+        var window = Show(bar);
+        try
+        {
+            var title = bar.GetVisualDescendants().OfType<AppBarTopRow>().Single(row => row.Lower).Title;
+            Check(29);
+            // A subtitle line above the title must not replace the larger last baseline.
+            MaterialTextBaseline.SetLast(subtitle, -10);
+            Check(18);
+            MaterialTextBaseline.SetLast(subtitle, 9);
+            subtitle.IsVisible = false;
+            Check(18);
+            second.IsVisible = false;
+            Check(5);
+            MaterialTextBaseline.SetFirst(first, null);
+            Check(0);
+            subtitle.IsVisible = true;
+            Check(17);
+
+            void Check(int last)
+            {
+                window.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Equal(last, title.LastBaseline(1));
+                Assert.Equal(Math.Max(0, height - Math.Max(title.Bounds.Height, last + bottom)), title.Bounds.Y);
+            }
+        }
         finally { window.Close(); }
     }
 
@@ -233,6 +282,6 @@ public class AppBarTests
     private static Window Show(Control control)
     {
         var window = new MotionTestWindow { Width = 300, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml"))); window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
+        window.Styles.Add(new MaterialTheme()); window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

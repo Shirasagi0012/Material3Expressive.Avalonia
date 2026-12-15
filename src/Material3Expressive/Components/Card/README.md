@@ -49,15 +49,20 @@
 
 ### 共享交互源
 
+本轮授权调整运行中的订阅切换。挂载前设置来源，挂载后在输入回调里发送事件。运行期间重新赋值要等到帧末才连接新来源。[迁移与示例](../../Foundation/Interaction/README.md#运行中更换交互源本轮授权)
+
 可点击模式的 `InteractionSource` 接收已有共享事件流；null 使用私有 source。普通模式忽略此属性。
 外部拖动可驱动阴影与状态层，不会触发 Click、移动卡片或改变选中状态：
 
 ```csharp
 using Material3Expressive.Foundation.Interaction;
 
+// 在控件挂载前配置。
 var source = new MaterialInteractionSource();
 card.IsClickable = true;
 card.InteractionSource = source;
+
+// 在挂载后的拖动回调中发送。
 var drag = new MaterialInteractionEvent.DragStart();
 source.Emit(drag);
 // 宿主完成拖动；取消时使用 DragCancel(drag)。
@@ -75,7 +80,26 @@ Catalog **Drag handle demo** 把宿主拖动同时传给 handle 和 ElevatedCard
 默认 Stretch 在此按 Start 放置，显式 HorizontalAlignment 可指定其他对齐，RTL 跟随布局方向。
 卡片 `Padding` 或内容 `Margin` 都可用于留白。
 
-权重布局使用显式 `CardColumnItem` 内容宿主：
+### 直接权重与内容高度（本轮授权）
+
+在直接子项上设置 `CardColumn.Weight` 即可按比例分配高度。默认填满分配给该项的高度，
+`CardColumn.Fill="False"` 可以保留较小的内容高度。显式 `CardColumn.Alignment` 使用
+Start、Center、End 逻辑位置，优先于子项的 HorizontalAlignment，已有对齐线优先于二者。
+
+```xml
+<m3:CardColumn UseIntrinsicHeight="True">
+  <TextBlock Text="Header" />
+  <Border Height="24" m3:CardColumn.Weight="1" />
+  <Border Height="16" m3:CardColumn.Weight="2" m3:CardColumn.Alignment="End" />
+</m3:CardColumn>
+```
+
+在垂直滚动内容中希望列随权重项的自然高度增长时，开启 `UseIntrinsicHeight`。
+上例按一份 24 DIP 分配，第二项占 48 DIP，整列仍受父级上限和自身最小高度约束。
+高度查询使用当前可用宽度。自定义控件若在内部改变首选高度且没有引发可观察的属性或期望尺寸变化，
+调用 `column.InvalidateMeasure()` 重新查询。
+
+已有 `CardColumnItem` 和绑定可保持原样。希望只撑大宿主而内容靠上时，继续用显式宿主。
 
 ```xml
 <m3:Card Width="240" Height="220">
@@ -93,13 +117,16 @@ Catalog **Drag handle demo** 把宿主拖动同时传给 handle 和 ElevatedCard
 
 `Weight` 默认为 `NaN`（无权重），正值按比例分配普通子项测量后剩余的高度。
 `Fill=true` 让**宿主**占满分配高度；`Fill=false` 允许宿主按内容缩小，未用空间不会交给其他权重项。
-无界高度（例如垂直滚动内容）只以 `CardColumn.MinHeight` 为分配目标，默认没有可分配空间。
+默认未开启内容高度，遇到无界高度（例如垂直滚动内容）只以 `CardColumn.MinHeight` 为分配目标，默认没有可分配空间。
 `Alignment` 为逻辑 `Start`、`Center`、`End`，随 RTL 更新。
 
 此宿主对应 `Column { Box(Modifier.weight(...).align(...)) { content } }`：`Child` 内容以
 TopStart 放置，默认不接收宿主的最小高度，也不被强制拉伸。内容仍可包含自己的布局容器；
-它不是任意控件的透明 weight 修饰器。普通直接子项保持现有行为。
-Catalog **Weighted card content** 展示比例、Fill 和逻辑对齐。
+**尺寸迁移（本轮授权）** 直接内容和列中子项声明的宽高会受可用宽度、剩余高度限制。
+使用 CardColumnItem 时，Fill 只分配给宿主，较小的 Child 保持原尺寸。需要大于可见区域的内容时，可用
+`ScrollViewer` 承载，并打开所需方向的滚动。
+Catalog **Weighted card content** 展示两种写法。回退旧版时，把带权子项包进
+`CardColumnItem`，移入权重、填充和对齐，按需给列显式高度。宿主的子项将恢复自然高度。
 
 ### 跨子项对齐内容
 

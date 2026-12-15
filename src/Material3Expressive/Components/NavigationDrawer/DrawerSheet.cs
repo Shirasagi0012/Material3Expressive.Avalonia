@@ -116,7 +116,7 @@ public abstract partial class DrawerSheet : ContentControl
     }
     private void BackRequested(object? sender, RoutedEventArgs e)
     {
-        if (!e.Handled && AnimationState is { TargetValue: DrawerValue.Open } state)
+        if (!e.Handled && AnimationState is { TargetValue: DrawerValue.Open } state && !OverlayBack.HasPriorityOver(this))
         { _ = FinishBackProgressAsync(state); e.Handled = true; }
     }
     protected override AutomationPeer OnCreateAutomationPeer() => new SheetPeer(this);

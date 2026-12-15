@@ -68,6 +68,20 @@ class PullToRefreshCases {
                     flag("refreshing",refreshing,definition="pull.refreshing"),
                     flag("present",mounted,definition="pull.present"))))
                 if(mounted)points.add(ProbePoint("indicator","indicator-layout","state",indicator.geometry()))
+                if(mounted && c.kind!="custom" && c.action in listOf("refresh","reverse")) {
+                    // The actual Crossfade Box owns one graphicsLayer per visible state.
+                    val box=checkNotNull(field(checkNotNull(indicator.coordinates),"layoutNode"))
+                    val layers=layoutChildren(layoutChildren(box).single())
+                    val alphas=layers.map { slot ->
+                        val coords=slot.javaClass.getMethod("getCoordinates").invoke(slot) as androidx.compose.ui.layout.LayoutCoordinates
+                        generateSequence(coords){it.parentCoordinates}.filter { field(it,"layer")!=null }
+                            .fold(1f){alpha,coord->alpha*(field(coord,"lastLayerAlpha") as Float)}.toDouble()
+                    }
+                    points.add(ProbePoint("fade","crossfade-layers","indicator",listOf(
+                        number("slots",alphas.size.toDouble(),"count"),
+                        number("first-alpha",alphas.first(),"ratio",category="motion",source="Crossfade graphicsLayer in child order"),
+                        number("second-alpha",alphas.getOrElse(1){0.0},"ratio",category="motion",source="Crossfade graphicsLayer in child order"))))
+                }
                 writer.submit(host.snapshot(id,id,points))
             }
             val frameGrid = FrameGrid(host)

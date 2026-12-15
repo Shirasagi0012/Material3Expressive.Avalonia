@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Material3Expressive.Foundation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Parity;
@@ -45,7 +46,8 @@ public sealed class ProgressStopIndicatorCases
             Progress = .75, StopSize = stop, StrokeCap = cap };
         Control target = c.Mode == "standalone" ? standalone : indicator;
         target.Width = c.Width; target.Height = c.Height;
-        var root = (Grid)CaseDefaults.Center(target); root.Background = Brushes.White;
+        var center = new MaterialCenter { Child = target };
+        var root = new Border { Background = Brushes.White, Child = center };
         RenderOptions.SetRequiresFullOpacityHandling(root, true); // Same whole-owner alpha as Compose graphicsLayer.
         root.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         void SetCallback() => indicator.DrawStopIndicator = (context, _) =>
@@ -64,7 +66,7 @@ public sealed class ProgressStopIndicatorCases
         Change(33000, "color-opacity", () => { color = Color.Parse("#804488CC"); standalone.Color = color; target.Opacity = .5; });
         Change(49000, "shape-size", () => { target.Height = 28; target.Width = 80; stop = 10; cap = PenLineCap.Square;
             standalone.StopSize = stop; standalone.Cap = cap; indicator.StrokeCap = cap; });
-        Change(65000, "detach-reattach", () => { root.Children.Remove(target); host.Draw(); root.Children.Add(target); });
+        Change(65000, "detach-reattach", () => { center.Child = null; host.Draw(); center.Child = target; });
         if (c.Mode == "callback")
         {
             Change(81000, "no-stop", () => indicator.DrawStopIndicator = (_, _) => { });

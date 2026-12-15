@@ -10,6 +10,7 @@ internal interface ISharedTransitionBackend
     // Runtime mutations (including the forced initial sample) may still be queued at this point.
     ISharedTransitionPresentation Create(SharedTransitionMotion motion);
     bool Accepts(SharedTransitionPair pair) => true;
+    SharedPreviewHandoff? PreviewHandoff(SharedTransitionPair pair) => null;
     bool IsLayoutPending(SharedTransitionParticipant participant) => false;
 }
 
@@ -20,6 +21,7 @@ internal interface ISharedTransitionPresentation
     void End(SharedSessionEndReason reason);
 }
 
+internal readonly record struct SharedPreviewHandoff(Rect Bounds, AnimationVector? Velocity, bool Returning);
 internal readonly record struct SharedTransitionHandoff(long Generation, long LayoutRevision);
 
 internal sealed class SharedTransitionMotion
@@ -30,10 +32,10 @@ internal sealed class SharedTransitionMotion
     {
         Session = session;
         Pair = pair;
-        _restingBounds[pair.Source] = pair.SourceBounds;
+        _restingBounds[pair.Source] = pair.LayoutOrigin;
         _restingBounds[pair.Target] = pair.TargetBounds;
         Bounds = session.Transition.CreateDeferredAnimation(new RectConverter(), "SharedBounds").Animate(
-            _ => spec, pair.SourceBounds, null, _ => pair.TargetBounds);
+            _ => spec, pair.SourceBounds, pair.Preview?.Velocity, _ => pair.TargetBounds);
     }
     internal SharedTransitionSession Session { get; }
     internal SharedTransitionPair Pair { get; private set; }
@@ -49,8 +51,11 @@ internal sealed class SharedTransitionMotion
         Pair = pair;
         _restingBounds[pair.Target] = pair.TargetBounds;
         LayoutRevision++;
-        Bounds.Update(_ => pair.TargetBounds, _ => spec);
-        Presentation?.Retarget(pair);
+        if (pair.Preview is { } handoff)
+            Bounds.UpdateForced(_ => pair.TargetBounds, _ => spec, handoff.Bounds, handoff.Velocity);
+        else
+            Bounds.Update(_ => pair.TargetBounds, _ => spec);
+        Presentation?.Retarget(Pair);
     }
     internal void UpdateLayout(Rect target)
     {

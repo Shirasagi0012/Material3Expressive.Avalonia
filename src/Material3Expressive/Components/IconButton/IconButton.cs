@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using MaterialSymbols;
@@ -19,6 +18,9 @@ namespace Material3Expressive.Components;
 /// </summary>
 public class IconButton : Button
 {
+    // IconButton.kt passes the shape itself to ripple(focusRingShape = shape).
+    static IconButton() => ButtonSurfaceState.ShapeIndicationProperty.OverrideDefaultValue<IconButton>(true);
+
     /// <summary>An optional shared stream for observing input and emitting feedback interactions.</summary>
     public static readonly StyledProperty<MaterialInteractionSource?> InteractionSourceProperty =
         AvaloniaProperty.Register<IconButton, MaterialInteractionSource?>(nameof(InteractionSource));
@@ -34,9 +36,8 @@ public class IconButton : Button
     internal static readonly StyledProperty<bool> SourceIsPressedProperty =
         AvaloniaProperty.Register<IconButton, bool>(nameof(SourceIsPressed));
     internal bool SourceIsPressed { get => GetValue(SourceIsPressedProperty); private set => SetValue(SourceIsPressedProperty, value); }
-    private readonly MaterialInteractionSource _localSource = new();
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
-    private MaterialInteractionSource? _source;
+    private FrameInteractionSource? _source;
     private bool _usesAnimatedShape;
 
     private void UpdateShapeCollection()
@@ -56,14 +57,12 @@ public class IconButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ConnectSource();
+        (_source ??= new(this, InteractionSourceProperty, ReceiveInteraction, SourceReplaced)).Attach();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = null;
+        _source?.Detach();
         _presses.Clear();
         SourceIsPressed = false;
         base.OnDetachedFromVisualTree(e);
@@ -78,40 +77,21 @@ public class IconButton : Button
             || change.Property == IconToggleButton.CheckedShapeProperty)
             UpdateShapeCollection();
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty) _source?.Update();
         if (change.Property == ContentProperty || change.Property == ContentTemplateProperty)
             PseudoClasses.Set(":has-custom-content", Content is not null || ContentTemplate is not null);
     }
 
-    private void ConnectSource()
+    private void SourceReplaced(MaterialInteractionController controller)
     {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        var cancelsNativePress = replacing && IsPressed;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = source;
+        // The press collector restarts, its remembered boolean and shape survive.
         _presses.Clear();
-        source.Interaction += ReceiveInteraction;
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication(preserveSurfaceMotion: true);
-        // Clickable disposes its native Press while applying the new source in composition.
-        // As with disabling, the shape observer commits that cancellation in the following frame.
-        if (cancelsNativePress) controller.NotifyInteractionChanged(deferShape: true);
+        controller.ResetSourceIndication(preserveSurfaceMotion: true);
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Press press: _presses.Add(press); break;
-            case MaterialInteractionEvent.Release release: _presses.Remove(release.Start); break;
-            case MaterialInteractionEvent.CancelPress cancel: _presses.Remove(cancel.Start); break;
-        }
-        SourceIsPressed = _presses.Count != 0;
+        SourceIsPressed = interaction.UpdatePresses(_presses);
     }
 
     /// <summary>Defines the <see cref="WidthOption"/> property.</summary>

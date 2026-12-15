@@ -82,6 +82,34 @@ public class FabInteractionSourceTests
     }
 
     [AvaloniaFact]
+    public void FabElevationOverridesTheNativeButtonPolicyEvenWhenItsConfigurationIsNull()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var fab = Create(false, source);
+        MaterialButton.SetElevation(fab, new ButtonElevation { Default = 31, Hovered = 32 });
+        var window = DialogTests.Show(new Grid { Children = { fab } });
+        try
+        {
+            var surface = fab.GetVisualDescendants().OfType<MaterialSurface>().Single();
+            surface.ShadowElevation = 13;
+            source.Emit(new MaterialInteractionEvent.HoverEnter());
+            Advance(clock, window);
+            Assert.Equal(9, surface.ShadowElevation);
+            fab.Elevation = null;
+            Advance(clock, window);
+            Assert.Equal(13, surface.ShadowElevation);
+            MaterialButton.SetElevation(fab, new ButtonElevation { Hovered = 44 });
+            Advance(clock, window);
+            Assert.Equal(13, surface.ShadowElevation);
+            fab.Elevation = new(1, 3, 5, 7);
+            Advance(clock, window);
+            Assert.Equal(7, surface.ShadowElevation);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void PendingConfigurationCoalescesAndDetachRestoresUnderlyingElevation()
     {
         using var clock = new MotionTestClockScope();
@@ -145,11 +173,8 @@ public class FabInteractionSourceTests
         var focus = Assert.Single(before.OfType<MaterialInteractionEvent.Focus>());
         SetSource(next); Flush(window);
         Assert.True(button.IsFocused);
-        if (button is FloatingActionButton)
-        {
-            Assert.Empty(before.OfType<MaterialInteractionEvent.Unfocus>());
-            clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
-        }
+        Assert.Empty(before.OfType<MaterialInteractionEvent.Unfocus>());
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         Assert.Same(focus, Assert.Single(before.OfType<MaterialInteractionEvent.Unfocus>()).Start);
         Assert.Empty(after);
         if (button is FloatingActionButton)

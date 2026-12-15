@@ -102,15 +102,19 @@
                 </Grid>
               </m3:MaterialSurface>
             </m3:MenuItemChrome>
-            <Popup Name="PART_Popup" WindowManagerAddShadowHint="False" Placement="RightEdgeAlignedTop" IsLightDismissEnabled="False" IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
-              <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContainer}}" BorderBrush="{x:Null}" BorderThickness="0" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineShape}}" ShadowElevation="0" TonalElevation="0" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselinePadding}}">
+            <m3:NativeMenuPopup Name="PART_Popup" WindowManagerAddShadowHint="False" Placement="RightEdgeAlignedTop"
+                IsLightDismissEnabled="False" RequestedOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
+              <m3:MaterialSurface
+                  m3:NativeMenuMotion.ScaleAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
+                  m3:NativeMenuMotion.AlphaAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}"
+                  Background="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineContainer}}" BorderBrush="{x:Null}" BorderThickness="0" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselineShape}}" ShadowElevation="0" TonalElevation="0" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.BaselinePadding}}">
                 <m3:MenuIntrinsicWidth>
                   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
                     <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                   </ScrollViewer>
                 </m3:MenuIntrinsicWidth>
               </m3:MaterialSurface>
-            </Popup>
+            </m3:NativeMenuPopup>
           </Panel>
         </ControlTemplate>
       </Setter>
@@ -337,8 +341,12 @@
                 </m3:NativeMenuRow>
               </m3:MaterialSurface>
             </m3:MenuItemChrome>
-            <Popup Name="PART_Popup" WindowManagerAddShadowHint="False" Placement="RightEdgeAlignedTop" IsLightDismissEnabled="False" IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
-              <m3:MaterialSurface BorderBrush="{x:Null}" BorderThickness="0" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}" ShadowElevation="0" TonalElevation="0" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalPadding}}">
+            <m3:NativeMenuPopup Name="PART_Popup" WindowManagerAddShadowHint="False" Placement="RightEdgeAlignedTop"
+                IsLightDismissEnabled="False" RequestedOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}">
+              <m3:MaterialSurface
+                  m3:NativeMenuMotion.ScaleAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
+                  m3:NativeMenuMotion.AlphaAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}"
+                  BorderBrush="{x:Null}" BorderThickness="0" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}" ShadowElevation="0" TonalElevation="0" Padding="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalPadding}}">
                 <m3:MaterialSurface.Background>
                   <MultiBinding Converter="{StaticResource MenuColorConverter}" Priority="Template">
                     <Binding Path="(m3:MenuAppearance.ColorStyle)" RelativeSource="{RelativeSource TemplatedParent}" />
@@ -352,7 +360,7 @@
                   </ScrollViewer>
                 </m3:MenuIntrinsicWidth>
               </m3:MaterialSurface>
-            </Popup>
+            </m3:NativeMenuPopup>
           </Panel>
         </ControlTemplate>
       </Setter>
@@ -422,6 +430,16 @@
       <Setter Property="m3:MenuThemeProperties.ItemTheme" Value="{StaticResource MaterialVerticalMenuItemTheme}" />
       <Setter Property="m3:NativeMenuMotion.ScaleAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}" />
       <Setter Property="m3:NativeMenuMotion.AlphaAnimation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}" />
+    </ControlTheme>
+    <ControlTheme x:Key="MaterialGroupedMenuTheme" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource MaterialVerticalMenuTheme}">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <m3:NativeGroupedMenuPanel />
+        </ItemsPanelTemplate>
+      </Setter>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource MaterialVerticalMenuTheme}" />
     <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu" BasedOn="{StaticResource MaterialVerticalMenuBaseTheme}">

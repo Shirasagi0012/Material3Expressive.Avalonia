@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -148,7 +148,7 @@ public class NavigationDensityTokenTests
     private static Window Show(Control content)
     {
         var window = new MotionTestWindow { Width = 240, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { content } };
         window.Show();
         window.UpdateLayout();

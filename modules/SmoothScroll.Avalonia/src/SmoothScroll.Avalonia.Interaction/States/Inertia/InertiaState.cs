@@ -17,7 +17,8 @@ internal sealed class InertiaState : InteractionTrackerState
         double scaleVelocity,
         Point scaleOrigin,
         int requestId,
-        bool allowOverscroll = false) : base(interactionTracker)
+        bool allowOverscroll = false,
+        VerticalScrollFling? fling = null) : base(interactionTracker)
     {
         _requestId = requestId;
         _handler = new CombinedInertiaHandler(
@@ -26,7 +27,8 @@ internal sealed class InertiaState : InteractionTrackerState
             scaleVelocity,
             scaleOrigin,
             requestId,
-            allowOverscroll);
+            allowOverscroll,
+            fling);
         EnterState();
     }
 
@@ -52,7 +54,7 @@ internal sealed class InertiaState : InteractionTrackerState
         base.CancelMovement();
     }
 
-    protected override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
+    internal override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
         if (useInertia)
         {
@@ -69,7 +71,7 @@ internal sealed class InertiaState : InteractionTrackerState
     {
     }
 
-    internal override void StartInertia(Vector linearVelocity, bool includeScaleVelocity)
+    internal override void StartInertia(Vector linearVelocity, double? scaleVelocity)
     {
         _handler.AddTranslationImpulse(new Vector3D(linearVelocity.X, linearVelocity.Y, 0));
         NotifyStateEntered();
@@ -96,12 +98,6 @@ internal sealed class InertiaState : InteractionTrackerState
 
     internal override void UpdateInertiaRestingPosition(Vector3D position, int requestId) =>
         _handler.UpdateRestingPosition(position);
-
-    internal override void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId)
-    {
-        _handler.AddTranslationImpulse(velocityInPixelsPerSecond);
-        NotifyStateEntered();
-    }
 
     internal override void TryUpdatePosition(
         Vector3D value,

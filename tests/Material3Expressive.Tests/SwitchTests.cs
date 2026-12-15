@@ -12,12 +12,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -421,7 +421,7 @@ public class SwitchTests
     {
         box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 240, Height = 160 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { box } }; window.Show(); window.UpdateLayout(); return window;
     }
     sealed class SwitchState : INotifyPropertyChanged

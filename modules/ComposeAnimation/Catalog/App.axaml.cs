@@ -5,7 +5,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Catalog.Framework;
-using ComposeAnimation;
 
 namespace Catalog;
 
@@ -24,7 +23,6 @@ public partial class App : Application
                 {
                     var demo = DemoRegistry.Find(options.DemoId!)!;
                     var window = new Window();
-                    AnimationScope.Initialize(window);
                     window.Title = $"{demo.Title} — ComposeAnimation Catalog";
                     window.Width = 960;
                     window.Height = 720;

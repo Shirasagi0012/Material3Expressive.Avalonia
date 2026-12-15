@@ -23,7 +23,7 @@ public class LookaheadTest
         public ManualFrameSource Frames { get; } = new();
         public LookaheadRoot Root { get; }
         public Window Window { get; }
-        public Fixture(Control child, params AnimatedContentSize[] animations)
+        public Fixture(Control child)
         {
             Root = new LookaheadRoot { Width = 300, Height = 350, Child = child };
             Window = new AnimationTestWindow(Frames) { Width = 500, Height = 500, Content = Root };
@@ -49,7 +49,7 @@ public class LookaheadTest
             Spacing = 5,
             Children = { animated, marker }
         };
-        using var f = new Fixture(stack, animated);
+        using var f = new Fixture(stack);
         double Position(Rect r) => horizontal ? r.X : r.Y;
         var initial = f.Root.Snapshot!;
         Assert.Equal(45, Position(initial.Results[marker].Bounds));
@@ -87,7 +87,7 @@ public class LookaheadTest
         var innerStack = new LookaheadStackPanel { Children = { inner, new Border { Width = 100, Height = 10 } } };
         var outer = Animate(innerStack);
         var marker = new Border { Width = 20, Height = 20 };
-        using var f = new Fixture(new LookaheadStackPanel { Children = { outer, marker } }, inner, outer);
+        using var f = new Fixture(new LookaheadStackPanel { Children = { outer, marker } });
         leaf.Height = 140;
         f.Layout();
         var target = f.Root.Snapshot!;
@@ -109,7 +109,7 @@ public class LookaheadTest
     {
         var leaf = new CountingLeaf { Width = 40, Height = 40 };
         var animated = Animate(leaf);
-        using var f = new Fixture(new LookaheadStackPanel { Children = { animated } }, animated);
+        using var f = new Fixture(new LookaheadStackPanel { Children = { animated } });
         var beforeBounds = leaf.Bounds;
         var beforeDesired = leaf.DesiredSize;
         var measures = leaf.Measures;
@@ -134,7 +134,7 @@ public class LookaheadTest
         var animated = Animate(leaf);
         var marker = new Border { Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Right };
         var stack = new LookaheadStackPanel { Children = { animated, marker } };
-        using var f = new Fixture(stack, animated);
+        using var f = new Fixture(stack);
         var original = f.Root.Snapshot!;
         Assert.Equal(300, original.Results[animated].MeasuredSize.Width);
         f.Root.Width = 200;
@@ -165,7 +165,7 @@ public class LookaheadTest
     {
         var oldLeaf = new Border { Width = 40, Height = 40 };
         var animated = Animate(oldLeaf);
-        using var f = new Fixture(new LookaheadStackPanel { Children = { animated } }, animated);
+        using var f = new Fixture(new LookaheadStackPanel { Children = { animated } });
         var newLeaf = new Border { Width = 100, Height = 140 };
         animated.Content = newLeaf;
         f.Layout();

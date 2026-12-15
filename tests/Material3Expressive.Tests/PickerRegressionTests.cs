@@ -9,7 +9,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -19,6 +18,7 @@ using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Styles;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -333,7 +333,7 @@ public class PickerRegressionTests
         var picker = new DatePicker { Width = 400, DisplayedMonth = new(2024, 2, 1), Culture = CultureInfo.GetCultureInfo("en-US") };
         var window = new AnimationTestWindow(frames, time) { Width = 700, Height = 700 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         picker.HorizontalAlignment = HorizontalAlignment.Left;
         picker.VerticalAlignment = VerticalAlignment.Top;
         window.Content = picker;
@@ -370,7 +370,7 @@ public class PickerRegressionTests
     {
         var window = new MotionTestWindow { Width = 700, Height = 700 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment = HorizontalAlignment.Left;
         control.VerticalAlignment = VerticalAlignment.Top;
         window.Content = control; window.Show(); Draw(window);

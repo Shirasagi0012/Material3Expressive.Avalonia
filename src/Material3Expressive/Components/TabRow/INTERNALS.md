@@ -40,10 +40,21 @@ ItemsSource 的模板应真实生成 Tab，不能让外层 ItemsControl 把任�
 
 原生 TabControl 保留 SelectedIndex / SelectedItem、HeaderTemplate / ContentTemplate、SelectedContent、
 原生键盘与 automation、PageTransition。模板内 PART_SelectedContentHost / PART_SelectedContentHost2
-用于原生页面呈现；仅标签栏使用 TabRowChrome 和统一 Indicator，不让页面内容参与标签色动画。
-原生 TabItem.IndicatorTemplate 被统一的 Row Indicator 槽替代。
-隐式 TabItem 复用命名主题的标题结构；它的单项指示器只在栏外或使用其他宿主模板时显示。
-即使容器显式选用隐式 TabItem 主题，Material TabControl 仍由栏绘制一个指示器。
+用于原生页面呈现。仅标签栏使用 TabRowChrome，不让页面内容参与标签色动画。
+隐式 TabItem 复用命名主题的标题结构。在水平 Material 栏内选用该主题也只绘制一个行指示器。
+本轮给侧栏接入模板时，非选中样式和行归属绑定同时设置短线宿主的可见性，
+反向选择可能在行指示器以外画出 24 DIP 的短线。现由 `TabHeader.ShowItemIndicator`
+合并选择和归属，宿主只有一个绑定。逻辑读数不能发现该差异，
+还要检查 `legacy-tab-row.dynamic.scroll.native.rtl.reverse` 的双端和同端重复像素。
+
+### 原生标签方位（本轮授权）
+
+原实现按两端固定 `TabRow.kt` 的水平布局写死顶部，导致原生 TabControl 声明的方位与实际布局、
+方向键移动不符。Avalonia 12.1.5 的 `TabControl.cs` 在方位变化时刷新容器，Fluent 的
+`TabControl.xaml` 在两侧使用纵向 WrapPanel。复用原生方位与换列导航，保留同一对页面呈现器。
+底栏在正文侧排放行指示器和分隔线。侧栏复用单个标签的短竖线，横向位置、滚动状态及动画
+仅在横栏内有效。切换轴时取消旧居中、输入与待换绑，保留应用的外部状态对象。
+独立 TabRow 继续按固定参考横排。迁移和回退见[用法](README.md)。
 
 ## 测量、动画与槽
 
@@ -60,15 +71,32 @@ Tab 内容颜色使用 `Transition<bool>`，进入选择使用 DefaultEffects，
 
 `TabRowScrollState` 对应固定 Foundation `ScrollState` 的物理像素位置、Float 余额、最大值及视口大小。Primary/Secondary 允许独立行或原生入口提供状态，Legacy 使用内部状态。滚轮与原生偏移变化回写状态；程序动画和选择居中共用增量消费。换源解绑旧视口并按当前选择居中。显式提供时钟的程序动画可在视口外继续，组件发起的居中随挂载释放。
 
+本轮授权修正状态替换的提交顺序。原先换绑直接使测量失效，手动布局会在无帧时将新状态写入视口，
+并提前启动居中。固定两仓的 `ScrollableTabData` 按 scrollState 和 coroutineScope 记忆。
+`tab-row-scroll-state.replace` 的 Core 在 65 ms 无帧重绘时仍显示旧标签位置，新状态视口为 0，
+96 ms 位置仍为 180 px，旧本地已移动至 173 px。现在断开原生手势及旧视口后，由挂载域在帧末安排一次排列。
+同帧连续替换只给最后的对象发布指标，卸载或改 Legacy 时取消待提交布局。
+`HoistedPositionTracksNativeViewportAndReplacesStateWithoutChangingSelection` 在原同步位置断言前增加
+明确的无帧和提交帧断言。需要同步操作的迁移入口见 [README](README.md)。
+
 未测量时最大值为 `Int.MaxValue`。按固定 Core 的 Float 运算，从 0 跳到极值，恢复状态后返回 0，结果依次为 2147483647 与 -1。
 
 `Indicator` / `Divider` 是 `IControlTemplate`，`null` 移除该槽。
 指示器模板由 Row 放在动画后的目标矩形内；默认 Primary 高 3、圆角 3，Secondary 高 3、矩形。
 它的 DataContext 是只供读取的 `IReadOnlyList<TabPosition>`，也可通过 `TabRow.TabPositions` 或
-`TabRowAppearance.GetTabPositions(native)` 读取。原生 TabItem 的单项 `IndicatorTemplate` 由 Row 的统一模板槽替代。
+`TabRowAppearance.GetTabPositions(native)` 读取。原生横栏使用行指示器。
+本轮授权将 `TabbedPage` 已有的 `IndicatorTemplate` 绑定和短线尺寸移入 `MaterialTabItemTheme`。
+12.1.5 的 `PrepareContainerForItemOverride` 和 `UpdateIndicatorTemplate` 只给未设置值的标签复制模板。
+持续绑定保证容器换模板时已实现的项仍更新，本地值仍有优先权。默认短线与模板呈现器互斥。
+`TabbedPage` 保留朝向正文的定位和显式空模板隐藏语义。独立项和普通侧栏按原生逻辑侧定位。
+`NativeSideIndicatorUsesTheCurrentTemplateAndYieldsToTheHorizontalRow` 验证换绑、覆盖、清除和像素。
 
-标准标签默认 TitleSmall / 居中。TabHeader 读取实际 TextBlock.TextLayout 的首/末基线；
-非文字内容可通过根控件的 TextBlock.BaselineOffset 提供基线。只有标准 Stacked 分支提供 Badge bounds。
+标准标签默认 TitleSmall / 居中。TabHeader 通过 MaterialTextBaseline 读取复合标签的首末行。
+固定两端 `Tab.kt` 的 `placeTextAndIcon` 假定有文字。直接代入未指定值会让 72 DIP 高的页签把标签放在 Y = −2147483593，
+原生 TabItem 与受控 Tab 均可复现。本轮授权在没有末基线时将图标、可容纳的 StackedIconLabelSpace 和标签整组居中。
+只给末基线时按一行处理。其余仍按上游的首末行间距和指示器偏移计算。回退可单独撤销无文字分支，
+有文字的自绘内容继续发布真实基线。见 `StackedHeaderKeepsNonTextLabelsVisibleAndRespondsToBaselineChanges`
+和 `StackedHeaderUsesBothPlacedLabelLines`。只有标准 Stacked 分支提供 Badge bounds。
 Stacked / Leading 分支把 IconTemplate 也视为图标槽存在，即使内容为 null；Custom 布局仍完全交给调用方。
 TabRow 的 MaterialSymbol 默认尺寸使用通用 24 DIP，显式尺寸和其他自定义内容不受限制。
 Leading 和 Custom 不应意外继承 Stacked 的基线、字体或 BadgeBounds 规则。
@@ -123,9 +151,11 @@ Legacy/新版之间切换对应上游替换组合函数，取消旧子作用域�
 ## 一致性边界
 
 - 六种 Row 用 Primary/Secondary/Legacy × IsScrollable 表达；自定义指标布局使用模板根 TabIndicatorLayout
-- 原生主题只支持顶部水平 TabStripPlacement；其他方向不在范围内
+- 上下栏共享行几何。左右栏是原生主题的扩展，见 `NativeTabThemeTests.MaterialTabControl_` 方位、换列和状态复接用例
 - headless 检查真实标准字体与基线，visual parity 使用真实槽中的确定几何标记；两者都不证明真实文字栅格一致
-- 桌面触摸/惯性与原生 PageTransition 实际运行画面仍需人工验证
+- `NativeSlidePaintsBothPagesAndDiscardsTheInterruptedTarget` 使用真实 PageSlide，以自定义缓动停在半程，
+  从裁剪面板的两个位置读取新旧页颜色，再由原生选择中断并运行短转场，验证新页像素和旧呈现器清理。
+  覆盖 Windows Headless 底栏横向和侧栏纵向。实机桌面合成、触摸和惯性仍需目标环境。
 
 ## 验证入口
 
@@ -190,7 +220,11 @@ Legacy 继续自己的完整 extent 约束和起点放置，不把新版 TabIndi
 覆盖两入口、固定/滚动、RTL、超约束尺寸、双边弹簧反转及布局期间内容增减；
 Catalog 使用相同上游样例的独立两边 spring。真实文字栅格和桌面手势仍按上面的未验证范围保留。
 
-`tab-indicator-layout` 的滚动栏在指标边缘运动中增减前项内容时，中间帧宽度可差 0.25–0.5 DIP；选中项、约束与终点位置相等。复核应比较内容重测和两边弹簧重定向分别发生在哪一帧。
+本轮授权将 `tab-indicator-layout` 的动态夹具改为直接编译 [Catalog 的示例](../../../Material3Expressive.Catalog/ElasticTabIndicator.cs)，
+删除自定义指示器的重复弹簧实现。固定示例直接在测量 lambda 中读选中索引，而子项尺寸来自内容重组。
+因此选择变化直接重定向，同一选择下的尺寸变化等当帧旧弹簧采样后再交给两个边缘。以 65 ms 增宽为例，
+80 ms 的宽度从 149 DIP 恢复到 Core 的 148.5 DIP。LTR 与 RTL 增减宽、反向和三种越界布局共 53 个样本
+逐项相同。自定义模板仍自行决定提交时机。
 
 ### 独立 Primary / Secondary 指示器
 

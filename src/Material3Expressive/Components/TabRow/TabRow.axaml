@@ -152,6 +152,8 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Foreground" Value="{Binding ContentColor, RelativeSource={RelativeSource AncestorType=m3:TabRowChrome}}" />
+      <!-- Keep the indicator template live. Avalonia 12.1.5 only copies it to items without an effective value. -->
+      <Setter Property="IndicatorTemplate" Value="{Binding IndicatorTemplate, RelativeSource={RelativeSource AncestorType=TabControl}}" />
       <Setter Property="Template">
         <ControlTemplate>
           <Panel Background="{TemplateBinding Background}">
@@ -174,38 +176,47 @@
             </m3:TabHeader>
             <m3:MaterialSurface x:Name="PART_Surface" Background="Transparent" IsHitTestVisible="False"
                                 ObserveHandledFocus="True" />
-            <Panel x:Name="PART_ItemIndicatorHost" IsVisible="False" IsHitTestVisible="False">
-              <Border x:Name="PART_ItemIndicator" IsVisible="{Binding !#PART_Header.HasRowIndicator, Priority=Template}"
+            <Panel x:Name="PART_ItemIndicatorHost" IsHitTestVisible="False"
+                   IsVisible="{Binding #PART_Header.ShowItemIndicator}">
+              <Border x:Name="PART_ItemIndicator" IsVisible="{Binding !#PART_SelectedPipe.IsVisible, Priority=Template}"
                       Background="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorColor}}"
-                      CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorShape}}"
-                      HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                      Width="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}"
-                      Height="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
-              <ContentPresenter x:Name="PART_SelectedPipe"
+                      CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorShape}}" />
+              <ContentPresenter x:Name="PART_SelectedPipe" ContentTemplate="{TemplateBinding IndicatorTemplate}"
                                 IsVisible="{Binding ContentTemplate, RelativeSource={RelativeSource Self}, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </Panel>
           </Panel>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^[TabStripPlacement=Left] /template/ m3|TabHeader#PART_Header,
+                       ^[TabStripPlacement=Right] /template/ m3|TabHeader#PART_Header">
+        <Setter Property="UseIntrinsicWidth" Value="True" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_SelectedPipe[IsVisible=True]">
+        <Setter Property="Content" Value="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}" />
+      </Style>
+      <Style Selector="^ /template/ Panel#PART_ItemIndicatorHost > :is(Control)">
+        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ Panel#PART_ItemIndicatorHost > :is(Control),
+                       ^[TabStripPlacement=Right] /template/ Panel#PART_ItemIndicatorHost > :is(Control)">
+        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
+        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Left] /template/ Panel#PART_ItemIndicatorHost > :is(Control)">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+      </Style>
+      <Style Selector="^[TabStripPlacement=Right] /template/ Panel#PART_ItemIndicatorHost > :is(Control)">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+      </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem" BasedOn="{StaticResource MaterialTabItemTheme}">
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryContentColor}}" />
       <Style Selector="^ /template/ ContentPresenter#PART_Label">
         <Setter Property="RecognizesAccessKey" Value="True" />
-      </Style>
-      <Style Selector="^:selected /template/ Panel#PART_ItemIndicatorHost">
-        <Setter Property="IsVisible" Value="True" />
-      </Style>
-      <Style Selector="^[TabStripPlacement=Left] /template/ Border#PART_ItemIndicator, ^[TabStripPlacement=Right] /template/ Border#PART_ItemIndicator">
-        <Setter Property="Width" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.IndicatorHeight}}" />
-        <Setter Property="Height" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.PrimaryIndicatorWidth}}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-      </Style>
-      <Style Selector="^[TabStripPlacement=Left] /template/ Border#PART_ItemIndicator">
-        <Setter Property="HorizontalAlignment" Value="Left" />
-      </Style>
-      <Style Selector="^[TabStripPlacement=Right] /template/ Border#PART_ItemIndicator">
-        <Setter Property="HorizontalAlignment" Value="Right" />
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type TabStripItem}" TargetType="TabStripItem">
@@ -265,7 +276,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <DockPanel>
-            <m3:MaterialSurface x:Name="PART_TabRowSurface" DockPanel.Dock="Top" Background="{TemplateBinding Background}"
+            <m3:MaterialSurface x:Name="PART_TabRowSurface" DockPanel.Dock="{TemplateBinding TabStripPlacement}" Background="{TemplateBinding Background}"
                 TextElement.Foreground="{TemplateBinding m3:TabRowAppearance.ContentColor}">
               <m3:TabRowChrome
                   TabHorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.TabHorizontalPadding}}"
@@ -290,6 +301,12 @@
           </DockPanel>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^[TabStripPlacement=Left], ^[TabStripPlacement=Right]">
+        <Setter Property="ItemsPanel"><ItemsPanelTemplate><WrapPanel Orientation="Vertical" /></ItemsPanelTemplate></Setter>
+        <Setter Property="m3:TabRowAppearance.Divider">
+          <ControlTemplate><Separator m3:MaterialDivider.Orientation="Vertical" /></ControlTemplate>
+        </Setter>
+      </Style>
       <Style Selector="^[(m3|TabRowAppearance.Variant)=Secondary]">
         <Setter Property="m3:TabRowThemeDefaults.ContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TabRow.SecondaryContentColor}}" />
         <Setter Property="m3:TabRowThemeDefaults.Indicator" Value="{StaticResource MaterialSecondaryTabIndicator}" />

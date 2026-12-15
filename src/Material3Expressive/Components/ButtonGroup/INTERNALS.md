@@ -25,16 +25,36 @@ Material3 路径前缀为 `compose/material3/material3/src/commonMain/kotlin/and
 
 固定两端的 ButtonGroupDefaults.OverflowIndicator 允许独立传入菜单状态、形状、颜色及交互源。
 `ButtonGroupOverflowIndicator` 将 MenuState 显式绑定到内部按钮，
-Group 继续拥有自己的状态；禁用只传给按钮，工具提示仍可接收 hover。桌面描述按固定 Core
-skikoMain 的 l10n/Translations.kt 地区映射和 ButtonGroupMoreOptions 读取。外部可覆盖 Description。
+Group 继续拥有自己的状态。禁用只传给按钮，工具提示仍可接收 hover。
+本轮授权把独立的选表逻辑移至[共享桌面翻译](../../../../docs/ARCHITECTURE.md#桌面翻译)。
+原 CultureInfo.Parent 会跳过 zh-Hant-TW 对应的 zh-TW，现随固定 Core `localeTagChain`
+处理脚本与地区。`ButtonGroupStrings.json` 随其他表由同一个脚本校验，84 组原文不变。
+`Description` 覆盖仍优先，若需回退可整批还原原资源、项目项和转换器。
 
 `ButtonGroupTests` 覆盖状态替换、真实点击、禁用颜色、源、轮廓及译文恢复。
-`button-group-indicator` 对照布局、开闭状态及状态转换图像。禁用悬停时两端均显示 Tooltip，图中文字栅格不同；其余悬停/按压过渡差异尚未定位。
+`button-group-indicator` 观测布局、开闭状态、真实无障碍名称和状态转换图像。
+本轮授权保留 Avalonia 按 UI 语言选择回退字体。固定 Core 的 SkikoParagraphBuilder 配置字体及字重，
+没有将界面语言传给 Skia 的段落文字样式。Avalonia 12.1.5 的 FontManagerImpl 在无显式文化时
+使用 CurrentUICulture。在本机 Windows 上，两端独立调用 Skia 的字符匹配都得到以下结果。
+
+| 回退语言 | 字符 `更` 的匹配 |
+| --- | --- |
+| 未指定 | Microsoft YaHei UI |
+| zh-TW | Microsoft JhengHei UI |
+
+原 `dynamic.disabled-cut` 的文本是 `更多選項`，实测本地字形用 Microsoft JhengHei UI。
+320 ms、464 ms 仍有字形差异。新增 `dynamic.disabled-cut.unlocalized-fallback` 只在测试中把
+Skia 无语言标签的匹配追加到同一 Roboto 主字体。保持 zh-TW、整图和容差，6 个样本均在容差内。
+3 组英文各 6 个样本在容差内，5 组的布局、名称及菜单开闭读数都一致。
+产品代码保留地区字形，应用可在主题中给 BodySmall 指定字体序列。删去补充探针即可回退，不影响原用例。
 
 配置路径只有 `TokenSource → XAML 主题绑定 → Avalonia 属性 → 布局/动画/绘制`。
 例如默认 SpacedBy(12) 经 Comp.ButtonGroup.HorizontalArrangement 绑定到同名属性，布局将其 Spacing 按物理像素取整。
 运行中的扩宽进度是 Float Animatable 状态，不回写 ExpandedRatio、CompressionLimit 或 Width。
 1 秒等待上限是上游算法常量，不作为主题默认值另建配置入口。
+
+固定两端的 `ButtonGroup.kt` 从 [ButtonDefaults](../Button/ButtonDefaults.cs) 读取普通和带图标按钮的
+内边距，默认压缩上限取末侧宽度，两者均为 24。三项 Token 只共享默认来源，局部覆盖仍彼此独立。
 
 ## 布局与动画不变量
 
@@ -112,7 +132,13 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 公开 Action 使用现有原生 Button 键盘入口；原生 Enter 与 Compose 的激活时机边界见 Button 的维护说明，
 不能用本套件的指针用例证明键盘完全一致。
 
-`connected` 的 release 事件提交当帧，原生选中色立即更新，Core 在重组时更新。`repress` 有过 Core 额外截图单通道波动；应分别比较事件当帧、送帧后的图像与重复性。自定义内容的固有尺寸取自 Avalonia 自然测量。
+本轮授权将 `connected` 的模板选色交给[共用按钮逻辑](../ToggleButton/INTERNALS.md)，
+两方向的释放帧已对齐。受控项的请求与原生状态读取仍然同步。
+
+`button-group.dynamic.ltr.repress` 同端重放时，固定 Core 的 160 ms、二次释放、400 ms 图像有波动。
+两次独立捕获分别有 233、206、114 个像素变化，最大通道差均为 1，Avalonia 同端与两端额外读图均稳定。
+固定 `CommonRipple.kt` 对 `MutableScatterMap` 中同时存在的波纹逐个绘制，没有稳定的叠放次序承诺。
+这些数据不能证明每次波动都由绘制顺序引起。继续保留严格的自检失败，未修改参考端或容差。自定义内容的固有尺寸取自 Avalonia 自然测量。
 <a id="2026-11-09-任意水平-arrangement"></a>
 
 ### 水平排列
@@ -126,17 +152,26 @@ HorizontalArrangement Token。完整调用方式见 README。
 
 固定宽度触发溢出时，参考端 `ButtonGroup.kt` 可能以 `minWidth > maxWidth` 创建 Constraints 并抛错。`button-group.static.arrangement.absolute-spaced.false.100.none` 保留该参考端复现；自然宽度的 `button-group-arrangement-sizing` 单独覆盖排列。
 
-### 可见项目的最小高度
+### 可见项目的分配（本轮授权）
 
-组的私有槽把行的最小高度传给可见项目。ButtonGroupAction 和自定义内容呈现器通过内部 IButtonHeightHost 向直接承载的按钮提供高度下限，嵌套控件仍由自己的父布局约束。所有相关测量失效由 ButtonGroupSlot 的继承属性触发。Material 按钮把同一物理像素下限计入表面测量，再在项目内对齐内容。
+固定 AndroidX 和 Core 的 `ButtonGroupMeasurePolicy` 在权重和按压重分配完成后把
+`minWidth` 与 `maxWidth` 都设为该项目的宽度，继承行的高度上下限。自定义内容直接参与测量。
+溢出指示器单独装在不传最小值的 Box 中。旧实现只限制项目外框，另用继承属性和
+`IButtonHeightHost` 让直接承载的 Material 按钮读高度；显式居中的原生子项仍可能溢出或过小。
 
-The default custom-item presenter passes the row's lower bound to `IConstrainedLayout` content
-through `ConstrainedMeasure.Measure`. When the minimum returns to zero, the `Size` overload
-restores native measurement even if the maximum has stayed the same. A nested `ConstraintBox`
-chooses whether to propagate that minimum. No prediction or animation scope is involved in this pass.
+[双端用例](../../../../tests/VisualParity/Material3Expressive.Parity/Cases/ButtonGroupCases.cs)的 `explicit.minimum`
+在原来都高 64 的项目内测到首项实际内容 Core 高 64、本地高 24。`explicit.weight` 在 241 DIP 宽、
+16 DIP 高度上限、4× 密度时得到 36.25、72.25 和 108.5 DIP 三个宽度，覆盖缩小和放大。
+本轮按[决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)把分配直接交给可见项目，
+由模板根按钮或呈现器向直接内容传递。原生控件的 `MeasureOverride(Size)` 仍接收上限，
+最小尺寸通过布局属性参与。实现 `IConstrainedLayout` 的子项通过 `ConstrainedMeasure.Measure` 接收完整约束。
+最小值清零时改用 `Size` 重载，即使上限不变也恢复原生模式。`ConstraintBox` 由
+`PropagateMinConstraints` 决定是否继续传递。两条路径都保留绑定，无须创建预测树。
+计算无权重项的固有宽度之前先解除上次分配，避免旧宽度进入下一轮计算。
+已分配的宽度等于自然宽度且项目无权重时，Avalonia 保留无界横向测量，仍按同一物理宽度排列。
+原因是同宽的上下限会遮蔽后续自然尺寸变化，框架无法通知组重新分配。回归先取消权重，再把
+内容从 53 缩到 21、扩大到 74，最后切回带权的 12 DIP。按压改宽和带权项目始终接收精确宽度。
+这项适配的可观察边界是自定义 MeasureOverride 能在自然宽度状态看到无界上限。
 
-Other controls retain Avalonia's size and alignment preferences. A centered child with `Height="18"`
-keeps its height and receives a 23 DIP vertical offset in a 64 DIP slot. A stretching child can fill
-the slot. The presenter leaves both controls' size bindings intact.
-
-`ButtonGroupTests` 覆盖下限的动态更改与清除、按钮表面、原生显式居中及嵌套布局。双端 `button-group` 的 height/minheight 用例覆盖 LTR/RTL、全部或部分溢出和 MaxHeight。
+`ButtonGroupTests` 覆盖直接内容、嵌套居中、按钮表面、完整约束、清零、按压和重新分配。
+回退该批可恢复局部分支和原生居中。需要保留小内容时用[内层容器](README.md)承载。

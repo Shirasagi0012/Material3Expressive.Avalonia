@@ -167,21 +167,13 @@ class MenuCases {
 
         private fun cornerRadius():Double {
             if(config.variant=="baseline") return 0.0
-            fun field(owner:Any,name:String):Any? {
-                var type:Class<*>?=owner.javaClass
-                while(type!=null) {
-                    try { return type.getDeclaredField(name).apply { isAccessible=true }.get(owner) }
-                    catch(_:NoSuchFieldException) { type=type.superclass }
-                }
-                error("Missing $name on ${owner.javaClass.name}")
-            }
             var coordinator:Any?=checkNotNull(itemProbe.coordinates)
             var radius:Double?=null
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    if(graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true) {
+                    val graphics = ownedGraphicsLayer(layer)
+                    if(graphics.clip) {
                         val outline=field(layer,"outline") as? Outline ?: error("Missing Surface outline")
                         if(outline !is Outline.Rounded)return 0.0
                         check(radius==null)

@@ -6,7 +6,6 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using ComposeAnimation;
 
 namespace Material3Expressive.Catalog;
 
@@ -15,7 +14,6 @@ public partial class IconDemo : Window
     private readonly WriteableBitmap _bitmap;
     public IconDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         _bitmap = new WriteableBitmap(new PixelSize(24, 24), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
         using (var pixels = _bitmap.Lock())

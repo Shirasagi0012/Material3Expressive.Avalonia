@@ -11,10 +11,12 @@ using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -173,6 +175,48 @@ public class CarouselTests
             carousel.Width = 400; Flush(window);
             Assert.Equal(3, carousel.CurrentItem);
             Assert.Equal(0, carousel.CurrentItemOffsetFraction, 5);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void GrowingViewportDuringFocusUsesTheGridThatConsumedTheFrame()
+    {
+        using var clock = new MotionTestClockScope();
+        var carousel = Create(CarouselVariant.MultiBrowse);
+        carousel.Width = 240;
+        carousel.ItemWidth = 160;
+        var child = new Border { Focusable = true };
+        ((CarouselItem)carousel.Items[1]!).Content = child;
+        var window = DialogTests.Show(carousel, width: 480);
+        try
+        {
+            window.SetRenderScaling(4);
+            Flush(window);
+            clock.SendFrame(TimeSpan.Zero);
+            Assert.True(child.Focus());
+            Flush(window);
+
+            // Fixed Core carousel-resize.dynamic.multibrowse.ltr.grow, including
+            // the old spring velocity and the new page size on the same frame.
+            double[] offsets = [0, 23.75, 64.75, 102, 121.75, 141.5, 154, 161.5, 165.75, 168.5];
+            for (var index = 0; index < offsets.Length; index++)
+            {
+                if (index == 4) carousel.Width = 400;
+                // Publish before pumping layout, as in AvaloniaHost.Frame.
+                MotionTestClockScope.CurrentFrameSource!.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Flush(window);
+                Assert.Equal(offsets[index], carousel.ScrollOffset);
+            }
+            for (var frame = 11; frame <= 40; frame++)
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                Flush(window);
+                if (frame == 15) Assert.Equal(171.75, carousel.ScrollOffset);
+            }
+            Assert.True(child.IsFocused);
+            Assert.False(carousel.IsScrollInProgress);
+            Assert.Equal(172, carousel.ScrollOffset);
         }
         finally { window.Close(); }
     }
@@ -414,12 +458,12 @@ public class CarouselTests
     public void TouchDrag_SlopReleaseDisableAndProgrammaticInterruptionPairInteractions(bool rtl)
     {
         using var clock = new MotionTestClockScope();
-        using var touch = new TouchDevice();
         var carousel = Create(CarouselVariant.MultiBrowse);
         carousel.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var interactions = new List<MaterialInteractionEvent>();
         carousel.InteractionSource.Interaction += interactions.Add;
         var window = DialogTests.Show(carousel);
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             using (window.CaptureRenderedFrame()) { }
@@ -427,6 +471,9 @@ public class CarouselTests
             Input(1000, RawPointerEventType.TouchBegin, 0);
             Input(1016, RawPointerEventType.TouchUpdate, 10);
             Assert.Equal(initial, carousel.ScrollOffset); Assert.Empty(interactions);
+            Input(1024, RawPointerEventType.TouchUpdate, 18);
+            Assert.Equal(initial, carousel.ScrollOffset);
+            Assert.IsType<MaterialInteractionEvent.DragStart>(Assert.Single(interactions));
             Input(1032, RawPointerEventType.TouchUpdate, 70);
             Assert.Equal(initial + 52, carousel.ScrollOffset); Assert.True(carousel.IsScrollInProgress);
             Assert.True(carousel.StopScrollAsync().IsCanceled);
@@ -478,8 +525,7 @@ public class CarouselTests
             var left = Math.Min(carousel.TranslatePoint(default, window)!.Value.X,
                 carousel.TranslatePoint(new Point(carousel.Bounds.Width, 0), window)!.Value.X);
             var point = new Point(left + 200 + (rtl ? distance : -distance), carousel.TranslatePoint(new Point(0, 60), window)!.Value.Y);
-            var root = (IInputRoot)window.PlatformImpl!.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!;
-            window.PlatformImpl.Input!(new RawTouchEventArgs(touch, time, root, type, point, RawInputModifiers.None, 1));
+            touch.Send(time, type, point);
             Flush(window);
         }
         void Advance(int count) { for (var i = 0; i < count; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); } }
@@ -614,8 +660,10 @@ public class CarouselTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ProgrammaticAnimation_SnapCancellationDetachAndRemount()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProgrammaticAnimation_SnapCancellationDetachAndRemount(bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var carousel = Create(CarouselVariant.MultiBrowse);
@@ -626,7 +674,10 @@ public class CarouselTests
             Advance(5); Assert.True(carousel.IsScrollInProgress); Assert.True(carousel.ScrollOffset > 0);
             carousel.ScrollToItem(3); Flush(window);
             Assert.True(task.IsCompletedSuccessfully); Assert.False(carousel.IsScrollInProgress); Assert.Equal(3, carousel.CurrentItem);
-            var next = carousel.AnimateScrollToItemAsync(4); Advance(90);
+            var next = carousel.AnimateScrollToItemAsync(4);
+            Advance(3);
+            if (rebuild) await AnimationScope.Get(carousel).Diagnostics.EndAsync();
+            Advance(87);
             Assert.True(next.IsCompletedSuccessfully); Assert.Equal(4, carousel.CurrentItem);
             var detached = carousel.AnimateScrollToItemAsync(2); Advance(3);
             window.Content = null; Flush(window);

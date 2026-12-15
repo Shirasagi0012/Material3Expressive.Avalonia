@@ -109,6 +109,18 @@ public class TransitionPreparationTest
     }
 
     [Fact]
+    public void SeekingRevokesSharedRetentionWithoutAnOrdinaryPreparation()
+    {
+        using var root = new Transition<bool>(false);
+        var child = root.CreateChildTransition(s => s);
+        using var retention = child.BeginRuntimeRetention();
+        Assert.True(retention.IsActive);
+        Assert.False(child.IsPreparing);
+        root.SetPlaytimeAfterInitialAndTargetStateEstablished(false, true, Ms(5));
+        Assert.False(retention.IsActive);
+    }
+
+    [Fact]
     public void ManualSeek_RevokesPendingPreparation_AndSamplesNormally()
     {
         using var root = new Transition<bool>(false);
@@ -161,6 +173,50 @@ public class TransitionPreparationTest
         Assert.True(root.CurrentState);
         Assert.False(root.IsRunning);
     }
+
+    [Fact]
+    public Task LayoutWaitLetsSiblingsRunAndRestartsWhenReleased() => OnUi(async () =>
+    {
+        using var frames = new ManualFrameSource();
+        var window = new AnimationTestWindow(frames);
+        using var root = new Transition<bool>(false);
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            var layout = root.CreateChildTransition(s => s);
+            var sibling = root.CreateChildTransition(s => s);
+            var opacity = sibling.AnimateDouble(s => s ? 1 : 0, _ => Tween());
+            using var lease = layout.BeginLayoutPreparation();
+            root.UpdateTarget(true);
+            var loop = root.RunAsync(window.AnimationRoot, cancellation.Token);
+            frames.Pump(Ms(10));
+            frames.Pump(Ms(50));
+            Assert.Equal(.5, opacity.Value, 8);
+            Assert.Equal(1, frames.PendingFrameCount);
+            frames.Pump(Ms(50));
+            Assert.True(sibling.CurrentState);
+            Assert.True(root.IsPreparing);
+            Assert.False(root.CurrentState);
+            Assert.Equal(0, frames.PendingFrameCount);
+
+            using (root.BeginPreparation())
+            {
+                frames.Pump(Ms(16));
+                Assert.Equal(1, frames.PendingFrameCount);
+            }
+            frames.Pump(Ms(16));
+            Assert.Equal(0, frames.PendingFrameCount);
+            lease.Dispose();
+            Assert.Equal(1, frames.PendingFrameCount);
+            frames.Pump(Ms(16));
+            Assert.True(root.CurrentState);
+            Assert.False(root.IsRunning);
+            Assert.Equal(0, frames.PendingFrameCount);
+            cancellation.Cancel();
+            await AnimationStopAssert.StoppedAsync(loop);
+        }
+        finally { window.Close(); }
+    });
 
     [Fact]
     public Task FrameLoop_CompletesAfterRelease_AndCancellationDoesNotOwnCallerLease() => OnUi(async () =>

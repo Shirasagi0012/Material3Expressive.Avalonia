@@ -9,11 +9,19 @@
 
 因此，理解了 Runtime 就理解了整个库的行为：控件层负责"什么时候播"，引擎负责"怎么播"。
 
+## 由绝对位置估算速度
+
+`Lsq2VelocityTracker` 每个实例记录一个轴。递增毫秒时间戳搭配原始位置，返回值沿用位置单位，按秒计算。
+调用 `Add(time, position)` 记录各帧，`Calculate()` 估计最新样本的速度。
+指针松手时使用 `Calculate(releaseTime)` 检查最后一次移动是否已超过 40 ms。
+`RepeatLast()` 重放最近的样本，保留原始时间。新手势开始前调用 `Reset()`。
+该类型处理绝对位置，滚轮增量需要独立的差分速度估算。
+
 ## 帧时钟与 AnimationScope
 
 `IFrameSource` 保留显式时钟的底层入口：`VerifyAccess()` 检查所属线程；`NextFrameAsync(CancellationToken)` 返回下一帧的绝对时间戳并支持取消。自定义帧源通过 `AnimationScope.Initialize` 提供；运行入口接收 `FrameScope`。
 
-Avalonia 应用在加载 XAML 或设置 Content 之前调用 `AnimationScope.Initialize(topLevel, clock?)`。默认帧源与每窗口唯一的内部 FrameClock 由内部实现提供，不再公开构造；旧的共享帧时钟类型已删除。一个根环境固定一个帧源，同根控件、直接动画与派生 Popup 自动共享按需请求；整个根最多有一个挂起的源请求。UI 动画 API 必须在 UI 线程调用。
+默认动画环境按需创建。自定义帧源在加载内容之前通过 `AnimationScope.Initialize(topLevel, clock)` 注入。默认帧源与每窗口唯一的内部 FrameClock 由内部实现提供，不再公开构造；旧的共享帧时钟类型已删除。一个根环境固定一个帧源，同根控件、直接动画与派生 Popup 自动共享按需请求；整个根最多有一个挂起的源请求。UI 动画 API 必须在 UI 线程调用。
 
 ```csharp
 using Avalonia;
@@ -21,10 +29,10 @@ using Avalonia.Animation.Easings;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
-// Window 构造函数内，InitializeComponent 之前
-public MainWindow()
+// 注入自定义帧源。默认时钟无需初始化。
+public MainWindow(IFrameSource clock)
 {
-    AnimationScope.Initialize(this);
+    AnimationScope.Initialize(this, clock);
     InitializeComponent();
 }
 ```
@@ -80,6 +88,21 @@ await operation;
 
 `CancelCurrent()` 请求取消但不等待清理；需要等待时，先保存 `CurrentCompletion`，再取消并等待保存的 Task，按操作的状态契约处理停止。`CurrentCompletion` 在没有当前操作时为 null。这套抢占规则适合交互状态协调；需要按顺序等待的消息队列应使用公平排队的机制。
 
+#### 取消中重入（本轮授权）
+
+旧实现为保证先结束旧操作，在登记新请求前同步取消旧操作。若取消回调也申请写入，
+第三个请求会和旧优先级比较，随后还可能被第二个请求覆盖。固定 AndroidX 和 Core
+的 `InternalMutatorMutex.tryMutateOrCancel` 先登记新持有者，再通知旧持有者。
+
+现在在同一处发布优先级和 `CurrentCompletion`，锁外通知旧操作。回调中的同级或
+更高级请求可以再次取代新请求，低级请求被拒绝。只有最后取得资格的请求能在旧操作
+清理后执行。等待者自己取消时，仍可通过 `CurrentCompletion` 观察未结束的旧写入。
+同步回调也能取得当前任务，切勿在自身回调内等待该任务。取消注册中的错误仍同步抛出。
+
+现有签名和停止结果不变。若原来靠回调里的低优先级操作排队，改在持有者完成后显式发起。
+需要回退时先把回调中的再次申请移到旧操作完成之后，再回到旧版本。
+回归见 `MutatorMutexTest` 的重入、跨线程观察、等待取消与异常清理用例。
+
 ## 可绑定性
 
 `Animatable<T>`（以及 `Transition`、`InfiniteTransition`、它们的动画节点）继承自 CommunityToolkit.Mvvm 的 `ObservableObject`，实现 `INotifyPropertyChanged`。`Value`、`Velocity`、`IsRunning`、`TargetValue`、`LowerBound`、`UpperBound` 等属性在时钟线程上逐帧引发 `PropertyChanged`，可以**直接作为 Avalonia 绑定源**：
@@ -93,7 +116,7 @@ var animatable = new Animatable<double>(new DoubleConverter(), 0);
 
 ## `MotionDurationScale`
 
-`MotionDurationScale` 是静态的环境（`AsyncLocal`）时长缩放，用于初始化窗口根 Scope：
+`MotionDurationScale` 使用 `AsyncLocal` 为当前异步上下文中新建的根作用域提供初始时长倍率。
 
 ```csharp
 public static class MotionDurationScale
@@ -103,9 +126,11 @@ public static class MotionDurationScale
 }
 ```
 
-`ScaleFactor` 是动画时长的乘数：`2` 表示半速播放；**`0` 让有限动画在下一帧直接跳到终值**（无限规格保持播放时间为 0）。因为基于 `AsyncLocal`，设置只影响当前异步上下文中新建的根 Scope，`Reset()` 恢复默认。
+墙钟增量除以时长倍率得到播放增量。`2` 表示半速播放，`0` 让有限动画在下一帧直接跳到终值。`Reset()` 恢复默认设置，已经创建的作用域保持原倍率。
 
-`Transition` 树保留自己的 `DurationScale`。Scope 环境在初始化时读取 `MotionDurationScale.ScaleFactor` 作为根的初始倍率，之后使用 Scope 链的 `DurationScale` 与继承的附加属性 `AnimationScope.DurationScale` 统一调速（有效倍率为两者相乘）；时钟时间戳保持原值。
+运行中用作用域或附加属性调速。`Transition` 和 `InfiniteTransition` 还会乘以自身倍率。各类驱动在倍率变化时的处理见[作用域](../animation-scope.md)。时钟时间戳保持原值。
+
+`AnimationState<T>.FinishedTime` 和回调中的 `AnimationRun<T>.FinishedTime` 记录实际完成帧的时刻。半速下从 100ms 开始、时长 20ms 的动画若跳过 140ms，下一帧是 165ms，完成和接续播放的起点都在 165ms。接续动画首帧会把完成时刻清回 `UnspecifiedTime`。
 
 ## 概念关系与选择指南
 
@@ -155,3 +180,4 @@ if (result.EndReason == AnimationEndReason.Finished)
 - **取消保留当前值**：`Animatable` 在途接管会接续速度；旧运行已停止并完成清理时，速度已归零。要保留末速度，使用 `result.EndState.Velocity`。
 - **子过渡没有自己的帧**：子 `Transition` 由父过渡的帧循环驱动，对其调用 `RunAsync` 会抛错。
 - **已结束的 Scope**：在其上启动运行抛 `ObjectDisposedException`；状态对象仍可用。
+- **本轮授权决定**　保留 `AnimateToAsync` 两个重载。省略初速会接续当前向量，显式传入 `default(T)` 也有独立语义，合并为可选参数无法区分。显式初速时传 `animationSpec: null` 仍使用默认弹簧。启动状态和求值器共享同一次向量转换，调用方无需迁移。

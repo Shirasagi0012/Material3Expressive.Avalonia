@@ -16,6 +16,28 @@ namespace Material3Expressive.Tests;
 
 public class RoundedShapeTests
 {
+    [AvaloniaFact]
+    public void LegacyFullCornersRetainTheirUnitsWhileTypedDipsStayAbsolute()
+    {
+        var mixed = new CornerRadius(1000, 12, 1000, 0);
+        var size = new Size(4000, 3000);
+        var ordinary = new CornerShape.Defined(mixed);
+        Assert.Equal(mixed, ordinary.Resolve(default));
+        Assert.Equal(new CornerRadius(1500, 12, 1500, 0), ordinary.Resolve(size));
+        Assert.Equal(new CornerRadius(3000, 12, 3000, 0), new CornerShape.Defined(mixed, 1f).Resolve(size));
+        Assert.Equal(new CornerShape.Defined(new CornerRadius(8)), new CornerShape.Defined(new CornerRadius(8), 1f));
+
+        var chip = new ChipShapes(mixed, mixed, mixed);
+        var absolute = new RoundedCornerShape(1000);
+        foreach (var state in new[] { chip.Shape, chip.SelectedShape, chip.PressedShape })
+        {
+            var configured = Assert.IsType<RoundedCornerShape>(state);
+            Assert.Equal(ordinary.Resolve(size), configured.Corners.Resolve(size));
+            Assert.Equal(ordinary.Resolve(new Size(40, 80)), configured.Corners.Resolve(new Size(40, 80)));
+        }
+        Assert.Equal(new CornerRadius(1000), absolute.Corners.Resolve(size));
+    }
+
     [AvaloniaTheory]
     [InlineData(false)] [InlineData(true)]
     public void StaticCornersKeepUnitsOnMutationResizeAndReattachment(bool rtl)

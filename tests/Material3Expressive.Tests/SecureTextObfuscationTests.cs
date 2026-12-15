@@ -14,6 +14,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
@@ -23,6 +24,262 @@ namespace Material3Expressive.Tests;
 
 public sealed class SecureTextObfuscationTests
 {
+    [AvaloniaFact]
+    public void ExternalPasswordStateCommitsOnlyFilteredEditsAndRestoresDirectedSelection()
+    {
+        using var scene = new Scene();
+        var state = new TextFieldState("1224", new(3, 1));
+        var field = scene.Field;
+        field.EditingState = state;
+        field.InputTransformation = PinFilter();
+        Assert.Equal((3, 1), (field.SelectionStart, field.SelectionEnd));
+        Assert.Equal("••••", scene.Display);
+        var published = new List<(string, TextSelection)>();
+        state.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(state.Text)) published.Add((state.Text, state.Selection));
+        };
+        scene.Type("x");
+        Assert.Empty(published);
+        Assert.False(state.UndoState.CanUndo);
+        scene.Type("7");
+        Assert.Equal([("174", new TextSelection(2, 2))], published);
+        Assert.Equal("•7•", scene.Display);
+        Assert.True(field.CanUndo);
+        Assert.False(((TextBox)field).CanUndo);
+        field.Undo();
+        Assert.Equal("1224", state.Text);
+        Assert.Equal((3, 1), (field.SelectionStart, field.SelectionEnd));
+        Assert.True(field.CanRedo);
+        field.Redo();
+        Assert.Equal("174", field.Text);
+        state.Edit(b => b.Selection = new(3, 2));
+        Assert.Equal((3, 2), (field.SelectionStart, field.SelectionEnd));
+        field.SelectionStart = 0;
+        Assert.Equal(new TextSelection(0, 2), state.Selection);
+        state.SetTextAndPlaceCursorAtEnd("external");
+        Assert.Equal("external", field.Text);
+        Assert.Equal(string.Empty, Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field)).Value);
+    }
+
+    [AvaloniaFact]
+    public void ExternalPasswordSwapDropsRevealCompositionAndPriorHistoryEvenForEqualText()
+    {
+        using var scene = new Scene(outlined: true);
+        var field = scene.Field;
+        field.UndoLimit = 7;
+        scene.Type("1");
+        scene.Type("2");
+        var first = new TextFieldState("12");
+        field.EditingState = first;
+        Assert.Equal("••", scene.Display);
+        Assert.False(field.CanUndo);
+        ((TextBox)field).Undo();
+        Assert.Equal("12", field.Text);
+        scene.Type("3");
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        field.RaiseEvent(request);
+        var oldClient = request.Client!;
+        oldClient.SetPreeditText("4");
+        Assert.Equal("•••4", scene.Display);
+        var next = new TextFieldState("123");
+        field.EditingState = next;
+        oldClient.SetPreeditText("5");
+        oldClient.ExecuteContextMenuAction(ContextMenuAction.SelectAll);
+        Assert.Equal("•••", scene.Display);
+        Assert.Equal(new TextSelection(3, 3), next.Selection);
+        first.ClearText();
+        Assert.Equal("123", field.Text);
+        Assert.False(field.CanUndo);
+        field.EditingState = null;
+        Assert.Empty(field.Text!);
+        Assert.Equal(7, field.UndoLimit);
+        field.Undo();
+        Assert.Empty(field.Text!);
+        Assert.Equal("123", next.Text);
+        scene.Type("6");
+        field.Undo();
+        Assert.True(string.IsNullOrEmpty(field.Text));
+    }
+
+    [AvaloniaFact]
+    public void ExternalPasswordStateUsesOneHistoryForKeyboardAndAutomation()
+    {
+        using var scene = new Scene();
+        var state = new TextFieldState();
+        var field = scene.Field;
+        field.EditingState = state;
+        scene.Type("1");
+        scene.Type("2");
+        scene.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        scene.Window.KeyRelease(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+        Assert.Empty(state.Text);
+        Assert.True(field.CanRedo);
+        state.UndoState.Redo();
+        Assert.Equal("12", field.Text);
+        var peer = Assert.IsAssignableFrom<IValueProvider>(ControlAutomationPeer.CreatePeerForElement(field));
+        peer.SetValue("34");
+        Assert.Equal("34", state.Text);
+        state.UndoState.Undo();
+        Assert.Equal("12", field.Text);
+        field.IsUndoEnabled = false;
+        scene.Type("3");
+        Assert.Equal("123", state.Text);
+        Assert.False(state.UndoState.CanUndo);
+        Assert.False(state.UndoState.CanRedo);
+    }
+
+    [AvaloniaFact]
+    public void ExternalPasswordStateCannotReceiveAnEditFromThePreviousFilter()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var first = new TextFieldState("1");
+        var next = new TextFieldState("2");
+        field.EditingState = first;
+        field.InputTransformation = new(_ => field.EditingState = next);
+        scene.Type("3");
+        Assert.Equal("2", field.Text);
+        Assert.Equal("1", first.Text);
+        Assert.Equal("2", next.Text);
+        Assert.Equal("•", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public async Task ExternalPasswordSwapDiscardsClipboardDataRequestedByTheOldState()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var first = new TextFieldState("1");
+        var next = new TextFieldState("2");
+        field.EditingState = first;
+        var data = new DataTransfer();
+        var read = false;
+        data.Add(DataTransferItem.Create(DataFormat.Text, () =>
+        {
+            read = true;
+            field.EditingState = next;
+            return "3";
+        }));
+        var clipboard = scene.Window.Clipboard!;
+        await clipboard.SetDataAsync(data);
+        try
+        {
+            Assert.False(read);
+            field.Paste();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(read);
+            Assert.Same(next, field.EditingState);
+            Assert.Equal("2", field.Text);
+            Assert.Equal("1", first.Text);
+            Assert.False(next.UndoState.CanUndo);
+        }
+        finally { await clipboard.ClearAsync(); }
+    }
+
+    [AvaloniaFact]
+    public void SecureKeyboardAcceptsPinAndRefreshesOptionsWithoutRelaxingRestrictions()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        field.RaiseEvent(request);
+        var resets = 0;
+        request.Client!.ResetRequested += (_, _) => resets++;
+        Assert.Equal(TextInputContentType.Password, TextInputOptions.GetContentType(field));
+        TextInputOptions.SetContentType(field, TextInputContentType.Pin);
+        TextInputOptions.SetLocaleHints(field, ["zh-CN"]);
+        TextInputOptions.SetReturnKeyType(field, TextInputReturnKeyType.Send);
+        Assert.Equal(3, resets);
+        TextInputOptions.SetIsSensitive(field, false);
+        TextInputOptions.SetShowSuggestions(field, true);
+        TextInputOptions.SetAutoCapitalization(field, true);
+        var options = TextInputOptions.FromStyledElement(field);
+        Assert.Equal(TextInputContentType.Pin, options.ContentType);
+        Assert.Equal(["zh-CN"], options.LocaleHints);
+        Assert.Equal(TextInputReturnKeyType.Send, options.ReturnKeyType);
+        Assert.True(options.IsSensitive);
+        Assert.False(options.ShowSuggestions);
+        Assert.False(options.AutoCapitalization);
+        Assert.False(options.Multiline);
+        Assert.False(request.Client.SupportsSurroundingText);
+        TextInputOptions.SetContentType(field, TextInputContentType.Normal);
+        Assert.Equal(TextInputContentType.Password, TextInputOptions.GetContentType(field));
+    }
+
+    [AvaloniaFact]
+    public void SecureKeyboardDefersTheClientUntilRequestedAndRestartsOnFocusChange()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        TextInputMethodClient? Query()
+        {
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            return request.Client;
+        }
+        field.ShowKeyboardOnFocus = false;
+        Assert.Null(Query());
+        scene.Type("1");
+        Assert.Equal("1", field.Text);
+        field.RequestKeyboard();
+        Assert.False(Query()!.SupportsSurroundingText);
+        scene.Other.Focus();
+        field.Focus();
+        Assert.Null(Query());
+        var point = field.TranslatePoint(new Rect(field.Bounds.Size).Center, scene.Window)!.Value;
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Assert.False(Query()!.SupportsSurroundingText);
+        var calls = 0;
+        MaterialTextField.SetKeyboardActionHandler(field, (_, args) =>
+        {
+            Assert.Equal(TextInputReturnKeyType.Go, args.Action);
+            ++calls;
+        });
+        Assert.True(MaterialTextField.PerformKeyboardAction(field, TextInputReturnKeyType.Go));
+        field.IsReadOnly = true;
+        Assert.False(MaterialTextField.PerformKeyboardAction(field, TextInputReturnKeyType.Go));
+        Assert.Equal(1, calls);
+    }
+
+    [AvaloniaFact]
+    public void SecureLayoutReportsOnlyProjectedRunsAndStopsAfterUnsubscribe()
+    {
+        using var scene = new Scene(outlined: true);
+        var field = scene.Field;
+        field.TextObfuscationMode = TextObfuscationMode.Hidden;
+        var count = 0;
+        var projected = string.Empty;
+        void Layout(object? sender, MaterialTextLayoutEventArgs args)
+        {
+            Assert.Same(field, sender);
+            Assert.Equal(1, args.LineCount);
+            Assert.True(args.Size.Width > 0 && args.FirstBaseline > 0);
+            ++count;
+            projected = string.Concat(args.Layout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString()));
+            if (projected == "••••")
+            {
+                Assert.Equal(4, args.TextLength);
+                Assert.Empty(args.GetRangeBounds(2, 3));
+                Assert.Single(args.GetRangeBounds(2, 4));
+                Assert.Equal(args.GetBoundingBox(2), args.GetBoundingBox(3));
+                Assert.Equal(1, args.GetWordBoundary(0).End);
+            }
+        }
+        field.TextLayoutChanged += Layout;
+        scene.Type("ab");
+        Assert.Equal("••", projected);
+        scene.Type("😀");
+        Assert.Equal("••••", projected); // two source offsets, one masked glyph
+        var observed = count;
+        scene.Window.UpdateLayout();
+        Assert.Equal(observed, count);
+        field.TextLayoutChanged -= Layout;
+        scene.Type("c");
+        Assert.Equal(observed, count);
+    }
+
     private static TextFieldInputTransformation PinFilter() =>
         TextFieldInputTransformation.MaxLength(6).Then(new(buffer =>
         {
@@ -180,6 +437,42 @@ public sealed class SecureTextObfuscationTests
         Assert.Equal("ab", scene.Field.Text);
     }
 
+    [AvaloniaTheory]
+    [InlineData(Key.Left, RawInputModifiers.None)]
+    [InlineData(Key.Left, RawInputModifiers.Shift)]
+    [InlineData(Key.A, RawInputModifiers.Control)]
+    public void UserSelectionHidesTheTypedUnitEvenWithoutAnApplicationFilter(Key key, RawInputModifiers modifiers)
+    {
+        using var scene = new Scene();
+        scene.Field.EditingState = new TextFieldState("AB");
+        scene.Type("i");
+        Assert.Equal("••i", scene.Display);
+        scene.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+        scene.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+        Assert.NotEqual(new TextSelection(3, 3), scene.Field.EditingState.Selection);
+        Assert.Equal("•••", scene.Display);
+        Assert.Equal("ABi", scene.Field.Text);
+        scene.Advance(1500);
+        Assert.Equal("•••", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public void SelectionByPointerHidesTheTypedUnitButProgrammaticSelectionKeepsItsDeadline()
+    {
+        using var scene = new Scene();
+        var state = new TextFieldState("AB");
+        scene.Field.EditingState = state;
+        scene.Type("i");
+        state.Edit(b => b.Selection = new(0, 1));
+        Assert.Equal("••i", scene.Display);
+        var presenter = scene.Field.FindDescendantOfType<SecureTextPresenter>()!;
+        var point = presenter.TranslatePoint(new Point(1, presenter.Bounds.Center.Y), scene.Window)!.Value;
+        scene.Window.MouseDown(point, MouseButton.Left);
+        scene.Window.MouseUp(point, MouseButton.Left);
+        Assert.Equal(new TextSelection(0, 0), state.Selection);
+        Assert.Equal("•••", scene.Display);
+    }
+
     [AvaloniaFact]
     public void ReplacementAtSameIndexKeepsDeadlineWhileSelectionAloneKeepsReveal()
     {
@@ -193,13 +486,107 @@ public sealed class SecureTextObfuscationTests
         scene.Advance(1500); Assert.Equal("•", scene.Display);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CommittedInputAfterASurrogate_OnlyShowsTheInsertedUnit(bool filtered)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        if (filtered) field.InputTransformation = TextFieldInputTransformation.MaxLength(12);
+        field.Text = "😀ab";
+        field.CaretIndex = 2;
+        scene.Type("x");
+        Assert.Equal("😀xab", field.Text);
+        Assert.Equal("•x••", scene.Display);
+        var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        Assert.Equal("••x••", string.Concat(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns)
+            .Select(run => run.Text.ToString())));
+        scene.Advance(1500);
+        Assert.Equal("••••", scene.Display);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ProgramReplacement_CannotBorrowAUserReveal(bool useState)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        if (useState) field.EditingState = new TextFieldState();
+        scene.Type("x");
+        Assert.Equal("x", scene.Display);
+        if (field.EditingState is { } state) state.SetTextAndPlaceCursorAtEnd("new");
+        else field.Text = "new";
+        Assert.Equal("•••", scene.Display);
+        var presenter = field.GetVisualDescendants().OfType<SecureTextPresenter>().Single();
+        Assert.All(presenter.TextLayout.TextLines.SelectMany(line => line.TextRuns),
+            run => Assert.All(run.Text.ToString(), ch => Assert.Equal('•', ch)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReentrantEditingStateChange_DoesNotAuthorizeDisplayOfTheReplacement(bool filtered)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.EditingState = new TextFieldState();
+        if (filtered) field.InputTransformation = TextFieldInputTransformation.MaxLength(6);
+        var next = new TextFieldState("yz", new(2, 0));
+        field.TextChanging += (_, _) =>
+        {
+            if (field.Text == "x") field.EditingState = next;
+        };
+        scene.Type("x");
+        Assert.Same(next, field.EditingState);
+        Assert.Equal("yz", field.Text);
+        Assert.Equal("••", scene.Display);
+        Assert.Equal(new TextSelection(2, 0), new(field.SelectionStart, field.SelectionEnd));
+        Assert.Equal(new TextSelection(2, 0), next.Selection);
+        Assert.False(next.UndoState.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public void NativeUndoOfAReplacement_CannotRevealThePreviousCharacter()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.Text = "a";
+        field.SelectAll();
+        scene.Type("b");
+        Assert.Equal("b", scene.Display);
+        scene.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.None, null);
+        scene.Window.KeyRelease(Key.Z, RawInputModifiers.Control, PhysicalKey.None, null);
+        Assert.Equal("a", field.Text);
+        Assert.Equal("•", scene.Display);
+    }
+
+    [AvaloniaFact]
+    public void ClearingStateInsideTextChanging_PreventsNativeUndoIntoTheOldAccount()
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        field.EditingState = new TextFieldState("a");
+        field.TextChanging += (_, _) =>
+        {
+            if (field.Text == "ab") field.EditingState = null;
+        };
+        scene.Type("b");
+        Assert.Null(field.EditingState);
+        Assert.Empty(field.Text!);
+        field.Undo();
+        Assert.Empty(field.Text!);
+        Assert.Empty(scene.Display);
+    }
+
     [AvaloniaFact]
     public void UserEditsAndProgramWritesHaveDistinctRevealSemantics()
     {
         using var scene = new Scene();
         scene.Type("ab"); Assert.Equal("••", scene.Display);
         scene.Type("c"); Assert.Equal("••c", scene.Display);
-        scene.Field.Text = "xyz"; Assert.Equal("••z", scene.Display);
+        scene.Field.Text = "xyz"; Assert.Equal("•••", scene.Display);
         scene.Field.CaretIndex = 3;
         scene.Window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.None, null);
         scene.Window.KeyRelease(Key.Back, RawInputModifiers.None, PhysicalKey.None, null);
@@ -217,6 +604,40 @@ public sealed class SecureTextObfuscationTests
         scene.Field.TextObfuscationMode = mode;
         scene.Field.RevealPassword = true;
         scene.Type("a"); scene.Type("b"); Assert.Equal(display, scene.Display);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndingTheScopeWhileFocused_HidesImmediatelyAndAllowsTheNextEdit(bool preedit)
+    {
+        using var scene = new Scene();
+        var field = scene.Field;
+        TextInputMethodClient? client = null;
+        if (preedit)
+        {
+            var request = new TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+            field.RaiseEvent(request);
+            client = request.Client!;
+            client.SetPreeditText("a");
+        }
+        else scene.Type("a");
+        Assert.Equal("a", scene.Display);
+        var scope = AnimationScope.Get(field);
+        var ending = scope.Diagnostics.EndAsync();
+        var atEnd = scene.Display;
+        await ending;
+        Assert.Equal("•", atEnd);
+        Assert.Equal("•", scene.Display);
+        Assert.True(field.IsFocused);
+        client?.SetPreeditText(null);
+        scene.Type("b");
+        Assert.NotSame(scope, AnimationScope.Get(field));
+        var prefix = preedit ? "" : "•";
+        scene.Advance(1499);
+        Assert.Equal(prefix + "b", scene.Display);
+        scene.Advance(1);
+        Assert.Equal(prefix + "•", scene.Display);
     }
 
     [AvaloniaFact]

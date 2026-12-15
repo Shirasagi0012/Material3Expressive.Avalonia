@@ -38,8 +38,9 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid x:Name="PART_Root" Background="Transparent">
-            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+          <Grid x:Name="PART_Root">
+            <!-- Capture the same enabled element that raw hit testing finds over disabled anchors. -->
+            <ContentPresenter x:Name="PART_ContentPresenter" Background="Transparent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
           </Grid>
         </ControlTemplate>
@@ -83,7 +84,7 @@
             <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}" m3:TooltipCaret.Size="{TemplateBinding CaretSize}" m3:TooltipCaret.Shape="{TemplateBinding CaretShape}" m3:TooltipCaret.ContainerShape="{TemplateBinding Shape}"
                 CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
                 TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}">
-              <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+              <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                   Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"
                   HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                   VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />

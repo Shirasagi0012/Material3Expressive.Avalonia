@@ -24,6 +24,9 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     public static readonly StyledProperty<VisibilitySource?> SourceProperty =
         AvaloniaProperty.Register<AnimatedVisibility, VisibilitySource?>(nameof(Source));
 
+    public static readonly StyledProperty<MutableTransform?> MutableTransformProperty =
+        AvaloniaProperty.Register<AnimatedVisibility, MutableTransform?>(nameof(MutableTransform));
+
     public static readonly StyledProperty<EnterTransition> EnterProperty =
         AvaloniaProperty.Register<AnimatedVisibility, EnterTransition>(nameof(Enter),
             new FadeIn() + new ExpandIn(), validate: value => value is { });
@@ -68,6 +71,9 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         _animationScopeBinding = new ScopeResumeBinding(this, () => _attached, () => {
             _failed = true;
             DisconnectVisibilitySource();
+        }, binding =>
+        {
+            if (_visibilityConnection is { RequiresFrameLoop: true } connection) binding.Preserve(connection.Transition);
         });
     }
 
@@ -87,6 +93,8 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
     static AnimatedVisibility()
     {
+        // Only the size effect or an explicit viewport should clip a sliding layer.
+        ClipToBoundsProperty.OverrideDefaultValue<AnimatedVisibility>(false);
         HorizontalContentAlignmentProperty.OverrideDefaultValue<AnimatedVisibility>(HorizontalAlignment.Stretch);
         VerticalContentAlignmentProperty.OverrideDefaultValue<AnimatedVisibility>(VerticalAlignment.Stretch);
         TemplateProperty.OverrideDefaultValue<AnimatedVisibility>(new FuncControlTemplate<AnimatedVisibility>((host, names) => {
@@ -128,6 +136,13 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         set => SetValue(SourceProperty, value);
     }
 
+    /// <summary>Visual overrides while an external deferred transition previews a target.</summary>
+    public MutableTransform? MutableTransform
+    {
+        get => GetValue(MutableTransformProperty);
+        set => SetValue(MutableTransformProperty, value);
+    }
+
     public EnterTransition Enter
     {
         get => GetValue(EnterProperty);
@@ -164,7 +179,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = false;
-        CancelTargetCommit();
+        _targetCommit?.Cancel();
         SynchronizePresentation();
         LookaheadLayout.Forget(this);
         base.OnDetachedFromVisualTree(e);
@@ -192,6 +207,9 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         if (change.Property == EnterProperty || change.Property == ExitProperty)
             _enterExitMotion?.UpdateTransitions(Enter, Exit);
 
+        if (change.Property == MutableTransformProperty)
+            _enterExitMotion?.UpdateMutableTransform(MutableTransform);
+
         if (change.Property == VisibleProperty || change.Property == TargetCommitPhaseProperty)
         {
             if (UpdateVisibleTarget()) return;
@@ -214,7 +232,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     // from its stored play time. Detach is handled by OnDetachedFromVisualTree.
     void IAnimationScopeHost.OnScopeChanged(AnimationScopeChangedEventArgs e)
     {
-        CancelTargetCommit();
+        _targetCommit?.Cancel();
         _animationScopeBinding.Handle(e,
             onResume: animationScope => {
                 if (_visibilityConnection is not { } connection || connection.Transition.IsDisposed) return false;
@@ -295,7 +313,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
                 if (scope is { IsDisposed: false })
                 {
                     Transition<EnterExitState> transition = scope.Transition;
-                    bool idle = !_targetCommitQueued && !parent.HasPendingTargetState
+                    bool idle = _targetCommit?.Pending != true && !parent.HasPendingTargetState
                      && scope.IsInitialLayoutReady
                      && transition is { IsPreparing: false, IsRunning: false }
                      && transition.CurrentState == transition.TargetState
@@ -307,7 +325,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
                         EndPresentation();
                     SetAndRaise(IsIdleProperty, ref _isIdle, idle && !parent.IsSeeking);
                 }
-                else SetAndRaise(IsIdleProperty, ref _isIdle, !_targetCommitQueued);
+                else SetAndRaise(IsIdleProperty, ref _isIdle, _targetCommit?.Pending != true);
             }
         }
         catch (Exception error)
@@ -345,6 +363,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         scope.Transition.PhaseChanged += OnPhaseChanged;
         _enterExitMotion = new EnterExitMotion(scope, Label);
         _enterExitMotion.UpdateTransitions(Enter, Exit);
+        _enterExitMotion.UpdateMutableTransform(MutableTransform);
 
         SetAndRaise(IsContentPresentProperty, ref _isContentPresent, true);
         SetAndRaise(PresentedContentProperty, ref _presentedContent, Content);
@@ -389,7 +408,7 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
 
     private void DisconnectVisibilitySource()
     {
-        CancelTargetCommit();
+        _targetCommit?.Cancel();
         _animationScopeBinding.Reset();
         VisibilityConnection? connection = _visibilityConnection;
         _visibilityConnection = null;

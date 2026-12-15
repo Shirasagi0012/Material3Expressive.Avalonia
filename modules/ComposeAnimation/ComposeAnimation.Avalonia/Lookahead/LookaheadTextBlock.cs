@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -8,17 +9,27 @@ using Avalonia.Media.TextFormatting;
 namespace ComposeAnimation;
 
 /// <summary>
-/// Experimental plain-text TextBlock with independent target measurement. Actual rendering
-/// remains TextBlock rendering. Inlines are not supported inside a LookaheadRoot yet.
+/// TextBlock with independent target measurement of plain text and formatted inlines.
+/// Actual measurement and rendering remain native.
 /// </summary>
 public class LookaheadTextBlock : TextBlock, ILookaheadLayoutNode, ILookaheadTargetInvalidationSource
 {
     private event EventHandler? TargetMeasureInvalidated;
+    private List<InlineCollection>? _collections;
+    private List<AvaloniaObject>? _inlineInputs;
 
     event EventHandler? ILookaheadTargetInvalidationSource.TargetMeasureInvalidated
     {
-        add => TargetMeasureInvalidated += value;
-        remove => TargetMeasureInvalidated -= value;
+        add
+        {
+            if (TargetMeasureInvalidated is null) ObserveInlines(Inlines);
+            TargetMeasureInvalidated += value;
+        }
+        remove
+        {
+            TargetMeasureInvalidated -= value;
+            if (TargetMeasureInvalidated is null) StopObservingInlines();
+        }
     }
 
     /// <summary>
@@ -37,21 +48,79 @@ public class LookaheadTextBlock : TextBlock, ILookaheadLayoutNode, ILookaheadTar
     {
         base.OnPropertyChanged(change);
         var p = change.Property;
-        if (p == InlinesProperty)
-        {
-            if (change.OldValue is InlineCollection oldInlines) oldInlines.Invalidated -= InlinesInvalidated;
-            if (change.NewValue is InlineCollection newInlines) newInlines.Invalidated += InlinesInvalidated;
-        }
-        if (p == TextProperty || p == FontFamilyProperty || p == FontSizeProperty ||
-            p == FontStyleProperty || p == FontWeightProperty || p == FontStretchProperty ||
-            p == FontFeaturesProperty || p == TextDecorationsProperty || p == ForegroundProperty ||
+        if (p == InlinesProperty) RefreshInlineSubscriptions();
+        if (p == TextProperty || IsFontProperty(p) || p == TextDecorationsProperty || p == ForegroundProperty ||
             p == FlowDirectionProperty || p == TextAlignmentProperty || p == TextWrappingProperty ||
             p == TextTrimmingProperty || p == LineHeightProperty || p == LineSpacingProperty ||
             p == LetterSpacingProperty || p == MaxLinesProperty || p == PaddingProperty || p == InlinesProperty)
             InvalidateTargetMeasure();
     }
 
-    private void InlinesInvalidated(object? sender, EventArgs e) => InvalidateTargetMeasure();
+    private static bool IsFontProperty(AvaloniaProperty p) =>
+        p == FontFamilyProperty || p == FontSizeProperty || p == FontStyleProperty ||
+        p == FontWeightProperty || p == FontStretchProperty || p == FontFeaturesProperty;
+
+    private void RefreshInlineSubscriptions()
+    {
+        if (TargetMeasureInvalidated is null) return;
+        StopObservingInlines();
+        ObserveInlines(Inlines);
+    }
+
+    // TextBlock's private inline host invalidates the native layout. Target inputs can
+    // change when live measure is already dirty, including inside a nested Span.
+    private void ObserveInlines(InlineCollection? group)
+    {
+        if (group is null) return;
+        (_collections ??= []).Add(group);
+        group.CollectionChanged += InlinesChanged;
+        foreach (var inline in group)
+        {
+            (_inlineInputs ??= []).Add(inline);
+            inline.PropertyChanged += InlineChanged;
+            if (inline is Span span) ObserveInlines(span.Inlines);
+            else if (inline is InlineUIContainer { Child: { } child })
+            {
+                _inlineInputs.Add(child);
+                child.PropertyChanged += InlineChanged;
+            }
+        }
+    }
+
+    private void StopObservingInlines()
+    {
+        if (_collections is not null)
+        {
+            foreach (var group in _collections) group.CollectionChanged -= InlinesChanged;
+            _collections.Clear();
+        }
+        if (_inlineInputs is not null)
+        {
+            foreach (var inline in _inlineInputs) inline.PropertyChanged -= InlineChanged;
+            _inlineInputs.Clear();
+        }
+    }
+
+    private void InlinesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        RefreshInlineSubscriptions();
+        InvalidateTargetMeasure();
+    }
+
+    private void InlineChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        var p = e.Property;
+        if (sender is Control)
+        {
+            if (ConstrainedMeasure.IsSizeInput(p) || p == BaselineOffsetProperty) InvalidateTargetMeasure();
+            return;
+        }
+        var structureChanged = p == Span.InlinesProperty || p == InlineUIContainer.ChildProperty;
+        if (structureChanged) RefreshInlineSubscriptions();
+        if (structureChanged || p == Run.TextProperty || IsFontProperty(p) ||
+            p == Inline.BaselineAlignmentProperty || p == Inline.TextDecorationsProperty)
+            InvalidateTargetMeasure();
+    }
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Array.Empty<Control>();
 
@@ -81,9 +150,6 @@ public class LookaheadTextBlock : TextBlock, ILookaheadLayoutNode, ILookaheadTar
 
     Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
-        if (Inlines is { Count: > 0 })
-            throw new NotSupportedException("LookaheadTextBlock currently supports Text only. Run/Span and InlineUIContainer target measurement are not implemented.");
-
         var padding = UseLayoutRounding
             ? LayoutHelper.RoundLayoutThickness(Padding, LayoutHelper.GetLayoutScale(this)) : Padding;
         var constraint = constraints.MaxSize.Deflate(padding);
@@ -97,9 +163,51 @@ public class LookaheadTextBlock : TextBlock, ILookaheadLayoutNode, ILookaheadTar
         // Do not call base.CreateTextLayout: it consumes the live _constraint/_textRuns and
         // cache. This temporary layout owns its runs; the published snapshot stores geometry
         // only. No target resource depends on subsequent actual Measure/Arrange or disposal.
-        using var layout = new TextLayout(new SimpleTextSource(Text ?? "", properties), paragraph,
+        ITextSource source;
+        if (Inlines is { Count: > 0 } group)
+        {
+            var runs = new List<TextRun>();
+            AppendRuns(group, runs, new Size(constraint.Width, double.PositiveInfinity));
+            source = new InlinesTextSource(runs);
+        }
+        else source = new SimpleTextSource(Text ?? "", properties);
+        using var layout = new TextLayout(source, paragraph,
             TextTrimming, constraint.Width, constraint.Height, MaxLines);
         return new Size(layout.WidthIncludingTrailingWhitespace, layout.Height).Inflate(padding);
+    }
+
+    private static void AppendRuns(InlineCollection group, List<TextRun> runs, Size available)
+    {
+        foreach (var inline in group)
+        {
+            if (inline is Span span)
+            {
+                AppendRuns(span.Inlines, runs, available);
+                continue;
+            }
+            AvaloniaTextLayoutInterop.BuildTextRun(inline, runs);
+            if (inline is not InlineUIContainer embedded) continue;
+
+            // TextBlock measures embedded controls with the block width and unbounded height.
+            // Its EmbeddedControlRun reads live DesiredSize. Replace that run before shaping.
+            var child = embedded.Child;
+            if (child is null || !double.IsFinite(child.Width) || !double.IsFinite(child.Height))
+                throw new NotSupportedException("Use explicit Width and Height for inline controls, or put " +
+                    "the entire TextBlock inside a LookaheadBoundary for native measurement.");
+            var size = child.IsVisible
+                ? ConstrainedMeasure.NativeDesired(child, new Size(child.Width, child.Height), available, ConstrainedMeasure.Margin(child))
+                : default;
+            runs[^1] = new MeasuredInline(size, GetBaselineOffset(child), runs[^1].Properties);
+        }
+    }
+
+    // InlineRun.cs uses MathUtilities.IsZero and falls back to the bottom edge.
+    private sealed class MeasuredInline(Size size, double baseline, TextRunProperties? properties) : DrawableTextRun
+    {
+        public override Size Size => size;
+        public override double Baseline => Math.Abs(baseline) < 10 * (Math.BitIncrement(1d) - 1) ? size.Height : baseline;
+        public override TextRunProperties? Properties => properties;
+        public override void Draw(DrawingContext drawingContext, Point origin) { }
     }
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds) { }

@@ -32,4 +32,32 @@ public static class Spring
 
     /// <summary>Default cutoff for rounding off physics-based animations.</summary>
     public const double DefaultDisplacementThreshold = 0.01;
+
+    /// <summary>Whether the parameters of one scalar spring are in range at the chosen precision.
+    /// Pass the effective threshold after replacing any unspecified threshold with its default.</summary>
+    public static bool IsValid(double dampingRatio, double stiffness,
+        double visibilityThreshold = DefaultDisplacementThreshold, bool singlePrecision = false) =>
+        InvalidParameter(dampingRatio, stiffness, visibilityThreshold, singlePrecision) is null;
+
+    internal static void Validate(double dampingRatio, double stiffness,
+        double visibilityThreshold = DefaultDisplacementThreshold, bool singlePrecision = false)
+    {
+        if (InvalidParameter(dampingRatio, stiffness, visibilityThreshold, singlePrecision) is { } name)
+            throw new ArgumentOutOfRangeException(name);
+    }
+
+    private static string? InvalidParameter(double dampingRatio, double stiffness, double visibilityThreshold,
+        bool singlePrecision)
+    {
+        // A tiny negative Double rounds to -0f. Reject it before narrowing.
+        if (dampingRatio < 0 || !double.IsFinite(dampingRatio) || singlePrecision && !float.IsFinite((float)dampingRatio))
+            return nameof(dampingRatio);
+        if (!Positive(stiffness)) return nameof(stiffness);
+        if (!Positive(visibilityThreshold)) return nameof(visibilityThreshold);
+        return null;
+
+        bool Positive(double value) => singlePrecision
+            ? (float)value > 0 && float.IsFinite((float)value)
+            : value > 0 && double.IsFinite(value);
+    }
 }

@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
@@ -235,7 +234,7 @@ class TabRowCases {
                 number("scroll",scroll,"dip",category="motion",definition="tab-row.scroll-start-offset")))
             tabs.forEachIndexed { index,probe ->
                 val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 points+=ProbePoint("tab-$index","tab","row",geometry(probe)+listOf(
                     flag("selected",semantics[SemanticsProperties.Selected],definition="tab.selected"),
                     flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="tab.enabled"),

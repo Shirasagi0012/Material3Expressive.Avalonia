@@ -42,15 +42,13 @@ public sealed class FloatSpringSpec : IFloatAnimationSpec
 
     internal FloatSpringSpec(double dampingRatio, double stiffness, double visibilityThreshold, bool singlePrecision)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(dampingRatio);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stiffness);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(visibilityThreshold);
+        Spring.Validate(dampingRatio, stiffness, visibilityThreshold, singlePrecision);
 
         _singlePrecision = singlePrecision;
         DampingRatio = singlePrecision ? (float)dampingRatio : dampingRatio;
         Stiffness = singlePrecision ? (float)stiffness : stiffness;
         VisibilityThreshold = singlePrecision ? (float)visibilityThreshold : visibilityThreshold;
-        _spring = new SpringSimulation { DampingRatio = DampingRatio, Stiffness = Stiffness };
+        _spring = new SpringSimulation(DampingRatio, Stiffness);
     }
 
     public double DampingRatio { get; }
@@ -61,17 +59,15 @@ public sealed class FloatSpringSpec : IFloatAnimationSpec
 
     public double GetValue(TimeSpan playTime, double initialValue, double targetValue, double initialVelocity)
     {
-        _spring.FinalPosition = targetValue;
         // Fixed FloatSpringSpec truncates nanos to whole milliseconds before SpringSimulation.
         var seconds = _singlePrecision ? (playTime.Ticks / TimeSpan.TicksPerMillisecond) / 1000.0 : playTime.TotalSeconds;
-        return _spring.UpdateValues(initialValue, initialVelocity, seconds, _singlePrecision).Value;
+        return _spring.UpdateValues(initialValue, targetValue, initialVelocity, seconds, _singlePrecision).Value;
     }
 
     public double GetVelocity(TimeSpan playTime, double initialValue, double targetValue, double initialVelocity)
     {
-        _spring.FinalPosition = targetValue;
         var seconds = _singlePrecision ? (playTime.Ticks / TimeSpan.TicksPerMillisecond) / 1000.0 : playTime.TotalSeconds;
-        return _spring.UpdateValues(initialValue, initialVelocity, seconds, _singlePrecision).Velocity;
+        return _spring.UpdateValues(initialValue, targetValue, initialVelocity, seconds, _singlePrecision).Velocity;
     }
 
     public double GetEndVelocity(double initialValue, double targetValue, double initialVelocity)

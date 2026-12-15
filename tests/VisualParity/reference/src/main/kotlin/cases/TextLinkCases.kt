@@ -27,7 +27,7 @@ class TextLinkCases {
         var result: TextLayoutResult? = null
         val annotated = buildAnnotatedString {
             append("Start ")
-            val styles = if (action == "custom") TextLinkStyles(
+            val styles = if (action.startsWith("custom")) TextLinkStyles(
                 style = SpanStyle(color = Color.Blue), focusedStyle = SpanStyle(color = Color(0xff008000)),
                 hoveredStyle = SpanStyle(color = Color.Red), pressedStyle = SpanStyle(color = Color(0xff800080))) else null
             withLink(LinkAnnotation.Clickable("guide", styles) { clicks++ }) { append("read\nmore") }
@@ -69,7 +69,43 @@ class TextLinkCases {
                 sample(id)
             }
             sample("initial")
-            if (action == "keyboard") {
+            if (action == "custom-warm" || action == "custom-first-press") {
+                host.frame(5000)
+                host.frame(10000)
+                pointer(16000, if (action == "custom-warm") "move" else "down", 46, 8, "first")
+                host.frame(32000)
+                sample("idle")
+                pointer(48000, if (action == "custom-warm") "move" else "up", 46, 8, "next")
+                pointer(64000, "move", 8, 8, "leave")
+            } else if (action == "custom-hover") {
+                pointer(16000, "move", 46, 8, "enter")
+                host.frame(32000)
+                sample("idle")
+                pointer(48000, "move", 47, 8, "inside")
+                host.frame(64000)
+                sample("inside-idle")
+                pointer(80000, "move", 8, 8, "leave")
+                pointer(96000, "move", 46, 8, "reenter")
+                host.frame(112000)
+                sample("reenter-idle")
+                pointer(128000, "down", 46, 8, "press")
+                pointer(144000, "up", 46, 8, "release")
+                pointer(160000, "move", 8, 8, "leave-after-click")
+                keyInput(176000, Key.Tab, true, "tab-down")
+                keyInput(192000, Key.Tab, false, "tab-up")
+            } else if (action == "custom-keys") {
+                keyInput(16000, Key.Tab, true, "tab")
+                keyInput(32000, Key.Tab, false, "focused")
+                keyInput(48000, Key.Enter, true, "enter-down")
+                keyInput(64000, Key.Spacebar, true, "space-down")
+                keyInput(80000, Key.Enter, false, "enter-up")
+                keyInput(96000, Key.Spacebar, false, "space-up")
+                pointer(112000, "move", 46, 8, "move-on-focus")
+                host.frame(128000)
+                sample("hover-focused")
+                pointer(144000, "down", 8, 8, "pointer-mode")
+                pointer(160000, "up", 8, 8, "pointer-up")
+            } else if (action == "keyboard") {
                 keyInput(16000, Key.Tab, true, "tab-down")
                 keyInput(32000, Key.Tab, false, "tab-up")
                 keyInput(48000, Key.Enter, true, "enter-down")

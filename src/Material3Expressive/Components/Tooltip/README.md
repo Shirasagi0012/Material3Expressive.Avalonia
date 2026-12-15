@@ -4,7 +4,7 @@
 
 ## 基础用法
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，在窗口加载内容前初始化动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ```xml
 <StackPanel xmlns="https://github.com/avaloniaui"
@@ -24,10 +24,12 @@
 - 原生 ToolTip 使用原生显隐、延迟和定位属性。默认最大宽度 200 DIP，最小尺寸 40×24 DIP，锚点默认 Top、VerticalOffset=-4，并使用窗口内覆盖层。
 - PlainTooltip 提供简单提示表面，默认最大宽度 200 DIP、Padding 为 8×4 DIP，使用 BodySmall。
 - RichTooltip 提供标题、正文和动作，默认最大宽度 320 DIP、水平 Padding 16 DIP、圆角 Medium、阴影 3 DIP。显式尺寸可覆盖两类提示的软尺寸限制。
-- TooltipBox 的 `AnchorPosition` 支持 Above / Below / Left / Right / Start / End，Spacing 默认 4 DIP。PositionProvider 可定制定位，输入输出使用物理窗口像素。
+- TooltipBox 的 `AnchorPosition` 支持 Above / Below / Left / Right / Start / End，Spacing 默认 4 DIP。PositionProvider 可定制定位，坐标用物理像素，以系统栏安全区左上角为原点。
 - PlainTooltip 和 RichTooltip 的 `CaretSize="16,8"` 显示指向锚点的三角箭头；null（默认）不显示。可以调整宽高，箭头不增加布局尺寸，背景、内容裁剪和阴影使用同一外形。
 
 TooltipBox 未指定 State 时使用独立非持续状态，直接 `new TooltipState()` 则默认持续显示。每个 Box 使用独立实例。
+本轮授权调整了动画开始时机。显示请求仍同步可读，弹层在本帧采样结束后挂载并提交动画目标。访问新弹层的实际布局前应等待下一帧，初始可见的弹层仍直接挂载。依赖立即出现非零透明度的测试应推进到新过渡的第二个动画采样。PlainTooltip 字符串沿用 BodySmall 并使用 Material 文本布局。若需特定原生排版，可显式提供 TextBlock。需要回退即时挂载的自定义宿主可改回 RunAsync 并直接跟随 TooltipState.IsVisible。
+
 在所属视图中，`await box.State.ShowAsync()` 等待整次显示操作结束，`box.State.Dismiss()` 请求隐藏。
 同一互斥组内，相同或更高优先级的请求会打断旧请求，`ShowAsync` 返回 false 表示显示等待因停止结束，真正错误仍传播。自定义组可传入 TooltipState 构造器的 mutatorMutex 参数。
 
@@ -103,7 +105,7 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 自定义 PositionProvider 的箭头使用上/下规则。箭头可超出布局盒，应保留宿主的非裁剪区域；独立使用表面时不提供锚点定位。
 
 `Comp.RichTooltip` 支持标题与正文首基线距离、正文留白及动作区最小高度和底部留白的动态 Token 覆盖。默认值为 28、24、16 / 4、36、8 DIP。
-普通 TextBlock 自动提供基线。复杂自定义槽可在根控件上调用 `MaterialTextBaseline.SetFirst(control, baseline)`
+普通 TextBlock 和已排列的[多子项容器](../../Foundation/Typography/README.md#自定义内容的文字基线)自动提供基线。需要选择特定子项时，可在根控件上调用 `MaterialTextBaseline.SetFirst(control, baseline)`
 （`Material3Expressive.Foundation.Typography`），由调用方随布局更新从顶边起算、排除 Margin 的 DIP 值。
 尺寸不变时也会重新布局；清除/设 null 恢复自动读取。已有 `TextBlock.SetBaselineOffset` 保留兼容，显式 First 优先于它。
 
@@ -111,7 +113,11 @@ tooltip.CaretShape = (tooltipSize, direction) =>
 
 `TooltipLabel` 为锚点提供跟随交互显示的标签，与 Avalonia 原生文字 `Label` 不同。
 `Content` / `ContentTemplate` 是锚点，`Label` / `LabelTemplate` 是标签槽；默认在锚点上方，
-空间不足时翻到下方，并约束到窗口边界。标签不增加锚点的布局尺寸，显隐没有动画。
+上方不足时翻到下方。六方向定位器的边界规则见下文。标签不增加锚点的布局尺寸，显隐没有动画。
+
+本轮授权调整了交互显隐和换源时机。标签在下一次组合帧打开或关闭。
+同帧悬停后立即按下不会误关尚未打开的标签。先绑定交互源再挂载，运行时换源后需等下一帧再向新源发送事件。
+手动时钟的截图测试应先推进一帧。卸载时仍立即关闭。
 
 ```xml
 <m3:TooltipLabel x:Name="SaveLabel">
@@ -139,10 +145,17 @@ PlainTooltip/RichTooltip 的箭头定位规则仍适用；不把它当作交互�
 ## 使用限制与注意事项
 
 窗口模板需提供原生 popup layer，相关要求见 [Overlays](../../Foundation/Overlays/README.md)。两类提示表面均可独立放入普通布局；指向锚点的箭头需搭配 TooltipBox 或 TooltipLabel。
-TooltipBox 显示时保持原焦点，HasAction=True 且可见时会消费 Tab，动作按钮的完整键盘导航尚未提供。需要完整键盘操作时使用合适的弹层组件。
+TooltipBox 显示时保持原焦点。**本轮授权的键盘迁移**适用于 `HasAction="True"` 的提示。
+在锚点按 Tab 可进入第一个可用动作。多个按钮按 TabIndex 排序，Shift+Tab 从首个动作回到锚点，
+最后一个动作之后按 Tab 继续到页面下一项。Escape 或按钮调用 `State.Dismiss()` 时，若焦点还在提示内，会回到锚点。
+即使 `EnableUserInput="False"` 禁用了自动显示，程序打开后仍可按 Tab 进入按钮。
+只做说明的提示保持默认 `HasAction="False"`，不需要给锚点添加键盘事件。
 触摸或笔长按默认等待 500ms，可用 `LongPressDuration="0:0:0.75"` 设置为 750ms；时长在按下时确定，修改只影响下一手势。
 短按、捕获丢失、关闭 EnableUserInput 或卸载会取消尚未触发的长按。
 等待时间不随动画速度改变。Catalog 的无焦点长按区域可单独体验这一交互。
+本轮授权让锚点的长按操作和提示面板名称跟随 CurrentUICulture，应用设置的 `AutomationProperties.Name` 优先。
+关闭自动输入会隐藏锚点的显示动作。自动化定位请使用 `AutomationProperties.AutomationId` 或角色，
+不要依赖旧的英文名称。回退可撤销名称默认值并恢复固定 `tooltip`。
 文字像素、物理触摸/笔和屏幕阅读器播报仍需专项验证。
 [Catalog 示例](../../../Material3Expressive.Catalog/TooltipDemo.axaml)展示原生、简单和富内容提示。内部机制与已确认差异见 [INTERNALS.md](INTERNALS.md)。
 
@@ -156,3 +169,16 @@ box.PositionProvider = TooltipDefaults.CreateLegacyPositionProvider(
 ```
 
 Plain 将提示居中于锚点；Rich 优先对齐物理左边，越过窗口右侧才尝试对齐右边，两侧都放不下则居中。Centered 优先居中，越过一侧时改对齐锚点该侧。三者均先尝试上方，放不下则转到下方，最终坐标可以越过视口。它们使用当前窗口渲染比例将间距转成物理像素，窗口缩放改变时重新创建。Catalog 的 **Legacy tooltip positioning** 可在窗口两侧观察这三条路径。
+
+### 半透明时的边缘
+
+本轮授权修正了 TooltipBox 淡入淡出时的像素边界。需要始终显示的阴影或装饰应在内容内留出空间。
+完全不透明时撤销这层临时裁剪。已有自定义 Clip 仍生效。
+
+### 系统栏与定位器迁移（本轮授权）
+
+TooltipBox 和 TooltipLabel 在系统栏变化时重新测量。软键盘不单独压缩提示框。
+默认六方向定位器按完整客户区大小夹取安全区内的相对坐标，靠右或靠下时可能伸出安全区。
+旧版与自定义定位器接收安全区尺寸。自定义实现若以前自行扣除系统栏，请删除该步骤。
+若应用已把整个窗口内容放在独立安全区域内，要恢复旧坐标，可在宿主统一设置
+`MaterialWindowInsets.SetSystemBarsOverride(window, default(Thickness))`。它也影响同窗其他 Material 弹层，传 `null` 恢复系统值。

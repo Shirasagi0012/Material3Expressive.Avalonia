@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Tokens;
@@ -11,7 +10,6 @@ public partial class CompactDensityDemo : Window
 {
     public CompactDensityDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
 

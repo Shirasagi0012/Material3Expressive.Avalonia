@@ -7,41 +7,26 @@ using Material3Expressive.Tokens;
 
 namespace Material3Expressive.Foundation.Tokens;
 
-/// <summary>
-/// Consumption-side multi-hop token resolution (design doc §5).
-/// Every hop restarts its upward search from the requester's position (§5.1), so overriding
-/// any key on the chain — root or intermediate — takes effect (R1'/R2'). The nearest entry
-/// for a key wins; if its reference target is missing, cyclic, or over the hop budget,
-/// resolution fails and the property falls back via UnsetValue — developer errors surface
-/// loudly instead of being silently shadowed by outer definitions (deliberately simpler
-/// than the fall-through semantics in §5.5). Results are never cached (§5.4).
-/// </summary>
-internal static class TokenResolver
+// Every key is looked up from the consuming host, even when an ancestor supplied
+// the reference. A broken nearest definition fails without exposing a value behind it.
+internal readonly struct TokenResolver(IResourceHost host, ThemeVariant? theme)
 {
-    /// <summary>
-    /// Cycles are bounded by a fixed hop budget: a chain follows at most this many
-    /// references/derivations. The typography chain can occupy all five steps:
-    /// component → aggregate → em → sp → font scale. Longer chains fail like cycles.
-    /// </summary>
-    private const int MaxHops = 5;
+    // An application alias should cost the same in a component as in a direct role.
+    // Bound both direct redirects and recursive derivations, independently per branch.
+    private const int MaxAliases = 4;
+    private const int MaxDerivations = 4;
 
     public static bool TryResolve(IResourceHost host, MaterialTokenKey rootKey, ThemeVariant? theme, out object? value) =>
-        TryResolveCore(host, rootKey, theme, MaxHops, out value);
+        new TokenResolver(host, theme).Resolve(rootKey, MaxDerivations, out value);
 
-    /// <summary>
-    /// Resolves <paramref name="key"/> from the requester's position. The loop counts the hops:
-    /// each TokenRef follow restarts the upward search from the same position and costs one
-    /// iteration; running out of iterations means a cycle. The remaining budget is forwarded
-    /// into derivation evaluation so that cycles routed through one (e.g. an entry referencing
-    /// itself as its WithAlpha color or SpringSpecRef damping) still terminate instead of
-    /// overflowing the stack.
-    /// </summary>
-    private static bool TryResolveCore(IResourceHost host, MaterialTokenKey key, ThemeVariant? theme, int hopsLeft, out object? value)
+    private bool Resolve(MaterialTokenKey key, int remaining, out object? value)
     {
-        while (hopsLeft-- > 0)
+        value = null;
+        if (remaining < 0) return false;
+        for (var aliases = 0; aliases <= MaxAliases; aliases++)
         {
             if (!host.TryFindResource(key, theme, out var candidate))
-                break;
+                return false;
 
             switch (candidate)
             {
@@ -49,18 +34,20 @@ internal static class TokenResolver
                     key = reference.Key; continue;
 
                 case WithAlpha withAlpha:
-                    return TryEvaluateWithAlpha(host, withAlpha, theme, hopsLeft, out value);
+                    return TryEvaluateWithAlpha(withAlpha, remaining - 1, out value);
+
+                case SpringSpec { IsReady: false }:
+                    return false;
 
                 case SpringSpecRef specRef:
-                    return TryEvaluateSpringSpec(host, specRef, theme, hopsLeft, out value);
+                    return TryEvaluateSpringSpec(specRef, remaining - 1, out value);
 
                 case TextStyleRef styleRef:
-                    return TryEvaluateTextStyle(host, styleRef, theme, hopsLeft, out value);
+                    return TryEvaluateTextStyle(styleRef, remaining - 1, out value);
 
                 case TextUnit unit:
-                    value = null;
                     var factorKey = unit.FontSize ?? MaterialTokens.Sys.TypeScale.FontScale;
-                    if (!TryResolveCore(host, factorKey, theme, hopsLeft, out var factorValue)
+                    if (!Resolve(factorKey, remaining - 1, out var factorValue)
                         || factorValue is not double factor || !double.IsFinite(factor) || factor <= 0)
                         return false;
                     var dip = unit.Value * factor;
@@ -75,22 +62,21 @@ internal static class TokenResolver
             }
         }
 
-        value = null;
         return false;
     }
 
-    private static bool TryEvaluateWithAlpha(IResourceHost host, WithAlpha withAlpha, ThemeVariant? theme, int hopsLeft, out object? value)
+    private bool TryEvaluateWithAlpha(WithAlpha withAlpha, int remaining, out object? value)
     {
         value = null;
 
-        if (!TryResolveCore(host, withAlpha.Color, theme, hopsLeft, out var colorValue) ||
+        if (!Resolve(withAlpha.Color, remaining, out var colorValue) ||
             colorValue is not Color color)
             return false;
 
         double opacity;
         if (withAlpha.Opacity is { } opacityKey)
         {
-            if (!TryResolveCore(host, opacityKey, theme, hopsLeft, out var opacityValue) ||
+            if (!Resolve(opacityKey, remaining, out var opacityValue) ||
                 opacityValue is not double literal)
                 return false;
             opacity = literal;
@@ -100,19 +86,20 @@ internal static class TokenResolver
             opacity = withAlpha.OpacityValue ?? 1.0;
         }
 
+        if (!double.IsFinite(opacity)) return false;
         var alpha = (byte)Math.Round(Math.Clamp(opacity, 0.0, 1.0) * color.A);
         value = Color.FromArgb(alpha, color.R, color.G, color.B);
         return true;
     }
 
-    private static bool TryEvaluateTextStyle(IResourceHost host, TextStyleRef reference, ThemeVariant? theme, int hopsLeft, out object? value)
+    private bool TryEvaluateTextStyle(TextStyleRef reference, int remaining, out object? value)
     {
         value = null;
-        if (!TryResolveCore(host, reference.Font, theme, hopsLeft, out var font) || font is not FontFamily family
-            || !TryResolveCore(host, reference.Size, theme, hopsLeft, out var size) || size is not double fontSize
-            || !TryResolveCore(host, reference.Weight, theme, hopsLeft, out var weight) || weight is not FontWeight fontWeight
-            || !TryResolveCore(host, reference.LetterSpacing, theme, hopsLeft, out var tracking) || tracking is not double letterSpacing
-            || !TryResolveCore(host, reference.LineHeight, theme, hopsLeft, out var height) || height is not double lineHeight)
+        if (!Resolve(reference.Font, remaining, out var font) || font is not FontFamily family
+            || !Resolve(reference.Size, remaining, out var size) || size is not double fontSize
+            || !Resolve(reference.Weight, remaining, out var weight) || weight is not FontWeight fontWeight
+            || !Resolve(reference.LetterSpacing, remaining, out var tracking) || tracking is not double letterSpacing
+            || !Resolve(reference.LineHeight, remaining, out var height) || height is not double lineHeight)
             return false;
         value = new TextStyle
         {
@@ -122,22 +109,22 @@ internal static class TokenResolver
         return true;
     }
 
-    private static bool TryEvaluateSpringSpec(IResourceHost host, SpringSpecRef specRef, ThemeVariant? theme, int hopsLeft, out object? value)
+    private bool TryEvaluateSpringSpec(SpringSpecRef specRef, int remaining, out object? value)
     {
         value = null;
 
-        if (!TryResolveCore(host, specRef.Damping, theme, hopsLeft, out var dampingValue) ||
+        if (!Resolve(specRef.Damping, remaining, out var dampingValue) ||
             dampingValue is not double damping)
             return false;
 
-        if (!TryResolveCore(host, specRef.Stiffness, theme, hopsLeft, out var stiffnessValue) ||
+        if (!Resolve(specRef.Stiffness, remaining, out var stiffnessValue) ||
             stiffnessValue is not double stiffness)
             return false;
 
-        value = new SpringSpec(
-            damping,
-            stiffness,
+        var spring = new SpringSpec(damping, stiffness,
             specRef.VisibilityThreshold ?? SpringSpec.DefaultVisibilityThreshold);
+        if (!spring.IsReady) return false;
+        value = spring;
         return true;
     }
 }

@@ -61,6 +61,36 @@ public class TokenBindingTests
         Assert.IsType<ImmutableSolidColorBrush>(button.Background).Color;
 
     [AvaloniaFact]
+    public void ScalarThickness_UsesTheTargetTypeAndFollowsTheLiveAlias()
+    {
+        var width = new MaterialTokenKey<double>("test.stroke");
+        var alias = new MaterialTokenKey<double>("test.stroke-alias");
+        var padding = new MaterialTokenKey<Thickness>("test.padding");
+        var extras = new TestTokenSource();
+        extras.Set(width, 1.25d);
+        extras.Set(alias, new TokenRef(width));
+        extras.Set(padding, new Thickness(1, 2, 3, 4));
+        var window = ShowWindow(new ColorScheme(), extras, out var button);
+        try
+        {
+            BindToken(button, Button.BorderThicknessProperty, alias);
+            BindToken(button, Button.MinWidthProperty, alias);
+            BindToken(button, Button.PaddingProperty, padding);
+            Assert.Equal(new Thickness(1.25), button.BorderThickness);
+            Assert.Equal(1.25, button.MinWidth);
+            Assert.Equal(new Thickness(1, 2, 3, 4), button.Padding);
+            button.Resources[width] = 3d;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new Thickness(3), button.BorderThickness);
+            Assert.Equal(3, button.MinWidth);
+            button.Resources.Remove(width);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new Thickness(1.25), button.BorderThickness);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void LocalDimensionsRequireAllValuesAndResolveAliasesAtTheConsumer()
     {
         var width = new MaterialTokenKey<double>("test.width");
@@ -84,6 +114,41 @@ public class TokenBindingTests
             extras.Set(width, 80d);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(72, button.Width);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void WithAlphaRejectsNonFiniteLiteralsAndRecoversFromLiveOverrides(double invalid)
+    {
+        var opacity = new MaterialTokenKey<double>("test.local.opacity");
+        var color = MaterialTokens.Sys.Color.Primary;
+        var extras = new TestTokenSource();
+        extras.Set(opacity, .5);
+        extras.Set(CompColor, new WithAlpha(color, opacity));
+        var window = ShowWindow(new ColorScheme(), extras, out var button);
+        try
+        {
+            button.Resources[color] = Color.FromArgb(180, 12, 23, 34);
+            BindToken(button, Button.TagProperty, CompColor);
+            Assert.Equal(Color.FromArgb(90, 12, 23, 34), button.Tag);
+
+            button.Resources[opacity] = invalid;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(button.Tag);
+            button.Resources[opacity] = 1.5;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Color.FromArgb(180, 12, 23, 34), button.Tag);
+
+            button.Resources[CompColor] = new WithAlpha(color, invalid);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(button.Tag);
+            button.Resources[CompColor] = new WithAlpha(color, -1);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Color.FromArgb(0, 12, 23, 34), button.Tag);
         }
         finally { window.Close(); }
     }

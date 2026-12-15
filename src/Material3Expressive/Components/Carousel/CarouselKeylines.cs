@@ -1,17 +1,17 @@
 // Port of AndroidX carousel/KeylineList.kt and Keylines.kt, f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea.
 // Copyright 2024 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
+using Material3Expressive.Foundation;
+
 namespace Material3Expressive.Components;
 
 internal readonly record struct CarouselKeyline(float Size, float Offset, float UnadjustedOffset,
     bool IsFocal, bool IsAnchor, bool IsPivot, float Cutoff)
 {
-    internal static float Lerp(float start, float end, float fraction) => (1 - fraction) * start + fraction * end;
-
     internal static CarouselKeyline Lerp(CarouselKeyline start, CarouselKeyline end, float fraction) => new(
-        Lerp(start.Size, end.Size, fraction), Lerp(start.Offset, end.Offset, fraction),
-        Lerp(start.UnadjustedOffset, end.UnadjustedOffset, fraction),
+        MathUtils.Lerp(start.Size, end.Size, fraction), MathUtils.Lerp(start.Offset, end.Offset, fraction),
+        MathUtils.Lerp(start.UnadjustedOffset, end.UnadjustedOffset, fraction),
         fraction < .5f ? start.IsFocal : end.IsFocal, fraction < .5f ? start.IsAnchor : end.IsAnchor,
-        fraction < .5f ? start.IsPivot : end.IsPivot, Lerp(start.Cutoff, end.Cutoff, fraction));
+        fraction < .5f ? start.IsPivot : end.IsPivot, MathUtils.Lerp(start.Cutoff, end.Cutoff, fraction));
 }
 
 internal sealed class CarouselKeylineList : IReadOnlyList<CarouselKeyline>

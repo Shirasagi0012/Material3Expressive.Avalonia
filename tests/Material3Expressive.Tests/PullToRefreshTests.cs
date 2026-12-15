@@ -4,13 +4,13 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Styles;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -62,23 +62,27 @@ public class PullToRefreshTests
         Assert.True(state.DistanceFraction > 1); // Same high-bouncy spring as the pinned sample.
         Assert.True(state.IsAnimating);
         var beforeReverse = state.DistanceFraction;
+        var restored = PullToRefreshState.Restore(state.Save());
+        Assert.Equal(beforeReverse, restored.DistanceFraction);
+        Assert.False(restored.IsAnimating);
         var hide = state.AnimateToHiddenAsync();
         Assert.Equal(beforeReverse, state.DistanceFraction);
         Frames(clock, window, 160, 192);
-        await expand;
-        Assert.True(expand.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => expand);
+        Assert.True(expand.IsCanceled);
         await state.SnapToAsync(1.5f); Flush(window);
-        await hide;
-        Assert.True(hide.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hide);
+        Assert.True(hide.IsCanceled);
         Assert.Equal(1.5f, state.DistanceFraction);
         Assert.False(state.IsAnimating);
         Assert.Equal(80, Layout(indicator).TranslationY);
+        Assert.Equal(beforeReverse, restored.DistanceFraction);
         using var cancellation = new CancellationTokenSource();
         var pending = state.AnimateToHiddenAsync(cancellation.Token);
         Frames(clock, window, 208, 240);
         cancellation.Cancel(); Flush(window);
-        await pending;
-        Assert.True(pending.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.True(pending.IsCanceled);
         var retained = state.DistanceFraction;
         Frames(clock, window, 256, 640);
         Assert.Equal(retained, state.DistanceFraction);
@@ -101,8 +105,8 @@ public class PullToRefreshTests
         Assert.True(state.IsAnimating);
         Frames(clock, window, 64, 80);
         panel.Children.Remove(second); Flush(window);
-        await pending;
-        Assert.True(pending.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.True(pending.IsCanceled);
         Assert.False(state.IsAnimating);
         Assert.Equal(0, clock.PendingFrameCount);
         var retained = state.DistanceFraction;
@@ -170,7 +174,7 @@ public class PullToRefreshTests
         Assert.False(state.IsAnimating);
         await Assert.ThrowsAsync<InvalidOperationException>(() => state.AnimateToThresholdAsync());
         using var canceled = new CancellationTokenSource(); canceled.Cancel();
-        await state.SnapToAsync(.5f, canceled.Token);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => state.SnapToAsync(.5f, canceled.Token));
         Assert.Equal(2.25f, state.DistanceFraction);
     }
 
@@ -212,11 +216,11 @@ public class PullToRefreshTests
         var hide = state.AnimateToHiddenAsync();
         Assert.Equal(partial, state.DistanceFraction);
         Frames(clock, window, 96, 128);
-        await expand;
-        Assert.True(expand.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => expand);
+        Assert.True(expand.IsCanceled);
         window.Content = null; Flush(window);
-        await hide;
-        Assert.True(hide.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => hide);
+        Assert.True(hide.IsCanceled);
         var retained = state.DistanceFraction;
         Assert.False(state.IsAnimating);
         Assert.Equal(0, clock.PendingFrameCount);
@@ -243,12 +247,53 @@ public class PullToRefreshTests
         Assert.Equal(120, Layout(first).TranslationY);
         Assert.True(state.IsAnimating);
         panel.Children.Remove(second); Flush(window);
-        await pending;
-        Assert.True(pending.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.True(pending.IsCanceled);
         Assert.False(state.IsAnimating);
         await state.SnapToAsync(0); Flush(window);
         Assert.Equal(120, Layout(first).TranslationY);
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void RefreshTargetIsCommittedOnceAfterSamplingAndDetachedWorkDoesNotSurvive()
+    {
+        using var clock = new MotionTestClockScope();
+        var indicator = Create(false, 1);
+        var window = Show(indicator);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var fade = Assert.Single(indicator.GetVisualDescendants().OfType<Crossfade>());
+            var arrow = Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>());
+            indicator.IsRefreshing = true;
+            Flush(window);
+            // Content is the request. The current frame is still drawing only the arrow.
+            Assert.True(Assert.IsType<bool>(fade.Content));
+            Assert.False(Assert.IsType<bool>(fade.TargetContent));
+            Assert.Equal(1, fade.VisibleSlotCount);
+            Assert.Same(arrow, Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>()));
+            Assert.Empty(indicator.GetVisualDescendants().OfType<CircularProgressIndicator>());
+            indicator.IsRefreshing = false;
+            Frames(clock, window, 16, 32);
+            Assert.Same(arrow, Assert.Single(indicator.GetVisualDescendants().OfType<PullToRefreshArrow>()));
+            Assert.Empty(indicator.GetVisualDescendants().OfType<CircularProgressIndicator>());
+
+            indicator.IsRefreshing = true;
+            window.Content = null;
+            Flush(window);
+            Assert.Equal(0, clock.PendingFrameCount);
+            window.Content = indicator;
+            Flush(window);
+            var remounted = Assert.Single(indicator.GetVisualDescendants().OfType<Crossfade>());
+            Assert.NotSame(fade, remounted);
+            Assert.True(Assert.IsType<bool>(remounted.Content));
+            Assert.True(Assert.IsType<bool>(remounted.TargetContent));
+            Frames(clock, window, 48, 64);
+            Assert.False(Assert.IsType<bool>(fade.TargetContent));
+            Assert.Equal(0, fade.VisibleSlotCount);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -271,8 +316,10 @@ public class PullToRefreshTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount);
     }
 
-    [AvaloniaFact]
-    public async Task ArrowAlphaStartsAtTargetAndRepeatedAboveThresholdUpdatesDoNotRestartIt()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ArrowAlphaStartsAtTargetAndRepeatedAboveThresholdUpdatesDoNotRestartIt(bool rebuildScope)
     {
         using var clock = new MotionTestClockScope();
         var indicator = Create(false, .8f);
@@ -283,6 +330,7 @@ public class PullToRefreshTests
         Frames(clock, window, 16, 64);
         var intermediate = arrow.Alpha;
         Assert.InRange(intermediate, .31f, .99f);
+        if (rebuildScope) await AnimationScope.Get(arrow).Diagnostics.EndAsync();
         await indicator.State.SnapToAsync(1.2f); Flush(window);
         Assert.Equal(intermediate, arrow.Alpha);
         Frames(clock, window, 80, 640);
@@ -431,7 +479,7 @@ public class PullToRefreshTests
     {
         var window = new MotionTestWindow { Width = 300, Height = 300 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = control; window.Show(); Flush(window); return window;
     }
     private static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }

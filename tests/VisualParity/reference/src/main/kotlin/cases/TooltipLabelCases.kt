@@ -41,6 +41,26 @@ class TooltipLabelCases {
             val drag=DragInteraction.Start()
             fun emit(id:String,interaction:Interaction)=change(id){check(scene.source.tryEmit(interaction))}
             when(config.action) {
+                "composition" -> {
+                    fun request(id:String, action:()->Unit) {
+                        time+=16000
+                        host.advanceTo(time)
+                        action()
+                        writer.record(time,"mutation",id)
+                        host.draw()
+                        sample("$id-requested")
+                        host.frame(time)
+                        sample("$id-committed")
+                    }
+                    request("open"){check(scene.source.tryEmit(hover))}
+                    request("close"){check(scene.source.tryEmit(HoverInteraction.Exit(hover)))}
+                    request("cancel"){
+                        check(scene.source.tryEmit(press))
+                        check(scene.source.tryEmit(PressInteraction.Cancel(press)))
+                    }
+                    request("drag"){check(scene.source.tryEmit(drag))}
+                    request("replace"){scene.source=MutableInteractionSource()}
+                }
                 "overlap" -> {
                     emit("hover",hover);emit("press",press);emit("drag",drag)
                     emit("hover-exit",HoverInteraction.Exit(hover));emit("release",PressInteraction.Release(press))

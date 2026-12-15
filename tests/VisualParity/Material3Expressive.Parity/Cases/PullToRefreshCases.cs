@@ -59,9 +59,8 @@ public sealed class PullToRefreshCases
         var c = writer.Metadata.ReadConfig<PullToRefreshConfig>();
         await using var host = new AvaloniaHost(writer, 240, 320, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(c.Dark ? "#4F378B" : "#EADDFF");
-        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(c.Dark ? "#EADDFF" : "#21005D");
+        CaseDefaults.SetColorRoles(host, c.Dark,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.PrimaryContainer, Sys.Color.OnPrimaryContainer);
         IPullToRefreshState state = c.ExternalState ? new ExternalPullState((float)c.Fraction)
             : c.CustomMotion ? new CustomPullMotionState() : new PullToRefreshState((float)c.Fraction);
         PullToRefreshIndicatorBox indicator = c.Kind switch
@@ -100,6 +99,17 @@ public sealed class PullToRefreshCases
                 Measurement.Flag("refreshing", indicator.IsRefreshing, definition: "pull.refreshing"),
                 Measurement.Flag("present", present, definition: "pull.present")]) };
             if (present) points.Add(new("indicator", "indicator-layout", "state", AvaloniaMeasurements.Geometry(indicator, host.Window).ToArray()));
+            if (present && c.Kind != "custom" && c.Action is "refresh" or "reverse")
+            {
+                var alphas = indicator.GetVisualDescendants()
+                    .Where(child => child is PullToRefreshArrow or CircularProgressIndicator or ContainedLoadingIndicator)
+                    .Select(child => child.GetVisualAncestors().TakeWhile(parent => parent is not Crossfade)
+                        .Aggregate(child.Opacity, (alpha, parent) => alpha * parent.Opacity)).ToArray();
+                points.Add(new("fade", "crossfade-layers", "indicator", [
+                    Measurement.Numeric("slots", alphas.Length, "count"),
+                    Measurement.Numeric("first-alpha", alphas[0], "ratio", category: "motion", source: "Crossfade visual opacity in child order"),
+                    Measurement.Numeric("second-alpha", alphas.ElementAtOrDefault(1), "ratio", category: "motion", source: "Crossfade visual opacity in child order")]));
+            }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         void Change(long time, string id, Action action)

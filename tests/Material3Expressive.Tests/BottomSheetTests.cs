@@ -157,6 +157,79 @@ public class BottomSheetTests
     }
 
     [AvaloniaFact]
+    public void ReverseCarriesTheSampledFloatVelocityIntoTheNextSpring()
+    {
+        // Fixed Core bottom-sheet.dynamic.reverse and modal.reverse, density 4.
+        using var clock = new MotionTestClockScope();
+        var sheet = new BottomSheet { Content = new Border { Height = 320 } };
+        var window = DialogTests.Show(sheet, 480);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            clock.SendFrame(TimeSpan.Zero);
+            var show = sheet.State.ShowAsync();
+            Advance(clock, window, 6);
+            Assert.Equal(354.8744201660156, sheet.State.CurrentOffset);
+            var hide = sheet.State.HideAsync();
+            Assert.Equal(354.8744201660156, sheet.State.CurrentOffset);
+            Advance(clock, window, 6);
+            Assert.Equal(473.60418701171875, sheet.State.CurrentOffset);
+            Advance(clock, window, 8);
+            Assert.Equal(479.99432373046875, sheet.State.CurrentOffset);
+            Advance(clock, window, 6);
+            Assert.Equal(480, sheet.State.CurrentOffset);
+            Assert.True(show.IsCompletedSuccessfully);
+            Assert.True(hide.IsCompletedSuccessfully);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 110.37732696533203, 369.6226806640625, 158.5, 320)]
+    [InlineData(true, 108.04473876953125, 371.95526123046875, 156, 319.9999694824219)]
+    public void OverflowLayersReproduceCoreCoordinatesBeforeDoubleMatrixComposition(
+        bool scaffold, double offset, double sheetHeight, double top, double bodyHeight)
+    {
+        // Fixed Core bottom-sheet.dynamic.[scaffold.]expand at 320 ms.
+        using var clock = new MotionTestClockScope();
+        var content = new Border { Height = 320 };
+        Control owner = scaffold
+            ? new BottomSheetScaffold { SheetContent = content, SheetPeekHeight = 56 }
+            : new BottomSheet { State = new(SheetValue.PartiallyExpanded), Content = content };
+        var window = DialogTests.Show(owner, 480);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            clock.SendFrame(TimeSpan.Zero);
+            var sheet = owner as BottomSheet ?? owner.GetVisualDescendants().OfType<BottomSheet>().Single();
+            _ = sheet.State.ExpandAsync();
+            Advance(clock, window, 20);
+            Assert.Equal(offset, sheet.State.CurrentOffset);
+            var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
+            var column = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child).Child!;
+            var up = surface.RenderTransform!.Value.M22;
+            var down = column.RenderTransform!.Value.M22;
+            Assert.Equal((double)(float)up, up);
+            Assert.Equal((double)(float)down, down);
+            // Map actual local vertices through the actual layers. Compose
+            // transforms a Float point at each layer. Keep the independent
+            // parity probe on Avalonia's native double-precision TranslatePoint.
+            var origin = (float)surface.Bounds.Y * 4;
+            float Outer(float px) => (origin + px * (float)up) / 4;
+            var first = content.TranslatePoint(default, column)!.Value;
+            var last = content.TranslatePoint(new Point(0, content.Bounds.Height), column)!.Value;
+            float Body(Point point) => Outer((float)point.Y * 4 * (float)down);
+            Assert.Equal(sheetHeight, Outer((float)surface.Bounds.Height * 4) - surface.Bounds.Y);
+            Assert.Equal(top, Body(first));
+            Assert.Equal(bodyHeight, Body(last) - (double)Body(first));
+            Assert.Equal(down * up, content.TransformToVisual(window)!.Value.M22);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ShowHideReversalRetainsPositionAndCancelsOldMutation()
     {
         using var clock = new MotionTestClockScope();
@@ -311,10 +384,51 @@ public class BottomSheetTests
         try
         {
             var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
-            var padding = (Border)surface.Child!;
-            Assert.Equal(rtl ? new Thickness(3, 4, 5, 5) : new Thickness(5, 4, 3, 5), padding.Padding);
+            var padding = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child);
+            // Core bottom-sheet.static.insets.parent-rtl: the logical 8/2
+            // ancestor is physically 2/8. WindowInsets(left=13, right=5) is physical.
+            var remainder = rtl ? new Thickness(11, 4, 0, 5) : new Thickness(5, 4, 3, 5);
+            Assert.Equal(remainder, padding.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
             var content = (Control)sheet.Content!;
-            Assert.Equal(rtl ? new Thickness(5, 7, 13, 11) : new Thickness(13, 7, 5, 11), content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            Assert.Equal(rtl ? new Thickness(13, 7, 8, 11) : sheet.WindowInsets, content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty));
+            double Left(Control target) => Math.Min(target.TranslatePoint(default, window)!.Value.X,
+                target.TranslatePoint(new Point(target.Bounds.Width, 0), window)!.Value.X);
+            Assert.Equal(remainder.Left, Left(content) - Left(surface));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ParticipatingSlotRootsUseThePresentedSheetInsets(bool modal)
+    {
+        using var clock = new MotionTestClockScope();
+        var requested = new Thickness(13, 7, 5, 11);
+        MaterialWindowInsetsPadding Slot() => new() { Insets = requested, Child = new Border { Height = 48 } };
+        var handle = Slot();
+        var content = Slot();
+        var owner = modal
+            ? (ContentControl)new ModalBottomSheet { State = new(SheetValue.Expanded), IsOpen = true, WindowInsets = requested,
+                DragHandle = handle, DragHandleTemplate = null }
+            : new BottomSheet { State = new(SheetValue.Expanded), WindowInsets = requested, DragHandle = handle, DragHandleTemplate = null };
+        owner.Content = content;
+        var window = DialogTests.Show(owner, 480);
+        try
+        {
+            void Check(Control child)
+            {
+                window.UpdateLayout();
+                Assert.True(child.IsAttachedToVisualTree());
+                Assert.Equal(default, child.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty));
+                Assert.Equal(48, child.Bounds.Height);
+            }
+            Check(content);
+            Check(handle);
+            var next = Slot();
+            owner.Content = next;
+            Check(next);
+            Assert.False(content.IsAttachedToVisualTree());
         }
         finally { window.Close(); }
     }
@@ -378,7 +492,7 @@ public class BottomSheetTests
         try
         {
             var surface = sheet.GetVisualDescendants().OfType<MaterialSurface>().First();
-            var column = ((Border)surface.Child!).Child!;
+            var column = Assert.IsType<MaterialWindowInsetsPadding>(surface.Child).Child!;
             var offset = sheet.State.RequireOffset();
             Assert.True(sheet.TryUpdateBackProgress(1));
             window.UpdateLayout();

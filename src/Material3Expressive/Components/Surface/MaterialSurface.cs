@@ -2,6 +2,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Layout;
 using System;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -143,13 +144,16 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     private MaterialInteractionController? _interactionController;
     private IDisposable? _interactionAttachment;
     private CheckedOverlay? _checkedOverlay;
+    private bool? _committedSelection;
     private AnimatedButtonBorder? _animatedBorder;
     private double _absoluteTonalElevation;
     private Size _shapeSize;
     private CornerRadius? _animatedCorners;
     private IBrush? _effectiveBackground;
+    private BrushSnapshotObserver? _backgroundInk, _stateInk;
     private Geometry? _containerGeometry;
     private ComposeShadowShape? _containerShadowShape;
+    private IDisposable? _shadowViewport;
     private MaterialShape? _observedShape;
     private MaterialShape? _observedPressedShape;
     private MaterialShape? _observedCheckedShape;
@@ -199,7 +203,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         UpdateShape(force: true);
     }
 
-    private void UpdateShape(bool force = false)
+    private void UpdateShape(bool force = false, bool sizeChanged = false)
     {
         var geometryChanged = false;
         if (!UsesRoundOutline && SelectedPath is { } shape && _shapeSize.Width > 0 && _shapeSize.Height > 0)
@@ -265,6 +269,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
             _interactionOverlay.InvalidateVisual();
         if (geometryChanged || cornersChanged || force)
             UpdateFocusRingGeometry();
+        if (ClipChildToShadow && (geometryChanged || cornersChanged || sizeChanged)) UpdateShadowClip();
     }
 
     // Tooltip's union outline: background, child clip and shadow share the same shape.
@@ -310,6 +315,16 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         ((ISetLogicalParent)_chrome).SetParent(this);
         LogicalChildren.Add(_chrome);
 
+    }
+
+    // Surface.kt marks the standalone container without merging its children's
+    // semantics. A template's surface only paints the owning control.
+    protected override AutomationPeer OnCreateAutomationPeer() =>
+        TemplatedParent is null ? new ContainerPeer(this) : base.OnCreateAutomationPeer();
+
+    private sealed class ContainerPeer(MaterialSurface owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
     }
 
     /// <summary>Gets or sets the content hosted on the surface.</summary>
@@ -388,6 +403,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     /// <summary>The corners currently used by the chrome, shadow, and interaction overlay.</summary>
     internal CornerRadius EffectiveCornerRadius => _chrome.CornerRadius;
     internal InteractionState? CurrentInteraction => _interactionController?.Interaction;
+    internal double? CurrentStateLayerOpacity => _interactionController?.StateLayerOpacity;
 
     internal CornerRadius SplitOpticalCornerRadius
     {
@@ -414,7 +430,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         get
         {
             if (CornerShape.FromMaterialShape(SelectedPath) is { } cornerShape) return cornerShape;
-            var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : .5f;
+            var fullFraction = ButtonSurfaceState.GetSplitOuterCorners(this) ? 1f : CornerShape.CircleFraction;
             if (IsShapePressed && PressedCornerRadius is { } pressed)
                 return new CornerShape.Defined(pressed, fullFraction);
             if (ButtonSurfaceState.GetIsChecked(this) == true && ButtonSurfaceState.GetCheckedCornerRadius(this) is { } selected)
@@ -436,11 +452,36 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         if (shapeStateChanged) _focusRing?.InvalidateRing();
     }
 
+    // Template opt-in for graphicsLayer(clip = true).drawBehind, where the
+    // background itself passes through the clip. Surface.kt paints it outside.
+    internal bool ClipBackground { get; init; }
+
+    // Modifier.shadow(clip = true).clip(shape) applies coverage twice. Use only
+    // when the template owns the child and its clip. Keep the shadow outside.
+    internal bool ClipChildToShadow { get; init; }
+
+    private void UpdateShadowClip()
+    {
+        if (Child is not { } child) return;
+        child.Clip = ShadowElevation <= 0 || _shapeSize.Width <= 0 || _shapeSize.Height <= 0 ? null :
+            EffectiveGeometry ?? (EffectiveCornerRadius == default ? null :
+                RoundedRectangleGeometry.Create(new Rect(_shapeSize), EffectiveCornerRadius));
+    }
+
     public override void Render(DrawingContext context)
     {
         DrawShadow(context);
-        if (EffectiveGeometry is { } geometry) context.DrawGeometry(EffectiveBackground, null, geometry);
-        else context.DrawRectangle(EffectiveBackground, null, new RoundedRect(new Rect(Bounds.Size), EffectiveCornerRadius));
+        if (EffectiveGeometry is { } geometry)
+        {
+            using var clip = ClipBackground ? context.PushGeometryClip(geometry) : default;
+            context.DrawGeometry(EffectiveBackground, null, geometry);
+        }
+        else
+        {
+            var rounded = new RoundedRect(new Rect(Bounds.Size), EffectiveCornerRadius);
+            using var clip = ClipBackground ? context.PushClip(rounded) : default;
+            context.DrawRectangle(EffectiveBackground, null, rounded);
+        }
         base.Render(context);
     }
 
@@ -461,10 +502,21 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         return rounded.IsRounded ? rounded.ContainsExclusive(point) : bounds.ContainsExclusive(point);
     }
 
+    private void UpdateShadowViewport()
+    {
+        if (ShadowElevation > 0)
+            _shadowViewport ??= ComposeShadowRenderer.ObserveViewport(this);
+        else
+        {
+            _shadowViewport?.Dispose();
+            _shadowViewport = null;
+        }
+    }
+
     private void DrawShadow(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        if (ShadowElevation <= 0 || bounds.Width <= 0 || bounds.Height <= 0 || TopLevel.GetTopLevel(this) is null)
+        if (_shadowViewport is null || bounds.Width <= 0 || bounds.Height <= 0)
             return;
         if (Shape is not null && !UsesRoundOutline && _shapeShadow is null) return;
 
@@ -477,6 +529,10 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        // A component template supplies its own content policy. A standalone Surface
+        // is the upstream Box(propagateMinConstraints = true).
+        if (TemplatedParent is null)
+            ChildConstraints.Apply(Child, availableSize, LayoutHelper.ApplyLayoutConstraints(this, default), Padding);
         _chrome.Measure(availableSize);
         var desired = _chrome.DesiredSize;
         _interactionOverlay.Measure(desired);
@@ -487,10 +543,11 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        var sizeChanged = _shapeSize != finalSize;
         _shapeSize = finalSize;
         if (_shapeMorph is not null)
             _shapeMorph.Size = finalSize;
-        UpdateShape();
+        UpdateShape(sizeChanged: sizeChanged);
         var rect = new Rect(finalSize);
         _chrome.Arrange(rect);
         _interactionOverlay.Arrange(rect);
@@ -509,6 +566,12 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     {
         base.OnPropertyChanged(change);
 
+        if (change.Property == ShadowElevationProperty)
+        {
+            UpdateShadowViewport();
+            if (ClipChildToShadow) UpdateShadowClip();
+        }
+
         if (change.Property == ShapeProperty || change.Property == PressedShapeProperty || change.Property == CheckedShapeProperty)
         {
             ObserveShape();
@@ -520,6 +583,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         if (change.Property == ApplyTonalElevationProperty || change.Property == MaterialTonalElevation.IsEnabledProperty || change.Property == BackgroundProperty || change.Property == TonalSurfaceColorProperty
             || change.Property == TonalSurfaceTintColorProperty)
         {
+            if (change.Property == BackgroundProperty)
+                BrushSnapshotObserver.Track(ref _backgroundInk, Background, UpdateEffectiveBackground);
             UpdateEffectiveBackground();
         }
         else if (change.Property == TonalElevationProperty
@@ -551,8 +616,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else if (change.Property == StateLayerBrushProperty)
         {
-            _interactionOverlay.InvalidateVisual();
-            UpdateCheckedOverlay();
+            BrushSnapshotObserver.Track(ref _stateInk, StateLayerBrush, UpdateStateInk);
+            UpdateStateInk();
         }
         else if (change.Property == BorderBrushProperty || change.Property == BorderThicknessProperty)
         {
@@ -565,6 +630,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        UpdateShadowViewport();
         ObserveShape();
         UpdateShape(force: true);
 
@@ -600,6 +666,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _shadowViewport?.Dispose();
+        _shadowViewport = null;
         if (_observedShape is { } shape) shape.PropertyChanged -= ShapeChanged;
         _observedShape = null;
         if (_observedPressedShape is { } pressed) pressed.PropertyChanged -= ShapeChanged;
@@ -618,8 +686,6 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     Control IInteractionPresenter.Visual => this;
     bool IInteractionPresenter.ObserveHandledFocus => ObserveHandledFocus;
-    bool IInteractionPresenter.IsRippleMirrored => Shape is not null && TopLevel.GetTopLevel(this) is { } root
-        && this.TransformToVisual(root) is { M11: < 0 };
 
     double IInteractionPresenter.StateLayerOpacity(InteractionState interaction) => interaction switch
     {
@@ -643,6 +709,12 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     void IInteractionPresenter.DeferShapeInteraction() => _shapeInteractionDeferred = true;
 
+    private void UpdateStateInk()
+    {
+        _interactionOverlay.InvalidateVisual();
+        UpdateCheckedOverlay();
+    }
+
     internal void OnButtonStateChanged()
     {
         QueueShapeMorph();
@@ -650,9 +722,21 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         UpdateInteractionVisuals();
     }
 
+    // The native :checked style is the shape animation's target. The overlaid ink
+    // belongs to the committed selection and must not delay that target by a frame.
+    // Only an attached toggle template owns that snapshot. Direct consumers
+    // (and released templates) keep reading the attached property immediately.
+    internal void CommitCheckedOverlay(bool? visible)
+    {
+        if (_committedSelection == visible) return;
+        _committedSelection = visible;
+        UpdateCheckedOverlay();
+    }
+
     private void UpdateCheckedOverlay()
     {
-        var opacity = ButtonSurfaceState.GetIsChecked(this) == true ? ButtonSurfaceState.GetCheckedOverlayOpacity(this) : 0;
+        var selected = _committedSelection ?? ButtonSurfaceState.GetIsChecked(this);
+        var opacity = selected == true ? ButtonSurfaceState.GetCheckedOverlayOpacity(this) : 0;
         if (_checkedOverlay is null && opacity > 0)
         {
             _checkedOverlay = new CheckedOverlay
@@ -694,7 +778,8 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
         }
         else
         {
-            _outline.UseHairline = false;
+            _animatedBorder?.Dispose();
+            _animatedBorder = null;
             _outline.BorderBrush = BorderBrush;
             _outline.BorderThickness = BorderThickness;
             UpdateOutlineCornerRadius();
@@ -710,17 +795,14 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
 
     void IInteractionPresenter.ResetMotion()
     {
-        _buttonElevation?.Dispose();
-        _buttonElevation = null;
-        _fabElevation?.Dispose();
-        _fabElevation = null;
+        _elevationPlayback?.Dispose();
+        _elevationPlayback = null;
         ResetShapeMotion();
         _animatedBorder?.Dispose();
         _animatedBorder = null;
         UpdateCornerRadius();
         // ResetAnimations disposes the parent scope immediately after this callback.
         // Paint the target without creating another child in that ending lifetime.
-        _outline.UseHairline = ButtonSurfaceState.GetAnimateBorder(this);
         _outline.BorderBrush = BorderBrush;
         _outline.BorderThickness = BorderThickness;
         UpdateOutlineCornerRadius();
@@ -775,7 +857,7 @@ public sealed partial class MaterialSurface : Control, ICustomHitTest, IInteract
             cornerRadius = new(cornerRadius.TopRight, cornerRadius.TopLeft, cornerRadius.BottomLeft, cornerRadius.BottomRight);
         // Optical centering consumes unnormalized corners: they can change even while the
         // painted outline remains at its size limit.
-        if (Child is SplitButtonOpticalLayout optical) optical.InvalidateArrange();
+        if (ButtonSurfaceState.GetSplitOuterCorners(this)) Child?.InvalidateArrange();
         if (_chrome.CornerRadius == cornerRadius)
             return false;
 

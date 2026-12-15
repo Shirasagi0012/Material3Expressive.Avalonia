@@ -77,7 +77,6 @@ public partial class CatalogWindow : Window
                 catch (Exception error)
                 {
                     var dialog = new Window { Title = "动作失败", Width = 520, Height = 220 };
-                    AnimationScope.Initialize(dialog);
                     dialog.Content = new TextBox { Text = error.GetBaseException().Message, IsReadOnly = true,
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(24) };
                     await dialog.ShowDialog(this);

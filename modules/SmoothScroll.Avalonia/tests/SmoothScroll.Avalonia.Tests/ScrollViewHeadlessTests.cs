@@ -97,9 +97,9 @@ public sealed class ScrollViewHeadlessTests
             Render(window);
             view.ScrollTo(expectedOffset, isAnimated: false);
             Render(window);
-            var expectedMarkerBounds = FindRedBounds(
-                window.CaptureRenderedFrame()
-                ?? throw new InvalidOperationException("The headless renderer did not produce a frame."));
+            using var expectedFrame = window.CaptureRenderedFrame()
+                ?? throw new InvalidOperationException("The headless renderer did not produce a frame.");
+            var expectedMarkerBounds = FindRedBounds(expectedFrame);
 
             AssertVectorEqual(expectedOffset, view.Offset);
             AssertVectorEqual(expectedOffset, presenter.Offset);
@@ -123,9 +123,9 @@ public sealed class ScrollViewHeadlessTests
                 Assert.Equal(expectedMarkerBounds, FindRedBounds(firstFrame));
                 Render(window);
             }
-            var actualMarkerBounds = FindRedBounds(
-                window.CaptureRenderedFrame()
-                ?? throw new InvalidOperationException("The headless renderer did not produce a frame."));
+            using var actualFrame = window.CaptureRenderedFrame()
+                ?? throw new InvalidOperationException("The headless renderer did not produce a frame.");
+            var actualMarkerBounds = FindRedBounds(actualFrame);
 
             AssertVectorEqual(expectedOffset, view.Offset);
             AssertVectorEqual(expectedOffset, presenter.Offset);
@@ -142,14 +142,14 @@ public sealed class ScrollViewHeadlessTests
     {
         using var host = new ScrollViewHost(new Size(800, 600), new Size(200, 120));
 
-        var initialFrame = host.Render();
+        using var initialFrame = host.Capture();
         var initialBounds = FindRedBounds(initialFrame);
         AssertCentered(initialBounds, initialFrame.PixelSize);
 
         host.Window.Width = 1000;
         host.Window.Height = 720;
 
-        var resizedFrame = host.Render();
+        using var resizedFrame = host.Capture();
         var resizedBounds = FindRedBounds(resizedFrame);
         AssertCentered(resizedBounds, resizedFrame.PixelSize);
     }
@@ -171,7 +171,7 @@ public sealed class ScrollViewHeadlessTests
 
         var zoomId = host.View.ZoomTo(0.5, isAnimated: false);
 
-        var fittedFrame = host.Render();
+        using var fittedFrame = host.Capture();
         var fittedBounds = FindRedBounds(fittedFrame);
 
         AssertCentered(fittedBounds, fittedFrame.PixelSize);
@@ -299,6 +299,31 @@ public sealed class ScrollViewHeadlessTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(-2, 0, .01, 0, 1)]
+    [InlineData(2, 2, .9999, 1, 2)]
+    [InlineData(.6, .6, .6, .6, .6)]
+    [InlineData(double.NaN, 0, .865536561006143, .5, 1)]
+    [InlineData(double.PositiveInfinity, 0, .865536561006143, .5, 1)]
+    public void StandalonePresenterHonorsTheViewsInputAndMotionLimits(
+        double value, double multiplier, double decay, double elasticity, double bounce)
+    {
+        var view = new ScrollView();
+        var presenter = new ScrollPresenter();
+        view.ScrollInputMultiplier = presenter.ScrollInputMultiplier = value;
+        view.ZoomInputMultiplier = presenter.ZoomInputMultiplier = value;
+        view.ScrollInertiaDecayRate = presenter.ScrollInertiaDecayRate = value;
+        view.ZoomInertiaDecayRate = presenter.ZoomInertiaDecayRate = value;
+        view.OverscrollElasticity = presenter.OverscrollElasticity = value;
+        view.OverscrollBounceRate = presenter.OverscrollBounceRate = value;
+        Assert.Equal((multiplier, multiplier, decay, decay, elasticity, bounce),
+            (view.ScrollInputMultiplier, view.ZoomInputMultiplier, view.ScrollInertiaDecayRate,
+             view.ZoomInertiaDecayRate, view.OverscrollElasticity, view.OverscrollBounceRate));
+        Assert.Equal((multiplier, multiplier, decay, decay, elasticity, bounce),
+            (presenter.ScrollInputMultiplier, presenter.ZoomInputMultiplier, presenter.ScrollInertiaDecayRate,
+             presenter.ZoomInertiaDecayRate, presenter.OverscrollElasticity, presenter.OverscrollBounceRate));
+    }
+
     [AvaloniaFact]
     public void DefaultInertiaRatesMatchLegacyWheelAndZoomHalfLife()
     {
@@ -350,7 +375,7 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(2, Grid.GetColumnSpan(presenter));
 
         host.View.HorizontalScrollMode = ScrollMode.Enabled;
-        _ = host.Render();
+        host.Render();
 
         Assert.True(presenter.CanHorizontallyScroll);
         Assert.Equal(ScrollMode.Enabled, presenter.ComputedHorizontalScrollMode);
@@ -362,7 +387,7 @@ public sealed class ScrollViewHeadlessTests
         host.View.HorizontalScrollMode = ScrollMode.Disabled;
         host.View.HorizontalScrollBarVisibility = ScrollBarVisibilityMode.Visible;
         host.View.ScrollTo(new Vector(100, 0));
-        _ = host.Render();
+        host.Render();
 
         Assert.False(presenter.CanHorizontallyScroll);
         Assert.Equal(ScrollMode.Disabled, presenter.ComputedHorizontalScrollMode);
@@ -373,7 +398,7 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(0, host.View.Offset.X);
 
         host.View.VerticalScrollBarVisibility = ScrollBarVisibilityMode.Hidden;
-        _ = host.Render();
+        host.Render();
 
         Assert.True(presenter.CanVerticallyScroll);
         Assert.Equal(ScrollMode.Enabled, host.View.ComputedVerticalScrollMode);
@@ -408,7 +433,7 @@ public sealed class ScrollViewHeadlessTests
         try
         {
             window.Show();
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
 
             var scrollBars = scrollViewer.GetVisualDescendants().OfType<ScrollBar>().ToArray();
             Assert.Equal(2, scrollBars.Length);
@@ -438,13 +463,13 @@ public sealed class ScrollViewHeadlessTests
         Assert.False(presenter.CanVerticallyScroll);
 
         host.View.ZoomTo(6, false);
-        _ = host.Render();
+        host.Render();
 
         Assert.True(presenter.CanHorizontallyScroll);
         Assert.True(presenter.CanVerticallyScroll);
 
         host.View.ZoomTo(1, false);
-        _ = host.Render();
+        host.Render();
 
         Assert.False(presenter.CanHorizontallyScroll);
         Assert.False(presenter.CanVerticallyScroll);
@@ -469,14 +494,14 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(new Vector(800, 600), host.View.ScrollBarMaximum);
 
         host.View.ZoomTo(2, isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(new Size(3200, 2400), host.View.Extent);
         Assert.Equal(logicalExtent, host.View.LogicalExtent);
         Assert.Equal(new Vector(2400, 1800), host.View.ScrollBarMaximum);
 
         host.View.ZoomTo(0.5, isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(new Size(800, 600), host.View.Extent);
         Assert.Equal(logicalExtent, host.View.LogicalExtent);
@@ -499,7 +524,7 @@ public sealed class ScrollViewHeadlessTests
 
         Assert.Equal(ScrollView.NoCorrelationId, host.View.ScrollTo(default, isAnimated: false));
         Assert.Equal(ScrollView.NoCorrelationId, host.View.ZoomTo(1, isAnimated: false));
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(0, started);
         Assert.Equal(0, completed);
@@ -546,7 +571,7 @@ public sealed class ScrollViewHeadlessTests
         };
 
         var scrollId = host.View.ScrollTo(new Vector(120, 80), isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.True(scrollId > 0);
         Assert.Equal(scrollId, scrollStarting?.CorrelationId);
@@ -556,7 +581,7 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(["Starting", "Changed", "Completed"], scrollEvents);
 
         var zoomId = host.View.ZoomTo(2, isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.True(zoomId > scrollId);
         Assert.Equal(zoomId, zoomStarting?.CorrelationId);
@@ -585,10 +610,10 @@ public sealed class ScrollViewHeadlessTests
 
         host.View.Offset = new Vector(40, 20);
         host.View.Offset = new Vector(90, 70);
-        _ = host.Render();
+        host.Render();
         host.View.ZoomFactor = 1.25;
         host.View.ZoomFactor = 1.5;
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(ScrollChangeSource.Programmatic, scrollStarting?.ChangeSource);
         Assert.Equal(scrollStarting?.CorrelationId, scrollCompleted?.CorrelationId);
@@ -610,14 +635,14 @@ public sealed class ScrollViewHeadlessTests
         var target = new Vector(100, 50);
         host.View.ScrollTo(target, isAnimated: false);
         var scrollId = host.View.ScrollTo(target, isAnimated: false);
-        _ = host.Render();
+        host.Render();
         Assert.Equal(scrollId, scroll?.CorrelationId);
         Assert.Equal(ScrollingOperationResult.Completed, scroll?.Result);
         Assert.Equal(target, scroll?.FinalOffset);
 
         host.View.ZoomTo(2, isAnimated: false);
         var zoomId = host.View.ZoomTo(2, isAnimated: false);
-        _ = host.Render();
+        host.Render();
         Assert.Equal(zoomId, zoom?.CorrelationId);
         Assert.Equal(ScrollingOperationResult.Completed, zoom?.Result);
         Assert.Equal(2, zoom?.FinalZoomFactor);
@@ -650,7 +675,7 @@ public sealed class ScrollViewHeadlessTests
         for (var i = 0; i < 50; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
         var scrollCompletion = Assert.Single(scrollCompletions);
@@ -679,11 +704,11 @@ public sealed class ScrollViewHeadlessTests
         Assert.Empty(completions);
         var secondId = host.View.ScrollTo(new Vector(100, 200), animateSecond);
 
-        _ = host.Render();
+        host.Render();
         for (var i = 0; animateSecond && completions.Count < 2 && i < 50; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
         Assert.Equal(2, completions.Count);
@@ -716,11 +741,11 @@ public sealed class ScrollViewHeadlessTests
         host.Window.MouseDown(center, MouseButton.Left);
         host.Window.MouseMove(new Point(320, 250), RawInputModifiers.LeftMouseButton);
         host.Window.MouseMove(new Point(280, 220), RawInputModifiers.LeftMouseButton);
-        _ = host.Render();
+        host.Render();
         Assert.Equal(ScrollingInteractionState.Interaction, host.View.State);
 
         host.Window.MouseUp(new Point(280, 220), MouseButton.Left);
-        _ = host.Render();
+        host.Render();
 
         Assert.NotNull(starting);
         Assert.Equal(ScrollChangeSource.User, starting.ChangeSource);
@@ -750,7 +775,7 @@ public sealed class ScrollViewHeadlessTests
         second.Press(new Point(400, 250));
         first.Move(new Point(250, 250));
         second.Move(new Point(450, 250));
-        _ = host.Render();
+        host.Render();
 
         Assert.True(host.View.ZoomFactor > 1);
         Assert.True(
@@ -776,10 +801,87 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(2, presenter.ZoomFactor);
 
         host.View.ZoomFactor = 0.1;
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(0.5, host.View.ZoomFactor);
         Assert.Equal(0.5, presenter.ZoomFactor);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(-5, .5)]
+    [InlineData(double.NegativeInfinity, .5)]
+    [InlineData(double.NaN, 1)]
+    [InlineData(double.PositiveInfinity, 2)]
+    public void ZoomTargetsUseTheSameRangeBeforeAndAfterTemplateApplication(double target, double expected)
+    {
+        using var host = new ScrollViewHost(new Size(300, 200), new Size(600, 400), view =>
+        {
+            view.MinZoomFactor = .5;
+            view.MaxZoomFactor = 2;
+            view.ZoomTo(1.5, isAnimated: false);
+            view.ZoomTo(target, isAnimated: false);
+            Assert.Equal(expected, view.ZoomFactor);
+        });
+        host.View.ZoomTo(1.5, isAnimated: false);
+        host.Render();
+        host.View.ZoomTo(target, isAnimated: false);
+        host.Render();
+        Assert.Equal(expected, host.View.ZoomFactor);
+        Assert.Equal(expected, Assert.IsType<ScrollPresenter>(host.View.Presenter).ZoomFactor);
+        Assert.Equal(400 * expected, host.View.Extent.Height);
+    }
+
+    [AvaloniaFact]
+    public void ZoomHandlesCrossingLimitsAndLargeNegativeDeltasWithoutChangingDirection()
+    {
+        var view = new ScrollView { MinZoomFactor = .25, MaxZoomFactor = 3, ZoomFactor = .75 };
+        view.ZoomBy(-5, isAnimated: false);
+        Assert.Equal(.25, view.ZoomFactor);
+
+        using var host = new ScrollViewHost(new Size(300, 200), new Size(600, 400));
+        var presenter = Assert.IsType<ScrollPresenter>(host.View.Presenter);
+        host.View.MaxZoomFactor = .5;
+        host.View.MinZoomFactor = 2;
+        host.View.ZoomTo(3, isAnimated: false);
+        host.Render();
+        Assert.Equal(2, host.View.ZoomFactor);
+        presenter.ZoomBy(-10, isAnimated: false);
+        host.Render();
+        Assert.Equal(.5, host.View.ZoomFactor);
+        host.View.MaxZoomFactor = 4;
+        host.View.ZoomTo(3, isAnimated: false);
+        host.Render();
+        Assert.Equal(3, host.View.ZoomFactor);
+    }
+
+    [AvaloniaFact]
+    public void UpdatingZoomLimitsClampsTheCurrentBodyWithAndWithoutAnOwner()
+    {
+        var initial = new ScrollView { ZoomFactor = 3, MaxZoomFactor = 1.5 };
+        Assert.Equal(1.5, initial.ZoomFactor);
+        var standalone = new ScrollPresenter { MinZoomFactor = .5, MaxZoomFactor = 2, ZoomFactor = 3 };
+        Assert.Equal(2, standalone.ZoomFactor);
+        standalone.MaxZoomFactor = 1.5;
+        Assert.Equal(1.5, standalone.ZoomFactor);
+        standalone.ZoomFactor = double.NaN;
+        Assert.Equal(1, standalone.ZoomFactor);
+
+        using var host = new ScrollViewHost(new Size(300, 200), new Size(600, 400));
+        host.View.ZoomTo(3, isAnimated: false);
+        host.Render();
+        host.View.MaxZoomFactor = 1.5;
+        host.Render();
+        Assert.Equal(1.5, host.View.ZoomFactor);
+        Assert.Equal(600, host.View.Extent.Height);
+        var presenter = Assert.IsType<ScrollPresenter>(host.View.Presenter);
+        Assert.Equal(1.5, presenter.ZoomFactor);
+        host.View.MaxZoomFactor = 4;
+        host.Render();
+        Assert.Equal(1.5, host.View.ZoomFactor);
+        presenter.ZoomFactor = 2.25;
+        host.Render();
+        Assert.Equal(2.25, host.View.ZoomFactor);
+        Assert.Equal(900, host.View.Extent.Height);
     }
 
     [AvaloniaFact]
@@ -795,13 +897,13 @@ public sealed class ScrollViewHeadlessTests
             });
 
         host.View.ZoomTo(2, new Point(100, 150), isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(2, host.View.ZoomFactor, 3);
         AssertVectorEqual(new Vector(100, 150), host.View.Offset);
 
         host.View.ZoomBy(1, new Point(200, 100), isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(3, host.View.ZoomFactor, 3);
         AssertVectorEqual(new Vector(250, 275), host.View.Offset);
@@ -842,7 +944,7 @@ public sealed class ScrollViewHeadlessTests
                 (item.PrimaryTop, item.PrimaryHeight),
                 (item.SecondaryTop, item.SecondaryHeight));
             host.View.Offset = new Vector(0, 50);
-            _ = host.Render();
+            host.Render();
 
             Assert.Same(host.Candidates[0], host.View.CurrentAnchor);
         }
@@ -853,7 +955,7 @@ public sealed class ScrollViewHeadlessTests
     {
         using var host = new AnchorHost(0, contentHeight: 1200, (60, 40), (250, 40));
         host.View.Offset = new Vector(0, 50);
-        _ = host.Render();
+        host.Render();
 
         var requestCount = 0;
         ScrollingAnchorRequestedEventArgs? capturedArgs = null;
@@ -866,7 +968,7 @@ public sealed class ScrollViewHeadlessTests
         };
 
         host.View.VerticalAnchorRatio = 0.25;
-        _ = host.Render();
+        host.Render();
 
         var request = Assert.IsType<ScrollingAnchorRequestedEventArgs>(capturedArgs);
         Assert.Equal(1, requestCount);
@@ -888,7 +990,7 @@ public sealed class ScrollViewHeadlessTests
     {
         using var host = new AnchorHost(0, contentHeight: 1200, (60, 40), (250, 40));
         host.View.Offset = new Vector(0, 50);
-        _ = host.Render();
+        host.Render();
         var unregisteredElement = new Border();
         ScrollingAnchorRequestedEventArgs? capturedArgs = null;
         host.View.AnchorRequested += (_, args) =>
@@ -898,7 +1000,7 @@ public sealed class ScrollViewHeadlessTests
         };
 
         host.View.VerticalAnchorRatio = 0.25;
-        _ = host.Render();
+        host.Render();
 
         var request = Assert.IsType<ScrollingAnchorRequestedEventArgs>(capturedArgs);
         Assert.DoesNotContain(unregisteredElement, request.AnchorCandidates);
@@ -911,20 +1013,20 @@ public sealed class ScrollViewHeadlessTests
         using var host = new AnchorHost(0.5, contentHeight: 1200, (150, 100));
         var anchor = host.Candidates[0];
         host.View.ScrollTo(new Vector(0, 50), isAnimated: false);
-        _ = host.Render();
+        host.Render();
         Assert.Equal(50, host.View.Offset.Y, 3);
 
         anchor.Height = 200;
         host.Content.Height = 1300;
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(100, host.View.Offset.Y, 3);
 
         host.View.VerticalAnchorRatio = double.NaN;
-        _ = host.Render();
+        host.Render();
         anchor.Height = 300;
         host.Content.Height = 1400;
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(100, host.View.Offset.Y, 3);
         Assert.True(double.IsNaN(host.View.VerticalAnchorRatio));
@@ -941,7 +1043,7 @@ public sealed class ScrollViewHeadlessTests
         var sources = new List<ScrollChangeSource>();
         host.View.ScrollChanged += (_, args) => sources.Add(args.ChangeSource);
         host.Content.Height = 800;
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(500, host.View.Offset.Y, 3);
         Assert.Equal(0, anchorRequestCount);
@@ -965,6 +1067,13 @@ public sealed class ScrollViewHeadlessTests
 
         Assert.True(double.IsNaN(view.HorizontalAnchorRatio));
         Assert.Equal(1, view.VerticalAnchorRatio);
+
+        var presenter = new ScrollPresenter { HorizontalAnchorRatio = -1, VerticalAnchorRatio = 2 };
+        Assert.Equal(0, presenter.HorizontalAnchorRatio);
+        Assert.Equal(1, presenter.VerticalAnchorRatio);
+        presenter.VerticalAnchorRatio = double.NaN;
+        Assert.True(double.IsNaN(presenter.VerticalAnchorRatio));
+        Assert.Equal(0, presenter.HorizontalAnchorRatio);
     }
 
     [AvaloniaFact]
@@ -987,14 +1096,14 @@ public sealed class ScrollViewHeadlessTests
         try
         {
             window.Show();
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
 
             Assert.True(double.IsPositiveInfinity(content.LastMeasureConstraint.Width));
             Assert.False(double.IsPositiveInfinity(content.LastMeasureConstraint.Height));
 
             view.IsHorizontalMeasureInfinite = false;
             view.IsVerticalMeasureInfinite = true;
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
 
             Assert.False(double.IsPositiveInfinity(content.LastMeasureConstraint.Width));
             Assert.True(double.IsPositiveInfinity(content.LastMeasureConstraint.Height));
@@ -1020,14 +1129,14 @@ public sealed class ScrollViewHeadlessTests
         host.View.ScrollChanged += (_, args) => sources.Add(args.ChangeSource);
 
         host.View.ScrollTo(new Vector(40, 60));
-        _ = host.Render();
+        host.Render();
         Assert.True(
             sources.Count > 0,
             $"No ScrollChanged event. {host.GetDiagnostics(new Point(350, 250))}");
         Assert.Equal(ScrollChangeSource.Programmatic, sources[^1]);
 
         host.Window.MouseWheel(new Point(350, 250), new Vector(0, -1));
-        _ = host.Render();
+        host.Render();
         Assert.Equal(ScrollChangeSource.User, sources[^1]);
 
         Assert.True(host.View.Focus());
@@ -1037,7 +1146,7 @@ public sealed class ScrollViewHeadlessTests
 
         sources.Clear();
         host.Window.Width = 760;
-        _ = host.Render();
+        host.Render();
         Assert.Contains(ScrollChangeSource.Layout, sources);
     }
 
@@ -1090,7 +1199,7 @@ public sealed class ScrollViewHeadlessTests
             handledEventsToo: true);
 
         host.Target.BringIntoView();
-        _ = host.Render();
+        host.Render();
 
         Assert.True(wasHandled);
         AssertVectorEqual(new Vector(400, 380), host.View.Offset);
@@ -1112,7 +1221,7 @@ public sealed class ScrollViewHeadlessTests
 
         // A visible target must cancel the queued animation even before its first frame.
         Assert.False(presenter.BringDescendantIntoView(presenter.Child!, new Rect(0, 0, 20, 20)));
-        _ = host.Render();
+        host.Render();
         Assert.Equal(ScrollingInteractionState.Idle, host.View.State);
         AssertVectorEqual(default, host.View.Offset);
     }
@@ -1128,7 +1237,7 @@ public sealed class ScrollViewHeadlessTests
         ScrollingScrollCompletedEventArgs? completion = null;
         host.View.ScrollCompleted += (_, args) => completion = args;
         var id = host.View.ScrollTo(new Vector(50, 30), isAnimated: false);
-        _ = host.Render();
+        host.Render();
         Assert.Equal(id, completion?.CorrelationId);
         Assert.Equal(ScrollingOperationResult.Completed, completion?.Result);
         Assert.Equal(new Vector(50, 30), completion?.FinalOffset);
@@ -1143,7 +1252,7 @@ public sealed class ScrollViewHeadlessTests
         presenter.ScrollAnimationStarting += (_, _) => animationStarted = true;
 
         host.Target.BringIntoView(isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         Assert.False(animationStarted);
         AssertVectorEqual(new Vector(400, 380), host.View.Offset);
@@ -1165,7 +1274,7 @@ public sealed class ScrollViewHeadlessTests
         for (var i = 0; i < 70; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
         AssertVectorEqual(new Vector(400, 380), host.View.Offset);
@@ -1188,7 +1297,7 @@ public sealed class ScrollViewHeadlessTests
         for (var i = 0; i < 70; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
         AssertVectorEqual(new Vector(400, 380), host.View.Offset);
@@ -1200,12 +1309,12 @@ public sealed class ScrollViewHeadlessTests
         using var host = new BringIntoViewHost(view => view.IsZoomEnabled = true);
 
         host.View.ZoomTo(2, isAnimated: false);
-        _ = host.Render();
+        host.Render();
         host.View.ScrollTo(default);
-        _ = host.Render();
+        host.Render();
 
         host.Target.BringIntoView(isAnimated: false);
-        _ = host.Render();
+        host.Render();
 
         AssertVectorEqual(new Vector(1500, 1260), host.View.Offset);
     }
@@ -1248,13 +1357,13 @@ public sealed class ScrollViewHeadlessTests
         host.Content.RaiseEvent(new ContextRequestedEventArgs());
         Assert.True(menu.IsOpen);
         menu.Close();
-        _ = host.Render();
+        host.Render();
 
         host.Window.MouseDown(center, MouseButton.Right);
         host.Window.MouseMove(new Point(300, 210), RawInputModifiers.RightMouseButton);
         host.Window.MouseMove(new Point(250, 170), RawInputModifiers.RightMouseButton);
         host.Window.MouseUp(new Point(250, 170), MouseButton.Right);
-        _ = host.Render();
+        host.Render();
 
         Assert.True(movedHandled);
         Assert.True(host.View.Offset.X > 0, $"MoveHandled={movedHandled}, {host.GetDiagnostics(center)}");
@@ -1295,7 +1404,7 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(default, host.View.Offset);
 
         host.Window.MouseWheel(center, new Vector(0, -1), RawInputModifiers.Alt);
-        _ = host.Render();
+        host.Render();
 
         Assert.True(
             host.View.Offset.X > 0,
@@ -1320,11 +1429,11 @@ public sealed class ScrollViewHeadlessTests
         var center = new Point(350, 250);
 
         host.Window.MouseWheel(center, new Vector(0, -1));
-        _ = host.Render();
+        host.Render();
         Assert.Equal(64, host.View.Offset.Y, 3);
 
         host.Window.MouseWheel(center, new Vector(0, 1), RawInputModifiers.Control);
-        _ = host.Render();
+        host.Render();
         Assert.Equal(Math.Sqrt(1.2), host.View.ZoomFactor, 3);
     }
 
@@ -1343,7 +1452,7 @@ public sealed class ScrollViewHeadlessTests
         host.Window.MouseMove(new Point(200, 130), RawInputModifiers.LeftMouseButton);
         host.Window.MouseMove(new Point(200, 100), RawInputModifiers.LeftMouseButton);
         host.Window.MouseUp(new Point(200, 100), MouseButton.Left);
-        _ = host.Render();
+        host.Render();
         Assert.True(host.View.ZoomFactor > 1);
         Assert.Equal(default, host.View.Offset);
     }
@@ -1362,27 +1471,27 @@ public sealed class ScrollViewHeadlessTests
                 view.VerticalScrollMode = ScrollMode.Enabled;
             });
         var center = new Point(400, 300);
-        var initialBounds = FindRedBounds(host.Render());
+        var initialBounds = CaptureRedBounds(host);
 
         host.Window.MouseDown(center, MouseButton.Left);
         Thread.Sleep(60);
         host.Window.MouseMove(new Point(420, 300), RawInputModifiers.LeftMouseButton);
         Thread.Sleep(60);
         host.Window.MouseMove(new Point(700, 300), RawInputModifiers.LeftMouseButton);
-        var overscrolledBounds = FindRedBounds(host.Render());
+        var overscrolledBounds = CaptureRedBounds(host);
 
         Assert.Equal(initialBounds, overscrolledBounds);
 
         Thread.Sleep(80);
         host.Window.MouseUp(new Point(700, 300), MouseButton.Left);
-        _ = host.Render();
+        host.Render();
         for (var i = 0; i < 120; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
-        var settledBounds = FindRedBounds(host.Render());
+        var settledBounds = CaptureRedBounds(host);
         Assert.Equal(initialBounds, settledBounds);
     }
 
@@ -1400,11 +1509,11 @@ public sealed class ScrollViewHeadlessTests
                 view.VerticalScrollMode = ScrollMode.Enabled;
             });
         var center = new Point(400, 300);
-        var initialBounds = FindRedBounds(host.Render());
+        var initialBounds = CaptureRedBounds(host);
 
         host.Window.MouseWheel(center, new Vector(0, 1));
         Thread.Sleep(40);
-        var wheelBounds = FindRedBounds(host.Render());
+        var wheelBounds = CaptureRedBounds(host);
 
         Assert.Equal(initialBounds, wheelBounds);
     }
@@ -1427,7 +1536,7 @@ public sealed class ScrollViewHeadlessTests
         second.Press(new Point(400, 250));
         first.Move(new Point(250, 250));
         second.Move(new Point(450, 250));
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(2, host.View.ZoomFactor, 2);
         Assert.Equal(350, host.View.Offset.X, 3);
@@ -1447,13 +1556,13 @@ public sealed class ScrollViewHeadlessTests
             });
         var button = new Button { Width = 600, Height = 900 };
         host.View.Content = button;
-        _ = host.Render();
+        host.Render();
         using var touch = new TouchContact(host.Window, isPrimary: true);
 
         touch.Press(new Point(300, 200));
         touch.Move(new Point(300, 170));
         touch.Move(new Point(300, 80));
-        _ = host.Render();
+        host.Render();
 
         Assert.True(
             host.View.Offset.Y > 0,
@@ -1476,12 +1585,12 @@ public sealed class ScrollViewHeadlessTests
         var button = new Button { Width = 600, Height = 900 };
         button.Click += (_, _) => clickCount++;
         host.View.Content = button;
-        _ = host.Render();
+        host.Render();
         using var touch = new TouchContact(host.Window, isPrimary: true);
 
         touch.Press(new Point(300, 200));
         touch.Release(new Point(300, 200));
-        _ = host.Render();
+        host.Render();
 
         Assert.Equal(1, clickCount);
         Assert.Equal(0, host.View.Offset.Y, 3);
@@ -1508,13 +1617,13 @@ public sealed class ScrollViewHeadlessTests
             Content = new Border { Height = 800 }
         };
         host.View.Content = expander;
-        _ = host.Render();
+        host.Render();
         using var touch = new TouchContact(host.Window, isPrimary: true);
 
         touch.Press(new Point(300, 20));
         touch.Move(new Point(300, -10));
         touch.Move(new Point(300, -100));
-        _ = host.Render();
+        host.Render();
 
         Assert.True(host.View.Offset.Y > 0);
     }
@@ -1559,13 +1668,13 @@ public sealed class ScrollViewHeadlessTests
         {
             window.Show();
             for (var i = 0; i < 4; i++)
-                _ = window.CaptureRenderedFrame();
+                window.CaptureRenderedFrame()?.Dispose();
             using var touch = new TouchContact(window, isPrimary: true);
 
             touch.Press(new Point(300, 200));
             touch.Move(new Point(300, 170));
             touch.Move(new Point(300, 80));
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
 
             Assert.True(
                 innerView.Offset.Y > 0 && Math.Abs(outerView.Offset.Y) < 0.001,
@@ -1616,7 +1725,7 @@ public sealed class ScrollViewHeadlessTests
         {
             window.Show();
             for (var i = 0; i < 4; i++)
-                _ = window.CaptureRenderedFrame();
+                window.CaptureRenderedFrame()?.Dispose();
             using var first = new TouchContact(window, isPrimary: true);
             using var second = new TouchContact(window, isPrimary: false);
 
@@ -1624,7 +1733,7 @@ public sealed class ScrollViewHeadlessTests
             second.Press(new Point(350, 150));
             first.Move(new Point(200, 150));
             second.Move(new Point(400, 150));
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
 
             Assert.True(innerView.ZoomFactor > 1);
             Assert.Equal(1, outerView.ZoomFactor, 3);
@@ -1681,12 +1790,12 @@ public sealed class ScrollViewHeadlessTests
         {
             window.Show();
             for (var i = 0; i < 4; i++)
-                _ = window.CaptureRenderedFrame();
+                window.CaptureRenderedFrame()?.Dispose();
 
             var innerMaximum = innerView.ScrollBarMaximum.Y;
             innerView.ScrollTo(new Vector(0, innerMaximum), isAnimated: false);
             for (var i = 0; i < 8 && Math.Abs(innerView.Offset.Y - innerMaximum) > 0.05; i++)
-                _ = window.CaptureRenderedFrame();
+                window.CaptureRenderedFrame()?.Dispose();
 
             Assert.InRange(Math.Abs(innerView.Offset.Y - innerMaximum), 0, 0.05);
 
@@ -1694,7 +1803,7 @@ public sealed class ScrollViewHeadlessTests
             touch.Press(new Point(300, 200));
             touch.Move(new Point(300, 180));
             touch.Move(new Point(300, 80));
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
 
             Assert.True(
                 outerView.Offset.Y > 0,
@@ -1720,13 +1829,13 @@ public sealed class ScrollViewHeadlessTests
                 view.OverscrollElasticity = 1;
             });
         var center = new Point(400, 300);
-        var initialBounds = FindRedBounds(host.Render());
+        var initialBounds = CaptureRedBounds(host);
         using var touch = new TouchContact(host.Window, isPrimary: true);
 
         touch.Press(center);
         touch.Move(new Point(420, 300));
         touch.Move(new Point(700, 300));
-        var overscrolledBounds = FindRedBounds(host.Render());
+        var overscrolledBounds = CaptureRedBounds(host);
 
         Assert.True(
             initialBounds != overscrolledBounds,
@@ -1736,10 +1845,10 @@ public sealed class ScrollViewHeadlessTests
         for (var i = 0; i < 120; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
-        Assert.Equal(initialBounds, FindRedBounds(host.Render()));
+        Assert.Equal(initialBounds, CaptureRedBounds(host));
     }
 
     [AvaloniaFact]
@@ -1760,7 +1869,7 @@ public sealed class ScrollViewHeadlessTests
         host.Window.MouseMove(new Point(380, 300), RawInputModifiers.LeftMouseButton);
         Thread.Sleep(60);
         host.Window.MouseMove(new Point(300, 300), RawInputModifiers.LeftMouseButton);
-        _ = host.Render();
+        host.Render();
         var offsetBeforeRelease = host.View.Offset;
         Assert.InRange(offsetBeforeRelease.X, 1, host.View.Extent.Width - host.View.Viewport.Width);
         Assert.InRange(offsetBeforeRelease.Y, 0, host.View.Extent.Height - host.View.Viewport.Height);
@@ -1770,7 +1879,7 @@ public sealed class ScrollViewHeadlessTests
         for (var i = 0; i < 20; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
         Assert.Equal(offsetBeforeRelease.X, host.View.Offset.X, 3);
@@ -1789,16 +1898,16 @@ public sealed class ScrollViewHeadlessTests
 
         host.Window.MouseDown(center, MouseButton.Left);
         host.Window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
-        _ = host.Render();
+        host.Render();
         var offsetBeforeWheel = host.View.Offset.Y;
 
         host.Window.MouseWheel(moved, new Vector(0, -1), RawInputModifiers.LeftMouseButton);
         Thread.Sleep(25);
-        _ = host.Render();
+        host.Render();
         var offsetAfterFirstFrame = host.View.Offset.Y;
 
         Thread.Sleep(40);
-        _ = host.Render();
+        host.Render();
         var offsetAfterSecondFrame = host.View.Offset.Y;
         host.Window.MouseUp(moved, MouseButton.Left);
 
@@ -1831,7 +1940,7 @@ public sealed class ScrollViewHeadlessTests
 
         host.Window.MouseWheel(center, new Vector(0, 1), RawInputModifiers.Control);
         Thread.Sleep(25);
-        _ = host.Render();
+        host.Render();
         var zoomAfterScaleImpulse = host.View.ZoomFactor;
         var offsetAfterScaleImpulse = host.View.Offset.Y;
         Assert.Equal(ScrollingInteractionState.Inertia, host.View.State);
@@ -1839,7 +1948,7 @@ public sealed class ScrollViewHeadlessTests
 
         host.Window.MouseWheel(center, new Vector(0, -1));
         Thread.Sleep(40);
-        _ = host.Render();
+        host.Render();
 
         Assert.True(host.View.ZoomFactor > zoomAfterScaleImpulse);
         Assert.True(host.View.Offset.Y > offsetAfterScaleImpulse);
@@ -1849,7 +1958,7 @@ public sealed class ScrollViewHeadlessTests
         for (var i = 0; i < 120 && host.View.State is not ScrollingInteractionState.Idle; i++)
         {
             Thread.Sleep(10);
-            _ = host.Render();
+            host.Render();
         }
 
         Assert.Equal(ScrollingInteractionState.Idle, host.View.State);
@@ -1859,6 +1968,12 @@ public sealed class ScrollViewHeadlessTests
         Assert.Equal(ScrollingOperationResult.Completed, zoomCompleted?.Result);
         Assert.Contains(ScrollingInteractionState.Inertia, states);
         Assert.Contains(ScrollingInteractionState.Idle, states);
+    }
+
+    private static PixelRect CaptureRedBounds(ScrollViewHost host)
+    {
+        using var frame = host.Capture();
+        return FindRedBounds(frame);
     }
 
     private static PixelRect FindRedBounds(WriteableBitmap bitmap)
@@ -1927,7 +2042,7 @@ public sealed class ScrollViewHeadlessTests
     private static void Render(Window window)
     {
         for (var i = 0; i < 4; i++)
-            _ = window.CaptureRenderedFrame();
+            window.CaptureRenderedFrame()?.Dispose();
     }
 
     private static ScrollGestureBindings CreateLeftMousePanBindings()
@@ -1994,78 +2109,6 @@ public sealed class ScrollViewHeadlessTests
         protected override Size MeasureOverride(Size availableSize) => desiredSize;
     }
 
-    private sealed class ScrollViewHost : IDisposable
-    {
-        public ScrollViewHost(
-            Size windowSize,
-            Size contentSize,
-            Action<ScrollView>? configure = null,
-            bool renderInitially = true)
-        {
-            Content = new Border
-            {
-                Width = contentSize.Width,
-                Height = contentSize.Height,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Background = Brushes.Red
-            };
-            View = new ScrollView
-            {
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                HorizontalScrollBarVisibility = ScrollBarVisibilityMode.Hidden,
-                VerticalScrollBarVisibility = ScrollBarVisibilityMode.Hidden,
-                Content = Content
-            };
-            configure?.Invoke(View);
-            Window = new Window
-            {
-                Width = windowSize.Width,
-                Height = windowSize.Height,
-                WindowDecorations = WindowDecorations.None,
-                Background = Brushes.Black,
-                Content = View
-            };
-            Window.Show();
-            if (renderInitially)
-                _ = Render();
-        }
-
-        public Border Content { get; }
-
-        public ScrollView View { get; }
-
-        public Window Window { get; }
-
-        public WriteableBitmap Render()
-        {
-            WriteableBitmap? frame = null;
-            for (var i = 0; i < 4; i++)
-                frame = Window.CaptureRenderedFrame();
-
-            return frame
-                   ?? throw new InvalidOperationException("The headless renderer did not produce a frame.");
-        }
-
-        public string GetDiagnostics(Point point)
-        {
-            var presenter = View.Presenter as ScrollPresenter;
-            var hit = Window.InputHitTest(point);
-            var ancestors = hit is Visual visual
-                ? string.Join(">", visual.GetVisualAncestors().Select(value => value.GetType().Name))
-                : string.Empty;
-            return $"View={View.Bounds}, Viewport={View.Viewport}, Extent={View.Extent}, Content={Content.Bounds}, "
-                   + $"PresenterLoaded={presenter?.IsLoaded}, ContentAttached={Content.IsAttachedToVisualTree()}, "
-                    + $"Hit={hit?.GetType().Name}, Ancestors={ancestors}.";
-        }
-
-        public ScrollBar GetScrollBar(Orientation orientation) =>
-            View.GetVisualDescendants().OfType<ScrollBar>().Single(value => value.Orientation == orientation);
-
-        public void Dispose() => Window.Close();
-    }
-
     private sealed class BringIntoViewHost : IDisposable
     {
         public BringIntoViewHost(Action<ScrollView>? configure = null)
@@ -2103,7 +2146,7 @@ public sealed class ScrollViewHeadlessTests
                 Content = View
             };
             Window.Show();
-            _ = Render();
+            Render();
         }
 
         public Border Target { get; }
@@ -2112,15 +2155,7 @@ public sealed class ScrollViewHeadlessTests
 
         public Window Window { get; }
 
-        public WriteableBitmap Render()
-        {
-            WriteableBitmap? frame = null;
-            for (var i = 0; i < 4; i++)
-                frame = Window.CaptureRenderedFrame();
-
-            return frame
-                   ?? throw new InvalidOperationException("The headless renderer did not produce a frame.");
-        }
+        public void Render() => ScrollViewHost.Capture(Window).Dispose();
 
         public void Dispose() => Window.Close();
     }
@@ -2161,7 +2196,7 @@ public sealed class ScrollViewHeadlessTests
                 Content = View
             };
             Window.Show();
-            _ = Render();
+            Render();
         }
 
         public Border Target { get; }
@@ -2170,15 +2205,7 @@ public sealed class ScrollViewHeadlessTests
 
         public Window Window { get; }
 
-        public WriteableBitmap Render()
-        {
-            WriteableBitmap? frame = null;
-            for (var i = 0; i < 4; i++)
-                frame = Window.CaptureRenderedFrame();
-
-            return frame
-                   ?? throw new InvalidOperationException("The headless renderer did not produce a frame.");
-        }
+        public void Render() => ScrollViewHost.Capture(Window).Dispose();
 
         public void Dispose() => Window.Close();
     }
@@ -2227,12 +2254,12 @@ public sealed class ScrollViewHeadlessTests
                 Content = View
             };
             Window.Show();
-            _ = Render();
+            Render();
 
             foreach (var candidate in Candidates)
                 View.RegisterAnchorCandidate(candidate);
 
-            _ = Render();
+            Render();
         }
 
         public Canvas Content { get; }
@@ -2243,15 +2270,7 @@ public sealed class ScrollViewHeadlessTests
 
         public Window Window { get; }
 
-        public WriteableBitmap Render()
-        {
-            WriteableBitmap? frame = null;
-            for (var i = 0; i < 4; i++)
-                frame = Window.CaptureRenderedFrame();
-
-            return frame
-                   ?? throw new InvalidOperationException("The headless renderer did not produce a frame.");
-        }
+        public void Render() => ScrollViewHost.Capture(Window).Dispose();
 
         public void Dispose() => Window.Close();
     }

@@ -16,8 +16,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
@@ -30,8 +28,7 @@ import java.util.Locale
 class DateRangeMonthMotionCases {
     @ParityScenario("motion") suspend fun motion(writer:CaptureWriter) {
         val c=writer.readConfig<DateRangeMonthMotionConfig>()
-        val previousLocale=Locale.getDefault();Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val state=LazyListState(13)
             val calendar=DateRangePickerState(locale=Locale.US,initialDisplayedMonthMillis=LocalDate.of(2024,2,1).toEpochDay()*86400000,yearRange=2024..2025)
             val probe=Probe()
@@ -39,15 +36,7 @@ class DateRangeMonthMotionCases {
             var height by mutableStateOf(180)
             lateinit var scope:CoroutineScope
             lateinit var fling:FlingBehavior
-            // Fixed Core ComposeSceneMediator.DesktopViewConfiguration scales touch slop
-            // with density. PlatformContext.Empty uses 18 raw pixels and is not the desktop
-            // input environment at this host's 4x capture density.
-            val desktopContext=object:PlatformContext by PlatformContext.Empty() {
-                override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
-            ComposeHost(writer,440,680,desktopContext).use {host->
+            ComposeHost(writer,440,680).use {host->
                 host.mount {
                     MaterialTheme {
                         scope=rememberCoroutineScope();fling=ScrollableDefaults.flingBehavior()
@@ -105,7 +94,7 @@ class DateRangeMonthMotionCases {
                             if(elapsed==release)distance=88f
                             val point=Offset(origin.x*d,(origin.y-distance)*d)
                             val type=if(elapsed==16000L)PointerEventType.Press else if(elapsed==release)PointerEventType.Release else PointerEventType.Move
-                            host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                            host.sendTouchPx(type, point)
                             host.scheduler.runCurrent();writer.record(time,"input","touch $type ($point)")
                         }
                         if(elapsed==160000L && c.action=="interrupt") {
@@ -115,13 +104,13 @@ class DateRangeMonthMotionCases {
                         }
                     }
                     if(c.action=="wheel" && elapsed==16000L) {
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,origin*d,scrollDelta=Offset(0f,3f),timeMillis=1000+time/1000)
+                        host.sendWheelPx(origin*d, Offset(0f,3f))
                         host.scheduler.runCurrent();writer.record(time,"input","vertical wheel 3")
                     }
                     host.frame(time)
                     if(elapsed<=240000L || elapsed%160000L==0L)sample("time-$elapsed")
                 }
             }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

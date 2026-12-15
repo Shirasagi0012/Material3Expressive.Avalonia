@@ -8,14 +8,13 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
 
 public partial class NavigationDrawerDemo : Window
 {
-    public NavigationDrawerDemo() { AnimationScope.Initialize(this); InitializeComponent(); }
+    public NavigationDrawerDemo() { InitializeComponent(); }
     private void ToggleTheme(object? sender, RoutedEventArgs e) => RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
     private void ToggleDirection(object? sender, RoutedEventArgs e) => FlowDirection = FlowDirection == FlowDirection.LeftToRight ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
     private void ToggleParentInsets(object? sender, RoutedEventArgs e) =>

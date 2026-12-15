@@ -110,7 +110,7 @@ internal sealed class WideNavigationRailLayout : Panel
         var widthSource = IsModal ? ModalWidthAnimation : spatial;
         // An unresolved motion token stays unsubmitted. AnimatedState commits the latest
         // target on the arriving frame, which is the animateDpAsState conflation point.
-        if (spatial.Stiffness <= 0 || widthSource.Stiffness <= 0) return;
+        if (!spatial.IsReady || !widthSource.IsReady) return;
         const float threshold = 0.1f;
         var spatialSpec = new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, threshold);
         var widthSpec = IsModal ? new SpringSpec<float>(widthSource.DampingRatio, widthSource.Stiffness, threshold) : spatialSpec;
@@ -127,7 +127,6 @@ internal sealed class WideNavigationRailLayout : Panel
         int Px(double value) => double.IsFinite(value) ? MathUtils.DipToPx(value, density) : int.MaxValue / 4;
         var maxWidth = Math.Min(Px(availableSize.Width), Px(ExpandedContainerMaxWidth - ContentPadding.Left - ContentPadding.Right));
         var owner = TemplatedParent as WideNavigationRail ?? this.FindAncestorOfType<WideNavigationRail>();
-        (owner as ModalWideNavigationRail)?.UpdateInsetContentScopes();
         // ItemsControl owns the item logical parents; inheritance from ItemsPanel
         // would skip these controls even though they are its visual children.
         var itemHeight = WideNavigationRailVerticalValue.FromDp(_minimumHeight,
@@ -147,8 +146,8 @@ internal sealed class WideNavigationRailLayout : Panel
         var hasHeader = header.Content is not null || header.ContentTemplate is not null;
         Children[1].Measure(new Size(maxWidth / layoutScale, availableSize.Height)); // Materialize the ItemsPanel.
         _items = Children[1].GetVisualDescendants().OfType<WideNavigationRailItemsPanel>().FirstOrDefault();
-        (owner as ModalWideNavigationRail)?.UpdateInsetContentScopes();
         if (_items is null) return new Size(actualMin / layoutScale, double.IsFinite(availableSize.Height) ? availableSize.Height : header.DesiredSize.Height);
+        (owner as ModalWideNavigationRail)?.UpdateModalItemColors(_items);
         _items.Expanded = Expanded;
         _items.HeaderHeight = hasHeader ? Px(header.DesiredSize.Height) : 0;
         _items.HeaderOffset = hasHeader && header.DesiredSize.Height > 0 ? _items.HeaderHeight + Px(HeaderSpace) : 0;

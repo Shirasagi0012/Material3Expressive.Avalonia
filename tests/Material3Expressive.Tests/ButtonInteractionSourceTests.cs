@@ -4,6 +4,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Material3Expressive.TestSupport;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -15,6 +17,72 @@ namespace Material3Expressive.Tests;
 
 public class ButtonInteractionSourceTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DesktopTouchFocusPrecedesPressAndUsesThePreviousInputMode(bool mouseFirst)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = ButtonThemeFixture.ShowWindow(out var button);
+        try
+        {
+            var source = new MaterialInteractionSource();
+            var events = new List<MaterialInteractionEvent>();
+            source.Interaction += events.Add;
+            MaterialButton.SetInteractionSource(button, source);
+            clock.SendFrame(clock.Now); // Commit the source replacement before touch.
+            NavigationMethod? method = null;
+            button.GotFocus += (_, e) => method = e.NavigationMethod;
+            using (window.CaptureRenderedFrame()) { }
+            if (mouseFirst)
+            {
+                window.MouseDown(new Point(1, 1), MouseButton.Left);
+                window.MouseUp(new Point(1, 1), MouseButton.Left);
+            }
+            var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+            using var touch = new HeadlessTouchInput(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, center);
+            Assert.True(button.IsFocused);
+            Assert.Equal(NavigationMethod.Pointer, method);
+            Assert.Collection(events, e => Assert.IsType<MaterialInteractionEvent.Focus>(e),
+                e => Assert.IsType<MaterialInteractionEvent.Press>(e));
+            var controller = MaterialInteraction.GetOrCreate(button);
+            clock.SendFrame(clock.Now);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(96));
+            Assert.Equal(mouseFirst ? 0 : .10, controller.StateLayerOpacity, 6);
+            touch.Send(200, RawPointerEventType.TouchEnd, center);
+            Assert.Equal(3, events.Count);
+            Assert.Same(events[1], Assert.IsType<MaterialInteractionEvent.Release>(events[2]).Start);
+            Assert.Equal(!mouseFirst, MaterialInputMode.For(button)!.IsKeyboard);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TouchFocusRespectsFocusableAndDoesNotStartAPressAfterRemoval(bool removeOnFocus)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = ButtonThemeFixture.ShowWindow(out var button);
+        try
+        {
+            button.Focusable = removeOnFocus;
+            button.GotFocus += (_, _) => window.Content = null;
+            using (window.CaptureRenderedFrame()) { }
+            var center = button.TranslatePoint(new Rect(button.Bounds.Size).Center, window)!.Value;
+            var controller = MaterialInteraction.GetOrCreate(button);
+            using var touch = new HeadlessTouchInput(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, center);
+            Assert.Equal(removeOnFocus, window.Content is null);
+            Assert.Equal(!removeOnFocus, controller.Interaction.HasFlag(InteractionState.Pressed));
+            Assert.False(button.IsFocused);
+            touch.Send(200, RawPointerEventType.TouchEnd, center);
+            Assert.False(controller.Interaction.HasFlag(InteractionState.Pressed));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData("Filled")]
     [InlineData("Tonal")]
@@ -97,6 +165,9 @@ public class ButtonInteractionSourceTests
         Assert.Equal(3, surface.ShadowElevation); Assert.Equal(1, MaterialInteraction.GetOrCreate(button).RippleCount);
         MaterialButton.SetInteractionSource(button, next); Flush(window);
         Assert.True(ButtonInteraction.GetIsPressed(button));
+        Assert.Equal(1, MaterialInteraction.GetOrCreate(button).RippleCount);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
+        Assert.True(ButtonInteraction.GetIsPressed(button));
         Assert.Equal(0, MaterialInteraction.GetOrCreate(button).RippleCount);
         old.Emit(new MaterialInteractionEvent.Release(press)); Advance(clock, window);
         Assert.True(ButtonInteraction.GetIsPressed(button)); Assert.Equal(3, surface.ShadowElevation);
@@ -162,7 +233,8 @@ public class ButtonInteractionSourceTests
         leading.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonLeadingTheme")!;
         trailing.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonTrailingTheme")!; Flush(window);
         var center = leading.TranslatePoint(new Point(leading.Bounds.Width / 2, leading.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(center); Flush(window); Assert.True(label.IsPresented);
+        window.MouseMove(center); Flush(window); Assert.False(label.IsPresented);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); Assert.True(label.IsPresented);
         window.MouseDown(center, MouseButton.Left); Flush(window);
         Assert.True(ButtonInteraction.GetIsPressed(leading)); Assert.False(ButtonInteraction.GetIsPressed(trailing));
         other.Emit(new MaterialInteractionEvent.Press(new(20, 20))); Assert.True(ButtonInteraction.GetIsPressed(trailing));

@@ -82,7 +82,7 @@ internal sealed class RadioButtonIndicator : Control
             _interaction = interaction;
             interaction.ConnectSource(InteractionSource ?? _localSource);
         }
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("RadioButton indicator");
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "RadioButton indicator");
         _dotRadius = new Animatable<float>(new FloatConverter(), RadiusTarget, VisibilityThresholds.Float);
         _color = new Animatable<Color>(new ColorConverter(), ColorTarget, default);
         _colorsEnabled = IsEffectivelyEnabled;

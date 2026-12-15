@@ -15,7 +15,7 @@ class NavigationDrawerBackCases {
         val input=BackGestureInput(if(c.action=="left")NavigationEvent.EDGE_LEFT else NavigationEvent.EDGE_RIGHT)
         dispatcher.addInput(input)
         val provided = provideBackDispatcher(dispatcher)
-        ComposeHost(writer,c.hostWidth,320,NavigationDrawerCases.desktopContext(c.hostWidth)).use { host ->
+        ComposeHost(writer,c.hostWidth,320).use { host ->
             val scene=NavigationDrawerCases.Scene(c)
             host.mount { CompositionLocalProvider(provided) { scene.Content() } }
             host.frame(-1000);host.frame(0)

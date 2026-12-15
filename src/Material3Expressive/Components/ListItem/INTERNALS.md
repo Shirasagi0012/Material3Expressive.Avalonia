@@ -22,7 +22,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`。
 
 测量顺序为 leading、trailing、overline、main、supporting；侧槽各预留 12 DIP 间隔。
 有限宽度填满约束，无限宽度按侧槽与正文最大宽度求和；正文高度求和，再与侧槽最大高度、默认行高比较。
-overline+supporting 同时存在或普通 supporting 首末文本基线不同，选择 88；任一辅助正文存在选 72，否则 56。
+overline+supporting 同时存在或supporting 首末文本基线不同，选择 88；任一辅助正文存在选 72，否则 56。
 标题本身的换行不参与行数分类。Auto 对齐的内容区阈值为 `(88+72)/2-10-10=60`，来源是默认 Token，不跟实例 Padding 改动。
 Avalonia Measure 的无限约束承担常见内容固有尺寸需求，不另建 Compose 的 min/max intrinsic 调用协议。
 
@@ -30,7 +30,10 @@ Side presenter 的最小交互环境为 `max(0, inheritedMinimum - start/endPadd
 该值从呈现位置向槽内容传播，支持动态祖先环境和 Padding 更新。
 RTL 由模板布局镜像；CornerRadius 是物理角，默认六状态及分组只使用左右对称值。
 
-颜色优先级：disabled > dragged > selected > default，六个颜色轨道属于同一个 Transition。
+颜色优先级为 disabled > dragged > selected > default，六个颜色轨道属于同一个 Transition。
+[ListItemMotion](ListItemMotion.cs) 将每个输出放在其四个输入旁，按当前状态读取其中一个。
+主题刷新调用 Transition.RefreshAnimations，直接读取 Transition.Animations 的完成状态。
+增加颜色槽无需同步多个数组下标。
 形状优先级：pressed > dragged > selected > focused > hovered > base。
 六形状配置整体改变时重建形状状态；上游 ripple 的 focusRingShape 身份随之改变，indication 重建并仅消费后续事件，独立的聚合交互状态保留。
 颜色使用 DefaultEffects；形状和 elevation 使用 FastSpatial。测试显式设置双方 Expressive motion scheme，不能让 Compose 默认 Standard 与本地 Expressive 混配。
@@ -73,21 +76,34 @@ AnimatedShape 在重定向时将 progress 重设为 0，轮廓可能暂时不动
   平台差异：UIA 将长按表示为无布局/Tab 停靠点的子按钮；Core 在同一 AccessibleAction 表中追加动作。
   禁用的 UIA 动作保留节点但不执行，沿用本地列表原生自动化规则；固定 Core 原始 semantics lambda 在 disabled 时仍可执行。
   双端记录这一差异，不以读取 disabled 后跳过 Core 调用伪造相等。
-- supporting 多行只自动识别普通文本；复杂模板的首末基线需要单独提供。
+- 本轮授权让两条测量路径都按固定 `ListItem.kt` 比较 supporting 的首末基线。只取首个文本会把上下排列的两行错判为一行，故改用 `MaterialTextBaseline.Read`。复合内容首次放置后重测，见 `SupportingContentReclassifiesBothListRowsUsingAllPlacedLines`。依赖旧两行高度的自绘宿主可在槽根提供相同的首末基线。
 
 配对交互源、继承最小交互尺寸和内部关闭 tonal 着色的共享决定见 [DECISIONS](../../../../docs/DECISIONS.md)。
 
 固定 `ListItemDefaults.kt.shapeForInteraction` 在六项全为 CornerBasedShape 时使用 keyed AnimatedShape；任一任意路径会让整个配置走直接选择分支。
-本地将切角参数保存为不可变 CornerShape.Cut 快照，配置属性变化在既有 composition 帧比较并重建；订阅随 motion 卸载释放。
+本地将切角参数保存为不可变的逻辑角与形状族快照，配置属性变化在既有 composition 帧比较并重建；订阅随 motion 卸载释放。
 圆角/切角混合时保留固定 `Interpolatable.lerp` 的 `<0.5` 选起点、否则选终点，而非仅根据 AnimatedShape 的概述注释立即切目标。
 第三目标保存真实中间形状，反向保持原进度翻转和速度取反。路径绘制消费同一进度，不引入新的动画时钟。
 Surface 的内部外部角值入口现也支持切角；ListItem 自己维护 ripple shape 的身份与重建，Surface 禁止重复重建反馈。
 模板替换清除旧 Surface 轮廓，最终 Bounds 发布后再次解析百分比，避免子布局仍读到上一轮容器尺寸。
 
-未经验证的范围包括真实桌面辅助技术与字体栅格。焦点环边缘保留已观测到的栅格差异，精确像素及容差内结果分别报告。
-长按回调把 Click 切换为 MultipleSelection 并同时选中时，固定 Core 在新的重载调用点重新建立颜色状态，
-本地同一控件保留颜色过渡；新双端在 16/64ms 观察到颜色不同、160ms 后相等。此模式切换差异尚未对齐，
-不属于上述具名动作的 UIA 适配决定；动作、回调与最终选择状态均相同。
+未经验证的范围包括真实桌面辅助技术与其他平台的字体栅格。
+
+### 切换交互模式（本轮授权）
+
+固定 AndroidX 与 Core 的 ListItem.kt 一致。四个重载分别调用 InteractiveListItem，每个调用点各自
+持有交互收集、颜色 Transition、形状和高度。之前复用一个控件的全部动画，长按改成多选并选中后仍从
+旧颜色渐变。指针一直按住时，旧按压层还会跟到新模式。现在在原有组合帧比较最终 InteractionMode，
+实际变化才释放上一个模式，直接以当前选中值创建动画。仅改选中值或颜色继续过渡。
+同一帧切出再切回会保留原动画和外部拖动。卸载与换模式共用释放路径。
+
+原生动作与 automation 角色同步更换，所以属性一改就撤销未完成的本地激活。按键松开赶在下一帧
+之前也不得触发另一模式。旧 Toggle 和 SelectionItem 入口重新核对当前模式、挂载和启用。
+保留原生键盘焦点，重挂的呈现器会读取实际焦点。悬停重检见[共享规则](../../../../docs/DECISIONS.md#悬停重检本轮授权)。
+
+普通和分组 `mode-change`、`held-mode-change` 共 38 帧逐像素相同。实际长按在 502 ms 成立，
+512 ms 已选中且无旧悬停。松开无请求，再点击有一次请求。两端观察真实交互源。
+回退需同步恢复发出选择请求前的输入时序和呈现器的生命周期，保留新轨迹可复现回归。
 
 ## 4. 验证入口
 
@@ -108,7 +124,8 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 显式状态形状现同样识别 `RoundedCornerShape`，保存逻辑 DIP/百分比的值快照，
 复用既有状态 owner、配置重置与 CornerShape 混合族中点切换，不以 Generic path 近似圆角。
-验证见 `rounded-shape-final`：列表圆角与圆/切角状态组合的 12 例中 8 例通过原门禁；4 个 space 场景仍有焦点反馈差异。
+此前圆角与圆/切角组合的 4 个 space 轨迹有 6 帧焦点环边缘超差。采用[物理圆角差集](../Surface/INTERNALS.md#非对称圆角描边本轮授权)
+后按原门槛重验 `rounded-shape.list.{rounded,round-cut}.space.{ltr,rtl}`，24 张图全等，24 张在原容差内。
 固定来源与共享入口决定见 Surface INTERNALS / DECISIONS §35，不代表所有交互完全一致。
 
 ## 基线重载的独立入口

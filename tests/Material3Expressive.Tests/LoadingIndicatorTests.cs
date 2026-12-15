@@ -7,16 +7,70 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using MaterialShapes;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public sealed class LoadingIndicatorTests
 {
+    [AvaloniaFact]
+    public void CollapsedPolygonKeepsTheScaleOfOtherShapesAndDrawsFromTheCenter()
+    {
+        var point = new RoundedPolygon(6, 0, new Point(-3, 5));
+        var square = MaterialShapeCatalog.Square;
+        var ordinary = new LoadingIndicatorShapes([square, square], circularSequence: false);
+        var shapes = new LoadingIndicatorShapes([point, square], circularSequence: true);
+        Assert.Equal(ordinary.ScaleFactor, shapes.ScaleFactor);
+        using var start = shapes.ProcessPath(0, 0, 48, 1);
+        using var middle = shapes.ProcessPath(0, .5f, 48, 1);
+        using var end = shapes.ProcessPath(0, 1, 48, 1);
+        using var reverse = shapes.ProcessPath(1, 1, 48, 1);
+        Assert.Equal(24, start.Bounds.MidX);
+        Assert.Equal(24, start.Bounds.MidY);
+        Assert.Equal(0, start.Bounds.Width);
+        Assert.Equal(start.Bounds, reverse.Bounds);
+        Assert.InRange(middle.Bounds.Width, 1, end.Bounds.Width - 1);
+        Assert.InRange(end.Bounds.Width, 24, 48);
+        var collapsed = new LoadingIndicatorShapes([point, point], circularSequence: false);
+        Assert.Equal(1, collapsed.ScaleFactor);
+    }
+
+    [AvaloniaFact]
+    public void MovingFromSuppressedToPlayingStartsOnTheNewParentBeforeTheDrain()
+    {
+        var first = new Grid();
+        var second = new Grid();
+        using var host = new Host(new StackPanel { Children = { first, second } });
+        var suppressed = 0;
+        AnimationScope.Get(first).InfiniteAnimationPolicy = (_, _) => { suppressed++; return Task.CompletedTask; };
+        _ = AnimationScope.Get(second);
+        var indicator = new LoadingIndicator();
+        first.Children.Add(indicator);
+        host.Advance(64);
+        Assert.Equal(1, suppressed);
+        Assert.Equal(0, indicator.GlobalRotation);
+
+        first.Children.Remove(indicator);
+        second.Children.Add(indicator);
+        Assert.Equal(1, suppressed);
+        host.Advance(240);
+        Assert.True(indicator.GlobalRotation > 0);
+
+        second.Children.Remove(indicator);
+        first.Children.Add(indicator);
+        Assert.Equal(2, suppressed);
+        host.Advance(400);
+        Assert.Equal(0, indicator.GlobalRotation);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+    }
+
     static LoadingIndicatorBase Create(bool contained) => contained ? new ContainedLoadingIndicator() : new LoadingIndicator();
 
     [AvaloniaTheory]
@@ -100,6 +154,73 @@ public sealed class LoadingIndicatorTests
         Assert.Equal(0, indicator.MorphProgress); Assert.Equal(0, indicator.GlobalRotation);
         Assert.Equal(0, indicator.MorphIndex); Assert.Equal(90, indicator.RotationTarget);
         Assert.Same(indicator.Polygons, indicator.EffectivePolygons);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InheritedPolicyCanSkipBothLoopsAndLaterObserveRotationFrames(bool contained)
+    {
+        var indicator = Create(contained);
+        indicator.IsIndeterminate = false;
+        using var host = new Host(indicator);
+        var calls = 0;
+        host.Window.AnimationRoot.InfiniteAnimationPolicy = (_, _) => { calls++; return Task.CompletedTask; };
+        indicator.IsIndeterminate = true;
+        host.Advance(64);
+        Assert.Equal(1, calls);
+        Assert.Equal(0, indicator.GlobalRotation);
+        Assert.Equal(0, indicator.MorphProgress);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        indicator.IsIndeterminate = false;
+        host.Window.AnimationRoot.InfiniteAnimationPolicy = (next, _) => { calls++; return next(); };
+        indicator.IsIndeterminate = true;
+        host.Advance(144);
+        Assert.True(calls > 3);
+        Assert.True(indicator.GlobalRotation > 0);
+        Assert.True(indicator.MorphProgress > 0);
+        indicator.Polygons = LoadingIndicatorDefaults.DeterminateIndicatorPolygons;
+        indicator.IsIndeterminate = false;
+        host.Advance(176);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+        Assert.Equal(0, indicator.GlobalRotation);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void PolicyFaultIsReportedOnceAndStopsBothLoops(int failOnCall)
+    {
+        var indicator = new LoadingIndicator { IsIndeterminate = false };
+        var failure = new OperationCanceledException("policy fault without cancellation");
+        using var host = new Host(indicator, expectedFailure: failure);
+        var root = host.Window.AnimationRoot;
+        var calls = 0;
+        var reported = new List<Exception>();
+        root.AnimationFailed += (_, e) => reported.Add(e.Exception);
+        root.InfiniteAnimationPolicy = (next, _) =>
+            ++calls == failOnCall ? Task.FromException(failure) : next();
+
+        indicator.IsIndeterminate = true;
+        if (failOnCall == 3) host.Frame(0);
+        host.Draw();
+        Assert.Equal(failOnCall, calls);
+        Assert.Same(failure, Assert.Single(reported));
+        Assert.Same(failure, root.Diagnostics.LastError);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+
+        indicator.IsIndeterminate = false;
+        root.InfiniteAnimationPolicy = null;
+        indicator.IsIndeterminate = true;
+        host.Frame(0);
+        host.Advance(80);
+        Assert.True(indicator.GlobalRotation > 0);
+        Assert.True(indicator.MorphProgress > 0);
+        Assert.Single(reported);
     }
 
     [AvaloniaFact]
@@ -196,11 +317,13 @@ public sealed class LoadingIndicatorTests
         public ManualTimeProvider Time { get; } = new(Dispatcher.UIThread.VerifyAccess);
         public AnimationTestWindow Window { get; }
         public Grid Root { get; } = new();
+        readonly Exception? expectedFailure;
         int frame;
-        public Host(Control content)
+        public Host(Control content, Exception? expectedFailure = null)
         {
+            this.expectedFailure = expectedFailure;
             Window = new(Clock, Time) { Width = 320, Height = 160 };
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Root.Children.Add(content); Window.Content = Root; Window.Show(); Draw();
         }
         public void Draw()
@@ -220,7 +343,9 @@ public sealed class LoadingIndicatorTests
         public void Dispose()
         {
             Window.Close(); Dispatcher.UIThread.RunJobs();
-            Assert.Equal(0, Clock.PendingFrameCount); Assert.Equal(0, Time.ActiveTimerCount); Assert.Null(Window.AnimationRoot.Diagnostics.LastError);
+            Assert.Equal(0, Clock.PendingFrameCount);
+            Assert.Equal(0, Time.ActiveTimerCount);
+            Assert.Same(expectedFailure, Window.AnimationRoot.Diagnostics.LastError);
             Clock.Dispose();
         }
     }

@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Rendering;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
@@ -18,6 +19,32 @@ internal sealed class TimePeriodButton : ToggleButton, ICustomHitTest
     private ReservedTouchTarget? _target;
     private Visual? _surface;
     private bool _touchRelease;
+    private IDisposable? _selectionFrame;
+
+    public TimePeriodButton()
+    {
+        Classes.Add("time-period");
+        PresentSelection();
+    }
+
+    // The control value and selection peer are synchronous. ToggleItem reads
+    // zIndex, colours and label weight from one checked value at composition.
+    internal void SetSelected(bool selected)
+    {
+        if (IsChecked == selected) return;
+        SetCurrentValue(IsCheckedProperty, selected);
+        if (_surface is null || TopLevel.GetTopLevel(this) is null)
+            PresentSelection();
+        else
+            _selectionFrame ??= this.ScheduleFrameCommit(PresentSelection);
+    }
+
+    private void PresentSelection()
+    {
+        _selectionFrame = null;
+        Classes.Set("selected", IsChecked == true);
+        ZIndex = IsChecked == true ? 0 : 1;
+    }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -43,6 +70,8 @@ internal sealed class TimePeriodButton : ToggleButton, ICustomHitTest
     {
         _target?.Remove(this);
         _target = null;
+        _selectionFrame?.Dispose();
+        PresentSelection();
         base.OnDetachedFromVisualTree(e);
     }
 

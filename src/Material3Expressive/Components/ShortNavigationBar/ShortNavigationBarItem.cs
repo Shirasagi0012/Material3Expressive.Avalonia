@@ -7,7 +7,6 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -68,28 +67,21 @@ public class ShortNavigationBarItem : Button
 
     public static readonly StyledProperty<Color> DisabledTextColorProperty = AvaloniaProperty.Register<ShortNavigationBarItem, Color>(nameof(DisabledTextColor), default);
     public Color DisabledTextColor { get => GetValue(DisabledTextColorProperty); set => SetValue(DisabledTextColorProperty, value); }
-    private Animatable<float>? _selection;
-    private AnimationChildScope? _attachScope;
+    private AnimatedState<float>? _selection;
     private ShortNavigationBarItemLayout? _layout;
     private ContentPresenter? _icon, _label;
     private Border? _indicator;
     private MaterialSurface? _ripple;
     private ShortNavigationBarItemAutomationPeer? _peer;
-    private bool _pending;
     private NavigationItemIconPosition _indicationPosition;
     private SelectableKeyActivation _activation;
 
     public ShortNavigationBarItem()
     {
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
-        {
-            if (IconPosition != NavigationItemIconPosition.Top) return origin;
-            var scale = LayoutHelper.GetLayoutScale(this);
-            if (_layout is null) return origin;
-            var indicatorWidth = MathUtils.DipToPx((float)_layout.IndicatorWidth, (float)scale);
-            var itemWidth = MathUtils.DipToPx((float)Bounds.Width, (float)scale);
-            return new Point(origin.X - (itemWidth - indicatorWidth) / (2 * scale), origin.Y - 12);
-        };
+            IconPosition == NavigationItemIconPosition.Top && _layout is { } layout
+                ? NavigationItemPress.TopIcon(this, origin, layout.IndicatorWidth)
+                : origin;
         LostFocus += (_, _) => _activation.Cancel();
     }
     protected override Type StyleKeyOverride => typeof(ShortNavigationBarItem);
@@ -105,10 +97,8 @@ public class ShortNavigationBarItem : Button
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        // The motion lease follows the template parts it samples. Replacing the template
-        // cancels in-flight selection work before those parts are cleared.
-        _attachScope?.Dispose(); _attachScope = null;
-        _selection = null; _pending = false;
+        _selection?.Dispose();
+        _selection = null;
         base.OnApplyTemplate(e);
         if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
         _layout = e.NameScope.Find<ShortNavigationBarItemLayout>("PART_Layout");
@@ -130,9 +120,10 @@ public class ShortNavigationBarItem : Button
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _indicationSource.Disconnect(this);
-        _selection = null; _pending = false; _activation.Cancel();
+        _activation.Cancel();
+        _selection?.Dispose();
+        _selection = null;
         if (_layout is not null) _layout.PropertyChanged -= MotionConfigurationChanged;
-        _attachScope?.Dispose(); _attachScope = null;
         base.OnDetachedFromVisualTree(e);
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -175,37 +166,24 @@ public class ShortNavigationBarItem : Button
     private void InitializeMotion()
     {
         if (_layout is null || _selection is not null || !this.IsAttachedToVisualTree()) return;
-        if (_attachScope is not { } scope || scope.Lifetime.IsCancellationRequested)
-        {
-            _attachScope?.Dispose();
-            scope = _attachScope = AnimationScope.Get(this).CreateChild("Short navigation item");
-        }
-        _selection = new Animatable<float>(new FloatConverter(), IsSelected ? 1f : 0f, VisibilityThresholds.Float);
-        scope.SubscribeValue(_selection, value =>
-        {
-            _layout.SelectionProgress = value;
-            if (_indicator is not null) _indicator.Opacity = Math.Clamp(value, 0, 1);
-        });
+        var progress = IsSelected ? 1f : 0f;
+        _selection = AnimatedState.Create(this, progress, AnimationCommitPhase.AfterFrame,
+            AnimationInterruptionMode.Restart, label: "Short navigation item indicator");
+        _selection.ValueChanged += OnSelection;
+        OnSelection(progress);
     }
+
+    private void OnSelection(float progress)
+    {
+        if (_layout is not null) _layout.SelectionProgress = progress;
+        if (_indicator is not null) _indicator.Opacity = Math.Clamp(progress, 0, 1);
+    }
+
     private void UpdateTarget()
     {
-        if (!this.IsAttachedToVisualTree() || _selection is null || _pending || _attachScope is not { } motion
-            || motion.Lifetime.IsCancellationRequested) return;
-        _pending = true;
-        _ = motion.Launch(async ct =>
-        {
-            if (!await motion.WaitForNextFrameAsync(ct)) return; _pending = false;
-            if (_selection is not { } selection) return;
-            var target = IsSelected ? 1f : 0f;
-            if (selection.TargetValue == target) return;
-            var spatial = _layout!.IndicatorAnimation;
-            if (spatial.Stiffness <= 0) return;
-            _ = motion.Launch(async lifetime =>
-            {
-                await selection.StopAsync(); if (lifetime.IsCancellationRequested) return;
-                await selection.AnimateToAsync(motion, target, new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, 0.01f), cancellationToken: lifetime);
-            }, "Short navigation item indicator");
-        }, "Short navigation item target");
+        if (_selection is null || _layout?.IndicatorAnimation is not { IsReady: true } spatial) return;
+        _selection.UpdateTarget(IsSelected ? 1f : 0f,
+            new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, VisibilityThresholds.Float));
     }
 
     // Compose's intrinsic queries have no Avalonia equivalent. Only this component's

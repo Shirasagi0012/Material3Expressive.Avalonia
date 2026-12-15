@@ -56,6 +56,11 @@ Leading 外侧全圆、内侧小角，Trailing 镜像；按压改变内侧角，
 形状使用 DefaultEffects；配置改变保留当前上游动画状态，spring 改变才重建，
 不能将 ToggleButton 的 ResetOnShapeChange 规则直接套用。未改变当前目标的静止配置更新不应取消选中动画。
 选中 overlay 在内容/交互层上绘制 contentColor×0.10，禁用也保留。
+本轮授权由 [ButtonInteraction](../Button/ButtonInteraction.cs) 在首次挂载和选色提交时给出此层可见性。
+原生 `:checked` 仍即时更新形变目标。若连同目标一起延迟，`split-button.dynamic.reverse`
+会让角尺寸落后一帧。分开后，该轨迹 8 张图逐像素相同，事件当帧的原生值仍先于 Core。
+`SplitSelectionCommitsInkWithoutDeferringTheShapeTarget` 覆盖选择和取消。回退与
+[ToggleButton](../ToggleButton/INTERNALS.md) 同批。
 
 光学校正消费动画角值，系数 0.11，按逻辑 Padding 限制，再舍入到物理像素。
 上游外侧角是 100% CornerSize，选中 CircleShape 是 50%；光学角在绘制轮廓归一化之前计算。

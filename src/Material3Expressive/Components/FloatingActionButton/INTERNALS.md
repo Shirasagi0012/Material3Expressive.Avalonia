@@ -139,22 +139,20 @@ color 函数对已录制层执行 SrcIn。本入口消费相同的 CheckedProgre
 通过已有 MaterialIcon 对 IImage 的实际绘制 alpha 施加整图 tint；可公开覆盖 Size / Color 函数。
 绑定贡献在 Animation 优先级，卸载释放并恢复底层值；重挂只观察新的祖先 Toggle。
 DrawingImage 的变更沿 MaterialIcon 已有 Invalidated 订阅传播；没有每帧轮询或额外时钟。
-这完整覆盖位图/矢量/自定义 IImage 分支，但不是任意 Control 子树的 animateIcon 替代品。
-后者仍未实现：Avalonia VisualBrush 不传播任意源子树的绘制失效，公共 Effect 也没有整体颜色滤镜入口；
-不采用持续重录制或静态截图降低动态内容语义。
 
-Avalonia / Avalonia.Skia 12.1.5 对应提交 `5825bf8c66fba0c11e67c980d8ece6444576bffa`。
-其 `VisualBrush` 仅在刷子属性变化时将录制内容标脏，没有订阅任意源子树的 `InvalidateVisual`；
-`IEffect` 标记为不可由客户端实现，效果边界计算与 Skia 后端也只处理 blur / drop-shadow。
-因此公开的效果类型或 VisualBrush 不能直接承接固定上游 `record { drawContent() }` 后的整层颜色滤镜。
+### 子树图层（本轮授权）
 
-原生 `BitmapCache` 是不同路径：它通过 compositor 跟踪后代 dirty region，在透明离屏目标重绘，
-因而不是静态截图，也不需要逐帧轮询。不过它先按根 DPI / RenderAtScale 栅格化，再以 DrawBitmap
-应用父级变换；Core 的 `SkikoGraphicsLayer` 则录制 RenderNode 内容并以 layerPaint 的 colorFilter
-回放。缓存后再缩放或旋转会改变栅格化顺序，现有 FAB 显隐自身就有缩放，不能把此路径视作等价移植。
-跨两个自定义绘制节点开关离屏层还依赖两节点裁剪、访问与异常恢复始终成对，未建立这样的框架契约。
+早期入口只接收 IImage。Avalonia 12.1.5（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）的 VisualBrush 没有订阅任意源子树的绘制失效，BitmapCache 先栅格化再缩放，Effect 也不提供任意颜色滤镜。继续避开静态截图、逐帧重录和跨节点手动开关画布。
 
-任意子树的 SrcIn 需要在设备空间回放真实子树、跟踪失效，并在复合后应用继承 opacity。该能力尚缺。
+[IconLayer](ToggleFloatingActionButtonIcon.Layer.cs) 把真实控件和最后一道 SrcIn 放入同一私有 Panel。子树正常参与绑定、布局、透明度及局部失效。只有存在 `Child` 时才创建层，移除时释放父级和尺寸约束。子树内部不继承图标的半透明前景，以免重复乘上 tint 的 alpha。原有图片快捷写法和顶层图像语义保留。回退时可改回 Source 并撤销 Catalog 示例。
+
+图层使用两处固定后端行为，升级 Avalonia 后须复查。
+
+- `ServerCompositionVisual.Render.cs` 在绘制后代之前压入 OpacityMask，并在子树结束后弹出。私有 Panel 的白色遮罩使目标与背景分离，实际颜色在裁剪区内对整层应用一次。整个 Toggle 内容槽启用 `RequiresFullOpacityHandling`，使内容内部的半透明包装按层合成，避免遮罩和多个后代分别吃到同一个透明度。应用在祖先上显式选择相反的策略时，`RenderOptions.MergeWith` 保留该选择。此时仍隔离背景，半透明按宿主策略调制。
+- `ImmediateRenderer` 使用 `PlatformDrawingContext` 导出位图时，对每个节点压入透明度，包括值为 1 的节点。此时单独对着色节点关闭整层透明度无效，因为祖先的选项优先。在这个没有裁剪、效果或透明度遮罩的私有末节点内，临时弹出它自己最后压入的透明度，绘制后在 `finally` 中原样恢复。两个动作在同一次调用内完成。录制和正常合成路径已省略该透明度，直接绘制。默认 SkiaOptions 及祖先分别设置两种整层策略时，窗口和 `RenderTargetBitmap.Render` 都检查中心颜色和外围背景。
+
+双端使用固定 Core 的 `animateIcon` 和两个独立的半透明 Canvas，另采集实际 tint。观察回调以原颜色函数为 remember 键，避免重组时换回调导致缓存意外刷新。改前与改后子树和缩放两组共 18 张 Core 图像哈希一致。动态改动一个后代后，Core 的记录层在再次播放尺寸动画前仍显示原内容。本地继续即时重绘，和 DrawingImage 的决定相同。
+缩放用例 64 ms 的两端 tint 均为 #FF8280AF。保留原比较结果和门槛。同一 800×720 设备画布、#FFA595D2 背景、半透明红蓝图层、0.75 倍缩放、0.5 组透明度，直接调用 Skiko 0.152.0-alpha02 与 SkiaSharp 4.154.0。去掉外部圆角裁剪时单色区同为 #FF9C90C9。加上 56 DIP 圆角矩形裁剪后分别为 #FF9D90C9、#FF9B8FC9，完整复现原图差值。SrcIn 直接绘制与混合颜色滤镜各自结果相同。本轮接受这个 CPU 栅格差异，不对特定色值修正，升级后重跑 `toggle-fab-icon.dynamic.scaled`。
 
 `ToggleFabIconTests` 验证默认尺寸、过渡跟随、自定义函数、密度取整、重挂、底层值恢复及图片语义。
 `toggle-fab-icon` 双端用例覆盖三尺寸、三图片来源、选中态、RTL、受限布局、半透明重叠图像、
@@ -188,7 +186,21 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 run --family floating-action-button --require-match
 ```
 
-几何夹具不覆盖文字栅格。`fab-shape` 留有 Extended 受限 32×32 的图像差异，以及 RTL 展开反向和显隐反向过程中的个别帧；复验应保留受限尺寸及反向采样。结果解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
+几何夹具不覆盖文字栅格。结果解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
+
+### 扩展按钮的内容约束与物理起点（本轮授权）
+
+旧实现仅限制槽的 DesiredSize，显式宽高的控件仍按原值排列。固定 FloatingActionButton.kt 先减去边距，
+Row 再按图标、Spacer、标签的顺序分配空间。现在用 [ChildConstraints](../../Foundation/ChildConstraints.cs)
+约束实际内容并保留调用方属性。32 DIP 下默认图标与标签宽度均为 0，84 DIP 下分别为 24 与 12。
+Expressive 版先按无界宽度取得自然尺寸作为动画终点，再按实际约束测量内部行。参考版使用 maxIntrinsicWidth，
+自定义 Avalonia 控件若对无限宽度与自然宽度有不同处理需单独验证。物理起点按 place(0, 0) 与越界整数居中换算。
+
+固定 EnterExitTransition.kt 用 LayoutDirection.Ltr 计算展开对齐，内部 Row 仍遵循本地文本方向。
+原先镜像了整个标签并持续裁剪，造成 RTL 反向错误和显隐缩放边缘缺失。现在仅在经典尺寸动画中裁剪，
+RTL 保持标签行物理左侧。共享 MaterialCenter 修复了原夹具自身的半像素取整方向。
+`fab-shape.static.slots.*` 和 `dynamic.slots.*` 分别检查内部图标与标签。连同原始受限、反向与对照样本共 66 张图在原容差内，
+插槽几何一致。可独立回退布局提交以恢复旧的测量和裁剪，保留探针。
 
 ## 切换按钮的端点工厂
 
@@ -201,3 +213,13 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 固定 AndroidX 与 Core 的 FloatingActionButton.kt 共享同一份 FabVisibleNode。FloatingActionButtonVisibility 提供相当于外层 animateFloatingActionButton 的内容宿主。普通 FAB、Extended FAB、Toolbar 内 FAB 和新宿主共用 FabVisibilityLayout，通过模板所有者读取同一组 Avalonia 属性。完全透明时跳过内容测量并隐藏模板图层，重新出现时恢复布局和输入。转换围绕 1 像素锚点按物理像素取整，水平逻辑方向沿用布局镜像。进行中的规格或对齐更新会重新提交当前目标。
 
 自定义子控件的本地值由内部 ContentPresenter 隔离。显式 null 规格继续采用本组件已有的等待语义；清除本地值恢复主题规格。双端 fab-visibility 家族使用普通双层色块，采样显隐、途中反向和规格／枢轴改变。
+
+### 换绑时机
+
+本轮授权把现有的按帧合并、回到旧来源时撤销和卸载清理交给
+[FrameInteractionSource](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。
+FAB 仍在来源真正更换时重建 elevation 逻辑，普通按压和 hover 不等待下次换绑。
+
+## Toggle 容器边缘（本轮授权）
+
+固定两端 `FloatingActionButtonMenu.kt` 在绘制圆角背景前用同一圆角裁剪，阴影留在外层。此前复用了普通 Surface 的顺序，漏掉了背景边缘的一次裁剪。仅 Toggle 模板启用 [Surface 的内部开关](../Surface/INTERNALS.md#背景与裁剪的先后本轮授权)。在 `toggle-fab-icon.dynamic.scaled` 的 64 ms 帧中，四角的最大通道差从 22 降到不超过 2。可移除模板上的开关恢复旧边缘。此改动不改变轮廓、命中范围或阴影。

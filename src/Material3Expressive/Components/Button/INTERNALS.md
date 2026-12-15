@@ -62,17 +62,20 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 `MaterialFilledButtonTheme` 持有完整模板和尺寸选择器；另四种主题用 `BasedOn` 改变颜色、描边和
 高度配置。隐式 `{x:Type Button}` 主题基于 Filled。尺寸 class 仅选择默认值，不重新创建一套控件。
 
-模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `ButtonContentPresenter`：
+模板层次是 `ButtonLayout` → `MaterialSurface#PART_Container` → `ButtonContentRow` → `MaterialLabelPresenter`：
 
-- owner 的尺寸/最小尺寸传给 ButtonLayout；背景、描边、静止/按压圆角传给 Surface
+- ButtonLayout 通过 `ChildConstraints.BindToOwner` 绑定 owner 的宽高、下限和上限，见[决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。模板保留各自的对齐、背景、描边和圆角选择
 - owner 的 `Foreground` 通过 `TextElement.Foreground` 显式传给 Surface，防止 Surface 自身主题遮蔽按钮内容色
-- 尺寸的 `LabelTextStyle` 作为 `MaterialText.DefaultStyle` 传入内容；聚合排版的共享规则见[对应决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
+- 尺寸的 `LabelTextStyle` 作为 `MaterialText.Style` 传入内容；聚合排版的共享规则见[对应决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 - Surface.StateLayerBrush 绑定当前 Foreground，与固定 Ripple.kt 的 LocalContentColor 默认相同；透明度时序和 ripple 属于共享交互层
 - Surface 绘制描边而不消耗内容尺寸，具体实现与适用范围见[Surface 圆角描边决定](../../../../docs/DECISIONS.md#surface-圆角描边)
 
 默认值应沿用 Composable 的计算关系，不能直接把整张原始 Token 表搬到模板：
 
-- `ContentPadding` 是本地复合槽，来自 `contentPaddingFor` 的默认参数（无首尾图标，
+- 本轮授权新增 [ButtonDefaults](ButtonDefaults.cs) 复用固定两端 `Button.kt` 单形状重载的默认值。
+  水平留白取 `BaselineButtonTokens` 的 24，图标起侧 16，上下 8。文本按钮两侧 12，带图标时末侧 16。
+  这是按需使用的常量组，独立于下面的尺寸 Token。撤销时把引用换回对应的 `Thickness` 即可。
+- 尺寸 Token `ContentPadding` 是本地复合槽，来自 `contentPaddingFor` 的默认参数（无首尾图标，
   `shouldUsePrecisionPointerComponentSizing=false`）。XS/S/M/L/XL 的水平/垂直值为
   12/6、16/10、24/16、48/32、64/48 DIP；XS 的水平 12 含上游函数修正。新增 Icon 槽不按
   presence 改写这组 Padding，避免改变原有无图标文本布局或引入未经批准的默认值分支
@@ -92,20 +95,22 @@ Surface。两个 CutCornerShape 的四个逻辑角形成不可变值快照，复
 
 ButtonLayout 分开处理可见容器的默认最小值与外层 48 DIP 留白。这样不会把 `defaultMinSize`
 误写成 owner 的硬性 MinHeight；显式 Width/Height、正的 MinWidth/MinHeight 和父级约束仍能起作用。
-背景居中按物理像素取整，受约束后的偏移另行取整，不能合并成一次连续 DIP 计算。
+背景与最低交互留白的相对位置按两步计算，见[共享决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
+固定 `Arrangement.placeCenter` 在物理坐标上向正方向舍入。图标与标签组成的内容组、独立标签及手工内容
+都遵循该规则。逻辑顺序仍由 RTL 树负责。
 禁用仍保留布局空间；这不是 Android 输入层的触屏目标扩展。
 共享读数及适用范围见[最小交互布局决定](../../../../docs/DECISIONS.md#最小交互布局与工具栏对齐读数)。
 注意普通 Button 的 `xsmall` 只改变容器默认高度，不像 IconButton 的 XS 那样显式约束外层为 32 DIP。
 
-[ButtonContentPresenter](ButtonContentPresenter.cs) 仅为没有适用模板的字符串建立自动标签：
+[MaterialLabelPresenter](../Text/MaterialLabelPresenter.cs) 仅为没有适用模板的字符串建立自动标签：
 软换行后保留可用段落宽度，避免 Avalonia 按最长行回报宽度而使整段重新居中。
-普通裁剪保持完整文本布局，在有限标签边界裁剪；省略号仍使用有限高度格式化。
+普通裁剪保持完整文本布局，在有限标签边界裁剪。省略号仍使用有限高度格式化。本轮授权移除专用 ButtonLabel 的无限高度测量和排列，改由 [MaterialTextBlock](../Text/INTERNALS.md) 统一处理。继承角色的行距、回退字体与基线和独立文字适用同一规则。字符串模板保留原主题键、内容回收和祖先模板优先级。
 直接提供的控件、显式 ContentTemplate 和匹配的 DataTemplate 不由此路径改写。
 主题在 Button 上提供 `TextBlock.TextWrapping=Wrap` 默认值，Presenter 用 TemplateBinding 读取该附加属性，
 自动标签继续通过原生继承消费。不得在 Presenter 上写死 Wrap，否则按钮的样式与局部设置无法传入。
 
 `MaterialButton.Icon` 与 `IconTemplate` 附加到原生 Button，`ButtonContentRow` 在图标存在时以固定尺寸盒
-排列图标和标签，标签仍使用原 `PART_ContentPresenter` 与 ButtonContentPresenter。presence 包含非空 Icon
+排列图标和标签，标签仍使用原 `PART_ContentPresenter` 与 MaterialLabelPresenter。presence 包含非空 Icon
 或非空 IconTemplate；Icon-only 不占标签间距。图标提示尺寸为 XS/S/M/L/XL 20/20/24/32/40 DIP，
 标签间距沿用 `iconSpacingFor`：XS 为 4 DIP，其余取各档 Button Token。图标按逻辑 leading 排列，
 其与标签间距从标签 Padding 的内容边缘计算；无图标时沿用原 presenter 测量、分配、约束与 access key 流程。
@@ -146,7 +151,7 @@ Button 主题本身也无需知道这个子类。自定义模板若没有该部�
 press 列表在换源时清空，remembered bool 保留，直到新源下一事件重算；只有需要按压变形的分支收集。
 elevation 的列表位于 effect 外，换源保留开始对象，Release/Exit/Unfocus 按身份删除；Drag 不参与高度。
 内部 ElevationInteraction 读数仅给已有 ButtonElevationController 选目标，不创建新的动画模型。
-indication 换源清空状态层与波纹，但保留形状和高度作用域。真正卸载模板则断开并清理所有本地收集器。
+本轮授权改用[帧末换绑](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。indication 换源清空状态层与波纹，但保留形状和高度作用域。真正卸载模板则断开并清理所有本地收集器。
 
 普通按钮的 ripple 墨色取当前 Foreground，包括禁用默认、Style、绑定和显式覆盖。
 原生禁用取消自己的 starts，外部 held press 必须由发送者配对结束。
@@ -204,7 +209,11 @@ Surface 独立视觉层继承同一方向。`button-focus` 在 RTL 下同时检�
 
 ### 未决差异与未经验证项
 
-- `button-source` 的 disable/enable、换源和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
+- 本轮授权将原生 ToggleButton 的模板选色与 Split 的选中覆盖层收拢到 ButtonInteraction 的下一次帧提交。
+  形变和交互事件仍按各自时序，细节见 [ToggleButton](../ToggleButton/INTERNALS.md)。
+  两个 `dynamic.enter` 在按下时都已产生一次本地点击，Core 到松开才点击。96 ms、160 ms 和
+  key-up 图像因此不同，176 ms、400 ms 图像和读数对齐。按照共享键盘决定保留原生 Enter。
+- `button-source` 的 disable/enable 和原生 release 事件采样仍保留 Avalonia 属性即时更新与 Core 下一重组帧的差异。
 - 重叠波纹的部分 Compose 重复采集/额外被动截图有单通道差；Avalonia 对应自检稳定。
   因此这些场景未达到稳定双端验收，不修改帧、基线或容差规避。
 

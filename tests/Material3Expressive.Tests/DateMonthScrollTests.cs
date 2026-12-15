@@ -6,13 +6,16 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
+using Material3Expressive.Styles;
 using Xunit;
 using DatePicker = Material3Expressive.Components.DatePicker;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -36,7 +39,7 @@ public class DateMonthScrollTests
             for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
             Assert.Equal(rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, strip.FlowDirection);
             using (window.CaptureRenderedFrame()) { }
-            using var touch = new TouchDevice();
+            using var touch = new HeadlessTouchInput(window);
             var day = picker.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Tag, new DateOnly(2024, 2, 7)));
             var origin = day.TranslatePoint(new Point(day.Bounds.Width / 2, day.Bounds.Height / 2), window)!.Value;
             Send(100, RawPointerEventType.TouchBegin, 0);
@@ -52,9 +55,7 @@ public class DateMonthScrollTests
             Assert.Null(picker.SelectedDate); // Taking the drag cancels the pressed day's click.
             void Send(ulong time, RawPointerEventType type, double distance)
             {
-                window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time,
-                    (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-                    type, origin + new Vector(rtl ? distance : -distance, 0), RawInputModifiers.None, 1));
+                touch.Send(time, type, origin + new Vector(rtl ? distance : -distance, 0));
                 clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Flush(window);
@@ -90,8 +91,10 @@ public class DateMonthScrollTests
         finally {window.Close();}
     }
 
-    [AvaloniaFact]
-    public void Animation_UpdatesFirstVisibleMonth_Interrupts_AndStopsAtYearBoundary()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Animation_UpdatesFirstVisibleMonth_Interrupts_AndStopsAtYearBoundary(bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var (window,picker,strip)=Show();
@@ -103,6 +106,7 @@ public class DateMonthScrollTests
             Assert.True(strip.ScrollOffset>0);
             Assert.Equal(new DateOnly(2024,2,1),picker.DisplayedMonth);
             clock.Track(strip.AnimateToAsync(new(2024,1,1)));
+            if (rebuild) await AnimationScope.Get(strip).Diagnostics.EndAsync();
             for(var i=0;i<70;i++){clock.AdvanceBy(TimeSpan.FromMilliseconds(16));Flush(window);}
             Assert.Equal(new DateOnly(2024,1,1),picker.DisplayedMonth);
             Assert.Equal(0,strip.Consume(-100));
@@ -112,6 +116,27 @@ public class DateMonthScrollTests
             Assert.False(strip.CanScrollNext);
         }
         finally {window.Close();}
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PanMonthStripUsesPhysicalDirectionAndSnapsAtExplicitEnd(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var (window, picker, strip) = Show(rtl, 2);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var amount = strip.Bounds.Width * .75;
+            Assert.True(MaterialScrollInput.RaisePan(strip, 4, PanPhase.Update, new(new(rtl ? -amount : amount, 0), 10)));
+            Assert.InRange(strip.ScrollOffset, amount - .5, amount + .5);
+            Assert.True(MaterialScrollInput.RaisePan(strip, 4, PanPhase.End, new(default, 120)));
+            for (var i = 0; i < 70; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
+            Assert.Equal(new DateOnly(2024, 3, 1), picker.DisplayedMonth);
+            Assert.Equal(0, strip.ScrollOffset);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -156,7 +181,7 @@ public class DateMonthScrollTests
         var picker=new DatePicker { MinYear=2024,MaxYear=2024,DisplayedMonth=new(2024,2,1),Culture=CultureInfo.GetCultureInfo("en-US"),HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top };
         var window=new MotionTestWindow { Width=500,Height=700, FlowDirection=rtl?FlowDirection.RightToLeft:FlowDirection.LeftToRight };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content=picker;window.SetRenderScaling(density);window.Show();Flush(window);
         return(window,picker,picker.GetVisualDescendants().OfType<DateMonthStrip>().Single());
     }

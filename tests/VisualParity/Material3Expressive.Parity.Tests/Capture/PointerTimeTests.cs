@@ -2,14 +2,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Material3Expressive.Parity;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class PointerTimeTests
 {
     [AvaloniaFact]
     public async Task PointerEventsUseLogicalTimeAndPreserveCaptureWithoutSendingFrames()
@@ -45,6 +47,41 @@ public partial class ParityTests
             Assert.All(observed, x => Assert.Same(observed[0].Pointer, x.Pointer));
             Assert.Equal(new Point(60, 60), observed[1].Position);
             Assert.Equal(0, host.FrameTimeUs);
+        });
+        Assert.Empty(result.Capture.Errors);
+        Assert.Single(result.Capture.Trace, e => e.Operation == "frame");
+    }
+
+    [AvaloniaFact]
+    public async Task TouchAndWheelUseTheSameEventClockAndLeaveFramingToTheScene()
+    {
+        var result = await Actual(async writer =>
+        {
+            await using var host = new AvaloniaHost(writer, 80, 80);
+            var target = new Border { Width = 20, Height = 20, Background = Brushes.Red };
+            var observed = new List<(ulong Time, IPointer Pointer, Point Position)>();
+            target.PointerPressed += (_, e) => observed.Add((e.Timestamp, e.Pointer, e.GetPosition(target)));
+            target.PointerMoved += (_, e) => observed.Add((e.Timestamp, e.Pointer, e.GetPosition(target)));
+            target.PointerReleased += (_, e) => observed.Add((e.Timestamp, e.Pointer, e.GetPosition(target)));
+            var wheel = new List<(ulong Time, Vector Delta)>();
+            target.PointerWheelChanged += (_, e) => wheel.Add((e.Timestamp, e.Delta));
+            host.Mount(new Canvas { Children = { target } });
+            host.Frame(0);
+            host.AdvanceTo(600_123);
+            host.SendTouch(RawPointerEventType.TouchBegin, new(10, 10));
+            host.AdvanceTo(616_123);
+            host.SendTouch(RawPointerEventType.TouchUpdate, new(40, 42));
+            host.SendTouch(RawPointerEventType.TouchEnd, new(40, 42));
+            host.AdvanceTo(640_000);
+            host.SendWheel(new(12, 12), new(0, -0.5));
+            Assert.Equal(new ulong[] { 1600, 1616, 1616 }, observed.Select(e => e.Time));
+            Assert.All(observed, e => Assert.Same(observed[0].Pointer, e.Pointer));
+            Assert.Equal(PointerType.Touch, observed[0].Pointer.Type);
+            Assert.Equal(new Point(40, 42), observed[1].Position);
+            Assert.Null(observed[0].Pointer.Captured);
+            Assert.Equal((1640UL, new Vector(0, -0.5)), Assert.Single(wheel));
+            Assert.Equal(0, host.FrameTimeUs);
+            writer.Submit(host.Snapshot("events", "events", []));
         });
         Assert.Empty(result.Capture.Errors);
         Assert.Single(result.Capture.Trace, e => e.Operation == "frame");

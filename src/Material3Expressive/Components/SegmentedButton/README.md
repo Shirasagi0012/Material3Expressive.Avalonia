@@ -166,7 +166,8 @@ label.InteractionSource = source;
                        ActiveContent="{m3:Symbol Star}" InactiveContent="{m3:Symbol StarBorder}" />
 ```
 
-没有 `InactiveContent` / `InactiveContentTemplate` 时，进入使用淡入和从左下角开始的缩放，退出立即完成。
+没有 `InactiveContent` / `InactiveContentTemplate` 时，进入使用淡入和从左下角开始的缩放，退出不播放动画。
+本轮授权调整了切换时序，取消选中的提交帧保留旧内容，下一帧才释放空间。请在布局完成后读取自然尺寸。
 提供未选中槽时，两槽使用交叉淡入，进行中的切换支持反向。两个槽可放不同尺寸的控件或数据模板，
 只提供模板也算存在；正在切换时保留两槽，动画结束后只保留当前槽。
 `ActiveContent` 和其模板均为空时使用默认勾号；`IsActive=True` 的静态实例对应上游 `ActiveIcon`。

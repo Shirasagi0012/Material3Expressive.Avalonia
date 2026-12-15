@@ -61,6 +61,21 @@ Catalog 的日期语言按钮会同时更新单日和范围选择器。
 日期范围用一次赋值更新起止，避免两个独立双向绑定产生中间状态。终点早于起点，或只有终点没有起点时，范围会整个清空。这与固定版本
 Compose 的 `setSelection` 相同。
 
+### 输入模式下的状态同步（本轮授权）
+
+应用直接写入的日期会检查年份和范围顺序。若该日被 `IsDateSelectable` 或 `IsYearSelectable` 禁用，
+输入框提示不可用，仍保留应用设置的日期。修改可选规则只重新校验，不自动提交草稿。
+更新已选范围的一端保留另一端的草稿和选区。需要清空一条记录的全部本地编辑时，换用新的 `State`。
+
+键入或通过自动化写入已接受的内容时，选择现在同步更新，可在同一回调里安全切换模式。
+依赖原生最终光标位置的逻辑仍放在 `TextChanged`。若已有延迟一轮再读取选择的代码，可直接读取当前选择。
+要保留原通知时机，可由订阅方通过 `Dispatcher.UIThread.Post` 调度自身工作。
+
+键入、自动化替换和粘贴现在整次校验。可以粘贴八位数字或当前地区的完整带分隔符日期。
+请先从外部文本中取出日期，超长字符串不再自动截取可用前缀。输入中的非空草稿沿用桌面的格式和年份校验。
+若只差最后一个字段的部分数字，能解析时也会检查禁选日期，仍需八位才会选中。清空后提示消失。监听 `SelectedDate` 或 `SelectedRange` 获取已提交的日期，
+无需解析内部输入框。方向键每次移动一个数字。
+
 ## 内容槽与定制
 
 **自定义日期显示**
@@ -81,6 +96,7 @@ sealed class IsoDateFormatter : IDatePickerFormatter
 ```
 
 替换 formatter 会更新标题、月份、日按钮的无障碍描述和禁选日期错误文字，保留输入草稿、焦点和滚动位置。
+本轮授权统一输入提示刷新。此时也会重新调用可选日期规则，请让谓词可以重复求值。
 它不改变日期输入的解析规则。修改配置时替换 formatter 实例；接口不监听实例内部状态。
 显式 `Headline` / `HeadlineTemplate` 仍由应用负责标题内容与无障碍描述。
 Catalog 的 “Custom date format” 按钮展示单日和范围入口。
@@ -100,6 +116,13 @@ Catalog 的 “Custom date format” 按钮展示单日和范围入口。
                              m3:MaterialText.Style="{m3:Typography TitleLarge}" />
 </StackPanel>
 ```
+
+本轮授权将默认标题和日期标签统一到 Material 文本度量。`DatePickerTitle`、`DateRangePickerTitle` 和
+`DatePickerHeadline` 通过 `MaterialTextBlock` 继续继承 `TextBlock`，原样式键和模板入口保留。
+依赖原生行高或基线的独立标题可以设置 `UseNativeLineMetrics="True"`，完整日历仍可传入自己的标题模板。
+范围月历的月份标题现在读取 `Comp.DatePickerModal.RangeSelectionMonthSubheadColor`，可用它覆盖文字色。
+月份标题随列表内缩，默认从起始侧 36 DIP 开始。若曾手工补上遗漏的 12 DIP，请从
+`RangeMonthTitleMargin` 的起始侧去掉这部分。要恢复原位置，可把默认的 24 DIP 调成 12 DIP。
 
 这些内容不附加外层 Padding 或固定标题字号，排版由容器提供；`Foreground` 可覆盖默认标题颜色。
 单日大标题只显示一行，范围使用三个独立文本槽，以 4 DIP 间距排列“起点 / - / 终点”，受限宽度内分别换行。
@@ -151,6 +174,17 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 
 ## 输入焦点
 
+本轮授权调整了输入布局。单日字段填满可用宽度，范围字段平分间距以外的区域，默认上边距从 24 改为 10 DIP。
+无错误时也预留辅助文字行。切换显示宽度不会清除输入或选区。
+固定尺寸布局若要沿用原宽度，可在选择器资源中设置
+`MaterialTokens.Comp.DatePickerModal.SingleInputWidth` 为 `312d`，`RangeInputWidth` 为 `152d`。
+设置为 `double.NaN` 恢复自动分配。原上边距对应 `InputMargin` 的 `new Thickness(24, 24, 24, 16)`。
+较窄的容器建议保留自动宽度。
+
+本轮授权将区域日期格式保留在输入字段的自动化名称中，例如 `Start date, MM/DD/YYYY`。
+依赖标签精确匹配的 UI 测试可按新名称定位，或在字段上显式指定 `AutomationProperties.Name`。
+可见标签不变。
+
 进入输入模式后，单日选择器等待 300 毫秒聚焦日期字段，范围选择器聚焦开始日期。关闭 `AutoFocusInput` 可保留已有焦点；在字段已经呈现时调用 `TryFocusInput()` 可主动聚焦并取得是否成功。自动焦点设置在字段挂载时读取。卸载会取消等待，重新挂载会重新计时。Catalog 中 “Focus date input on entry” 同时作用于两个选择器。
 
 ## 月份导航
@@ -158,6 +192,10 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 点击月份文字或下拉箭头打开年份面板。再次点击可回到日期面板，辅助技术会读出当前可执行的操作。月份文字支持礼貌播报。左右翻月按钮在 RTL 下镜像；悬停、键盘聚焦或长按会显示本地化提示。年份展开时这两个操作及其提示退出。
 
 ## 选择颜色与动效
+
+本轮授权补上日期与年份的悬停、聚焦和按压反馈。未选中单元使用选择器的 `Foreground` 作为环境色，
+选中背景匹配主题色时使用它的对应内容色。自定义主题如需撤回反馈，可在日期单元模板内将
+`MaterialSurface.StateLayerBrush` 设为透明。
 
 改变 `SelectedDate`、`SelectedRange` 或在年份面板打开时改变 `DisplayedMonth`，已呈现的单元会按 Material 动效更新。年份的文字和底色分别过渡；范围内日期立即换色。禁用日期的选中文字和填充分开合成。Catalog 的 “Change selected day” 可反复切换选中日期。
 
@@ -170,5 +208,51 @@ Catalog 的 “Picker dialogs” 页面在确认时才写回选中值；取消�
 年份面板按三列显示，在打开和滚动时按需创建可见行。可用滚轮、触摸拖动或上下方向键浏览整个年份范围。Catalog 的 “Years 1–9999” 可直接试用。
 自定义年份布局资源时，用已有的 `CalendarHorizontalPadding` 设置边距，`SelectionYearContainerWidth/Height` 设置按钮尺寸，
 `YearRowSpacing`（Thickness 的 Bottom）设置行距。原 `YearGridWidth`、`YearGridVerticalMargin`、`YearCellWidth`、`YearCellHeight` 已移除。
-月历与年份面板尚未提供跨组件嵌套滚动协议。
+单日月历、范围月历和年份面板已接入[嵌套滚动](../../Foundation/Input/README.md#嵌套滚动)。
+父级可接收同一笔手势到达边缘时的余量。若应用已另行转发滚动，可在外层设置
+`MaterialScrollInput.SetNestedScrollEnabled(parent, false)` 关闭默认交接。直接更改显示月份不会触发协议。
 视觉比较允许真实日期文字，但文字或像素不一致不代表已经接受为正确外观。维护说明见 [INTERNALS.md](INTERNALS.md)。
+
+### 月历宽度与标题迁移
+
+本轮授权将单日和范围默认模板的 360 DIP 改为受父级约束的期望最小宽度。先前 MinWidth 设置会撑出窄窗口。
+若应用要求固定保留 360 DIP，可直接设置 `MinWidth="360"`。模板用 ContainerWidth 令牌设置期望值，
+外层显式 MinWidth、MaxWidth 和 Width 仍由宿主控制。低于 360 DIP 时末列会被压缩，触摸场景建议保留完整宽度。
+默认模板中星期行与日期行共用 DayCellWidth 和 CalendarHorizontalPadding。星期显示窄名，读屏提供全名。
+不再依赖内部 UniformGrid 类型。自定义模板可继续按 date-weekday 类选择标题或直接给日期尺寸令牌赋值。
+
+### 月份菜单颜色
+
+本轮授权让下拉图标随 `DatePicker.Foreground` 更新。月份标签和前后月箭头继续使用导航色。
+依赖旧固定颜色的应用可以把选择器前景显式设为 `OnSurface`，或回退月份图标颜色提交。
+
+### 跨月键盘导航
+
+单日月历的左右键会跳过禁选日期和整月禁选的月份。标题显示焦点所在的整月，按 Enter 才改变选择。
+到达相邻月份后最多再查两个月。如果这段范围内找不到可选日，焦点继续移到月历后的控件。反向到头时返回月份导航栏。
+本轮授权修复异步翻月结束后旧请求抢焦点的问题。已有绑定无需更改，依赖旧焦点行为的应用应在需要时显式聚焦目标。
+不要把动画途中的 `DisplayedMonth` 当成已选日期，业务提交请读 `SelectedDate`。
+撤销跨月焦点提交即可回退，空月会恢复丢焦，移焦后的 Enter 也可能误选日期。
+
+### 年份键盘导航
+
+本轮授权修复滚动后重新进入年份菜单会跳回原年份的问题。Tab 先找可见的当前年份，找不到时
+就近进入可用年份，全部禁用时跳过网格。打开期间宿主主动转移的焦点会保留。无需修改调用，
+需要定位年份时可先设 DisplayedMonth 再打开。回退可单独撤销年份焦点提交。
+
+本轮授权修正上下键的目标。原实现总是优先下一行的同列或邻列。现在在可见区域内比较实际距离，
+离开视口才按方向逐个查找额外年份，达到查找上限就离开年份区域。左右布局均如此。
+依赖固定年份步长的应用应直接设置 `DisplayedMonth`，无需变更选择绑定。回退可撤销年份网格提交。
+
+### 历法与地区覆盖
+
+本轮授权调整默认格式，`CultureInfo.GetCultureInfo("ja-JP-u-ca-japanese")` 现在产生和历日期标题及月份导航。
+支持显式 `buddhist`、`roc`、`islamic-umalqura` 和 `rg` 地区覆盖。标题和详细描述按参考 JDK 显示，
+区域格式为空时使用同历法的上级语言格式，未知历法或超出支持期的日期回到当地公历格式。月份导航遵循独立的桌面格式规则。
+选中日期和年份范围仍用公历 DateOnly。纯数字输入按参考地区组织字段，佛历用佛历年份，
+和历输入用四位公历年，避免丢失纪元。
+
+升级时，依赖旧标题或年月文字的应用可通过 DateFormatter 固定格式。按日期值读写数据，
+避免解析展示文本。需要旧数字输入顺序时显式提供原地区的 Culture，完整回退可撤销本次日期格式提交。
+
+原生 Windows 窗口现在跟随系统滚轮设置。调整每格单位、整页和平滑行为见[桌面输入](../../Foundation/Input/README.md#滚轮)。

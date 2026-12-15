@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 package parity
 
+import androidx.compose.foundation.Canvas as ContentCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -32,6 +33,7 @@ class ToggleFabIconCases {
             var narrow by mutableStateOf(false)
             var progressReader:()->Float={if(checked)1f else 0f}
             var drawingWidthReader:()->Float={20f}
+            var recordedTint=Color.Unspecified
             val bitmap=ImageBitmap(128,64)
             Canvas(bitmap).apply {
                 drawRect(Rect(0f,0f,80f,64f),Paint().apply {color=Color.Red})
@@ -85,10 +87,31 @@ class ToggleFabIconCases {
                                         }
                                     }
                                 }
-                                val animation=with(ToggleFloatingActionButtonDefaults){icon.modifier().animateIcon({progress},iconColorFunction,iconSizeFunction)}
+                                // Replacing the callback during a drawing-only change invalidates
+                                // drawWithCache. Keep its identity tied to the original function.
+                                val observeTint=remember(iconColorFunction) {
+                                    { p:Float -> iconColorFunction(p).also { recordedTint=it } }
+                                }
+                                val animation=with(ToggleFloatingActionButtonDefaults) {
+                                    icon.modifier().animateIcon({progress},observeTint,iconSizeFunction)
+                                }
                                 // Tint belongs to animateIcon's whole layer, not to the image painter.
                                 // BitmapPainter has no auto-mirror flag, so its explicit transform matches MaterialIcon.AutoMirror.
-                                if(source=="bitmap" && c.rtl) {
+                                if(source=="subtree" || source=="scaled") {
+                                    // Independent translucent descendants must overlap before SrcIn.
+                                    val outer=if(source=="scaled") Modifier.graphicsLayer {
+                                        scaleX=.75f;scaleY=.75f;alpha=.5f
+                                    } else Modifier
+                                    Box(outer.then(animation)) {
+                                        ContentCanvas(Modifier.fillMaxSize()) {
+                                            drawRect(Color(0x80FF0000),size=Size(size.width*redWidth/32,size.height))
+                                        }
+                                        ContentCanvas(Modifier.fillMaxSize()) {
+                                            drawRect(Color(0x800000FF),topLeft=Offset(size.width*12/32,0f),
+                                                size=Size(size.width*20/32,size.height/2))
+                                        }
+                                    }
+                                } else if(source=="bitmap" && c.rtl) {
                                     val mirrored=object:Painter() {
                                         override val intrinsicSize=painter.intrinsicSize
                                         override fun DrawScope.onDraw() {with(painter){scale(-1f,1f){draw(size)}}}
@@ -105,7 +128,9 @@ class ToggleFabIconCases {
             host.frame(-1000);host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(
                 ProbePoint("fab","fab",null,fab.geometry().filter {it.name=="box"||it.name=="size"}+number("checkedProgress",progressReader().toDouble(),"ratio",category="motion",definition="fab.checked-progress")),
-                ProbePoint("icon","icon","fab",icon.geometry().filter {it.name=="box"||it.name=="size"}+number("drawingWidth",drawingWidthReader().toDouble(),"dip",definition="icon.source.red-rectangle-width")))))
+                ProbePoint("icon","icon","fab",icon.geometry().filter {it.name=="box"||it.name=="size"}+
+                    number("tint",(recordedTint.toArgb().toLong() and 0xffffffffL).toDouble(),"argb32",definition="icon.whole-layer-tint")+
+                    number("drawingWidth",drawingWidthReader().toDouble(),"dip",definition="icon.source.red-rectangle-width")))))
             sample("initial")
             val frameGrid = FrameGrid(host)
             fun at(time:Long){frameGrid.advanceTo(time);host.draw();sample("time-$time")}

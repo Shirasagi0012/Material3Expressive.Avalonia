@@ -4,10 +4,10 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -32,7 +32,7 @@ public class NavigationRailHitTestingTests
         item.HorizontalAlignment = HorizontalAlignment.Left;
         item.VerticalAlignment = VerticalAlignment.Top;
         var window = new MotionTestWindow { Width = 320, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Border { Padding = new Thickness(16), Child = item };
         window.Show(); window.UpdateLayout();
         var clicks = 0; item.Click += (_, _) => clicks++;

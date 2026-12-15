@@ -29,6 +29,141 @@ public class MutatorMutexTest
         Assert.Equal(42, await mutex.MutateAsync(_ => Task.FromResult(42)));
     }
 
+    [Theory]
+    [InlineData(MutatePriority.Default, 2)]
+    [InlineData(MutatePriority.UserInput, 3)]
+    [InlineData(MutatePriority.PreventUserInput, 3)]
+    public async Task CancellationCallback_CompetesWithThePublishedReplacement(MutatePriority priority, int winner)
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource<int>();
+        var ran = new List<int>();
+        Task? seen = null;
+        Task<int>? third = null;
+        var first = mutex.MutateAsync(async token =>
+        {
+            using var registration = token.Register(() =>
+            {
+                seen = mutex.CurrentCompletion;
+                third = Request(3, priority);
+            });
+            return await cleanup.Task;
+        });
+
+        var second = Request(2, MutatePriority.UserInput);
+        var current = mutex.CurrentCompletion;
+        Assert.Empty(ran);
+        cleanup.SetResult(1);
+        Assert.Equal(1, await first);
+        Assert.Equal(winner == 2 ? 2 : -2, await second);
+        Assert.Equal(winner == 3 ? 3 : -3, await third!);
+        Assert.Same(second, seen);
+        Assert.Same(winner == 2 ? second : third, current);
+        Assert.Equal([winner], ran);
+        Assert.Null(mutex.CurrentCompletion);
+
+        Task<int> Request(int id, MutatePriority requestPriority) => mutex.MutateAsync(_ =>
+        {
+            ran.Add(id);
+            return Task.FromResult(id);
+        }, requestPriority, interruptedResult: () => -id);
+    }
+
+    [Fact]
+    public async Task CurrentCompletion_IsAvailableFromSynchronousBodyAndBeforeFirstAwait()
+    {
+        var mutex = new MutatorMutex();
+        Task? seen = null;
+        var task = mutex.MutateAsync(_ =>
+        {
+            seen = mutex.CurrentCompletion;
+            return Task.FromResult(42);
+        });
+
+        Assert.Equal(42, await task);
+        Assert.Same(task, seen);
+        Assert.Null(mutex.CurrentCompletion);
+    }
+
+    [Fact]
+    public async Task CancelCurrent_AllowsAMonitorOnAnotherThreadToObserveTheOwner()
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource<int>();
+        Task? seen = null;
+        var observer = new Thread(() => seen = mutex.CurrentCompletion);
+        var joined = false;
+        var task = mutex.MutateAsync(async token =>
+        {
+            using var registration = token.Register(() =>
+            {
+                observer.Start();
+                joined = observer.Join(TimeSpan.FromSeconds(2));
+            });
+            return await cleanup.Task;
+        });
+        mutex.CancelCurrent();
+        cleanup.SetResult(1);
+        observer.Join();
+
+        Assert.Equal(1, await task);
+        Assert.True(joined);
+        Assert.Same(task, seen);
+    }
+
+    [Fact]
+    public async Task CanceledWaiter_KeepsTheUnwindingWriterObservableAndCannotUnblockANewWriter()
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource<int>();
+        var writer = mutex.MutateAsync(_ => cleanup.Task);
+        using var stop = new CancellationTokenSource();
+        var waiting = mutex.MutateAsync(_ => Task.FromResult(2), cancellationToken: stop.Token,
+            interruptedResult: () => -2);
+        Assert.Same(waiting, mutex.CurrentCompletion);
+        stop.Cancel();
+        Assert.Equal(-2, await waiting);
+        var unwinding = mutex.CurrentCompletion;
+        var next = mutex.MutateAsync(_ => Task.FromResult(3));
+        Assert.False(next.IsCompleted);
+        cleanup.SetResult(1);
+        Assert.Equal(1, await writer);
+        Assert.Equal(3, await next);
+        Assert.Same(writer, unwinding);
+        Assert.Null(mutex.CurrentCompletion);
+    }
+
+    [Fact]
+    public async Task ThrowingCancellationRegistration_DoesNotLeaveAStaleOwnerOrBypassCleanup()
+    {
+        var mutex = new MutatorMutex();
+        var cleanup = new TaskCompletionSource<int>();
+        var failure = new InvalidOperationException();
+        Task? replacement = null;
+        var first = mutex.MutateAsync(async token =>
+        {
+            using var registration = token.Register(() =>
+            {
+                replacement = mutex.CurrentCompletion;
+                throw failure;
+            });
+            return await cleanup.Task;
+        });
+
+        var error = Assert.Throws<AggregateException>(() =>
+        {
+            _ = mutex.MutateAsync(_ => Task.FromResult(2), MutatePriority.PreventUserInput);
+        });
+        Assert.Same(failure, Assert.Single(error.InnerExceptions));
+        Assert.Same(error, await Assert.ThrowsAsync<AggregateException>(() => replacement!));
+        var next = mutex.MutateAsync(_ => Task.FromResult(3));
+        Assert.False(next.IsCompleted);
+        cleanup.SetResult(1);
+        Assert.Equal(1, await first);
+        Assert.Equal(3, await next);
+        Assert.Null(mutex.CurrentCompletion);
+    }
+
     [Fact]
     public async Task EqualPriority_InterruptsCurrentMutation()
     {

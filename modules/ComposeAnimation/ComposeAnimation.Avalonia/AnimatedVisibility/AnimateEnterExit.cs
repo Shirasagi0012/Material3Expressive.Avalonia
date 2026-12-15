@@ -63,7 +63,7 @@ public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPre
 
     private void SynchronizeMotion()
     {
-        AnimatedVisibilityScope? scope = this.GetVisualAncestors().OfType<IEnterExitScopeHost>().FirstOrDefault()?.Scope;
+        AnimatedVisibilityScope? scope = IEnterExitScopeHost.FindAncestor(this)?.Scope;
         if (scope?.IsDisposed == true) scope = null;
         if (_motion?.Scope != scope)
         {

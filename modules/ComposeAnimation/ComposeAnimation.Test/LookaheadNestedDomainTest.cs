@@ -81,9 +81,8 @@ public class LookaheadNestedDomainTest
         public LookaheadRoot OuterRoot { get; }
         public Window Window { get; }
 
-        public Fixture(Control content, params Control[] animated)
+        public Fixture(Control content)
         {
-
             OuterRoot = new LookaheadRoot
             {
                 Width = 400,
@@ -145,7 +144,7 @@ public class LookaheadNestedDomainTest
             Children = { outerMover, outerSibling },
             UseLayoutRounding = false
         };
-        using var f = new Fixture(outerStack, outerMover, innerMover);
+        using var f = new Fixture(outerStack);
 
         var initialOuter = f.OuterRoot.Snapshot!;
         var initialInner = innerRoot.Snapshot!;
@@ -263,8 +262,7 @@ public class LookaheadNestedDomainTest
             outerContent = new ConstraintBox { Children = { outerBounds } };
         }
         else outerContent = new ConstraintBox { Children = { boundary } };
-        var animated = outerBounds is null ? new Control[] { innerBounds } : [innerBounds, outerBounds];
-        using var f = new Fixture(outerContent, animated);
+        using var f = new Fixture(outerContent);
 
         innerBounds.TargetSize = new Size(120, 80);
         if (outerBounds is not null) outerBounds.TargetSize = new Size(260, 200);

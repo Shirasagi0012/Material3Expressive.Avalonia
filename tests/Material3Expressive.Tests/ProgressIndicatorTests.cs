@@ -4,7 +4,6 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ComposeAnimation;
@@ -12,12 +11,32 @@ using ComposeAnimation.Runtime;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public sealed class ProgressIndicatorTests
 {
+    [AvaloniaTheory]
+    [InlineData("circular")]
+    [InlineData("circular-wavy")]
+    public void RotationContinuesOnTheNewParentAndStopsWithTheMount(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var indicator = Create(kind);
+        indicator.IsIndeterminate = true;
+        var window = clock.ShowAfterMove(indicator);
+        try
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(400));
+            Assert.True(indicator.GlobalRotation > 0);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     static ProgressIndicator Create(string kind) => kind switch
     { "linear" => new LinearProgressIndicator(), "circular" => new CircularProgressIndicator(),
         "linear-wavy" => new LinearWavyProgressIndicator(), _ => new CircularWavyProgressIndicator() };
@@ -40,6 +59,29 @@ public sealed class ProgressIndicatorTests
         ((Grid)window.Content!).Width = 20; ((Grid)window.Content!).Height = 2; Draw(window);
         Assert.Equal(new Size(20, 2), indicator.Bounds.Size);
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("linear")]
+    [InlineData("linear-wavy")]
+    [InlineData("circular")]
+    public void ProgressAutomationRoundsOnlyLinearVerticalPadding(string kind)
+    {
+        var indicator = Create(kind);
+        var window = Show(new ManualFrameSource(Dispatcher.UIThread.VerifyAccess), indicator);
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(indicator)!;
+            window.SetRenderScaling(1.25);
+            Draw(window);
+            var rect = peer.GetBoundingRectangle();
+            var origin = indicator.TranslatePoint(default, window)!.Value;
+            var padding = kind == "circular" ? 0 : 13;
+            Assert.Equal(indicator.Bounds.Width, rect.Width, 6);
+            Assert.Equal(padding, (origin.Y - rect.Top) * 1.25, 6);
+            Assert.Equal(padding, (rect.Bottom - origin.Y - indicator.Bounds.Height) * 1.25, 6);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaTheory]
@@ -160,7 +202,7 @@ public sealed class ProgressIndicatorTests
     static AnimationTestWindow Show(ManualFrameSource clock, ProgressIndicator indicator)
     {
         var window = new AnimationTestWindow(clock) { Width = 320, Height = 160 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { indicator } };
         window.Show(); Draw(window); return window;
     }

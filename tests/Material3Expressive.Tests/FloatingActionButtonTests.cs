@@ -7,9 +7,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -31,6 +31,34 @@ public class FloatingActionButtonTests
         Assert.Equal(new Size(88, 72), menu.Bounds.Size);
         window.Close();
     }
+    // ColorKt.lerp -> toArgb, pinned ui-graphics-desktop. The first three
+    // distinguish weighted Float operations before the 10-bit alpha roundtrip.
+    [Theory]
+    [InlineData(0x09FF0000u, 0xAB0000FFu, .01f, 0x0BFD0B10u)]
+    [InlineData(0x0300FF00u, 0x4F0000FFu, .10f, 0x0A00EF5Du)]
+    [InlineData(0x2D405090u, 0xE8400030u, .13f, 0x46434783u)]
+    [InlineData(0xFFFF0000u, 0x800000FFu, -.1f, 0xFFFF0000u)]
+    [InlineData(0xFFFF0000u, 0x800000FFu, .50f, 0xC08C53A2u)]
+    [InlineData(0xFFFF0000u, 0x800000FFu, 1.1f, 0x800000FFu)]
+    public void ColorEndpointsFollowDesktopFloatOrder(uint from, uint to, float progress, uint expected)
+    {
+        var start = Color.FromUInt32(from);
+        var stop = Color.FromUInt32(to);
+        Assert.Equal(Color.FromUInt32(expected), ToggleFloatingActionButtonDefaults.ContainerColor(start, stop)(progress));
+        Assert.Equal(Color.FromUInt32(expected), ToggleFloatingActionButtonDefaults.IconColor(start, stop)(progress));
+    }
+
+    // JVM Float.floatToRawIntBits(MathHelpersKt.lerp(76f, 52f, t)).
+    [Theory]
+    [InlineData(.01f, 0x4297851e)]
+    [InlineData(.55f, 0x427b3334)]
+    [InlineData(1.5f, 0x42200000)]
+    public void SizeEndpointsFollowDesktopFloatOrder(float t, int bits)
+    {
+        var size = ToggleFloatingActionButtonDefaults.ContainerSize(76, 52);
+        Assert.Equal((double)BitConverter.Int32BitsToSingle(bits), size(t));
+    }
+
     [Fact]
     public void CustomEndpointFunctionsExtrapolateLengthsAndClampPerceptualColors()
     {
@@ -80,6 +108,61 @@ public class FloatingActionButtonTests
         Assert.Equal(new Size(expandedWidth, height), fab.Bounds.Size);
         window.Close();
     }
+    [AvaloniaFact]
+    public void Extended_ConstrainedSlotsRestoreUserSizesAfterResizeAndRemoval()
+    {
+        using var clock = new MotionTestClockScope();
+        var icon = new Border { Width = 24, Height = 24 };
+        var label = new Border { Width = 48, Height = 16 };
+        var fab = new ExtendedFloatingActionButton { Icon = icon, Content = label };
+        var parent = new Border { Width = 32, Height = 32, Child = fab };
+        var window = Show(parent);
+        try
+        {
+            Assert.Equal(new Size(0, 24), icon.Bounds.Size);
+            Assert.Equal(new Size(0, 16), label.Bounds.Size);
+            Assert.Equal((24d, 48d), (icon.Width, label.Width));
+
+            parent.Width = 84; window.UpdateLayout();
+            Assert.Equal((24d, 12d), (icon.Bounds.Width, label.Bounds.Width));
+            icon.Width = 28; window.UpdateLayout();
+            Assert.Equal((28d, 8d), (icon.Bounds.Width, label.Bounds.Width));
+
+            parent.Width = 180; window.UpdateLayout();
+            Assert.Equal((28d, 48d), (icon.Bounds.Width, label.Bounds.Width));
+            parent.Width = 32; window.UpdateLayout();
+            fab.Icon = new Border(); fab.Content = "Replaced"; window.UpdateLayout();
+            Assert.Equal(double.PositiveInfinity, label.MaxWidth);
+            Assert.Equal(double.PositiveInfinity, icon.MaxWidth);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Extended_RtlInterruptionClipsFromThePhysicalLeftOnlyDuringTransition(bool move)
+    {
+        using var clock = new MotionTestClockScope();
+        var label = new Border { Width = 48, Height = 16 };
+        var fab = new ExtendedFloatingActionButton { FlowDirection = FlowDirection.RightToLeft,
+            Icon = new Border { Width = 24, Height = 24 }, Content = label };
+        var window = move ? clock.ShowAfterMove(fab) : Show(fab);
+        try
+        {
+            var clip = Assert.Single(fab.GetVisualDescendants().OfType<FabLabelClip>());
+            Assert.False(clip.ClipToBounds);
+            fab.Expanded = false; Frames(clock, window, 4);
+            Assert.True(clip.ClipToBounds);
+            Assert.InRange(clip.Bounds.Width, 1, 59);
+            Assert.Equal(clip.Bounds.Width, label.TranslatePoint(new Point(48, 0), clip)!.Value.X);
+            fab.Expanded = true; Frames(clock, window, 70);
+            Assert.False(clip.ClipToBounds);
+            Assert.Equal(60, clip.Bounds.Width);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Toggle_RequestsStateAndAutomationWithoutMutatingControlledValue()
     {
@@ -272,7 +355,7 @@ public class FloatingActionButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 360, Height = 400 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

@@ -61,7 +61,7 @@ ItemsSource 的 ContentPresenter 只 ApplyTemplate，不在每次测量强制重
 不能改用 Avalonia 按两个轴分别归一化的默认行为。
 
 绘制层级为 selected×5 + interactionCount，Press/Focus 事件各加一，Release/CancelPress/Unfocus 各减一，hover 不抬高；模板化 ItemsSource 应在实际 sibling ContentPresenter
-设置层级，不能只提高它内部按钮。默认 Padding 按固定上游 `ButtonDefaults.ContentPadding` 的 12/8，
+设置层级，不能只提高它内部按钮。默认 Padding 按固定两端 `SegmentedButtonDefaults.ContentPadding` 各侧水平取 12，上下取 `ButtonDefaults.ContentPadding` 的 8，
 不是 Expressive Small 的垂直 10。禁用描边按 colors factory 使用 Outline×0.12，不能误用原始 DisabledOutlineColor 的 OnSurface。
 
 ## 选择、图标动画与生命周期
@@ -140,10 +140,13 @@ SegmentedButtonInteractionSourceTests 覆盖重叠、未配对结束、换源、
 反向、运行中换内容和卸载重挂；旧 `SegmentedButtonTests` 验证默认模板迁移。
 共享 AnimatedContent 的槽和视口使用逻辑局部坐标，Start/End 的方向解析由 Avalonia 镜像完成。单槽用 LTR 动画宿主维持物理左下缩放原点，内容保留调用方方向。
 
-`segmented-button-icon` 在以下动态采样曾测得超差，复验时分别比较自然尺寸与图标区域的颜色。
-- 单槽 Exit.None 在 401000µs 变更提交帧：Compose 仍保留旧内容和自然尺寸，Avalonia 已变为 0×0；416000µs 相等。
-- 单槽与双槽在 65000µs / 145000µs 中途反向后仍有动画像素差异，不能归类为静态栅格差。
-- 无反向双槽在部分采样中也存在 1–2 通道值的颜色差；图标区域平均差超过既定容差，原因尚未完全确认。
+**本轮授权的提交与换向修正。** 旧控件先更新目标，再按选中方向取消并延后重启私有帧循环。
+这让单槽在 401 ms 提交帧丢失自然尺寸，在 65 ms 和 145 ms 的中途反向还会漏采旧段。
+固定 `SegmentedButton.kt` 使用标准显隐或 Crossfade。现在两者都由动画宿主在帧末提交，
+使用 Float 整毫秒采样，删除控件持有的过渡、取消令牌和重启任务。
+单槽提交帧保留 18×18 或调用方的 24×14，416 ms 归零。双槽反向保留现有绘制顺序与控件身份。
+`SegmentedButtonIconTests` 和模板相关 9 项通过，9 组动态用例中 110 个样本全等、
+17 个在原容差内，含左右方向双槽反向。回退可恢复本组件的原控制循环和规格，不影响共享宿主的默认时序。
 
 文字图标、真实桌面与辅助技术未经这些非文字用例验证。
 

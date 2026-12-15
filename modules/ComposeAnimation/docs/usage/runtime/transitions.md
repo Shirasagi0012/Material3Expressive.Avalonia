@@ -96,6 +96,8 @@ transition.UpdateTarget(2);
 
 运行中的动画被重定向时不会跳变：新动画保留当前值与速度向量继续。若新段选出的规格不是弹簧（`SpringSpec<TValue>`），运行时会改用一支中断弹簧（可见性阈值取自 `VisibilityThresholds.For(converter)`）来完成这次接力；若新规格本身是弹簧则直接使用它。这也是 tween 被打断时不会突兀折返的原因。
 
+本轮授权修正了起始延迟包装的结束速度。原实现转发给子规格，弹簧会返回零。固定 `StartDelayVectorizedAnimationSpec` 沿用接口默认算法，在总时长处采样，因而运行中重定向的弹簧可能留下少量末速度，影响之后的重定向。直接启动的弹簧仍然归零。签名和用法不变。应用若必须从静止开始，可在新一段显式提供零初速度。回退只需恢复包装层的 `GetEndVelocity` 转发。详见 `TransitionBoundaryTest.StartDelay_*`。
+
 速度可从动画状态上读取：`Velocity`（转换为 `TValue`）与 `VelocityVector`（`ReadOnlySpan<double>`，保留 `int`、`Color` 等转换器的未舍入精度）。
 
 ### 目标值与规格的求值时机
@@ -152,6 +154,7 @@ transition.RefreshAnimations();    // 重新求值，动画重定向到 200
 
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
+| Avalonia 宿主 | [transition.RunFrameCommittedAsync(scope)](../animation-scope.md#帧末读取共享过渡状态本轮授权) | 共享 MutableTransitionState 或 DeferredTransitionState 在这次运行的采样后提交动画目标 |
 | 构造函数 | `Transition(TState initialState, string? label = null)` | 内部创建 `MutableTransitionState<TState>` |
 | 构造函数 | `Transition(TransitionState<TState> transitionState, string? label = null)` | 使用外部持有的状态对象 |
 | `CurrentState` / `TargetState` | `TState` | 当前状态 / 目标状态 |
@@ -294,6 +297,8 @@ state.AnimateTo(true);        // 提交：先清除挂起，再写 TargetState�
 
 `Defer` 的规则：再次 `Defer` 覆盖挂起目标；`Defer` 一个等于当前 `TargetState` 的值会清除挂起；`null` 可以是合法目标（`HasPendingTargetState` 用独立标志区分"无挂起"与 `default(T)`）。
 
+本轮授权修正了空闲时钟的起点。空闲时的采样不消耗下次动画的播放时间。按固定版 `Transition.kt` 中 `animateTo` 与 `updatePendingTarget` 的顺序，已挂接的 `RunAsync` 在空闲时取消挂起目标，先用一个帧回调观察取消，再从下一帧开始回弹。若首帧前已改为确认，立即采用新目标的起点。正在运行的过渡和直接驱动的采样不额外等待。依赖原先提前一帧效果的手动测试，应从实际首个活动帧计算时间。回退此修正会重新引入空闲时间被计入动画和取消抢跑的问题。
+
 **`SeekableTransitionState<T>`** —— 进度由调用方显式控制：
 
 ```csharp
@@ -311,6 +316,14 @@ await state.SnapToAsync(false);        // 立即跳到指定状态并退出手�
 ```
 
 可打断的手势使用 `await state.SeekToAsync(motion, nextState, fraction, cancellationToken)`。改变目标时，旧段在传入的帧作用域内继续推进各通道的起点，新段同时保持调用者指定的进度；两者就位后任务完成。同一目标的新 seek 可更新进度。普通 `SeekToAsync(target, fraction)` 用于无需帧时钟的即时采样。`SnapToAsync` 会结束移动中的起点并提交目标。自适应窗格的预测返回使用有作用域的重载，这样取消手势时仍在屏幕上的内容可以继续运动。
+
+本轮授权修正了播放中更换目标时的第一帧。旧实现复用帧时钟，同时推进了新旧两段。固定 `Transition.kt` 在新目标组合完成前只推进旧段起点，下一帧才推进新段。调用方式不变，依赖中间值的调用方应在换向帧读取零进度，随后按帧间隔采样。相同目标、显式 seek、关闭动画的路径不增加等待。若需回退，可撤销 `TransitionState.cs` 的换向分支和对应时序测试。
+
+本轮授权修正完成时的子状态。固定 `Transition.onTransitionEnd` 对子树递归提交。此前完成
+`AnimateToAsync` 后根状态虽然已到目标，嵌套的显隐子状态仍会停在旧值，退出内容可能留在树中。
+现在全部映射状态一同提交。需要在终点保留预览时，用 `SeekToAsync(target, 1)` 停在手动模式。
+回退只提交根状态会恢复旧的滞留问题。见 `SeekableCompletionCommitsTheEntireTree` 和
+`CompletingAScopedExitRemovesThePresentation`。
 
 注意：seek 与动画操作经内部互斥锁串行化——新操作会取消正在等待帧的旧操作（旧任务返回 false）；`AnimateToAsync(scope, target, animationSpec)` 可传入 `IFiniteAnimationSpec<double>` 控制进度本身的节奏（缺省时沿过渡时间线线性推进）；一个 `SeekableTransitionState<T>` 实例只能配置给一个 `Transition`，否则抛 `InvalidOperationException`；seekable 过渡自己驱动帧，不要再对它调用 `RunAsync`；`AnimateToAsync(scope, …)` 先取状态互斥锁、再取过渡的运行互斥锁（全库统一这一顺序），因此会取消正在运行的 `RunAsync`。
 
@@ -332,6 +345,22 @@ var velocity = AnimationVector.From(new double[] { 25 });
 deferred.Animate(_ => new SpringSpec<double>(), 40, velocity, s => s ? 100 : 0);
 // 起始值 40、起始速度 25；重复调用 Animate 返回同一个 TransitionAnimationState
 ```
+
+#### 带作用域的定位与延迟通道（本轮授权）
+
+固定 `Transition.kt` 以注册时的播放时间作为延迟。普通属性动画长 100 ms，定位到 25% 后，
+布局才注册另一个 100 ms 的淡入，整段会变成 125 ms。此时同一进度对应 31.25 ms，
+淡入自身已经走了 6.25 ms。一次显隐布局里创建的通道共同使用注册前的时间。
+原实现忽略延迟，也不在静止手势下响应总时长变化。现在自动重采样，调用方不必再发一次定位。
+需要从零开始的效果应在定位前注册。即时预览和不含作用域的重载仍按指定位置采样。
+
+固定参考端按纳秒舍入。原来再换算成 `TimeSpan` 时总是向下截断，可能多丢一个时钟单位，
+例如 125 ms 的 0.378 在补间时会落到 47.2499 ms。现在取最接近的 100 ns，
+但不会把样本提前推过弹簧使用的整毫秒或本段终点。若调用方自行重演旧采样，移除额外的截断即可。
+
+换目标时，映射到同一目标的子段会保留未完成的起点动画。旧段结束后，延迟通道依次交回当前段。
+显隐不再为未启用的效果常驻空动画。外部诊断工具请按已知的自定义标签查找通道，
+不要依赖内建通道数量或下标。回退需同时恢复显隐通道注册、起点交接及窗格的目标首测。
 
 ### 无限循环：`InfiniteTransition`
 
@@ -372,6 +401,16 @@ transition.UpdateTarget(true);
 - 取消 `RunAsync` **不会**替你释放租约——务必用 `using`/`finally`，否则过渡会一直停留在 `IsPreparing`。
 - 控件层的可见性/共享元素过渡正是用它在内容测量前保留呈现，见 [AnimatedVisibility](../components/animated-visibility.md) 与 [SharedTransition](../components/shared-transition.md)。
 
+#### 只等待测量时的帧请求（本轮授权）
+
+布局保留呈现是 Avalonia 的适配。原先所有准备工作都会持续请求帧。在 Reply 中打开搜索结果时，
+列表祖先先隐藏，退出动画需要的布局暂时无法进行，窗口仍会空转。现在首测和目标重测由布局释放
+内部租约，再唤醒下一帧。等待期间仍有 `IsPreparing`，已经运行的其他通道可以完成。重新显示后按
+原时钟继续。公共 `BeginPreparation()` 仍持续推进时钟，原有调用无需变更。若自定义代码曾借隐藏
+宿主的布局等待取得重复帧，应直接使用作用域的帧等待接口。回退可将两个内部申请点改回普通租约，
+代价是隐藏期间仍会占用时钟。验证见 `HiddenParentWaitsForLayoutWithoutPumpingFrames` 和
+`LayoutWaitLetsSiblingsRunAndRestartsWhenReleased`。
+
 ### 调试整棵树：`DurationScale`
 
 ```csharp
@@ -379,7 +418,7 @@ transition.DurationScale = 2;   // 全树半速（慢动作调试）
 transition.DurationScale = 0;   // 下一帧全部子动画直达终值，过渡随即完成
 ```
 
-`DurationScale` 在树范围内生效：对任一节点读写都作用于根。运行时还会乘以 Scope 的有效倍率。要统一调整窗口内的动画，设置 `AnimationScope.GetRoot(window).DurationScale`，详见 [引擎总览](./overview.md)。
+`DurationScale` 在树范围内生效，读写任一节点都作用于根。运行时的有效倍率是树倍率乘以作用域的有效倍率。调整窗口内的全部驱动时可直接设置根作用域的 `DurationScale`，详见[引擎总览](./overview.md)。
 
 ### 手动定位：`SetPlaytimeAfterInitialAndTargetStateEstablished`
 

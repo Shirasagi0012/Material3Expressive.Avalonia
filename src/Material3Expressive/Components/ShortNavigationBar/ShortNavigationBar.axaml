@@ -3,7 +3,7 @@
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <Styles.Resources>
     <ControlTheme x:Key="{x:Type m3:ShortNavigationBar}" TargetType="m3:ShortNavigationBar">
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.WindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.WindowInsets}, HorizontalBottom}" />
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.ContainerColor}}" />
       <Setter Property="Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.ContentColor}}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -63,10 +63,8 @@
               IconLabelSpace="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.IconLabelSpace}}"
               IconSize="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.IconSize}}"
               IndicatorShape="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.ActiveIndicatorShape}}">
-            <!-- Render options on the parent apply before the child's opacity is pushed. -->
-            <Border RenderOptions.RequiresFullOpacityHandling="True">
-              <Border x:Name="PART_Indicator" />
-            </Border>
+            <!-- NavigationItem.kt uses ModulateAlpha on this single fill. -->
+            <Border x:Name="PART_Indicator" />
             <ContentPresenter x:Name="PART_Icon" Content="{TemplateBinding Icon}" ContentTemplate="{TemplateBinding IconTemplate}"
                               m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+ShortNavigationBar.IconSize}}" />
             <Border RenderOptions.RequiresFullOpacityHandling="True">

@@ -130,7 +130,7 @@ public partial class SearchBarInputField : StateTextField
             { Name: "PART_InputField", TemplatedParent: ExpandedFullScreenSearchBar });
         _inputMode = MaterialInputMode.For(this);
         if (_inputMode is not null) _inputMode.Changed += InputModeChanged;
-        _inputScope = AnimationScope.Get(this).CreateChild("Search input");
+        _inputScope = AnimationScope.CreateAttachment(this, "Search input");
         AttachState();
         ConnectSource();
         UpdateFocusRing();
@@ -245,7 +245,7 @@ public partial class SearchBarInputField : StateTextField
             if (_inputScope is not null)
             {
                 _inputScope.Dispose();
-                _inputScope = AnimationScope.Get(this).CreateChild("Search input");
+                _inputScope = AnimationScope.CreateAttachment(this, "Search input");
             }
             AttachState(deferTextCollector: true);
             ConnectSource();
@@ -281,10 +281,9 @@ public partial class SearchBarInputField : StateTextField
         if (ControlAutomationPeer.FromElement(this) is SearchInputAutomationPeer peer) peer.ExpandedChanged(old);
         CancelClearFocus();
         if (!expanded && (State is null || MaterialInputMode.For(this)?.IsKeyboard == false)
-            && TextFieldThemeDefaults.GetIsFocused(this) && this.IsAttachedToVisualTree())
+            && TextFieldThemeDefaults.GetIsFocused(this) && _inputScope is { } scope)
         {
             var cancellation = _clearFocus = new CancellationTokenSource();
-            var scope = AnimationScope.Get(this);
             _ = scope.Launch(async _ => {
                 try
                 {

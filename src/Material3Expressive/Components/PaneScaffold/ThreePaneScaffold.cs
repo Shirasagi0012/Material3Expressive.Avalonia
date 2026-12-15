@@ -88,7 +88,7 @@ public abstract partial class ThreePaneScaffold : Control
 
     protected abstract IReadOnlyList<Role> PaneOrder { get; }
     protected abstract ThreePaneAdaptStrategies DefaultStrategies { get; }
-    internal ThreePaneScaffoldValue LayoutValue => _connected?.TargetState ?? ScaffoldState?.TargetState ?? RequestedValue;
+    internal ThreePaneScaffoldValue LayoutValue => _connected?.TargetState ?? ScaffoldState?.TargetState ?? _plainValue ?? RequestedValue;
     private ThreePaneScaffoldValue RequestedValue => Value ?? ThreePaneScaffoldValue.Calculate(Directive, DefaultStrategies);
 
     protected void SetPane(Role role, Control? pane)
@@ -135,7 +135,7 @@ public abstract partial class ThreePaneScaffold : Control
         if (change.Property == ExtraPaneProperty) SetPane(Role.Tertiary, ExtraPane);
         if (change.Property == DirectiveProperty || change.Property == ValueProperty || change.Property == FlowDirectionProperty)
         {
-            if (_connected is not null) CommitRequestedValue();
+            CommitRequestedValue();
             InvalidateArrange();
         }
     }

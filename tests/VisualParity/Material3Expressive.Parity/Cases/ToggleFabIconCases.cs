@@ -34,6 +34,10 @@ public sealed class ToggleFabIconCases
         yield return Data("dynamic.source", new(Action: "source"));
         yield return Data("dynamic.drawing", new(Action: "drawing"));
         yield return Data("dynamic.drawing-repaint", new(Action: "drawing-repaint"));
+        yield return Data("dynamic.subtree", new(Source: "subtree", Action: "drawing-repaint"));
+        yield return Data("dynamic.subtree-tint", new(Source: "subtree", Custom: true, Action: "reverse"));
+        yield return Data("static.subtree-rtl", new(Source: "subtree", Rtl: true));
+        yield return Data("dynamic.scaled", new(Source: "scaled", Action: "reverse"));
     }
     private static CaseData<ToggleFabIconConfig> Data(string id, ToggleFabIconConfig c) => new(id, id, c);
 
@@ -43,8 +47,7 @@ public sealed class ToggleFabIconCases
         var c = writer.Metadata.ReadConfig<ToggleFabIconConfig>();
         await using var host = new AvaloniaHost(writer, 200, 180);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.PrimaryContainer] = Color.Parse("#EADDFF");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnPrimaryContainer] = Color.Parse("#21005D");
+        CaseDefaults.SetPrimaryContainerColors(host, false);
         var drawing = new DrawingGroup();
         drawing.Children.Add(new GeometryDrawing { Brush = Brushes.Red, Geometry = new RectangleGeometry(new Rect(0, 0, 20, 16)) });
         drawing.Children.Add(new GeometryDrawing { Brush = new SolidColorBrush(Color.FromArgb(128, 0, 0, 255)), Geometry = new RectangleGeometry(new Rect(12, 0, 20, 8)) });
@@ -63,6 +66,17 @@ public sealed class ToggleFabIconCases
             Marshal.Copy(bytes, 0, pixels.Address, bytes.Length);
         }
         var icon = new ToggleFloatingActionButtonIcon { Source = c.Source switch { "bitmap" => bitmap, "painter" => new PatternImage(), _ => vector }, AutoMirror = c.Rtl };
+        PatternPart? red = null;
+        if (c.Source is "subtree" or "scaled")
+        {
+            red = new PatternPart(false);
+            icon.Child = new Grid { Children = { red, new PatternPart(true) } };
+            if (c.Source == "scaled")
+            {
+                icon.Opacity = .5;
+                icon.RenderTransform = new ScaleTransform(.75, .75);
+            }
+        }
         if (c.Custom) { icon.Size = p => 25.25 + 8 * p; icon.Color = p => Color.FromArgb(128, (byte)(40 + 80 * p), 140, 30); }
         var toggle = new ToggleFloatingActionButton { Size = Enum.Parse<FloatingActionButtonSize>(c.Size, true), IsChecked = c.Checked, Icon = icon,
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
@@ -73,7 +87,11 @@ public sealed class ToggleFabIconCases
         {
             host.AdvanceWithFrames(1000);
             if (c.Action == "source") icon.Source = bitmap;
-            else if (c.Action.StartsWith("drawing")) ((GeometryDrawing)drawing.Children[0]).Geometry = new RectangleGeometry(new Rect(0, 0, 8, 16));
+            else if (c.Action.StartsWith("drawing"))
+            {
+                ((GeometryDrawing)drawing.Children[0]).Geometry = new RectangleGeometry(new Rect(0, 0, 8, 16));
+                if (red is not null) { red.RedWidth = 8; red.InvalidateVisual(); }
+            }
             else toggle.IsChecked = !toggle.IsChecked;
             host.Frame(1000); Sample("changed"); At(16000); At(64000);
             if (c.Action == "reverse") { host.AdvanceWithFrames(65000); toggle.IsChecked = !toggle.IsChecked; host.Frame(65000); Sample("reversed"); }
@@ -84,7 +102,25 @@ public sealed class ToggleFabIconCases
             [new("fab", "fab", null, [.. AvaloniaMeasurements.Geometry(toggle, host.Window).Where(m => m.Name is "box" or "size"),
                 Measurement.Numeric("checkedProgress", toggle.CheckedProgress, "ratio", category: "motion", definition: "fab.checked-progress")]),
              new("icon", "icon", "fab", [.. AvaloniaMeasurements.Geometry(icon, host.Window).Where(m => m.Name is "box" or "size"),
-                 Measurement.Numeric("drawingWidth", ((GeometryDrawing)drawing.Children[0]).Geometry!.Bounds.Width, "dip", definition: "icon.source.red-rectangle-width")])]));
+                 Measurement.Numeric("tint", ((ISolidColorBrush)icon.Foreground!).Color.ToUInt32(), "argb32", definition: "icon.whole-layer-tint"),
+                 Measurement.Numeric("drawingWidth", red?.RedWidth ?? ((GeometryDrawing)drawing.Children[0]).Geometry!.Bounds.Width, "dip", definition: "icon.source.red-rectangle-width")])]));
+    }
+
+    private sealed class PatternPart(bool blue) : Control
+    {
+        // The reference Canvas uses physical coordinates in both layout directions.
+        protected override bool BypassFlowDirectionPolicies => true;
+        public double RedWidth { get; set; } = 20;
+        public override void Render(DrawingContext context)
+        {
+            var size = Bounds.Size;
+            if (blue)
+                context.FillRectangle(new SolidColorBrush(Color.FromArgb(128, 0, 0, 255)),
+                    new Rect(size.Width * 12 / 32, 0, size.Width * 20 / 32, size.Height / 2));
+            else
+                context.FillRectangle(new SolidColorBrush(Color.FromArgb(128, 255, 0, 0)),
+                    new Rect(0, 0, size.Width * RedWidth / 32, size.Height));
+        }
     }
 
     private sealed class PatternImage : IImage

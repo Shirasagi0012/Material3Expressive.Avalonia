@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.VisualTree;
 using Catalog.Framework;
 using ComposeAnimation;
@@ -11,9 +12,10 @@ using ComposeAnimation.Runtime;
 
 namespace Catalog.Demos.Shared;
 
-/// <summary>调色板卡片条目。静态卡片没有条目级 DataContext，导航时按 Key 反查。</summary>
+/// <summary>列表和详情共用同一个条目及共享键。</summary>
 public sealed record SharedCardItem(string Id, string Title, Color Color)
 {
+    public IBrush Brush { get; } = new ImmutableSolidColorBrush(Color);
     public string Description { get; } =
         $"#{Color.R:X2}{Color.G:X2}{Color.B:X2}";
 }
@@ -43,7 +45,7 @@ internal partial class SharedListDetailDemo : DemoControlBase
     public static readonly EnterTransition PageEnter = new FadeIn { Spec = PageFade };
     public static readonly ExitTransition PageExit = new FadeOut { Spec = PageFade };
 
-    private static readonly SharedCardItem[] Items =
+    public static IReadOnlyList<SharedCardItem> Items { get; } =
     [
         Item("lake", "Lake", 70, 130, 180),
         Item("grove", "Grove", 46, 139, 87),
@@ -53,12 +55,7 @@ internal partial class SharedListDetailDemo : DemoControlBase
         Item("mist", "Mist", 122, 158, 159)
     ];
 
-    private static readonly IReadOnlyDictionary<string, SharedCardItem> ItemsById =
-        Items.ToDictionary(item => item.Id);
-
     private Transition<bool>? _page;
-    private SharedCardItem? _selected;
-    private bool _isListPage = true;
 
     public SharedListDetailDemo(DemoContext context) : base(context)
     {
@@ -76,6 +73,7 @@ internal partial class SharedListDetailDemo : DemoControlBase
         if (_page is not null) return;
         // 时钟接线：自动化模式 Clock 为 ProbeFrameSource；交互模式为懒创建的环境时钟，需附加后才能访问。
         _page = new Transition<bool>(true, "shared/list-detail");
+        BackButton.IsEnabled = false;
         Host.Transition = _page;
         ListPage.Source = VisibilitySource.From(_page, list => list);
         DetailsPage.Source = VisibilitySource.From(_page, list => !list);
@@ -94,10 +92,10 @@ internal partial class SharedListDetailDemo : DemoControlBase
     {
         // 交互模式下的真实点击路径；自动化动作直接调用 Open（导航方法）。
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Source is not Control source) return;
-        // 点击落在卡片内部的 Border/TextBlock 上，向上找共享内容本身，再按 Key 反查条目。
+        // 卡片内的图形和文字都由同一个条目模板生成。
         var shared = source as SharedTransitionContent
             ?? source.GetVisualAncestors().OfType<SharedTransitionContent>().FirstOrDefault();
-        if (shared?.Key is string key && ItemsById.TryGetValue(key, out var item))
+        if (shared?.DataContext is SharedCardItem item)
             Open(item);
     }
 
@@ -105,14 +103,14 @@ internal partial class SharedListDetailDemo : DemoControlBase
 
     private void Open(SharedCardItem item)
     {
-        if (_page is null || !_isListPage || IsTransitioning) return;
+        if (_page is not { TargetState: true } || IsTransitioning) return;
         Navigate(item);
     }
 
     private void Back()
     {
         // 打开飞行中返回同样支持：当前会话原地反转。
-        if (_page is null || _isListPage) return;
+        if (_page is not { TargetState: false }) return;
         Navigate(null);
     }
 
@@ -123,19 +121,11 @@ internal partial class SharedListDetailDemo : DemoControlBase
         // 否则会被拆成两次准备，两个方向都匹配不到对端。
         using (Host.BeginUpdate())
         {
-            if (item is not null)
-            {
-                _selected = item;
-                DetailHero.Background = new SolidColorBrush(item.Color);
-                DetailTitle.Text = item.Title;
-                DetailDescription.Text = item.Description;
-                DetailsCard.Key = item.Id;
-            }
-            _isListPage = item is null;
-            _page.UpdateTarget(_isListPage);
+            // 返程时保留数据与键，直到共享会话把表面交还给列表卡片。
+            if (item is not null) DetailsCard.DataContext = item;
+            _page.UpdateTarget(item is null);
         }
-        // 返程时保留 _selected 与 DetailsCard.Key，直到共享会话把表面交还给列表卡片。
-        BackButton.IsEnabled = !_isListPage;
+        BackButton.IsEnabled = !_page.TargetState;
     }
 
     [DemoAction("打开 dusk 卡片再返回：验证共享元素飞行、页面交接与回程配对（实验性功能）")]
@@ -144,17 +134,12 @@ internal partial class SharedListDetailDemo : DemoControlBase
         await WaitForSettledAsync("初始");
         await CaptureAsync("initial");
         Assert(ListPage.IsContentPresent, "初始应显示列表页");
-        // 精确计数：注册端点应恰好是 6 张列表卡片。若多出来，说明有脱离可视树的旧实例
-        // 还揣着同名 Key 的陈旧注册（共享内容在 Detach 时按设计保留注册），所有 key 会按二义回退。
-        var liveShared = this.GetVisualDescendants().OfType<SharedTransitionContent>().Count(x => x.Key is not null);
-        Assert(Host.RegisteredEndpointCount == Items.Length,
-            $"初始应恰好注册 {Items.Length} 个列表端点（注册 {Host.RegisteredEndpointCount}，" +
-            $"可视树中带 Key 的共享内容 {liveShared}）：[{Host.EndpointStates}] " +
-            $"diag=[{string.Join(";", Host.Diagnostics)}]");
+        AssertListRegistrations("初始");
         AssertNoErrors("初始");
 
         // 直接调用导航方法（与界面点击同一条路径）；真实指针点击走 OnCardPointerPressed。
-        Open(Items.First(item => item.Id == "dusk"));
+        var card = Items.Single(item => item.Id == "dusk");
+        Open(card);
 
         await AdvanceAsync(2);
         Assert(Host.IsPreparing || Host.IsOverlayActive || Host.ActiveSessionCount > 0,
@@ -173,18 +158,34 @@ internal partial class SharedListDetailDemo : DemoControlBase
         await CaptureAsync("detail");
         Assert(DetailsPage.IsContentPresent && DetailsPage.IsIdle, "去程收敛后详情页应完全呈现");
         Assert(!ListPage.IsContentPresent, "去程收敛后列表页内容应已卸载");
+        Assert(Equals(DetailsCard.Key, card.Id) && ReferenceEquals(DetailsCard.DataContext, card),
+            "详情应使用选中条目和同一共享键");
         AssertNoErrors("去程收敛后");
 
         Click(BackButton);
         await AdvanceAsync(6);
         await CaptureAsync("return-flight");
-        Assert(Host.IsOverlayActive, "回程飞行中覆盖层应处于活动状态");
+        Assert(Host.IsOverlayActive, $"回程飞行中覆盖层应处于活动状态，准备={Host.IsPreparing}，" +
+            $"参与方=[{Host.LastPreparationParticipants}]，端点=[{Host.EndpointStates}]，" +
+            $"诊断=[{string.Join("，", Host.Diagnostics)}]，错误={Host.LastPreparationError}");
 
         await WaitForSettledAsync("回程");
         await CaptureAsync("list");
         Assert(ListPage.IsContentPresent && ListPage.IsIdle, "回程收敛后列表页应完全呈现");
         Assert(!DetailsPage.IsContentPresent, "回程收敛后详情页内容应已卸载");
+        AssertListRegistrations("回程收敛后");
         AssertNoErrors("回程收敛后");
+    }
+
+    private void AssertListRegistrations(string phase)
+    {
+        var cards = ListPage.GetVisualDescendants().OfType<SharedBounds>().ToArray();
+        Assert(Host.RegisteredEndpointCount == Items.Count,
+            $"{phase}应恰好注册 {Items.Count} 个列表端点，实际为 {Host.RegisteredEndpointCount}，" +
+            $"可见卡片 {cards.Length}，[{Host.EndpointStates}]，诊断 [{string.Join("，", Host.Diagnostics)}]");
+        Assert(cards.Select(card => card.Key).SequenceEqual(Items.Select(item => item.Id)) &&
+               cards.Select(card => card.DataContext).SequenceEqual(Items),
+            $"{phase}卡片共享键和数据应与列表逐项一致");
     }
 
     private bool IsSettled =>

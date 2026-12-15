@@ -6,13 +6,15 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
+using Material3Expressive.Styles;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -129,9 +131,10 @@ public class DateRangeMonthScrollTests
     }
 
     [AvaloniaTheory]
-    [InlineData(0)]
-    [InlineData(3)]
-    public void SplineFling_IsContinuous_NoMonthSnap_AndIgnoresVisualDurationScale(double scale)
+    [InlineData(0, false)]
+    [InlineData(3, false)]
+    [InlineData(1, true)]
+    public async Task SplineFling_IsContinuous_NoMonthSnap_AndIgnoresVisualDurationScale(double scale, bool rebuild)
     {
         using var clock = new MotionTestClockScope();
         var list = new DateRangeMonthList(new(2024, 1, 1), new(2030, 12, 1), new(2024, 2, 1),
@@ -142,6 +145,7 @@ public class DateRangeMonthScrollTests
         var fling = list.FlingAsync(1500); clock.Track(fling);
         clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window);
         var initial = list.FirstVisibleOffset;
+        if (rebuild) await AnimationScope.Get(list).Diagnostics.EndAsync();
         for (var i = 0; i < 90; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
         Assert.True(fling.IsCompletedSuccessfully); Assert.False(list.IsScrollInProgress);
         Assert.True(list.FirstVisibleIndex > 1 || list.FirstVisibleOffset > initial);
@@ -168,6 +172,45 @@ public class DateRangeMonthScrollTests
         list.ScrollToMonth(new(2024, 2, 1)); Flush(window);
         Assert.Equal(1, list.FirstVisibleIndex); Assert.Equal(0, list.FirstVisibleOffset);
         Assert.Equal(40, list.Consume(40));
+    }
+
+    [AvaloniaFact]
+    public void PanReleasesCalendarDecayButNativeInertiaIsNotAppliedTwice()
+    {
+        using var clock = new MotionTestClockScope();
+        var list = Create();
+        var window = Show(list);
+        using var close = new CloseWindow(window);
+        clock.SendFrame(TimeSpan.Zero);
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.Begin, new(new(0, 4), 10)));
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.Update, new(new(0, 12), 26)));
+        Flush(window);
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.Update, new(new(0, 20), 42)));
+        Flush(window);
+        Assert.Equal(36, list.FirstVisibleOffset);
+        Assert.True(MaterialScrollInput.RaisePan(list, 3, PanPhase.End, new(default, 58)));
+        for (var i = 0; i < 80; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Assert.True(list.FirstVisibleIndex > 1 || list.FirstVisibleOffset > 36);
+        Assert.False(list.IsScrollInProgress);
+
+        list.ScrollToMonth(new(2024, 2, 1));
+        Flush(window);
+        var id = ScrollGestureEventArgs.GetNextFreeId();
+        var move = new ScrollGestureEventArgs(id, new(0, 30));
+        list.RaiseEvent(move);
+        Assert.True(move.Handled);
+        // Avalonia's recognizer is the only public producer of this event.
+        var inertia = (ScrollGestureInertiaStartingEventArgs)Activator.CreateInstance(
+            typeof(ScrollGestureInertiaStartingEventArgs),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+            null, [id, new Vector(0, 2000)], null)!;
+        list.RaiseEvent(inertia);
+        list.RaiseEvent(new ScrollGestureEventArgs(id, new(0, 20)));
+        Flush(window);
+        list.RaiseEvent(new ScrollGestureEndedEventArgs(id));
+        for (var i = 0; i < 20; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Assert.Equal(50, list.FirstVisibleOffset);
+        Assert.False(list.IsScrollInProgress);
     }
 
     [AvaloniaFact]
@@ -215,7 +258,7 @@ public class DateRangeMonthScrollTests
         for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); }
         var list = picker.GetVisualDescendants().OfType<DateRangeMonthList>().Single();
         using (window.CaptureRenderedFrame()) { }
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         var day = picker.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, new DateOnly(2024, 2, 21)));
         var origin = day.TranslatePoint(new Point(day.Bounds.Width / 2, day.Bounds.Height / 2), window)!.Value;
         Send(100, RawPointerEventType.TouchBegin, 0);
@@ -233,9 +276,7 @@ public class DateRangeMonthScrollTests
         Assert.Equal(0, list.FirstVisibleOffset); Assert.False(list.IsScrollInProgress);
         void Send(ulong time, RawPointerEventType type, double distance)
         {
-            window.PlatformImpl!.Input!(new RawTouchEventArgs(touch, time,
-                (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-                type, origin - new Vector(0, distance), RawInputModifiers.None, 1));
+            touch.Send(time, type, origin - new Vector(0, distance));
             clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Flush(window);
         }
     }
@@ -248,7 +289,7 @@ public class DateRangeMonthScrollTests
     {
         var window = new MotionTestWindow { Width = 500, Height = 700, FlowDirection = rtl ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content; window.SetRenderScaling(density); window.Show(); Flush(window); return window;
     }
     private sealed class CloseWindow(Window window) : IDisposable { public void Dispose() => window.Close(); }

@@ -47,16 +47,16 @@ internal sealed class TabHeader : Panel
     public static readonly StyledProperty<Color?> SelectedContentColorProperty = AvaloniaProperty.Register<TabHeader, Color?>(nameof(SelectedContentColor));
     public static readonly StyledProperty<Color?> UnselectedContentColorProperty = AvaloniaProperty.Register<TabHeader, Color?>(nameof(UnselectedContentColor));
     public static readonly StyledProperty<TextStyle?> LabelTextStyleProperty = AvaloniaProperty.Register<TabHeader, TextStyle?>(nameof(LabelTextStyle));
-    public static readonly DirectProperty<TabHeader, bool> HasRowIndicatorProperty =
-        AvaloniaProperty.RegisterDirect<TabHeader, bool>(nameof(HasRowIndicator), header => header.HasRowIndicator);
+    public static readonly DirectProperty<TabHeader, bool> ShowItemIndicatorProperty =
+        AvaloniaProperty.RegisterDirect<TabHeader, bool>(nameof(ShowItemIndicator), header => header.ShowItemIndicator);
     public bool IsSelected { get => GetValue(IsSelectedProperty); set => SetValue(IsSelectedProperty, value); }
     public TabContentLayout ContentLayout { get => GetValue(ContentLayoutProperty); set => SetValue(ContentLayoutProperty, value); }
     public IBrush? AmbientBrush { get => GetValue(AmbientBrushProperty); set => SetValue(AmbientBrushProperty, value); }
     public Color? SelectedContentColor { get => GetValue(SelectedContentColorProperty); set => SetValue(SelectedContentColorProperty, value); }
     public Color? UnselectedContentColor { get => GetValue(UnselectedContentColorProperty); set => SetValue(UnselectedContentColorProperty, value); }
     public TextStyle? LabelTextStyle { get => GetValue(LabelTextStyleProperty); set => SetValue(LabelTextStyleProperty, value); }
-    private bool _hasRowIndicator;
-    public bool HasRowIndicator => _hasRowIndicator;
+    private bool _showItemIndicator;
+    public bool ShowItemIndicator => _showItemIndicator;
     internal Color PaintedContentColor { get; private set; }
     private Color Active => SelectedContentColor ?? (AmbientBrush as ISolidColorBrush)?.Color ?? Colors.Black;
     private Color Inactive => UnselectedContentColor ?? Active;
@@ -76,9 +76,17 @@ internal sealed class TabHeader : Panel
     private IndicationSourceBinding _indicationSource;
     private Control? _interactionOwner;
 
+    // An explicit item theme may still be used under the Material horizontal row.
+    private void UpdateItemIndicator() =>
+        SetAndRaise(ShowItemIndicatorProperty, ref _showItemIndicator,
+            IsSelected && _interactionOwner is TabItem item &&
+            (item.TabStripPlacement is not (Dock.Top or Dock.Bottom) ||
+             !this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome)));
+
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
         if (change.Property == TabAppearance.InteractionSourceProperty) ConnectSource();
+        if (change.Property == TabItem.TabStripPlacementProperty) UpdateItemIndicator();
     }
     private void ConnectSource()
     {
@@ -97,13 +105,10 @@ internal sealed class TabHeader : Panel
     {
         base.OnAttachedToVisualTree(e);
         _interactionOwner = this.GetVisualAncestors().OfType<Control>().FirstOrDefault(control => control is Tab or TabItem);
-        // An explicit item theme may still be used under the Material TabControl's row indicator.
-        SetAndRaise(HasRowIndicatorProperty, ref _hasRowIndicator,
-            _interactionOwner is TabItem { TabStripPlacement: not null } &&
-            this.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TabControl).Any(ancestor => ancestor is TabRowChrome));
+        UpdateItemIndicator();
         if (_interactionOwner is not null) _interactionOwner.PropertyChanged += OwnerChanged;
         ConnectSource();
-        _attachScope = AnimationScope.Get(this).CreateChild("Tab header");
+        _attachScope = AnimationScope.CreateAttachment(this, "Tab header");
         Label.PropertyChanged += SlotChanged;
         Icon.PropertyChanged += SlotChanged;
         _initialSelected = IsSelected;
@@ -119,6 +124,7 @@ internal sealed class TabHeader : Panel
             _indicationSource.Disconnect(_interactionOwner);
         }
         _interactionOwner = null;
+        UpdateItemIndicator();
         Label.PropertyChanged -= SlotChanged;
         Icon.PropertyChanged -= SlotChanged;
         if (_transition is not null) _transition.PropertyChanged -= TransitionChanged;
@@ -141,7 +147,7 @@ internal sealed class TabHeader : Panel
     {
         if (!this.IsAttachedToVisualTree() || _transition is not null || _attachScope is not { } motion
             || motion.Lifetime.IsCancellationRequested
-            || SelectedContentAnimation.Stiffness <= 0 || UnselectedContentAnimation.Stiffness <= 0) return;
+            || !SelectedContentAnimation.IsReady || !UnselectedContentAnimation.IsReady) return;
         var selected = SelectedContentAnimation;
         var unselected = UnselectedContentAnimation;
         _transition = new Transition<bool>(_initialSelected, "Tab content color");
@@ -158,6 +164,7 @@ internal sealed class TabHeader : Panel
             ApplyContentPolicy();
         if (change.Property == SelectedContentAnimationProperty || change.Property == UnselectedContentAnimationProperty)
             InitializeColorMotion();
+        if (change.Property == IsSelectedProperty) UpdateItemIndicator();
         if (change.Property == IsSelectedProperty || change.Property == AmbientBrushProperty || change.Property == SelectedContentColorProperty
             || change.Property == UnselectedContentColorProperty || change.Property == SelectedContentAnimationProperty || change.Property == UnselectedContentAnimationProperty)
             UpdateColorTarget();
@@ -175,7 +182,7 @@ internal sealed class TabHeader : Panel
         {
             if (!await motion.WaitForNextFrameAsync(ct)) return;
             _pending = false;
-            if (_transition is null || _color is null || SelectedContentAnimation.Stiffness <= 0 || UnselectedContentAnimation.Stiffness <= 0) return;
+            if (_transition is null || _color is null || !SelectedContentAnimation.IsReady || !UnselectedContentAnimation.IsReady) return;
             var selected = SelectedContentAnimation;
             var unselected = UnselectedContentAnimation;
             var changedState = _transition.TargetState != IsSelected;
@@ -286,14 +293,28 @@ internal sealed class TabHeader : Panel
         _inner = new Size(width, height);
         if (!custom && !leading && HasIcon && HasLabel)
         {
-            var (first, last) = Baselines(Label, scale);
-            var textOffset = Px(first == last ? SingleLineBaselineOffset : MultiLineBaselineOffset) + Px(BaselineExtraOffset);
-            var textY = unchecked(height - last - textOffset);
+            var (first, last) = MaterialTextBaseline.Read(Label, scale);
+            int textY, iconY;
+            if (last == int.MinValue)
+            {
+                // Tab.kt assumes a text label. For a purely visual label, center the
+                // measured stack without doing arithmetic on AlignmentLine.Unspecified.
+                var space = Math.Min(Px(StackedIconLabelSpace), Math.Max(0, height - ih - lh));
+                iconY = (height - ih - space - lh) / 2;
+                textY = iconY + ih + space;
+            }
+            else
+            {
+                if (first == int.MinValue) first = last;
+                var textOffset = Px(first == last ? SingleLineBaselineOffset : MultiLineBaselineOffset) + Px(BaselineExtraOffset);
+                textY = height - last - textOffset;
+                iconY = textY - (ih + Px(StackedIconLabelSpace) - first);
+            }
             var textWidth = Math.Min(width, lw + pad);
             var baselineWidth = Math.Max(textWidth, iw);
             var columnX = Center(width - baselineWidth);
             _labelBox = new Rect(columnX + (baselineWidth - textWidth) / 2 + pad / 2, textY, lw, lh);
-            _iconBox = new Rect(columnX + (baselineWidth - iw) / 2, unchecked(textY - (ih + Px(StackedIconLabelSpace) - first)), iw, ih);
+            _iconBox = new Rect(columnX + (baselineWidth - iw) / 2, iconY, iw, ih);
         }
         else if (leading)
         {
@@ -311,21 +332,7 @@ internal sealed class TabHeader : Panel
         }
         return new Size(width / scale, height / scale);
     }
-    private static (int First, int Last) Baselines(ContentPresenter presenter, double scale)
-    {
-        // Native text lines expose first/last baselines; non-text controls can use Avalonia's
-        // existing TextBlock.BaselineOffset attached property. Missing lines stay unspecified.
-        var descendants = presenter.GetVisualDescendants().OfType<Control>().ToArray();
-        if (descendants.FirstOrDefault(control => control.IsSet(TextBlock.BaselineOffsetProperty)) is { } supplied)
-        {
-            var suppliedValue = MathUtils.DipToPx(TextBlock.GetBaselineOffset(supplied), scale);
-            return (suppliedValue, suppliedValue);
-        }
-        if (descendants.OfType<TextBlock>().FirstOrDefault() is { TextLayout: { } layout } && layout.TextLines.Count > 0)
-            return (MathUtils.DipToPx(layout.TextLines[0].Baseline, scale),
-                MathUtils.DipToPx(layout.TextLines.Take(layout.TextLines.Count - 1).Sum(line => line.Height) + layout.TextLines[^1].Baseline, scale));
-        return (int.MinValue, int.MinValue);
-    }
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         var scale = LayoutHelper.GetLayoutScale(this);

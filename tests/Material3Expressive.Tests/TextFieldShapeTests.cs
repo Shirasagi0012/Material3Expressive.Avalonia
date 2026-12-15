@@ -90,6 +90,7 @@ public class TextFieldShapeTests
             var layout = Part<TextFieldLayout>(box);
             var decoration = Part<TextFieldDecoration>(box);
             var outline = Part<SurfaceOutline>(box);
+            Assert.True(outline.UseHairline);
             Assert.Null(outline.ShapePath);
             Assert.Equal(new CornerRadius(18), outline.CornerRadius);
             Assert.True(layout.CutoutBounds.Width > 0);

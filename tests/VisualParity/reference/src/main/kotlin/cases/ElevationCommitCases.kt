@@ -60,8 +60,8 @@ class ElevationCommitCases {
                 var elevation = 0.0
                 while (coordinator != null) {
                     field(coordinator, "layer")?.let { layer ->
-                        val graphics = checkNotNull(field(layer, "graphicsLayer"))
-                        elevation = maxOf(elevation, (graphics.javaClass.methods.single { it.name == "getShadowElevation" && it.parameterCount == 0 }.invoke(graphics) as Number).toDouble())
+                        val graphics = ownedGraphicsLayer(layer)
+                        elevation = maxOf(elevation, graphics.shadowElevation.toDouble())
                     }
                     coordinator = field(coordinator, "wrapped")
                 }

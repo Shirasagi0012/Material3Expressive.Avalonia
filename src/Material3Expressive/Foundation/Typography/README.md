@@ -62,7 +62,7 @@ MaterialText.SetStyle(panel, new TextStyle { FontWeight = FontWeight.Bold });
 
 `MaterialText.Style` 可设置在任何 `StyledElement` 上（TextBlock、面板、控件、ContentPresenter）。
 它把已指定字段写入该元素的 Avalonia 原生属性
-（FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment），
+（FontFamily/Size/Weight/Style/Stretch、LetterSpacing、FontFeatures、Foreground、LineHeight、TextAlignment、TextDecorations），
 其后由 Avalonia 原生继承传给子孙，与 Compose `ProvideTextStyle` 对应。
 
 - **合并语义：** 部分 Style 只设置其非 null 字段，未指定字段继续从父级继承，
@@ -127,8 +127,20 @@ host.Resources[MaterialTokens.Sys.TypeScale.FontScale] = 1.25d;
 
 `TextUnit` 位于 `Foundation.Tokens`。sp 乘字体缩放；em 乘指定字号键已经解析出的 DIP 值，
 不再次缩放。Avalonia 自身处理显示 DPI，不在这里乘 RenderScaling。
-FontScale 是本项目的转换输入键，默认 1，要求有限且大于零；应用负责接入用户字体偏好，
-并未自动读取操作系统设置，也未实现 Android 非线性字体缩放。
+FontScale 是本项目的转换输入键，默认 1，要求有限且大于零。固定 Core 桌面端的
+`LayoutConfiguration.desktop.kt` 也取 1。本轮授权保留应用接入用户字体偏好的方式和桌面线性换算，
+不自动读取操作系统设置或套用 Android 非线性缩放。
+
+应用可通过自己的资源键同时控制多个组件。字体缩放别名和字号、字距的计算分别计数。
+下例中默认小按钮的字号为 21 DIP，字距为 2.1 DIP。需要恢复时移除这两项角色覆盖。
+
+```csharp
+var preference = new MaterialTokenKey<double>("app.font-scale");
+host.Resources[preference] = 1.5d;
+host.Resources[MaterialTokens.Sys.TypeScale.FontScale] = new TokenRef(preference);
+host.Resources[MaterialTokens.Sys.TypeScale.LabelLarge.LetterSpacing] =
+    TextUnit.Em(0.1, MaterialTokens.Sys.TypeScale.LabelLarge.Size);
+```
 
 em 的参考是明确的字号 Token，不是稍后 TextBlock.FontSize 的局部覆盖。
 如果字号直接来自 VM 或局部属性，需同步提供所需的 DIP 字距及固定行高；自动行高由字体度量决定。
@@ -152,7 +164,7 @@ NavigationRail 的标签 Presenter 提供 LabelMedium，图标分支不设置标
 
 ### 自定义内容的文字基线
 
-Snackbar 和 RichTooltip 支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
+Snackbar、RichTooltip、列表行、堆叠页签和 AppBar 的展开标题、基线对齐动作支持自定义内容根控件上的 `MaterialTextBaseline.First/Last`。
 它们是可绑定、不继承的 `double?` 附加属性，单位为 DIP，从该控件顶边开始、排除 Margin。
 有限负值和超过内容高度的值按上游布局计算，不夹紧为内容边界；null 表示没有显式覆盖。
 
@@ -166,20 +178,116 @@ First 单独指定时以同一个值作为末基线，表示单行内容；同�
 仅指定 Last 时保留自动读取的首基线。First 优先于兼容入口 `TextBlock.BaselineOffset`；
 清除覆盖恢复原生文字或兼容入口。原生 TextBlock 自动读取 TextLayout 的首末行，ContentPresenter
 转发其内容的基线并加入自身 Margin/Padding。转换到布局像素时使用已有 Compose 舍入方式。
-复杂控件负责在测量/排版后发布真实基线，参考 Catalog `SnackbarDemo` 的图标与多行文字组合。
-属性变化使控件和视觉祖先重新测量，即使内容 DesiredSize 不变；不持有消费者注册表或生命周期订阅。
+属性变化使控件和视觉祖先重新测量，即使内容 DesiredSize 不变。
+
+**本轮授权的组合内容迁移。** Panel、Decorator、UserControl 及其派生类按可见子项实际排布的位置合并，
+取最靠上的首基线与最靠下的末基线。支持嵌套、相同尺寸下换位、隐藏和重挂，不计入绘制变换。
+以前自写 LayoutUpdated 回调的普通内容可以删掉回调和固定偏移。Catalog 的
+[SnackbarDemo](../../../Material3Expressive.Catalog/SnackbarDemo.axaml) 使用 Grid 放置图标和多行文字。
+
+有已注册内容呈现器的 ContentControl 只转发该呈现器中可见内容的位置，忽略模板中额外的文字和图标。
+因此替换按钮模板时可以把 `PART_ContentPresenter` 放入任意容器，无需估计外层交互留白。
+
+需要布局位置的内容在首次排列后才有读数，变化时重新测量上层。需要首测即确定、只取特定子项、
+排除装饰文字或跨越不透明控件模板时，仍可在内容根设置 `First/Last`。
+恢复原来的手动选择方式时重新设置这两个值即可。
 
 BadgedBox 通过内部可选基线提供接口转发测量后的锚点基线（包含固定高度的居中偏移），排除徽标槽；
 支持嵌套和显式覆盖，见 [Badge](../../Components/Badge/README.md#文字基线与使用边界)。
-这不是 Compose AlignmentLine 的全布局树实现，不自动搜索任意面板中的文字，也不改变 Badge 的尺寸判断。
+合并仅作用于使用该读取器的布局，不改变 Badge 的尺寸判断。
 已有原生文字与原生 BaselineOffset 调用无需迁移。共享契约见 [DECISIONS §24](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
+
+### 行距策略（本轮授权）
+
+`MaterialTextBlock`、状态输入框和安全输入框可用 `LineHeightStyle` 指定行距。
+`TopRatio` 表示额外行距分配到上方的比例，范围 0 到 1，默认 -1 表示按字体比例分配。
+`Trim` 可以是 `None`、`FirstLineTop`、`LastLineBottom` 或 `Both`。
+`LineHeightStyle.Default` 采用比例分配并裁剪两端，`LineHeightStyle.Material` 居中且保留两端。
+
+```xml
+<UserControl.Resources>
+  <m3:LineHeightStyle x:Key="Lead" TopRatio="0.25" Trim="FirstLineTop" />
+</UserControl.Resources>
+
+<m3:MaterialTextBlock Text="Title"
+    m3:MaterialText.Style="{m3:TextStyle LineHeight=30, LineHeightStyle={StaticResource Lead}}" />
+```
+
+也可调用 `MaterialText.SetLineHeightStyle(scope, policy)`，按原生属性优先级继承。
+清除本地值用 `scope.ClearValue(MaterialText.LineHeightStyleProperty)`。
+草稿中的单个段落还可以单独指定[自己的策略](../../Components/TextField/README.md#段落样式本轮授权)。
+未指定时继续按角色或独立行高选默认值。原生 TextBlock 和 TextBox 的排版仍由 Avalonia 负责。
+移除上述新字段和调用即可回退，保存含自定义段落的草稿时请保留原始快照。
+
+### 文字装饰（本轮授权）
+
+在容器上用 `m3:MaterialText.Style="{m3:TextStyle TextDecorations=Underline}"` 可为
+TextBlock、MaterialTextBlock 和普通 Run 指定下划线。删除线用 `Strikethrough`。
+自定义线宽、偏移、颜色或虚线可传入原生 `TextDecorationCollection` 资源。
+集合按一个值合并。替换集合以刷新内容，空集合明确清除装饰，null 恢复继承。
+输入框标签过渡在进度 0.5 时改用浮起端的装饰。已有原生局部设置继续优先。
+回退可移除聚合字段，在文字或 Run 上设置原生 TextDecorations。
+
+### 栅格化选项（本轮授权）
+
+```xml
+<StackPanel m3:MaterialText.Style="{m3:TextStyle TextOptions={m3:TextOptions TextRenderingMode=Antialias, TextHintingMode=Light}}">
+    <m3:MaterialTextBlock Text="配送进度" />
+    <TextBlock Text="已到站" />
+</StackPanel>
+```
+
+编译 XAML 不能把原生结构体直接写成资源元素。`{m3:TextOptions}` 构造 Avalonia 的
+`TextOptions`，支持 TextRenderingMode、TextHintingMode 及 BaselinePixelAlignment。
+C# 可直接传入结构体，也可在子项用 `MaterialText.SetTextOptions` 覆盖，
+调用 `ClearValue(MaterialText.TextOptionsProperty)` 恢复继承。整个结构是一个样式字段。
+
+TextBlock、TextBox 及 TextPresenter 采用这些设置。无样式时保留各自原生行为。
+指定后，未指定的子选项沿用该控件原来的值。撤销时恢复仍由样式控制的子选项。
+外部直接写入不同值会立即生效，下一次聚合更新时仍以显式聚合字段为准。
+需要稳定局部覆盖时请使用 MaterialText 的附加属性。原生外层若已强制指定绘制选项，
+内层无法越过 Avalonia 的绘制上下文。回退可移除聚合字段，继续使用原生 TextOptions。
+Skiko 的 subpixelPositioning 与 Avalonia 的基线对齐分属不同维度，本库不在两者之间换算。
+固定桌面 `TextStyle.nonAndroid.kt` 的段落平台样式插值保留起点，输入框标签沿用此规则。
+
+### 字形阴影（本轮授权）
+
+```xml
+<UserControl.Resources>
+    <m3:TextShadow x:Key="CaptionShadow" Color="#80000000" Offset="1,2" BlurRadius="1.5" />
+</UserControl.Resources>
+<m3:MaterialTextBlock Text="湖畔步道" Padding="6"
+    m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography TitleMedium}, Shadow={StaticResource CaptionShadow}}" />
+```
+
+`TextStyle.Shadow` 与 `MaterialText.SetShadow` 作用于 MaterialTextBlock 和采用本库编辑呈现器的输入框。
+颜色、偏移和模糊作为整体继承。Offset 的两个分量为物理方向的 DIP，BlurRadius 是非负的高斯标准差，以 DIP 指定。
+两个偏移量须可表示为有限 Float，模糊值须为有限数并为滤镜外扩保留 Float 表示范围。
+改阴影不改变测量尺寸或点击位置。相邻内容很紧时可给控件留 Padding。
+TextBlock 的默认边界裁剪仍有效，允许溢出时可显式指定 `ClipToBounds="False"`。
+
+```csharp
+MaterialText.SetShadow(scope, new TextShadow { Color = Colors.Black, Offset = new(0, 1), BlurRadius = 2 });
+MaterialText.SetShadow(label, TextShadow.None);    // 子项关闭阴影
+label.ClearValue(MaterialText.ShadowProperty);     // 跟随父级
+```
+
+默认没有阴影。透明或偏移、模糊同时为零时不产生图像。颜色渐变时按 Oklab 混合，
+输入标签从未指定阴影转到有阴影时保持偏移和模糊不变，逐渐显现。
+原生 TextBlock 没有开放相应的逐字形绘制入口，需要时改用 MaterialTextBlock。
+自定义控件原有 Effect 仍作用于整个控件。若之前用它模拟文字阴影，迁移时请移除该 Effect 以免重复。
+去掉 Shadow 字段并恢复原属性即可回退。[实现和后端范围](../../Components/Text/INTERNALS.md#字形阴影本轮授权)
 
 ### 文字样式边界
 
 本层提供 TextStyle 的选择、合并、角色查找和 Avalonia 属性投影，不替换 Avalonia 文本排版器。
-Compose 的 LineHeightStyle 对齐/首尾裁剪、PlatformTextStyle、字体合成、阴影及文本变换等未实现；
+固定 Skiko 的行高计算读取比例与裁剪，不区分 LineHeightStyle.Mode。平台字形渲染和装饰样式使用上面的原生选项及集合。
+固定桌面 `FontSynthesis.desktop.kt` 直接返回传入字型，
+`SkikoParagraphBuilder.nonAndroid.kt` 的 `toSkTextStyle` 不传递 textGeometricTransform。
+本轮授权保留 Avalonia 的实际字体解析，不增设在该桌面基线中无绘制效果的选项。
+需要改变整个控件的外观时仍可用 RenderTransform，它不属于字形塑形。
 TextWrapping、TextTrimming、MaxLines 继续使用控件自身 API。Rich text 的段内样式仍使用 Avalonia Inline。
-现有 ButtonContentPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
+现有 MaterialLabelPresenter 保留自动标签的受约束段落宽度与裁剪布局职责。
 
 测试覆盖聚合 API、XAML、资源/主题变化、原生覆盖/恢复、作用域生命周期及 Button/Rail 标签集成。
 使用非文字标记的回归检查布局与动画。允许真实文字的用例还需区分字符串、度量与实际字形像素。

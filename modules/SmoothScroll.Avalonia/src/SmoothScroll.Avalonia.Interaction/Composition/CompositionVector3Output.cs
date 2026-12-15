@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Server;
-using Avalonia.Threading;
 
 namespace SmoothScroll.Avalonia.Composition;
 
@@ -25,7 +24,7 @@ public sealed class CompositionVector3Output : CompositionObject, IDisposable
     public static CompositionVector3Output Create(Compositor compositor)
     {
         ArgumentNullException.ThrowIfNull(compositor);
-        Dispatcher.UIThread.VerifyAccess();
+        compositor.Dispatcher.VerifyAccess();
         return new CompositionVector3Output(compositor, new ServerCompositionVector3Output(compositor.Server));
     }
 
@@ -38,7 +37,7 @@ public sealed class CompositionVector3Output : CompositionObject, IDisposable
     /// </summary>
     public new void Dispose()
     {
-        Dispatcher.UIThread.VerifyAccess();
+        Compositor.Dispatcher.VerifyAccess();
         base.Dispose();
     }
 }

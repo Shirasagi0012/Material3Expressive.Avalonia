@@ -11,7 +11,7 @@ M3 没有展开面板。原生 `Expander` 加载本主题后由单行列表项�
   <Expander Header="Wi-Fi" IsExpanded="True">
     <StackPanel Spacing="4" Margin="0,0,0,16">
       <CheckBox Content="自动连接" />
-      <TextBox Watermark="网络名称" />
+      <TextBox PlaceholderText="网络名称" />
     </StackPanel>
   </Expander>
   <Separator />
@@ -53,11 +53,21 @@ M3 没有展开面板。原生 `Expander` 加载本主题后由单行列表项�
 - `IsEnabled="False"`：标签与箭头为 OnSurface × 禁用内容不透明度，无状态层，不能切换
 - 颜色全部来自系统色 Token，随深色方案变化
 
-## 已知限制
+## 列表分隔线（本轮授权）
 
-- 动画 spec 是 ComposeAnimation 声明的默认值，而非 MotionScheme Token；如需接入 MotionScheme 可另行提议
+为需要下边界的项设置 `MaterialDividedExpanderTheme`。最后一项可以使用默认主题。
+不要再在同一边界插入第二条 Separator。
 
-## 提议（未实现，待维护者批准）
+```xml
+<StackPanel>
+  <Expander Header="网络" Theme="{StaticResource MaterialDividedExpanderTheme}">
+    <CheckBox Content="自动连接" />
+  </Expander>
+  <Expander Header="蓝牙">
+    <ToggleSwitch Content="对附近设备可见" />
+  </Expander>
+</StackPanel>
+```
 
-- 描边变体：类似 Divider 的列表分隔，在折叠/展开的 Expander 之间或底部绘制 OutlineVariant 1 DIP 分隔线
-  （目前可在 Expander 之间放 `Separator` 达到同样效果，见 Catalog）
+无论内容向哪个方向展开，分隔线都在整项底部，跟随 [Divider](../Divider/README.md) 的颜色与厚度，
+默认使用 OutlineVariant 和 1 DIP。回退时移除显式 Theme，在相邻项之间放回 Separator 即可。

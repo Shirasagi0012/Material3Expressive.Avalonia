@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Media;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Interaction;
 using SkiaSharp;
 using static SkiaSharp.SKRoundRectCorner;
@@ -11,25 +12,30 @@ namespace Material3Expressive.Parity;
 
 public static class AvaloniaMeasurements
 {
-    public static Measurement[] Geometry(Control control, Window root)
+    public static Measurement[] Geometry(Control control, Window root) =>
+        Geometry(control, root, new Rect(control.Bounds.Size), "Control.Bounds");
+
+    internal static Measurement[] Geometry(Control control, Window root, Rect local, string source)
     {
-        var corners = new[]
-            {
-                new Point(), new Point(control.Bounds.Width, 0),
-                new Point(control.Bounds.Width, control.Bounds.Height), new Point(0, control.Bounds.Height)
-            }
-            .Select(x => control.TranslatePoint(x, root) ?? throw new InvalidOperationException("Detached point.")).ToArray();
+        // Core localToRoot starts at physical TL in both directions. Match the
+        // local axes before transforming. Sorting scene points would hide a real
+        // reflection or rotation introduced by the control.
+        Point[] points = control.HasMirroredCoordinates(root)
+            ? [local.TopRight, local.TopLeft, local.BottomLeft, local.BottomRight]
+            : [local.TopLeft, local.TopRight, local.BottomRight, local.BottomLeft];
+        var corners = points.Select(x => control.TranslatePoint(x, root)
+            ?? throw new InvalidOperationException("Detached point.")).ToArray();
         var left = corners.Min(x => x.X);
         var top = corners.Min(x => x.Y);
         return
         [
             Measurement.Vector("box", "rect", [left, top, corners.Max(x => x.X) - left, corners.Max(x => x.Y) - top],
-                "dip", "scene", "geometry", "layout.box.aabb.unclipped", "Control.Bounds + TranslatePoint"),
+                "dip", "scene", "geometry", "layout.box.aabb.unclipped", source + " + TranslatePoint"),
             Measurement.Vector("corners", "quad", corners.SelectMany(x => new[] { x.X, x.Y }).ToArray(),
-                "dip", "scene", "geometry", "layout.box.corners.unclipped", "Control.Bounds + TranslatePoint"),
-            Measurement.Vector("size", "point", [control.Bounds.Width, control.Bounds.Height], "dip", "local", "geometry",
+                "dip", "scene", "geometry", "layout.box.corners.unclipped", "Physical TL/TR/BR/BL in " + source + " + TranslatePoint"),
+            Measurement.Vector("size", "point", [local.Width, local.Height], "dip", "local", "geometry",
                 "layout.box.local-size",
-                "Control.Bounds.Size", ["width", "height"])
+                source + ".Size", ["width", "height"])
         ];
     }
 
@@ -58,6 +64,11 @@ public static class AvaloniaMeasurements
     internal static bool HasInteraction(MaterialSurface surface, InteractionState flag) =>
         (surface.CurrentInteraction ?? throw new InvalidOperationException("Button has no Material interaction controller."))
             .HasFlag(flag);
+
+    internal static Measurement ButtonStateLayer(MaterialSurface surface) =>
+        Measurement.Numeric("stateLayerAlpha", surface.CurrentStateLayerOpacity
+            ?? throw new InvalidOperationException("Button has no Material interaction controller."),
+            "ratio", category: "motion", definition: "button.state-layer-alpha");
 
     public static ProbePoint Text(string id, string? parentId, TextBlock block, Window root)
     {

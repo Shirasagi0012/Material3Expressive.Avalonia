@@ -50,7 +50,7 @@ internal sealed class CustomAnimationState : InteractionTrackerState
         base.CancelMovement();
     }
 
-    protected override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
+    internal override void ApplyScaleDelta(Point origin, double delta, bool useInertia)
     {
         _animationHandler.Stop();
         base.ApplyScaleDelta(origin, delta, useInertia);
@@ -64,7 +64,7 @@ internal sealed class CustomAnimationState : InteractionTrackerState
     {
     }
 
-    internal override void StartInertia(Vector linearVelocity, bool includeScaleVelocity)
+    internal override void StartInertia(Vector linearVelocity, double? scaleVelocity)
     {
         _animationHandler.Stop();
         _interactionTracker.ChangeState(new InertiaState(
@@ -96,19 +96,6 @@ internal sealed class CustomAnimationState : InteractionTrackerState
             animation,
             requestId,
             scaleCenterPoint));
-    }
-
-    internal override void TryUpdatePositionWithAdditionalVelocity(
-        Vector3D velocityInPixelsPerSecond,
-        int requestId)
-    {
-        _animationHandler.Stop();
-        _interactionTracker.ChangeState(new InertiaState(
-            _interactionTracker,
-            velocityInPixelsPerSecond,
-            0,
-            default,
-            requestId));
     }
 
     internal override void TryUpdatePosition(

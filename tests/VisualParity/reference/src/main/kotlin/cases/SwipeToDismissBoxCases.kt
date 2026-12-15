@@ -11,9 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -28,7 +25,7 @@ class SwipeToDismissBoxCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
         val c=writer.readConfig<SwipeToDismissConfig>()
-        ComposeHost(writer,520,160,desktopContext()).use { host ->
+        ComposeHost(writer,520,160).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
         }
@@ -36,7 +33,7 @@ class SwipeToDismissBoxCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val c=writer.readConfig<SwipeToDismissConfig>()
-        ComposeHost(writer,520,160,desktopContext()).use { host ->
+        ComposeHost(writer,520,160).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             val frameGrid = FrameGrid(host)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
@@ -124,20 +121,6 @@ class SwipeToDismissBoxCases {
                     listOf(text("confirmations",confirmations.joinToString(","),definition="swipe.confirmations"))),
                 ProbePoint("foreground","foreground","container",geometry(foreground)),
                 ProbePoint("background","background","container",geometry(background)))
-        }
-    }
-    companion object {
-        private fun desktopContext():PlatformContext {
-            val empty=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(520*ComposeHost.RenderScale,160*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
         }
     }
 }

@@ -18,6 +18,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Tokens;
 using Xunit;
@@ -266,6 +267,7 @@ public class NavigationDrawerTests
     {
         using var clock = new MotionTestClockScope();
         var drawer = (DismissibleNavigationDrawer)Create(kind, open);
+        drawer.IsSwipeEnabled = false;
         var surface = new Border { Background = Brushes.Transparent, Height = 300 };
         if (open) ((DrawerSheet)drawer.DrawerContent!).Content = surface;
         else drawer.Content = surface;
@@ -325,6 +327,7 @@ public class NavigationDrawerTests
     {
         using var clock = new MotionTestClockScope();
         var drawer = (DismissibleNavigationDrawer)Create(kind, false);
+        drawer.IsSwipeEnabled = false;
         var button = new Button { Content = "Select", Width = 90, Height = 40 };
         drawer.Content = new Canvas { Children = { button } };
         Canvas.SetLeft(button, 240);
@@ -549,6 +552,7 @@ public class NavigationDrawerTests
     {
         using var clock = new MotionTestClockScope();
         var drawer = (ModalNavigationDrawer)Create("modal", true);
+        drawer.IsSwipeEnabled = false;
         var window = Show(drawer);
         try
         {
@@ -789,6 +793,31 @@ public class NavigationDrawerTests
         finally { window.Close(); }
     }
     [AvaloniaFact]
+    public void BackgroundDrawerYieldsToAPresentedDialogAndThenTakesTheNextBack()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", true);
+        ((ModalDrawerSheet)drawer.DrawerContent!).State = drawer.State;
+        var dialog = new Dialog { Content = new Button { Content = "Close" }, AnimateTransition = false };
+        var window = Show(new Grid { Children = { drawer, dialog } });
+        var requests = 0;
+        dialog.DismissRequested += (_, _) => { requests++; dialog.IsOpen = false; };
+        try
+        {
+            dialog.IsOpen = true;
+            Advance(clock, window, 1);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Advance(clock, window, 70);
+            Assert.Equal(1, requests);
+            Assert.True(drawer.State.IsOpen);
+            window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            Advance(clock, window, 70);
+            Assert.True(drawer.State.IsClosed);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void ClosedDrawer_IsExcludedFromTabNavigation_AndOpenMovesFocusToDestination()
     {
         using var clock = new MotionTestClockScope();
@@ -803,6 +832,103 @@ public class NavigationDrawerTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData("modal", false)]
+    [InlineData("dismissible", true)]
+    public void AnimatedOpen_FocusCommitsOnTheSettlingFrame(string kind, bool resize)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, false);
+        var window = Show(drawer);
+        try
+        {
+            var item = drawer.GetVisualDescendants().OfType<NavigationDrawerItem>().Single();
+            var spec = new TweenSpec<float>(TimeSpan.FromMilliseconds(320), TimeSpan.FromMilliseconds(48), new LinearEasing());
+            _ = drawer.State.AnimateToAsync(DrawerValue.Open, spec);
+            Advance(clock, window, 8);
+            if (resize)
+            {
+                ((DrawerSheet)drawer.DrawerContent!).Width = 260;
+                window.UpdateLayout();
+            }
+
+            // The first sample is the origin; resizing at frame 8 restarts at frame 10.
+            Advance(clock, window, resize ? 24 : 15);
+            Assert.True(drawer.State.IsClosed);
+            Assert.False(item.IsFocused);
+            Advance(clock, window, 1);
+            Assert.True(drawer.State.IsOpen);
+            Assert.True(item.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PendingDrawerFocus_IsCancelledByCloseReplacementOrDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", false);
+        var window = Show(drawer);
+        try
+        {
+            var item = drawer.GetVisualDescendants().OfType<NavigationDrawerItem>().Single();
+            var gotFocus = 0;
+            item.GotFocus += (_, _) => gotFocus++;
+            drawer.State.SnapToAsync(DrawerValue.Open).GetAwaiter().GetResult();
+            drawer.State.SnapToAsync(DrawerValue.Closed).GetAwaiter().GetResult();
+            Advance(clock, window, 1);
+            Assert.Equal(0, gotFocus);
+
+            drawer.State.SnapToAsync(DrawerValue.Open).GetAwaiter().GetResult();
+            drawer.State = new DrawerState(DrawerValue.Closed);
+            ((ModalDrawerSheet)drawer.DrawerContent!).State = drawer.State;
+            Advance(clock, window, 1);
+            Assert.Equal(0, gotFocus);
+
+            drawer.State.SnapToAsync(DrawerValue.Open).GetAwaiter().GetResult();
+            window.Content = null;
+            Advance(clock, window, 1);
+            Assert.Equal(0, gotFocus);
+            window.Content = drawer;
+            window.UpdateLayout();
+            Advance(clock, window, 1);
+            Assert.Equal(1, gotFocus);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal")]
+    [InlineData("dismissible")]
+    public void InitiallyOpenDrawerAcceptsKeyboardInputBeforeTheFirstFrame(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = Create(kind, true);
+        var destinations = (StackPanel)((DrawerSheet)drawer.DrawerContent!).Content!;
+        destinations.Children[0].IsEnabled = false;
+        var first = new NavigationDrawerItem { Content = "Inbox" };
+        var next = new NavigationDrawerItem { Content = "Archive" };
+        destinations.Children.Add(first);
+        destinations.Children.Add(next);
+        var clicks = 0;
+        first.Click += (_, _) => clicks++;
+
+        var window = Show(drawer);
+        try
+        {
+            Assert.True(first.IsFocused);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Assert.Equal(1, clicks);
+
+            // Initial focus must not be requested again after the user moves on.
+            Assert.True(next.Focus(NavigationMethod.Tab));
+            Advance(clock, window, 1);
+            Assert.True(next.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void SnapOpen_FocusRunsAfterCompositionFrame()
     {
@@ -947,6 +1073,426 @@ public class NavigationDrawerTests
         Assert.False(sheet.TryUpdateBackProgress(.5f, false));
         Assert.Equal(1, ((ScaleTransform)surface.RenderTransform!).ScaleY);
         window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal", false)]
+    [InlineData("modal", true)]
+    [InlineData("dismissible", false)]
+    [InlineData("dismissible", true)]
+    public void ReplacingStateDuringDrag_EndsOldInputBeforeAttachingNewState(string kind, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, true);
+        drawer.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = Show(drawer);
+        try
+        {
+            var origin = new Point(rtl ? 240 : 280, 240);
+            var movement = new Vector(rtl ? 40 : -40, 0);
+            window.MouseMove(origin); window.MouseDown(origin, MouseButton.Left);
+            window.MouseMove(origin + movement, RawInputModifiers.LeftMouseButton);
+            var previous = drawer.State;
+            Assert.InRange(previous.CurrentOffset, -41, -39);
+            var previousOffset = previous.CurrentOffset;
+            var replacement = new DrawerState(DrawerValue.Open);
+            drawer.State = replacement;
+            ((DismissibleDrawerSheet)drawer.DrawerContent!).State = replacement;
+            // Move/up can arrive before the replacement has had its first layout.
+            window.MouseMove(origin + movement * 2, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(origin + movement * 2, MouseButton.Left);
+            window.UpdateLayout();
+            Advance(clock, window, 30);
+            Assert.Equal(0, replacement.CurrentOffset);
+            Assert.Equal(DrawerValue.Open, replacement.CurrentValue);
+            Assert.False(replacement.IsAnimationRunning);
+            Assert.Equal(previousOffset, previous.CurrentOffset);
+            Assert.False(previous.IsAnimationRunning);
+
+            // The next press belongs to the replacement and can drag normally.
+            window.MouseDown(origin, MouseButton.Left);
+            window.MouseMove(origin + movement, RawInputModifiers.LeftMouseButton);
+            Assert.InRange(replacement.CurrentOffset, -41, -39);
+            window.MouseUp(origin + movement, MouseButton.Left);
+            Advance(clock, window, 30);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal")]
+    [InlineData("dismissible")]
+    public void DescendantConsumedMovement_DoesNotStartDrawerDrag(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, false);
+        var child = new ConsumingContent();
+        drawer.Content = child;
+        var window = Show(drawer);
+        try
+        {
+            window.MouseMove(new Point(120, 240));
+            window.MouseDown(new Point(120, 240), MouseButton.Left);
+            window.MouseMove(new Point(200, 240), RawInputModifiers.LeftMouseButton);
+            Assert.Equal(1, child.DragMoves);
+            Assert.Equal(-360, drawer.State.CurrentOffset);
+            window.MouseUp(new Point(200, 240), MouseButton.Left);
+            Assert.False(drawer.State.IsAnimationRunning);
+        }
+        finally { window.Close(); }
+    }
+    private sealed class ConsumingContent : Border
+    {
+        public int DragMoves { get; private set; }
+        public ConsumingContent() => Background = Brushes.Transparent;
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+            if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { DragMoves++; e.Handled = true; }
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal", false)]
+    [InlineData("modal", true)]
+    [InlineData("dismissible", false)]
+    [InlineData("dismissible", true)]
+    public void DescendantHandledMove_YieldsForTheRestOfThatPress(string kind, bool useTouch)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, false);
+        var child = new Border { Background = Brushes.Transparent };
+        drawer.Content = child;
+        var window = Show(drawer);
+        try
+        {
+            var moves = 0;
+            IPointer? pointer = null;
+            child.PointerPressed += (_, e) => pointer = e.Pointer;
+            child.PointerMoved += (_, e) =>
+            {
+                if (e.GetCurrentPoint(child).Properties.IsLeftButtonPressed)
+                    e.Handled = ++moves == 1;
+            };
+            var start = new Point(140, 240);
+            var small = start + new Vector(1, 0);
+            var large = start + new Vector(45, 0);
+            if (useTouch)
+            {
+                using (var touch = window.TouchBegin(start))
+                {
+                    window.TouchMove(touch, small);
+                    window.TouchMove(touch, large);
+                    Assert.Same(child, pointer!.Captured);
+                    Assert.Equal(-360, drawer.State.CurrentOffset);
+                    window.TouchEnd(touch, large);
+                }
+                using var next = window.TouchBegin(start);
+                window.TouchMove(next, large);
+                Assert.Same(drawer, pointer!.Captured);
+                Assert.True(drawer.State.CurrentOffset > -360);
+                window.TouchEnd(next, large);
+            }
+            else
+            {
+                window.MouseDown(start, MouseButton.Left);
+                window.MouseMove(small, RawInputModifiers.LeftMouseButton);
+                window.MouseMove(large, RawInputModifiers.LeftMouseButton);
+                Assert.Same(child, pointer!.Captured);
+                Assert.Equal(-360, drawer.State.CurrentOffset);
+                window.MouseUp(large, MouseButton.Left);
+                window.MouseDown(start, MouseButton.Left);
+                window.MouseMove(large, RawInputModifiers.LeftMouseButton);
+                Assert.Same(drawer, pointer.Captured);
+                Assert.True(drawer.State.CurrentOffset > -360);
+                window.MouseUp(large, MouseButton.Left);
+            }
+            Assert.Null(pointer!.Captured);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void OtherFingersDoNotCancelDrawerCandidateOrCapture()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", false);
+        var child = new Grid { Background = Brushes.Transparent };
+        var other = new ConsumingContent { Width = 120, HorizontalAlignment = HorizontalAlignment.Right };
+        var thumb = new Thumb { Width = 90, Height = 70, HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top, Template = new FuncControlTemplate<Thumb>((_, _) =>
+                new Border { Background = Brushes.Transparent }) };
+        child.Children.Add(other);
+        child.Children.Add(thumb);
+        drawer.Content = child;
+        var window = Show(drawer);
+        try
+        {
+            var thumbStarts = 0;
+            thumb.DragStarted += (_, _) => thumbStarts++;
+            var start = new Point(110, 240);
+            using var drawerTouch = window.TouchBegin(start);
+            using var contentTouch = window.TouchBegin(new Point(460, 200));
+            window.TouchMove(contentTouch, new Point(470, 200));
+            using var thumbTouch = window.TouchBegin(new Point(460, 35));
+            Assert.Equal(1, other.DragMoves);
+            Assert.Equal(1, thumbStarts);
+
+            window.TouchMove(drawerTouch, start + new Vector(55, 0));
+            var dragged = drawer.State.CurrentOffset;
+            Assert.True(dragged > -360);
+
+            window.TouchEnd(thumbTouch, new Point(460, 35));
+            using var nextThumbTouch = window.TouchBegin(new Point(460, 35));
+            Assert.Equal(2, thumbStarts);
+            window.TouchMove(drawerTouch, start + new Vector(90, 0));
+            Assert.True(drawer.State.CurrentOffset > dragged);
+
+            window.TouchEnd(nextThumbTouch, new Point(460, 35));
+            window.TouchEnd(contentTouch, new Point(470, 200));
+            window.TouchEnd(drawerTouch, start + new Vector(90, 0));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal")]
+    [InlineData("dismissible")]
+    public void MovingDrawer_LeavesContentButtonClickableAndCanBeGrabbedOnSheet(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, false);
+        var button = new Button { Content = "Select", Width = 90, Height = 40 };
+        drawer.Content = new Canvas { Children = { button } };
+        Canvas.SetLeft(button, 240);
+        Canvas.SetTop(button, 180);
+        var sheet = (DrawerSheet)drawer.DrawerContent!;
+        var window = Show(drawer);
+        try
+        {
+            var clicks = 0;
+            button.Click += (_, _) => clicks++;
+            var spec = new TweenSpec<float>(TimeSpan.FromMilliseconds(320), easing: new LinearEasing());
+            _ = drawer.State.AnimateToAsync(DrawerValue.Open, spec);
+            Advance(clock, window, 6);
+            Assert.True(drawer.State.IsAnimationRunning);
+            var onButton = button.TranslatePoint(new Point(45, 20), window)!.Value;
+            window.MouseDown(onButton, MouseButton.Left);
+            window.MouseUp(onButton, MouseButton.Left);
+            Assert.Equal(1, clicks);
+            Assert.True(drawer.State.IsAnimationRunning);
+
+            var onSheet = sheet.TranslatePoint(new Point(sheet.Bounds.Width - 35, 180), window)!.Value;
+            window.MouseDown(onSheet, MouseButton.Left);
+            Assert.False(drawer.State.IsAnimationRunning);
+            var grabbed = drawer.State.CurrentOffset;
+            Advance(clock, window, 4);
+            Assert.Equal(grabbed, drawer.State.CurrentOffset);
+            window.MouseMove(onSheet + new Vector(22, 0), RawInputModifiers.LeftMouseButton);
+            Assert.Equal(grabbed + 22, drawer.State.CurrentOffset, 3);
+            window.MouseUp(onSheet + new Vector(22, 0), MouseButton.Left);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void PressCycleEndsWhenCaptureLeavesDrawerOrDrawerDetaches(bool dragStarted, bool detach)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("modal", false);
+        var child = new Border { Background = Brushes.Transparent };
+        var outside = new Border { Background = Brushes.Transparent, Width = 100,
+            HorizontalAlignment = HorizontalAlignment.Right };
+        drawer.Content = child;
+        var root = new Grid { Children = { drawer, outside } };
+        var window = Show(root);
+        try
+        {
+            IPointer? pointer = null;
+            child.PointerPressed += (_, e) => pointer = e.Pointer;
+            var start = new Point(120, 220);
+            var moved = start + new Vector(65, 0);
+            window.MouseDown(start, MouseButton.Left);
+            if (dragStarted) window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
+            Assert.Same(dragStarted ? (Control)drawer : child, pointer!.Captured);
+            if (detach)
+            {
+                root.Children.Remove(drawer);
+                window.UpdateLayout();
+                Assert.NotSame(drawer, pointer.Captured);
+            }
+            else
+            {
+                pointer.Capture(outside);
+                Assert.Same(outside, pointer.Captured);
+            }
+            var offset = drawer.State.CurrentOffset;
+            window.MouseMove(new Point(460, 220), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(new Point(460, 220), MouseButton.Left);
+            Assert.Equal(offset, drawer.State.CurrentOffset);
+            if (detach)
+            {
+                root.Children.Insert(0, drawer);
+                window.UpdateLayout();
+            }
+            Advance(clock, window, 40);
+            drawer.State.SnapToAsync(DrawerValue.Closed).GetAwaiter().GetResult();
+            window.UpdateLayout();
+
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
+            Assert.Same(drawer, pointer.Captured);
+            Assert.True(drawer.State.CurrentOffset > -360);
+            window.MouseUp(moved, MouseButton.Left);
+            Assert.Null(pointer.Captured);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DragAcrossPressedButton_LeavesItsClickAndTheNextBackgroundDragIntact()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (ModalNavigationDrawer)Create("modal", false);
+        var button = new Button { Content = "Select", Width = 130, Height = 40,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        drawer.Content = new Grid { Background = Brushes.Transparent, Children = { button } };
+        var window = Show(drawer);
+        try
+        {
+            var clicks = 0;
+            button.Click += (_, _) => clicks++;
+            var start = button.TranslatePoint(new Point(35, 20), window)!.Value;
+            var end = start + new Vector(48, 0);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            Assert.Equal(-360, drawer.State.CurrentOffset);
+            window.MouseUp(end, MouseButton.Left);
+            Assert.Equal(1, clicks);
+            Assert.False(drawer.State.IsAnimationRunning);
+
+            var blank = new Point(130, 230);
+            window.MouseDown(blank, MouseButton.Left);
+            window.MouseMove(blank + new Vector(52, 0), RawInputModifiers.LeftMouseButton);
+            Assert.True(drawer.State.CurrentOffset > -360);
+            window.MouseUp(blank + new Vector(52, 0), MouseButton.Left);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PressingTheModalScrim_CanStillStartADrawerDrag()
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (ModalNavigationDrawer)Create("modal", true);
+        var window = Show(drawer);
+        try
+        {
+            var scrim = drawer.GetVisualDescendants().OfType<DrawerScrim>().Single();
+            var start = new Point(460, 220);
+            var end = start - new Vector(70, 0);
+            PointerPressedEventArgs? press = null;
+            drawer.AddHandler(InputElement.PointerPressedEvent, (_, e) => press = e, RoutingStrategies.Bubble, handledEventsToo: true);
+            window.MouseDown(start, MouseButton.Left);
+            Assert.NotNull(press);
+            Assert.True(press.Handled);
+            Assert.Same(scrim, press.Pointer.Captured);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            Assert.Same(drawer, press.Pointer.Captured);
+            Assert.True(drawer.State.CurrentOffset < 0);
+            window.MouseUp(end, MouseButton.Left);
+            Assert.Null(press.Pointer.Captured);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("modal", "direction")]
+    [InlineData("dismissible", "direction")]
+    [InlineData("modal", "gestures")]
+    [InlineData("dismissible", "gestures")]
+    public void InterruptedDrag_EndsOldInputCycleBeforeFurtherMovement(string kind, string interruption)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create(kind, true);
+        var window = Show(drawer);
+        try
+        {
+            window.MouseMove(new Point(280, 240));
+            window.MouseDown(new Point(280, 240), MouseButton.Left);
+            window.MouseMove(new Point(240, 240), RawInputModifiers.LeftMouseButton);
+            Assert.InRange(drawer.State.CurrentOffset, -41, -39);
+            var oldState = drawer.State;
+            if (interruption == "direction") drawer.FlowDirection = FlowDirection.RightToLeft;
+            else drawer.GesturesEnabled = false;
+            Advance(clock, window, 1);
+            var offset = drawer.State.CurrentOffset;
+            window.MouseMove(new Point(200, 240), RawInputModifiers.LeftMouseButton);
+            Assert.Equal(offset, drawer.State.CurrentOffset);
+            window.MouseUp(new Point(200, 240), MouseButton.Left);
+            Advance(clock, window, 30);
+            Assert.Equal(0, drawer.State.CurrentOffset);
+            Assert.False(drawer.State.IsAnimationRunning);
+            Assert.False(oldState.IsAnimationRunning);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(60, 0, DrawerValue.Open)]
+    [InlineData(240, 0, DrawerValue.Closed)]
+    [InlineData(60, -500, DrawerValue.Closed)]
+    [InlineData(240, 500, DrawerValue.Open)]
+    public void DragSettlement_UsesPositionAndVelocityBranches(double distance, float velocity, DrawerValue target)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("dismissible", true); var window = Show(drawer);
+        try
+        {
+            drawer.State.BeginDrag(); drawer.State.DragBy(-(float)distance);
+            Assert.Equal(DrawerValue.Open, drawer.State.CurrentValue); Assert.False(drawer.State.IsAnimationRunning);
+            var settled = drawer.State.EndDrag(velocity); Assert.Equal(target, drawer.State.TargetValue); Advance(clock, window, 70);
+            Assert.True(settled.IsCompletedSuccessfully); Assert.Equal(target, drawer.State.CurrentValue); Assert.Equal(target == DrawerValue.Open ? 0 : -360, drawer.State.CurrentOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SnapDuringActiveSwipe_ReleasesThePointerWithoutStartingASecondSettle(bool dismissRow)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = (DismissibleNavigationDrawer)Create("dismissible", false);
+        var row = new SwipeToDismissBox { Content = new Border { Background = Brushes.Transparent } };
+        drawer.Content = dismissRow ? row : new Border { Background = Brushes.Transparent };
+        var window = Show(drawer);
+        try
+        {
+            IPointer? pointer = null;
+            drawer.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+            var start = new Point(70, 140);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(start + new Vector(70, 0), RawInputModifiers.LeftMouseButton);
+            Assert.Same(dismissRow ? (Control)row : drawer, pointer!.Captured);
+            if (dismissRow) row.State.SnapToAsync(SwipeToDismissBoxValue.Settled).GetAwaiter().GetResult();
+            else drawer.State.SnapToAsync(DrawerValue.Closed).GetAwaiter().GetResult();
+            Assert.Null(pointer.Captured);
+            window.MouseMove(start + new Vector(300, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(start + new Vector(300, 0), MouseButton.Left);
+            Advance(clock, window, 30);
+            Assert.Equal(-360, drawer.State.CurrentOffset);
+            Assert.False(drawer.State.IsAnimationRunning);
+            if (dismissRow) Assert.Equal(0, row.State.CurrentOffset);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
     }
 
     private static NavigationDrawer Create(string kind, bool open)

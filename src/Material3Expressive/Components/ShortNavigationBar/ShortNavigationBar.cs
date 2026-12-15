@@ -16,7 +16,7 @@ public class ShortNavigationBar : ItemsControl
         AvaloniaProperty.Register<ShortNavigationBar, Thickness>(nameof(WindowInsets));
     public static readonly StyledProperty<ShortNavigationBarArrangement> ArrangementProperty =
         AvaloniaProperty.Register<ShortNavigationBar, ShortNavigationBarArrangement>(nameof(Arrangement));
-    /// <summary>Physical host insets; Compose Desktop defaults to zero.</summary>
+    /// <summary>Physical insets. Defaults to the horizontal and bottom system bars.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     public ShortNavigationBarArrangement Arrangement { get => GetValue(ArrangementProperty); set => SetValue(ArrangementProperty, value); }
 
@@ -25,6 +25,8 @@ public class ShortNavigationBar : ItemsControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == WindowInsetsProperty) SetValue(MaterialWindowInsets.AppliedInsetsProperty, WindowInsets);
+        if (change.Property == MinHeightProperty || change.Property == HeightProperty ||
+            change.Property == MaterialWindowInsets.UnconsumedInsetsProperty) ItemsPanelRoot?.InvalidateMeasure();
     }
     protected override Size MeasureOverride(Size availableSize)
     {

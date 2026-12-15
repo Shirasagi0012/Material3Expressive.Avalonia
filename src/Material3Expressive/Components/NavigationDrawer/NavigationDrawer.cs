@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Overlays;
 
 namespace Material3Expressive.Components;
@@ -28,17 +29,39 @@ public abstract class NavigationDrawer : ContentControl
     public IDataTemplate? DrawerContentTemplate { get => GetValue(DrawerContentTemplateProperty); set => SetValue(DrawerContentTemplateProperty, value); }
     internal DrawerState? AnimatedState => (this as DismissibleNavigationDrawer)?.State;
     private DrawerState? _attachedState;
+    private readonly DrawerDrag? _drag;
+
+    private sealed class DrawerDrag(DismissibleNavigationDrawer owner) : HorizontalDrag(owner)
+    {
+        protected override bool Enabled => owner is { GesturesEnabled: true, IsSwipeEnabled: true }
+            && owner._attachedState is { } state && float.IsFinite(state.ClosedPx);
+        protected override bool SharesPress(Visual source) => source is DrawerScrim;
+        protected override bool GrabImmediately(Visual source) =>
+            owner.State.IsAnimationRunning && owner._sheet is { IsHitTestVisible: true } sheet
+            && (source == sheet || sheet.IsVisualAncestorOf(source));
+
+        protected override void Begin() => owner._attachedState!.BeginDrag(this, owner);
+        protected override void DragBy(float deltaPx) => owner._attachedState!.DragBy(deltaPx);
+        protected override void End(float velocityPx, bool detached)
+        {
+            if (detached) owner._attachedState!.CancelDrag();
+            else _ = owner._attachedState!.EndDrag(velocityPx);
+        }
+    }
+
     private NavigationDrawerLayout? _layout;
     private ContentPresenter? _sheet;
-    private int _focusGeneration;
+    private IDisposable? _pendingFocus;
     private AnimationChildScope? _effects;
 
     protected NavigationDrawer()
     {
+        if (this is DismissibleNavigationDrawer drawer) _drag = new DrawerDrag(drawer);
         AddHandler(KeyUpEvent, EscapeUp);
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
+        _drag?.Cancel();
         if (_layout is not null) _layout.Owner = null;
         base.OnApplyTemplate(e);
         _layout = e.NameScope.Find<NavigationDrawerLayout>("PART_Layout");
@@ -49,15 +72,24 @@ public abstract class NavigationDrawer : ContentControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _effects = AnimationScope.Get(this).CreateChild("Drawer effects");
+        _effects = AnimationScope.CreateAttachment(this, "Drawer effects");
         AttachState();
+    }
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        // LaunchedEffect(isOpen) also runs at the initial composition. The
+        // template destinations are now available, before any animation tick.
+        if (_attachedState?.IsOpen == true && _sheet?.IsKeyboardFocusWithin != true)
+            FocusFirstDestination();
+        base.OnLoaded(e);
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _drag?.Cancel();
         if (_attachedState is { } state) { state.PropertyChanged -= StateChanged; state.Detach(this); }
         _attachedState = null;
-        _focusGeneration++;
         _effects?.Dispose();
+        _pendingFocus = null;
         _effects = null;
         base.OnDetachedFromVisualTree(e);
     }
@@ -65,38 +97,42 @@ public abstract class NavigationDrawer : ContentControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == DismissibleNavigationDrawer.StateProperty) AttachState();
+        if (change.Property == DismissibleNavigationDrawer.GesturesEnabledProperty
+            || change.Property == DismissibleNavigationDrawer.IsSwipeEnabledProperty || change.Property == FlowDirectionProperty)
+            _drag?.ConfigurationChanged(_effects);
+        if (change.Property == IsEffectivelyEnabledProperty) _drag?.Cancel();
         if (change.Property == ModalNavigationDrawer.ScrimBrushProperty) _layout?.InvalidateArrange();
     }
     private void AttachState()
     {
         if (!this.IsAttachedToVisualTree() || _attachedState == AnimatedState) return;
-        _focusGeneration++;
+        _drag?.Cancel();
         if (_attachedState is { } old) { old.PropertyChanged -= StateChanged; old.Detach(this); }
         _attachedState = AnimatedState;
         if (_attachedState is { } state) { state.Attach(this); state.PropertyChanged += StateChanged; }
         _layout?.InvalidateArrange();
-        if (AnimatedState?.IsOpen == true) FocusDrawer();
+        UpdateDrawerFocus();
     }
     private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         _layout?.InvalidateArrange();
-        if (e.Property == DrawerState.IsOpenProperty)
-        {
-            if (AnimatedState?.IsOpen == true) FocusDrawer();
-            else _focusGeneration++;
-        }
+        if (e.Property == DrawerState.IsOpenProperty) UpdateDrawerFocus();
     }
-    private void FocusDrawer()
+    private void UpdateDrawerFocus()
     {
-        if (_effects is not { } scope) return;
-        var generation = ++_focusGeneration;
-        _ = scope.Launch(async ct =>
-        {
-            // LaunchedEffect(isOpen) runs after the next composition frame, including snapTo.
-            if (!await scope.WaitForNextFrameAsync(ct)) return;
-            if (generation == _focusGeneration && AnimatedState?.IsOpen == true && _sheet is not null)
-                _sheet.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus();
-        }, "Drawer focus after composition");
+        _pendingFocus?.Dispose();
+        _pendingFocus = null;
+        if (!IsLoaded || _effects is not { } scope || _attachedState?.IsOpen != true) return;
+
+        // LaunchedEffect(isOpen) sees an animation settling in this frame. A snap
+        // between frames waits for the next composition.
+        _pendingFocus = scope.ScheduleFrameCommit(FocusFirstDestination);
+    }
+    private void FocusFirstDestination()
+    {
+        _pendingFocus = null;
+        _sheet?.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus();
     }
     private void EscapeUp(object? sender, KeyEventArgs e)
     {
@@ -136,8 +172,11 @@ public class DismissibleNavigationDrawer : NavigationDrawer
 {
     public static readonly StyledProperty<DrawerState> StateProperty = AvaloniaProperty.Register<DismissibleNavigationDrawer, DrawerState>(nameof(State));
     public static readonly StyledProperty<bool> GesturesEnabledProperty = AvaloniaProperty.Register<DismissibleNavigationDrawer, bool>(nameof(GesturesEnabled), true);
+    public static readonly StyledProperty<bool> IsSwipeEnabledProperty = AvaloniaProperty.Register<DismissibleNavigationDrawer, bool>(nameof(IsSwipeEnabled), true);
+    /// <summary>Set false to leave drag input with the content while keeping scrim clicks available.</summary>
+    public bool IsSwipeEnabled { get => GetValue(IsSwipeEnabledProperty); set => SetValue(IsSwipeEnabledProperty, value); }
     public DrawerState State { get => GetValue(StateProperty); set => SetValue(StateProperty, value ?? throw new ArgumentNullException(nameof(value))); }
-    /// <summary>Controls dismissal through the modal drawer's scrim. Sliding the drawer is currently unavailable.</summary>
+    /// <summary>Controls horizontal swipes and modal scrim dismissal.</summary>
     public bool GesturesEnabled { get => GetValue(GesturesEnabledProperty); set => SetValue(GesturesEnabledProperty, value); }
     public DismissibleNavigationDrawer() => SetCurrentValue(StateProperty, new DrawerState());
 }

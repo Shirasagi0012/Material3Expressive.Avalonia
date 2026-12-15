@@ -16,14 +16,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -40,7 +38,7 @@ class NavigationDrawerCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
-        ComposeHost(writer,c.hostWidth,320,desktopContext(c.hostWidth)).use { host ->
+        ComposeHost(writer,c.hostWidth,320).use { host ->
             val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
         }
@@ -48,17 +46,26 @@ class NavigationDrawerCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
-        ComposeHost(writer,c.hostWidth,320,desktopContext(c.hostWidth)).use { host ->
-            val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
+        ComposeHost(writer,c.hostWidth,320).use { host ->
+            val scene = Scene(c)
+            host.mount { scene.Content() }
+            if (c.action == "shape-change") writer.submit(host.snapshot("mounted", "mounted", scene.measure()))
+            host.frame(-1000)
+            host.frame(0)
             if(c.action in listOf("escape","keyboard")) {
                 host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyDown)); host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyUp)); host.scheduler.runCurrent()
             }
             host.draw()
             val frameGrid = FrameGrid(host)
-            fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
+            fun sample(id:String, image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
             fun times(vararg ts:Long) { ts.forEach { frameGrid.advanceTo(it); host.draw(); sample("time-$it") } }
             fun mutate(t:Long,id:String,sampleNow:Boolean=true,action:()->Unit) { frameGrid.advanceTo(t); action(); writer.record(t,"mutation",id); host.scheduler.runCurrent(); host.draw(); if(sampleNow) sample(id) }
             fun input(t:Long,action:String,p:Offset) { frameGrid.advanceTo(t); host.input(action,p); host.draw() }
+            fun activate(time: Long, key: Key) {
+                mutate(time, "key-down") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)) }
+                times(time + 15000)
+                mutate(time + 16000, "key-up") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)) }
+            }
             sample("initial")
             when(c.action) {
                 "custom-tween","custom-reverse","custom-resize","custom-spring" -> {
@@ -70,11 +77,20 @@ class NavigationDrawerCases {
                         scene.scope.launch { scene.state.animateTo(DrawerValue.Closed, spec) }
                     }
                     if(c.action=="custom-resize") mutate(129000,"resize",false) { scene.width=260.0 }
-                    times(144000,208000,304000,400000,576000,1408000,2208000)
+                    times(144000,208000,304000,400000)
+                    if (c.action == "custom-resize") {
+                        for (time in 416000L..672000L step 16000L) {
+                            frameGrid.advanceTo(time)
+                            if (time == 576000L) host.draw()
+                            sample("time-$time", image = time == 576000L)
+                        }
+                    } else times(576000)
+                    times(1408000,2208000)
                 }
                 "shape-change" -> {
                     mutate(1000,"shape-round",false) { scene.shapeName="round-percent" }; times(16000)
-                    mutate(17000,"shape-default",false) { scene.shapeName="default" }; times(32000)
+                    mutate(17000,"shape-default",false) { scene.shapeName="default" }; times(32000,128000)
+                    activate(129000, Key.Enter); times(160000,400000)
                 }
                 "open","close","reverse","reopen","veto-open","veto-close" -> {
                     mutate(1000,"state-change") { scene.scope.launch { if(scene.state.targetValue==DrawerValue.Closed) scene.state.open() else scene.state.close() } }
@@ -93,9 +109,8 @@ class NavigationDrawerCases {
                 "selection" -> { mutate(1000,"selection-change",false) { scene.selected=!scene.selected }; times(16000,64000) }
                 "resize" -> { mutate(1000,"sheet-width",false) { scene.width=260.0 }; times(16000,64000) }
                 "escape","keyboard" -> {
-                    val key=if(c.action=="escape") Key.Escape else Key.Enter
-                    mutate(1000,"key-down") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown)) }; times(16000)
-                    mutate(17000,"key-up") { host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp)) }; times(32000,64000,160000,400000,800000)
+                    activate(1000, if(c.action=="escape") Key.Escape else Key.Enter)
+                    times(32000,64000,160000,400000,800000)
                 }
                 "scrim" -> {
                     val p=Offset(if(c.rtl) 20f else 500f,280f)
@@ -204,8 +219,24 @@ class NavigationDrawerCases {
             val visible=c.kind=="permanent" || sheet.coordinates?.let { state.currentOffset > -it.size.width.toFloat() } == true
             if(visible) {
                 points+=ProbePoint("sheet","sheet",null,geometry(sheet))
+                if (c.action == "custom-spring") {
+                    fun layer(id: String, node: Any) {
+                        val outer = checkNotNull(field(checkNotNull(field(node, "nodes")), "outerCoordinator"))
+                        val chain = generateSequence(outer) { field(it, "wrapped") }.toList()
+                        val scale = chain.mapNotNull { field(it, "layer") }
+                            .map { ownedGraphicsLayer(it).scaleX }.reduce(Float::times)
+                        val bounds = sheet.geometry(chain.last() as LayoutCoordinates).filter { it.name in listOf("box", "size") }
+                        points += ProbePoint(id, id, "sheet", bounds + number("scaleX", scale.toDouble(), "ratio",
+                            category = "motion", definition = "drawer.layer.scale-x"))
+                    }
+                    val surface = checkNotNull(field(checkNotNull(sheet.coordinates), "layoutNode"))
+                    layer("container", surface)
+                    layer("column", layoutChildren(surface).single())
+                }
                 if(!c.empty) {
-                    points+=ProbePoint("item","navigation-item","sheet",geometry(item)+listOf(flag("selected",selected,definition="drawer-item.selected"),flag("focused",focused,definition="drawer-item.focused"),number("clicks",clicks.toDouble(),"count",definition="drawer-item.clicks")))
+                    points+=ProbePoint("item","navigation-item","sheet",geometry(item)+listOf(flag("selected",selected,definition="drawer-item.selected"),flag("focused",focused,definition="drawer-item.focused"),number("clicks",clicks.toDouble(),"count",definition="drawer-item.clicks")) +
+                        if (c.action == "custom-resize" || c.action == "shape-change") listOf(buttonStateLayer(checkNotNull(field(checkNotNull(item.coordinates), "layoutNode"))))
+                        else emptyList())
                     fun marker(id:String,p:Probe) {
                         val argb=checkNotNull(painted[id]).toArgb()
                         points+=ProbePoint(id,id,"item",geometry(p)+vector("color","color",listOf((argb ushr 16 and 255).toDouble(),(argb ushr 8 and 255).toDouble(),(argb and 255).toDouble(),(argb ushr 24).toDouble()),
@@ -215,20 +246,6 @@ class NavigationDrawerCases {
                 }
             }
             return points
-        }
-    }
-    companion object {
-        internal fun desktopContext(width:Int):PlatformContext {
-            val empty=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(width*ComposeHost.RenderScale,320*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
         }
     }
 }

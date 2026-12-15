@@ -3,7 +3,7 @@
 四个库控件分别提供普通/波浪、线形/圆形进度：`LinearProgressIndicator`、
 `CircularProgressIndicator`、`LinearWavyProgressIndicator`、`CircularWavyProgressIndicator`。
 每个都支持确定和不确定模式，不使用原生 ProgressBar 的 Theme 切换变体。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括窗口加载内容前的动画初始化。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 维护与算法边界见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
@@ -37,6 +37,7 @@ ViewModel 的 0～1 数值属性，启用编译绑定的视图需声明其 `x:Da
 
 绘制/语义把 Progress 按 Float 限制在 0～1，但不改写属性原值；NaN 的 automation 数值为 0。
 不确定模式保留属性值，停止提供确定的 RangeValue provider。
+本轮授权修正了线形进度条的自动化边界。在 125% 缩放时上下各多留 13 个物理像素。依赖确切数值的工具可从自动化节点读取矩形。绘制区域和圆形进度条不变。
 所有变体是只读 ProgressBar automation，不接受点击或焦点；进度变化发送 RangeValue 通知。
 普通线形跟随方向，线形波浪 RTL 按基线旋转 180°，圆形不因 RTL 反转。
 

@@ -12,6 +12,7 @@ using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using SmoothScroll.Avalonia.Interaction;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -24,22 +25,22 @@ public class BottomSheetScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, sheet, viewer) = Show(density);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             Assert.True(sheet.IsScrollConnected);
             Assert.Equal(240, sheet.State.CurrentOffset);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 350);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 280); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 350));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 280)); Render(window);
             Assert.Equal(188, sheet.State.CurrentOffset);
             Assert.Equal(0, viewer.Offset.Y);
-            Send(window, touch, 132, RawPointerEventType.TouchUpdate, 100); Render(window);
+            touch.Send(132, RawPointerEventType.TouchUpdate, new(60, 100)); Render(window);
             Assert.Equal(72, sheet.State.CurrentOffset);
             Assert.Equal(64, viewer.Offset.Y);
-            Send(window, touch, 148, RawPointerEventType.TouchUpdate, 200); Render(window);
+            touch.Send(148, RawPointerEventType.TouchUpdate, new(60, 200)); Render(window);
             Assert.Equal(0, viewer.Offset.Y);
             Assert.Equal(108, sheet.State.CurrentOffset);
-            Send(window, touch, 164, RawPointerEventType.TouchCancel, 200); Render(window);
+            touch.Send(164, RawPointerEventType.TouchCancel, new(60, 200)); Render(window);
             Frames(clock, window);
             Assert.Equal(SheetValue.Expanded, sheet.State.CurrentValue);
             Assert.Equal(72, sheet.State.CurrentOffset);
@@ -72,13 +73,13 @@ public class BottomSheetScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, sheet, viewer) = Show(density);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 350);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 310); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 350));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 310)); Render(window);
             Assert.Equal(218, sheet.State.CurrentOffset);
-            Send(window, touch, 250, RawPointerEventType.TouchEnd, 310); Render(window);
+            touch.Send(250, RawPointerEventType.TouchEnd, new(60, 310)); Render(window);
             Frames(clock, window);
             Assert.Equal(SheetValue.PartiallyExpanded, sheet.State.CurrentValue);
             Assert.Equal(240, sheet.State.CurrentOffset);
@@ -94,15 +95,15 @@ public class BottomSheetScrollTests
     {
         using var clock = new MotionTestClockScope();
         var (window, sheet, viewer) = Show();
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             sheet.GesturesEnabled = false;
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 350);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 280); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 350));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 280)); Render(window);
             Assert.Equal(240, sheet.State.CurrentOffset);
             Assert.Equal(52, viewer.Offset.Y);
-            Send(window, touch, 132, RawPointerEventType.TouchCancel, 280); Render(window);
+            touch.Send(132, RawPointerEventType.TouchCancel, new(60, 280)); Render(window);
             var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
             sheet.AutoConnectScroll = false; Render(window);
             Assert.False(sheet.IsScrollConnected);
@@ -139,8 +140,9 @@ public class BottomSheetScrollTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void SheetAndRefreshShareTheViewportInNestedOrder()
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public void SheetAndRefreshShareTheViewportInNestedOrder(bool zoom)
     {
         using var clock = new MotionTestClockScope();
         var viewer = Viewer();
@@ -148,19 +150,28 @@ public class BottomSheetScrollTests
         var sheet = new BottomSheet { Content = refresh, State = new SheetState(SheetValue.PartiallyExpanded) };
         var window = new MotionTestWindow { Width = 240, Height = 480 };
         window.Styles.Add(new MaterialTheme()); window.Content = sheet; window.Show(); Render(window);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             clock.SendFrame(TimeSpan.Zero); Render(window);
             Assert.True(sheet.IsScrollConnected); Assert.True(refresh.IsScrollConnected);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 350);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 400); Render(window);
+            if (zoom)
+            {
+                var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+                presenter.ZoomTo(1.5, new Point(0, 0), isAnimated: false);
+                Render(window);
+                Assert.Equal(1.5, presenter.ZoomFactor);
+                Assert.Equal(240, sheet.State.CurrentOffset);
+                Assert.Equal(0, refresh.ActualState.DistanceFraction);
+            }
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 350));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 400)); Render(window);
             Assert.Equal(240, sheet.State.CurrentOffset); Assert.Equal(0, viewer.Offset.Y);
             Assert.Equal(.2f, refresh.ActualState.DistanceFraction);
             // Outer sheet pre-scroll precedes the inner refresh's retraction.
-            Send(window, touch, 132, RawPointerEventType.TouchUpdate, 300); Render(window);
+            touch.Send(132, RawPointerEventType.TouchUpdate, new(60, 300)); Render(window);
             Assert.Equal(140, sheet.State.CurrentOffset); Assert.Equal(.2f, refresh.ActualState.DistanceFraction);
-            Send(window, touch, 148, RawPointerEventType.TouchCancel, 300); Render(window);
+            touch.Send(148, RawPointerEventType.TouchCancel, new(60, 300)); Render(window);
             for (var ms = 16; ms <= 2400; ms += 16) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); Render(window); }
             Assert.Equal(0, refresh.ActualState.DistanceFraction);
             Assert.Equal(SheetValue.Expanded, sheet.State.CurrentValue);
@@ -231,10 +242,6 @@ public class BottomSheetScrollTests
         window.Styles.Add(new MaterialTheme()); window.Content = sheet; window.Show(); window.SetRenderScaling(density); Render(window);
         return (window, sheet, viewer);
     }
-    private static void Send(Window window, TouchDevice device, ulong time, RawPointerEventType type, double y) =>
-        window.PlatformImpl!.Input!(new RawTouchEventArgs(device, time,
-            (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-            type, new Point(60, y), RawInputModifiers.None, 1));
     private static void Render(Window window)
     {
         for (var turn = 0; turn < 4; turn++) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); using (window.CaptureRenderedFrame()) { } }

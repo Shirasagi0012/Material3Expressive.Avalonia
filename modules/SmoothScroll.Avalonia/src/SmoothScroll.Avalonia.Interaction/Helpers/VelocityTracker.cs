@@ -57,7 +57,7 @@ internal record struct PointAtTime(bool Valid, Vector Point, TimeSpan Time);
 ///
 /// The quality of the velocity estimation will be better if more data points
 /// have been received.
-internal class VelocityTracker
+internal class VelocityTracker(VerticalTouchVelocityEstimator? vertical = null, double density = 1)
 {
     private const int AssumePointerMoveStoppedMilliseconds = 40;
     private const int HistorySize = 20;
@@ -74,8 +74,9 @@ internal class VelocityTracker
     /// </summary>
     /// <param name="time"></param>
     /// <param name="position"></param>
-    public void AddPosition(TimeSpan time, Vector position)
+    public void AddPosition(TimeSpan time, Vector position, double rootY = 0)
     {
+        if (vertical is not null) position = new(0, rootY);
         _index++;
         if (_index == HistorySize)
         {
@@ -215,6 +216,20 @@ internal class VelocityTracker
 
     internal Velocity GetFlingVelocity(TimeSpan releaseTime)
     {
+        if (vertical is not null)
+        {
+            Span<(ulong Timestamp, double RootY)> history = stackalloc (ulong, double)[HistorySize];
+            var count = 0;
+            for (var i = 1; i <= HistorySize; i++)
+            {
+                var sample = _samples[(_index + i) % HistorySize];
+                if (sample.Valid)
+                    history[count++] = ((ulong)(sample.Time.Ticks / TimeSpan.TicksPerMillisecond), sample.Point.Y);
+            }
+            var speed = vertical(history[..count], (ulong)(releaseTime.Ticks / TimeSpan.TicksPerMillisecond), density);
+            return new Velocity(new Vector(0, double.IsFinite(speed) ? speed : 0));
+        }
+
         // Compose desktop's Lsq2VelocityTracker excludes UP from the samples and
         // resets tracking if the last MOVE was more than 40 ms ago.
         var newestSample = _samples[_index];

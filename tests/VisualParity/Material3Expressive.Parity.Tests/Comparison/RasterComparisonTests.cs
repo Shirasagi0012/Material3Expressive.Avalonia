@@ -1,11 +1,43 @@
 using Material3Expressive.Parity;
 using SkiaSharp;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class RasterComparisonTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RepeatabilityReportsSingleChannelDriftWithoutApplyingImageTolerance(bool extraImages)
+    {
+        string Save(byte red)
+        {
+            var directory = Temp();
+            Directory.CreateDirectory(directory);
+            using var bitmap = new SKBitmap(8, 4);
+            bitmap.Erase(SKColors.White);
+            bitmap.SetPixel(5, 1, new SKColor(red, 255, 255));
+            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(directory, "image.png"), png.ToArray());
+            var capture = Capture("compose", Point());
+            capture = capture with { Samples = [capture.Samples[0] with
+            {
+                Rasters = [PixelData.FromPng(directory, "full", "image.png")],
+                RasterCollection = [new("full", "captured")]
+            }] };
+            ParityJson.Write(Path.Combine(directory, "observations.json"), capture);
+            ParityJson.Seal(directory, capture.Runner, capture.Environment);
+            return directory;
+        }
+
+        var first = Save(255);
+        Assert.Empty(Program.Stability(first, Save(255), extraImages));
+        Assert.Equal("Raster changed: initial/full (pixels=1, maxRGBA=[1,0,0,0], bounds=[5,1,1,1])",
+            Assert.Single(Program.Stability(first, Save(254), extraImages)));
+    }
+
     [Fact]
     public void DifferenceImagePreservesMaximumRgbaDeltaAndPixelPositions()
     {

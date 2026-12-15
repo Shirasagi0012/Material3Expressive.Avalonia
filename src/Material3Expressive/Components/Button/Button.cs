@@ -279,6 +279,8 @@ public class TonalButtonTokenSource : ITokenSource
 /// <summary>Material options for Avalonia buttons using an interactive MaterialSurface template.</summary>
 public static class MaterialButton
 {
+    static MaterialButton() => MaterialSurface.ElevationSourceProperty.OverrideDefaultValue<Button>(ElevationProperty);
+
     /// <summary>An explicit static shape, or null to use the button's CornerRadius.</summary>
     public static readonly AttachedProperty<MaterialShape?> ShapeProperty =
         AvaloniaProperty.RegisterAttached<Button, MaterialShape?>("Shape", typeof(MaterialButton));
@@ -328,8 +330,19 @@ public static class MaterialButton
 }
 
 /// <summary>Button shadow heights in DIPs. Configuration can be shared; animation state cannot.</summary>
-public sealed record ButtonElevation
+public sealed record ButtonElevation : ISurfaceElevation
 {
+    IDisposable ISurfaceElevation.Update(MaterialSurface surface, Control owner, MaterialInteractionController interaction,
+        bool updateInteraction, IDisposable? playback)
+    {
+        // Button.kt uses the last press/hover/focus, independently of drag and of the shape collector.
+        var target = owner.GetValue(ButtonInteraction.ElevationInteractionProperty) ?? interaction.LastPressHoverOrFocus;
+        var motion = (ButtonElevationController?)playback ?? new ButtonElevationController(surface, interaction.Motion!,
+            ButtonElevationController.Target(this, target, interaction.IsEnabled));
+        motion.Update(this, target, interaction.IsEnabled);
+        return motion;
+    }
+
     public double Default { get; init; }
     public double Pressed { get; init; }
     public double Focused { get; init; }

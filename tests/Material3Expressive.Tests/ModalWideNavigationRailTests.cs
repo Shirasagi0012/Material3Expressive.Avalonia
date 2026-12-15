@@ -16,10 +16,12 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -269,6 +271,138 @@ public class ModalWideNavigationRailTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void RailBackPreviewUsesThePhysicalEdgeAndRestoresEachLayer(bool hide, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide, true);
+        rail.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = Show(rail);
+        try
+        {
+            var outer = Part<Control>(window, "PART_ModalSurface");
+            var inner = Part<Control>(window, "PART_BackContent");
+            var original = new TranslateTransform(0, 0);
+            inner.RenderTransform = original;
+            Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+            Assert.True(gesture.Update(1f, !rtl, 50));
+            window.UpdateLayout();
+            var scale = Assert.IsType<ScaleTransform>(outer.RenderTransform);
+            Assert.Equal(1 + 24d / 220, scale.ScaleX, 6);
+            Assert.Equal(.8, scale.ScaleY, 6);
+            Assert.Equal(.8 / (1 + 24d / 220), Assert.IsType<ScaleTransform>(inner.RenderTransform).ScaleX, 6);
+            Assert.True(gesture.Update(1f, rtl, 180));
+            window.UpdateLayout();
+            Assert.Same(scale, outer.RenderTransform);
+            Assert.Equal(1 - 24d / 220, scale.ScaleX, 6);
+            Assert.Equal(1f, rail.ScrimAlpha);
+            Assert.Equal(0f, rail.ModalOffset);
+            window.Height = 320;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(320, window.ClientSize.Height);
+            Assert.Equal(320, outer.Bounds.Height);
+            Assert.Equal(1 - 48d / 320, Assert.IsType<ScaleTransform>(outer.RenderTransform).ScaleY, 6);
+
+            gesture.Cancel();
+            Advance(clock, window, 3);
+            Assert.InRange(Assert.IsType<ScaleTransform>(outer.RenderTransform).ScaleY, .851, .999);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var interrupt));
+            Assert.True(interrupt.Update(.5f, !rtl, 70));
+            Advance(clock, window, 4);
+            Assert.True(Assert.IsType<ScaleTransform>(outer.RenderTransform).ScaleX > 1);
+            interrupt.Dispose();
+            Advance(clock, window);
+            Assert.Null(outer.RenderTransform);
+            Assert.Same(original, inner.RenderTransform);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RailBackPreviewFinishesOnceAndReleasesOnReopenOrReverse(bool native)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            var outer = Part<Control>(window, "PART_ModalSurface");
+            Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+            Assert.True(gesture.Update(.6f, true, 90));
+            window.UpdateLayout();
+            var scale = Assert.IsType<ScaleTransform>(outer.RenderTransform).ScaleX;
+            if (native) window.RaiseEvent(new RoutedEventArgs(TopLevel.BackRequestedEvent));
+            else Assert.True(gesture.Commit());
+            Assert.False(gesture.Commit());
+            Assert.Equal(WideNavigationRailValue.Collapsed, rail.State.TargetValue);
+            Advance(clock, window, 4);
+            Assert.Equal(scale, Assert.IsType<ScaleTransform>(outer.RenderTransform).ScaleX);
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            if (!native) Advance(clock, window);
+            _ = rail.State.ExpandAsync();
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            Assert.Null(Part<Control>(window, "PART_ModalSurface").RenderTransform);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void RailBackPreviewHonorsVetoEnabledStateReplacementAndDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new ControlledRailState();
+        _ = state.ExpandAsync();
+        var rail = Rail();
+        rail.State = state;
+        var window = Show(rail);
+        try
+        {
+            var outer = Part<Control>(window, "PART_ModalSurface");
+            OverlayBackGesture Start()
+            {
+                Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+                Assert.True(gesture.Update(.7f));
+                window.UpdateLayout();
+                Assert.NotNull(outer.RenderTransform);
+                return gesture;
+            }
+            Assert.True(Start().Commit());
+            Assert.Equal(1, state.CloseRequests);
+            Advance(clock, window);
+            Assert.Null(outer.RenderTransform);
+            var disabled = Start();
+            rail.ShouldDismissOnBackPress = false;
+            Assert.False(disabled.Commit());
+            Assert.Null(outer.RenderTransform);
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            rail.ShouldDismissOnBackPress = true;
+            var replaced = Start();
+            rail.State = new WideNavigationRailState(WideNavigationRailValue.Expanded);
+            Assert.False(replaced.Commit());
+            Assert.Null(outer.RenderTransform);
+            var detached = Start();
+            window.Content = null;
+            Assert.False(detached.Commit());
+            Assert.Null(outer.RenderTransform);
+            Assert.Equal(1, state.CloseRequests);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void BackSetting_DoesNotDisableCommonEscapeKeyUp()
     {
@@ -325,6 +459,106 @@ public class ModalWideNavigationRailTests
             for (var ms = 176; ms <= 240; ms += 16) Frame(ms);
             Assert.Equal(at240, rail.ScrimAlpha, 6);
             Assert.Equal(gray, PagePixel(window));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ExternalCollapseForwardsTheAnchorAfterSamplingAndKeepsOnlyTheLatestTarget()
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(hide: true, expanded: true);
+        var window = Show(rail);
+        try
+        {
+            void Frame(int ms) { clock.SendFrame(TimeSpan.FromMilliseconds(ms)); window.UpdateLayout(); }
+            Frame(0);
+            _ = rail.State.CollapseAsync();
+            _ = rail.State.ExpandAsync();
+            Frame(1); Frame(16); Frame(32);
+            Assert.Equal(0f, rail.ModalOffset);
+            _ = rail.State.CollapseAsync();
+            Frame(33); Frame(48);
+            // First frame after the channel write initializes the anchored animation.
+            Assert.Equal(0f, rail.ModalOffset);
+            Frame(64);
+            Assert.Equal(-9, Math.Round(rail.ModalOffset));
+            Frame(80); Frame(96);
+            Assert.Equal(-58, Math.Round(rail.ModalOffset));
+            rail.HideOnCollapse = false;
+            Frame(112);
+            Assert.Equal(0f, rail.ModalOffset);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Normal")]
+    [InlineData("Render")]
+    [InlineData("Input")]
+    public void DismissalForwardsTheOuterTargetInTheFrameThatFinishesTheAnchor(string priority)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var context = priority switch
+            {
+                "Render" => DispatcherPriority.Render,
+                "Input" => DispatcherPriority.Input,
+                _ => DispatcherPriority.Normal
+            };
+            using (AvaloniaSynchronizationContext.Ensure(Dispatcher.UIThread, context))
+                rail.DismissFromScrim();
+            var item = (WideNavigationRailItem)rail.Items[0]!;
+            var layout = Part<WideNavigationRailItemLayout>(item, "PART_Layout");
+            for (var frame = 0; rail.State.TargetValue == WideNavigationRailValue.Expanded && frame < 90; frame++)
+                Advance(clock, window, 1);
+            Assert.Equal(WideNavigationRailValue.Collapsed, rail.State.TargetValue);
+            Assert.Equal(1f, layout.IconPositionProgress);
+            Advance(clock, window, 1);
+            Assert.Equal(1f, layout.IconPositionProgress);
+            Advance(clock, window, 1);
+            Assert.InRange(layout.IconPositionProgress, 0f, .999f);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ResizingRetargetsAnActiveScrimDismissButDraggingCancelsIt(bool interrupt)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            Advance(clock, window, 2);
+            rail.DismissFromScrim();
+            Advance(clock, window, 3);
+            Assert.True(rail.ModalOffset < 0);
+            rail.Width = 270;
+            window.UpdateLayout();
+            Advance(clock, window, 1);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            if (interrupt)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                var mouse = new HeadlessMouseInput(window);
+                mouse.Send(100, "down", new(40, 220));
+                mouse.Send(116, "move", new(190, 220));
+                mouse.Send(132, "up", new(190, 220));
+            }
+            Advance(clock, window);
+            Assert.Equal(interrupt, rail.IsModalVisible);
+            Assert.Equal(interrupt ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed, rail.State.TargetValue);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
     }
@@ -393,10 +627,14 @@ public class ModalWideNavigationRailTests
     {
         using var clock = new MotionTestClockScope();
         var rail = Rail(hide);
+        Border? scrim = null;
+        rail.TemplateApplied += (_, e) => scrim = e.NameScope.Find<Border>("PART_Scrim");
         var window = Show(rail);
         try
         {
-            var scrim = Part<Border>(rail, "PART_Scrim");
+            // The template creates the scrim but the collapsed rail never mounts it.
+            Assert.NotNull(scrim);
+            Assert.False(scrim.IsAttachedToVisualTree());
             var peer = ControlAutomationPeer.CreatePeerForElement(scrim)!;
             AssertAction(false);
             _ = rail.State.ExpandAsync();
@@ -498,6 +736,10 @@ public class ModalWideNavigationRailTests
             rail.ApplyTemplate();
             window.UpdateLayout();
             Assert.Null(old.GetProvider<IInvokeProvider>());
+            Assert.Null(header.GetVisualParent());
+            Assert.Null(expandedHeader.GetVisualParent());
+            Assert.Null(item.GetVisualParent());
+            Assert.False(rail.IsModalVisible);
             rail.Template = template;
             rail.ApplyTemplate();
             window.UpdateLayout();
@@ -655,7 +897,7 @@ public class ModalWideNavigationRailTests
     [Fact]
     public void DesktopVelocity_UsesLeastSquaresAndStoppedPointerWindow()
     {
-        var tracker = new Material3Expressive.Foundation.Input.VelocityTracker(); tracker.Add(0, 100); tracker.Add(16, 84); tracker.Add(32, 68);
+        var tracker = new ComposeAnimation.Runtime.Lsq2VelocityTracker(); tracker.Add(0, 100); tracker.Add(16, 84); tracker.Add(32, 68);
         Assert.InRange(tracker.Calculate(32), -1000.1, -999.9);
         Assert.Equal(0, tracker.Calculate(73));
         tracker.Reset(); tracker.Add(0, 100); tracker.Add(16, 116);
@@ -678,17 +920,13 @@ public class ModalWideNavigationRailTests
             // the overlay before injecting input; do not depend on the wall-clock render timer.
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var device = (IMouseDevice)window.PlatformImpl!.GetType().GetProperty("MouseDevice")!.GetValue(window.PlatformImpl)!;
-            var input = (Action<RawInputEventArgs>)window.PlatformImpl.GetType().GetProperty("Input")!.GetValue(window.PlatformImpl)!;
+            var mouse = new HeadlessMouseInput(window);
             var origin = new Point(rtl ? 410 : 110, 220); var sign = rtl ? -1 : 1;
-            var root = window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl);
-            void Send(ulong time, RawPointerEventType type, Point point) => input((RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), device, time, root, type, point,
-                type == RawPointerEventType.Move ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None)!);
-            Send(100, RawPointerEventType.LeftButtonDown, origin);
-            Send(116, RawPointerEventType.Move, origin + new Point(-20 * sign, 0));
-            Send(132, RawPointerEventType.Move, origin + new Point(-distance * sign, 0));
+            mouse.Send(100, "down", origin);
+            mouse.Send(116, "move", origin + new Point(-20 * sign, 0));
+            mouse.Send(132, "move", origin + new Point(-distance * sign, 0));
             Assert.InRange(rail.ModalOffset, -(float)distance, -(float)distance + 1);
-            Send(fling ? 133ul : 180ul, RawPointerEventType.LeftButtonUp, origin + new Point(-distance * sign, 0));
+            mouse.Send(fling ? 133ul : 180ul, "up", origin + new Point(-distance * sign, 0));
             Advance(clock, window);
             Assert.Equal(!closes, rail.IsModalVisible); Assert.Equal(closes ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded, rail.State.TargetValue);
             // The new anchored mutation cancels the fling's awaited outer animation.
@@ -698,6 +936,44 @@ public class ModalWideNavigationRailTests
         }
         finally { window.Close(); }
     }
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChangingAnchorOwnershipCancelsThePreviousDrag(bool replaceState)
+    {
+        using var clock = new MotionTestClockScope();
+        var rail = Rail(true, true);
+        var window = Show(rail);
+        try
+        {
+            Advance(clock, window, 2);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(OverlayBackGesture.TryBegin(window, out var preview));
+            Assert.True(preview.Update(.3f));
+            window.UpdateLayout();
+            var mouse = new HeadlessMouseInput(window);
+            mouse.Send(100, "down", new(110, 220));
+            mouse.Send(116, "move", new(40, 220));
+            Assert.False(preview.Commit());
+            Assert.False(OverlayBackGesture.TryBegin(window, out _));
+            Assert.Null(Part<Control>(window, "PART_ModalSurface").RenderTransform);
+            Assert.InRange(rail.ModalOffset, -70f, -69f);
+            if (replaceState) rail.State = new WideNavigationRailState(WideNavigationRailValue.Expanded);
+            else rail.HideOnCollapse = false;
+            window.UpdateLayout();
+            mouse.Send(132, "move", new(-60, 220));
+            mouse.Send(133, "up", new(-60, 220));
+            Assert.Equal(0f, rail.ModalOffset);
+            Advance(clock, window);
+            Assert.True(rail.IsModalVisible);
+            Assert.Equal(WideNavigationRailValue.Expanded, rail.State.TargetValue);
+            Assert.Equal(1f, rail.ScrimAlpha);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void DragFromItem_CancelCaptureSettlesWithoutInvokingNavigation()
     {
@@ -712,16 +988,12 @@ public class ModalWideNavigationRailTests
             // the overlay before injecting input; do not depend on the wall-clock render timer.
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var device = (IMouseDevice)window.PlatformImpl!.GetType().GetProperty("MouseDevice")!.GetValue(window.PlatformImpl)!;
-            var input = (Action<RawInputEventArgs>)window.PlatformImpl.GetType().GetProperty("Input")!.GetValue(window.PlatformImpl)!;
-            var root = window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl);
+            var mouse = new HeadlessMouseInput(window);
             var origin = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
-            void Send(ulong time, RawPointerEventType type, Point point) => input((RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), device, time, root, type, point,
-                type == RawPointerEventType.Move ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None)!);
-            Send(100, RawPointerEventType.LeftButtonDown, origin);
-            Send(116, RawPointerEventType.Move, origin - new Point(160, 0));
+            mouse.Send(100, "down", origin);
+            mouse.Send(116, "move", origin - new Point(160, 0));
             Assert.True(rail.ModalOffset < -150);
-            Send(132, RawPointerEventType.CancelCapture, origin - new Point(160, 0));
+            mouse.Send(132, "cancel", origin - new Point(160, 0));
             Advance(clock, window);
             Assert.Equal(0, clicks); Assert.False(item.IsPressed); Assert.False(rail.IsModalVisible);
             Assert.Null(window.MotionRoot.Diagnostics.LastError);

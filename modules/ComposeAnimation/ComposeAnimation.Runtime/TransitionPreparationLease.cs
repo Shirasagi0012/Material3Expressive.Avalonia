@@ -8,8 +8,12 @@ public sealed class TransitionPreparationLease : IDisposable
 {
     private Transition? _owner;
 
-    internal bool IsRuntime { get; }
-    internal TransitionPreparationLease(Transition owner, bool runtime = false) { _owner = owner; IsRuntime = runtime; }
+    internal bool RequiresFrames { get; }
+    internal TransitionPreparationLease(Transition owner, bool requiresFrames)
+    {
+        _owner = owner;
+        RequiresFrames = requiresFrames;
+    }
 
     /// <summary>False after release, transition disposal, or an explicit manual seek/snap.</summary>
     public bool IsActive => _owner is not null && !_owner.IsDisposed;

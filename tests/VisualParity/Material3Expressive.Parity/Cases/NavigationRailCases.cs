@@ -144,11 +144,7 @@ public sealed class NavigationRailCases
         {
             this.host = host; this.config = config;
             SetTheme(config.Dark);
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             icon = new RailMarker(config.IconWidth, config.IconHeight, icon: true);
             label = new RailMarker(config.LabelWidth, config.LabelHeight);
             Item = new NavigationRailItem { Icon = icon, Label = config.Labels == "none" ? null : label,
@@ -188,14 +184,10 @@ public sealed class NavigationRailCases
         {
             host.Window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
             // Both ends receive the same stock Compose ColorScheme, isolating rail behavior from MCU.
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
-            host.Window.Resources[Sys.Color.Primary] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
-            host.Window.Resources[Sys.Color.OnPrimary] = Color.Parse(dark ? "#381E72" : "#FFFFFF");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.Surface, Sys.Color.OnSurface, Sys.Color.Secondary,
+                Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer, Sys.Color.OnSurfaceVariant,
+                Sys.Color.Primary, Sys.Color.OnPrimary);
         }
         public ProbePoint[] Measure()
         {

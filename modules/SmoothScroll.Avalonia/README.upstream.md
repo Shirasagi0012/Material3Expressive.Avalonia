@@ -5,7 +5,7 @@ A fork of https://github.com/zxbmmmmmmmmm/SmoothScroll.Avalonia
 [![NuGet Version](https://img.shields.io/nuget/vpre/SmoothScroll.Avalonia)](https://www.nuget.org/packages/SmoothScroll.Avalonia)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/SmoothScroll.Avalonia)](https://www.nuget.org/packages/SmoothScroll.Avalonia)
 
-🌏: [Chinese](.github/README.zh.md)
+[中文集成说明](README.md) · The upstream translation at `.github/README.zh.md` is not part of this source distribution.
 
 SmoothScroll.Avalonia provides composition-driven smooth scrolling for Avalonia and a standalone
 `ScrollView` control. Its interaction model is inspired by WinUI's `InteractionTracker` and

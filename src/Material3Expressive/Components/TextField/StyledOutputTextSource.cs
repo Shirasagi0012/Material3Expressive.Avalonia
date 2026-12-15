@@ -11,6 +11,9 @@ namespace Material3Expressive.Components;
 internal sealed class StyledOutputTextSource(string text, string alternate, TextRunProperties defaults,
     IReadOnlyList<ValueSpan<TextRunProperties>> styles, int[] cuts) : ITextSource
 {
+    // The paragraph formatter requests runs by absolute UTF-16 offset.
+    internal int Limit { get; set; } = text.Length;
+
     internal static (int[] Cuts, IReadOnlyList<TextSelection> Clusters)? FindCuts(string text,
         IReadOnlyList<ValueSpan<TextRunProperties>> styles, FontWeight defaultWeight)
     {
@@ -64,9 +67,11 @@ internal sealed class StyledOutputTextSource(string text, string alternate, Text
 
     public TextRun? GetTextRun(int index)
     {
-        if (index >= text.Length) return null;
+        if (index >= Limit) return null;
+        if (styles.Count == 0 && cuts.Length == 0)
+            return new TextCharacters(text.AsMemory(index, Limit - index), defaults);
         var properties = defaults;
-        var end = text.Length;
+        var end = Limit;
         foreach (var span in styles)
         {
             if (span.Start > index) { end = span.Start; break; }
@@ -78,7 +83,7 @@ internal sealed class StyledOutputTextSource(string text, string alternate, Text
 
         var next = Array.BinarySearch(cuts, index + 1);
         if (next < 0) next = ~next;
-        var nextCut = next < cuts.Length ? cuts[next] : text.Length;
+        var nextCut = next < cuts.Length ? Math.Min(Limit, cuts[next]) : Limit;
         // Keep Avalonia's normal grapheme rounding everywhere else, including surrogate pairs.
         var graphemes = new GraphemeEnumerator(text.AsSpan(index));
         var limit = index;

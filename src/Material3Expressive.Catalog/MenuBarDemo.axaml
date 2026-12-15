@@ -3,9 +3,14 @@
         xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
         x:Class="Material3Expressive.Catalog.MenuBarDemo"
         Title="Menu bar" Width="900" Height="620">
+  <Window.Styles>
+    <Style Selector="Menu.contained">
+      <Setter Property="Theme" Value="{DynamicResource MaterialContainedMenuBarTheme}" />
+    </Style>
+  </Window.Styles>
   <DockPanel x:Name="Root">
     <!-- A typical application menu bar. Alt activates it; underscores mark access keys. -->
-    <Menu DockPanel.Dock="Top">
+    <Menu DockPanel.Dock="Top" m3:MenuAppearance.ActivateOnF10="True" m3:MenuAppearance.AnimateSubmenus="True" Classes.contained="{Binding #ContainedToggle.IsChecked}">
       <MenuItem Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" />
         <MenuItem Header="_Open…" InputGesture="Ctrl+O" />
@@ -43,28 +48,25 @@
           <MenuItem Header="Zoom _out" InputGesture="Ctrl+OemMinus" />
         </MenuItem>
       </MenuItem>
+      <MenuItem Header="_Document">
+        <MenuItem Header="Rename" />
+        <MenuItem Header="Share" />
+      </MenuItem>
+      <MenuItem Header="_Insert">
+        <MenuItem Header="Image" />
+        <MenuItem Header="Table" />
+      </MenuItem>
       <MenuItem Header="_Help" IsEnabled="False" />
     </Menu>
 
     <StackPanel Margin="24" Spacing="16">
       <StackPanel Orientation="Horizontal" Spacing="16">
         <ToggleSwitch x:Name="DarkToggle" Content="Dark" />
+        <ToggleSwitch x:Name="ContainedToggle" Content="Contained" />
         <ToggleSwitch x:Name="RtlToggle" Content="RTL" />
       </StackPanel>
       <TextBlock TextWrapping="Wrap" m3:MaterialText.Style="{m3:Typography BodyMedium}"
-                 Text="The bar is transparent; top-level items are LabelLarge in OnSurface with a 40 DIP state layer in a 48 DIP touch target. Submenus use the Material vertical menu. Press Alt, then use the arrow keys, Enter and Esc, or Alt+F/E/V." />
-      <!-- The same bar on a container color, as an app would set it (a proposal, not a default). -->
-      <TextBlock Text="On a container (app-set Background)" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
-      <Menu Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainer}}" CornerRadius="12" Padding="4,0">
-        <MenuItem Header="Document">
-          <MenuItem Header="Rename" />
-          <MenuItem Header="Share" />
-        </MenuItem>
-        <MenuItem Header="Insert">
-          <MenuItem Header="Image" />
-          <MenuItem Header="Table" />
-        </MenuItem>
-      </Menu>
+                 Text="Switch between transparent and contained backgrounds. The 40 DIP item sits in a 48 DIP touch target in both themes. Press Alt or F10 and navigate with the arrow keys, Enter and Esc. Alt+F opens File." />
     </StackPanel>
   </DockPanel>
 </Window>

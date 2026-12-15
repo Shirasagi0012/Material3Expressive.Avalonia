@@ -58,7 +58,9 @@ await Rail.State.CollapseAsync();
 原先编译的调用方需重新构建。
 
 默认状态的构造器或未挂载时的 SnapToAsync 可设置初值。State 可绑定到 ViewModel；同一宿主中多个 Rail 可共享状态，
-最后一个消费者卸载时取消动画，重挂载从保存的目标恢复。方法接受 CancellationToken，反向操作可取消旧任务。
+最后一个消费者卸载时取消动画，重挂载从保存的目标恢复。
+本轮授权后，同一 UI 线程内其他窗口还有消费者时，时钟随之转交，原操作结束，剩余窗口恢复保存的目标。
+若需独立的动画或主题，为每个窗口分配自己的状态。方法接受 CancellationToken，反向操作可取消旧任务。
 布局跟随 `TargetValue`；`CurrentValue` 不是稳定的“当前宽/窄”指示器，弹簧过冲时也可能返回 Collapsed。
 
 ```xml
@@ -116,7 +118,9 @@ sealed record FooterArrangement : NavigationRailArrangement
 配置变化时替换排列对象；不在回调内修改控件或启动动画。普通与 Modal 使用同一接口。
 Catalog 的“自定义目的地排列”可切换末项靠底，并同步到模态示例。原有静态成员和 SpacedBy 不需要迁移。
 
-`WindowInsets` 为物理 Thickness，桌面默认零，RTL 不交换物理边。`ContentPadding` 为逻辑边，默认顶部 Standard 为 44 DIP，
+默认取窗口系统栏的上、下和起始边，RTL 时起始边在右。显式 `WindowInsets` 是物理 Thickness，RTL 不交换物理边。
+本轮授权后，在带系统栏的窗口如需原先的零留白，直接设置 `WindowInsets="0"`。模态浮层默认还会避开停靠键盘，宿主已处理时设 `UseSoftwareKeyboardInset="False"`。
+`ContentPadding` 为逻辑边，默认顶部 Standard 为 44 DIP，
 Compact 为 32 DIP。Compact 的 Header 间距为 32 DIP，收起时的默认项间距为 2 DIP。模态 Rail 采用同一组默认值。
 Background / Foreground / CornerRadius 控制容器。Item 可分别覆盖 SelectedIconColor、IndicatorColor、
 两种位置的 SelectedTextColorTopIconPosition / SelectedTextColorStartIconPosition，以及未选中和禁用内容色。
@@ -126,6 +130,12 @@ Background / Foreground / CornerRadius 控制容器。Item 可分别覆盖 Selec
 
 Modal 与普通 Rail 共用 State 和 Item API。`HideOnCollapse="False"` 保留收起态占位；true 不占布局空间，
 并启用水平拖动关闭。展开浮层覆盖整个 TopLevel 客户区，与 Rail 在页面中的位置无关。
+
+本轮授权调整非活动内容的生命周期。展开栏收起后卸载 ExpandedHeader，隐藏式栏也会卸载内联标题和项目。
+嵌套弹层随所在内容退出窗口，保留原打开请求。需要在关闭期间保存的状态请放在数据或外部 State 中，
+依赖窗口的操作请等到相应控件重新 Loaded 后执行。外部状态收起时，隐藏式栏的水平位移也改为帧末接收目标。
+请等待下一帧读取位移，直接拖动和点击遮罩无需改变。点击遮罩关闭的过程中，改变栏宽会更新关闭位置，
+重新拖动会接管这次移动。需要观察外部状态时请订阅 State 的属性通知，避免依赖异步续体的先后顺序。
 
 ```xml
 <m3:ModalWideNavigationRail x:Name="ModalRail" HideOnCollapse="True">
@@ -150,14 +160,27 @@ ExpandedHeaderTopPadding 提供展开 Header 的额外顶部留白。
 CollapsedCornerRadius / ExpandedCornerRadius 默认 0 / 16 DIP。
 
 Modal 阻挡背景输入并约束焦点，关闭后恢复原焦点。Escape 在 KeyUp 关闭，
-ShouldDismissOnBackPress 只控制 TopLevel.BackRequested，不禁用 Escape。
+ShouldDismissOnBackPress 控制窗口返回及其预览，不禁用 Escape。
 面板和遮罩的辅助技术名称随当前 UI 语言读取，简体中文默认为“侧边导航栏”和“关闭此栏”。设置 `ModalWideNavigationRail` 的 `AutomationProperties.Name` 可以命名面板；模板中的面板或遮罩也可分别设置自己的名称。清除应用名称后恢复默认译文。
+
+### 预览系统返回
+
+宿主能取得连续进度时，可以使用[窗口返回会话](../../Foundation/Overlays/README.md#连续返回本轮授权)。
+每次调用 `gesture.Update(progress, fromLeftEdge, touchY)` 都传物理起始边。与导轨同侧时向外拉伸，另一侧向内收缩。
+取消时回弹，提交时经由窗口的 BackRequested 请求收起。State 可以拒绝收起。系统已经派发返回事件时无需再次提交。
+
+本轮授权加入这项可选接入。默认模板使用两层 MaterialSurface，自定义模板提供 PART_ModalSurface 与其内部的 PART_BackContent，
+依次将 RenderTransformOrigin 设为 `0%,50%` 和 `100%,50%`。未提供内层时仍可执行普通返回。回退时移除宿主的连续进度调用即可。
 
 ## 使用边界
 
 展开/收起的纵向布局有已确认的连续化适配；自定义模板或 ItemContainerTheme 若给移动容器重新启用
-UseLayoutRounding，会重新量化运动。真实文字、触屏拖动、屏幕阅读器以及跨 TopLevel 共享 State 尚未验收。
-本组件面向桌面，未提供 Android predictive back；Indicator 混色仍有已记录的未解决差异。
+UseLayoutRounding，会重新量化运动。同一 UI 线程的两个窗口可共享 State。提供时钟的窗口最后一个视图卸载时，
+新窗口按保存的目标接续。新窗口还没有可用的状态动画时，展开与收起会抛出 InvalidOperationException，
+不会排队。提供有效配置后可再次调用。窗口交接与恢复已经在 Headless 下验证，见[决定 74](../../../../docs/DECISIONS.md#74-多个视图使用同一动画状态本轮授权)
+和[恢复用例](../../../../tests/Material3Expressive.Tests/NavigationMotionReadinessTests.cs)。
+真实文字、触屏拖动、屏幕阅读器及跨物理屏幕的 DPI 变化尚未验收。
+宿主负责提供系统返回进度，Android 设备手势尚未实测。退选时指示器个别帧有 1 级通道差。
 
 Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 展示 Wide 与两种 Modal 模式；
 状态生命周期、适配依据及复现入口见 [INTERNALS.md](INTERNALS.md)。

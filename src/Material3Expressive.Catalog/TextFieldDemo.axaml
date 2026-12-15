@@ -33,7 +33,7 @@
       </Grid>
       <TextBlock Text="Shared editing state" FontSize="20" />
       <Grid ColumnDefinitions="*,*" ColumnSpacing="28">
-        <m3:StateTextField x:Name="StateEditor" Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Multiline draft" />
+        <m3:StateTextField x:Name="StateEditor" AcceptTextDrops="True" Theme="{StaticResource MaterialFilledTextFieldTheme}" m3:MaterialTextField.Label="Multiline draft" />
         <m3:StateTextField x:Name="StatePreview" Grid.Column="1" IsReadOnly="True"
                            Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Read-only preview" />
       </Grid>
@@ -42,6 +42,8 @@
                          m3:MaterialTextField.SupportingText="Up to six letters or digits" />
       <WrapPanel>
         <Button Content="Replace draft and select all" Click="ReplaceDraft" />
+        <Button Content="Bold selection" Focusable="False" Click="BoldDraft" />
+        <Button Content="Center selection" Focusable="False" Click="CenterDraft" />
         <Button Content="Save draft" Click="SaveDraft" />
         <Button x:Name="RestoreDraftButton" Content="Restore saved draft" IsEnabled="False" Click="RestoreDraft" />
         <Button Content="Undo draft edit" Click="UndoDraft" IsEnabled="{Binding CanUndo, ElementName=StateEditor}" />

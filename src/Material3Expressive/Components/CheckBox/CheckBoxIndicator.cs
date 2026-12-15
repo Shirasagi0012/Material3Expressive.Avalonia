@@ -11,6 +11,7 @@ using Avalonia.Skia;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Interaction;
 using SkiaSharp;
 
@@ -118,7 +119,7 @@ internal sealed class CheckBoxIndicator : Control
             _interaction = interaction;
             interaction.ConnectSource(InteractionSource ?? _localSource);
         }
-        _attachScope = AnimationScope.Get(this).CreateChild("CheckBox indicator");
+        _attachScope = AnimationScope.CreateAttachment(this, "CheckBox indicator");
         EnsureShapeTransition();
         _checkColor = new Animatable<Color>(new ColorConverter(), CheckTarget, default);
         _boxColor = new Animatable<Color>(new ColorConverter(), BoxTarget, default);
@@ -277,7 +278,7 @@ internal sealed class CheckBoxIndicator : Control
                         Math.Max(0, radius - inset), Math.Max(0, radius - inset), fill);
                     canvas.DrawRoundRect(new SKRect(half, half, size - half, size - half), radius - half, radius - half, stroke);
                 }
-                float Lerp(float a, float b) => (1 - gravitation) * a + gravitation * b;
+                float Lerp(float a, float b) => MathUtils.Lerp(a, b, gravitation);
                 using var builder = new SKPathBuilder();
                 builder.MoveTo(size * 0.2f, size * Lerp(0.5f, 0.5f));
                 builder.LineTo(size * Lerp(0.4f, 0.5f), size * Lerp(0.7f, 0.5f));

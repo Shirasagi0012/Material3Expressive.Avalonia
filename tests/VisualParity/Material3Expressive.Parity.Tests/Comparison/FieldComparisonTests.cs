@@ -1,10 +1,13 @@
 using Material3Expressive.Parity;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class FieldComparisonTests
 {
+    static Comparison Compare(Capture e, Capture a) => ParityComparison.Run(Metadata, e, a, "", "", Temp());
+
     [Fact]
     public void StructuredIssuesListAllActualDescriptorConflicts()
     {

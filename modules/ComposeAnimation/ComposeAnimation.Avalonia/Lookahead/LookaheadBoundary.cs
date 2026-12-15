@@ -136,7 +136,7 @@ public sealed class LookaheadBoundary : Control,
         if (target.LayoutData is not TargetRecord { ContentSlot: { } slot })
             throw new InvalidOperationException("LookaheadBoundary requires a target content slot.");
         var current = finalSize.Deflate(padding);
-        var aligned = EnterExitMotion.Align(slot, current, ContentAlignment, FlowDirection);
+        var aligned = ContentAlignment.Align(slot, current, FlowDirection);
         LookaheadPlacement.ArrangeNativeChild(this, _contentHost,
             new Rect(aligned.X + padding.Left, aligned.Y + padding.Top, slot.Width, slot.Height));
         return finalSize;

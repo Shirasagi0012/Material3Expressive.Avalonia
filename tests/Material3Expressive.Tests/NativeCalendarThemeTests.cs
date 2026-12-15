@@ -1,6 +1,5 @@
 using System.Globalization;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -336,9 +335,7 @@ public sealed class NativeCalendarThemeTests
 
     private static void OpenPicker(Window window, CalendarDatePicker picker)
     {
-        var button = picker.GetVisualDescendants().OfType<Button>()
-            .Single(control => AutomationProperties.GetName(control) == "Choose date");
-        Click(window, button);
+        Click(window, Part<Button>(picker, "PART_Button"));
         Assert.True(picker.IsDropDownOpen);
     }
 

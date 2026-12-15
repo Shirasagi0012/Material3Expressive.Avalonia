@@ -21,9 +21,9 @@ AndroidX `f3ed195f0c9ef9eafe437351d974c9ec49ecc2ea` 为逻辑依据，Core `a9e4
 | `PagerMeasure.measurePager` / `createPagesBeforeList` / `createPagesAfterList` | `CarouselPanel.Virtualization`：页范围、容器生成/回收与焦点页保留 |
 | `PagerState.performScroll` / `PagerMeasureResult.copyWithScrollDeltaWithoutRemeasure` | `CarouselScrollPosition` / `CarouselPanel.LayoutStateAt` |
 | `SnapFlingBehavior` / `PagerSnapLayoutInfoProvider` / `CarouselDefaults` | `CarouselFling` / panel 的 approach、snap 计算 / `FlingMode` |
-| Core `DragGestureNode` / `Lsq2VelocityTracker` | `HorizontalCarousel.Input` / 现有共享 `VelocityTracker` |
+| Core `DragGestureNode` / `Lsq2VelocityTracker` | `HorizontalCarousel.Input` / 现有共享 `Lsq2VelocityTracker` |
 | `pagerSemantics` / `PagerScrollScope.calculateDistanceTo` | `HorizontalCarousel.Automation` / panel 的 Pager 位移分支 |
-| Core `MouseWheelScrollingLogic` / `ScrollableNode.onKeyEvent` | 共享 `MouseWheelScroll` / `HorizontalCarousel.Wheel` / `OnKeyDown` |
+| Core `MouseWheelScrollingLogic` / `ScrollableNode.onKeyEvent` | 共享 `ScrollInput` / `HorizontalCarousel.Input` / `OnKeyDown` |
 | `ContentInViewNode` / `BringIntoViewRequestPriorityQueue` / `DefaultPagerBringIntoViewSpec` / `UpdatableAnimationState` | `HorizontalCarousel.Focus` |
 
 ## 2. 关键机制与架构契约
@@ -48,6 +48,10 @@ ScrollIntoView 在首次布局后同步创建目标容器；普通 ScrollToItem 
 
 Tab 搜索沿默认页范围逐次增加一页，上限是 `2 * max(1, viewport / (pageSize + spacing))`；成功或失败都同步释放临时范围。焦点本身使目标页保留。窗口继续处理搜索失败后的离开/回绕，RTL 的 Next/Previous 仍按逻辑页序。固定 Core `RootNodeOwner.skiko.kt` 只默认映射 Tab/Shift+Tab（以及 Enter/Exit），没有左右键映射。原先尝试给左右键默认移动的实验已按这份平台源码撤回，双端 `nav-next` 保留为无移动断言。
 
+本轮授权新增 `TryMoveFocus`。方向搜索按固定两端的 `TwoDimensionalFocusSearch.kt` 对物理矩形投影，比较轴向重叠、远边和截断后的加权距离。左右查找可申请临时页，上下只查已放置项。按 `LazyLayoutBeyondBoundsState.kt` 与 `PagerMeasure.kt`，视口前额外钉住的索引升序排列，依次从常驻页前沿向前放置。整个查询使用开始时的矩形，避免临时布局改变起点。焦点被其他代码转移时停止搜索。边界返回 false，外层窗口接管后续请求。
+
+程序式方向移动使用 Avalonia 的 Unspecified，不合成按键或激活键盘装饰。实体 Tab 继续使用 Tab，保留平台的可见焦点提示。三个 `nav-move` 系列场景 75 帧图像和观测全等。另测 `uncontained.ltr.nav-reverse` 的 Tab 值、页面和滚动位置相同，Avalonia 为可聚焦的普通 Control 添加了平台焦点框，固定 Core 的裸 focusable 没有这个框。本轮保留可访问性提示，应用自定义了焦点绘制时可给该内容指定自己的 `FocusAdorner`。
+
 **原生键盘导航**：Avalonia 12.1.5 公开 `IFocusManager.FindNextElement` 与实际窗口的 Tab 路径不同；在虚拟页中，前者可能返回回绕目标，后者找到页内目标。组件局部绑定内部 `KeyboardNavigationHandler.GetNext`，只查询目标，实际焦点仍由原生 Focus 建立；用 `DynamicDependency` 保留裁剪目标，缺失方法明确失败。查询期间内部面板临时使用 Contained 导航，结束即释放，不阻止窗口离开。这样保留 TabIndex、组内遍历、自定义导航与子控件消费键盘的能力，而不复制整套 Avalonia 导航。此内部依赖须随 Avalonia 升级重跑测试；不推广为全库公共抽象。
 
 首尾吸附位置随项目索引变化，不使用统一步长取代 `getSnapPositionOffset`。RTL 只翻转排列，不翻转内容内部绘图。模板独立承担遮罩与路径边框，不覆盖用户内容的变换。
@@ -59,7 +63,7 @@ Fling 分为 decay approach 与 spring snap 两阶段，接续速度及帧时刻
 
 Core `CanDragCalculation` 排除鼠标；触屏／笔在主轴越过 18 DIP 后捕获指针，保留超出阈值的位移。固定 Core 的 `isDraggableVelocityTrackerFixEnabled=false`，因此速度采样不包括越过阈值之前的 MOVE。拖动事件通过共享 InteractionSource 配对，禁用／捕获丢失终止手势，程序导航和卸载取消旧手势与动画。配置变更的取消回弹使用已有 `ScheduleFrameCommit`，对应 Core 在重组后启动副作用；正常释放与捕获丢失不延迟，后续导航或卸载会撤销待提交回弹。
 
-水平滚轮按固定 Core `OneDimensionalScrollValueAdapter` 选择主轴，RTL 在消费前转为逻辑方向。已开始的滚轮序列在 Tunnel 优先接收，否则在 Bubble 等待后代；静止时不能消费的方向继续传递。共享 MouseWheelScroll 保留批量合并、物理像素阈值、线性余量和差分速度，完成后调用原 Carousel fling；无鼠标 DragInteraction。导航和卸载取消旧滚轮运动，不让旧 timeout 启动迟到的 fling；Animation 优先级贡献保留 ScrollOffset 绑定。
+水平滚轮按固定 Core `OneDimensionalScrollValueAdapter` 选择主轴，RTL 在消费前转为逻辑方向。已开始的滚轮序列在 Tunnel 优先接收，否则在 Bubble 等待后代；静止时不能消费的方向继续传递。共享 ScrollInput 保留批量合并、物理像素阈值、线性余量和差分速度，完成后调用原 Carousel fling；无鼠标 DragInteraction。导航和卸载取消旧滚轮运动，不让旧 timeout 启动迟到的 fling；Animation 优先级贡献保留 ScrollOffset 绑定。
 
 PageUp/PageDown 对应固定 AndroidX/Core `ScrollableNode.onKeyEvent`，由聚焦后代冒泡到 Carousel；Ctrl、KeyUp 和已消费事件不处理。每次按键消费物理像素取整后的视口宽度，RTL 反转，不追加吸附。
 
@@ -84,11 +88,17 @@ Pager 的绝对页坐标与实际视口 offset 分开计算边界；无法复用
 
 ## 3. 已确认决定与已知差异
 
-`CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。
+`CarouselPosition` 保存逻辑索引与页内比例，恢复时从当前 Items.Count 取得项数。Compose 的 PagerState 在 save 时另存临时计数，随后由 itemCount lambda 替换；Avalonia 的集合由 ItemsControl 提供。应用可序列化位置，恢复不继续上次的滚动速度或动画。本轮授权的 `SavedState` 以 [PagerSaveState](../../Foundation/Input/PagerSaveState.cs) 保存同一份数据及当前页数。空集合、无效视口和待恢复期间禁止覆写，恢复仍由 `CarouselPanel` 根据首个有效策略定位。
 
-MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。本地内容变换参与命中测试；Compose 的绘制平移不改变 semantics / 输入坐标，复杂交互和真实辅助技术需专项核验。
+MultiAspect 通过内容控件承载 modifier，视口由宿主拥有。显式路径描边沿用[共享轮廓](../../../../docs/DECISIONS.md#29-carousel-路径描边)。固定版的绘制视差不改变 semantics 和输入坐标。合成路径只平移内容的合成视觉，UI 侧裁剪保留最近位置供命中。原生及显式 DrawInfo 路径的内容变换继续参与命中。
 
-MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使用物理 ScrollContentPresenter。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。自动预取、程序式二维焦点搜索与通用页状态保存仍属缺口。
+MultiAspect 自动接入主题的物理平滑滚动及原生视口。Catalog 与 `multi-aspect-carousel.smooth` 使用前者，原有双端场景保留独立的 ScrollContentPresenter 对照。经典三变体由 `HorizontalCarousel` 持有布局，使用 VirtualizingPanel 保留当前实现的页；访问远处容器前先 `ScrollIntoView`。
+
+### 预取（本轮授权）
+
+Core 的 `PrefetchScheduler.skiko.kt` 在桌面委托给 `NoOpPlatformPrefetchScheduler`，所以保持默认关闭。开启后按固定 `PagerState.kt` 的 `notifyPrefetch` 对超过半个物理像素且符合释放手势方向的滚动，越过已放置范围再取一页。MultiBrowse 和 Hero 的常驻范围各多两页，Uncontained 无额外常驻页。`PageRange` 同时用于布局、焦点和预取。桌面没有 Compose 的帧预算，按预计下一步能否到达页边缘选择 Background 或 Loaded，手势方向仅在本次释放期间有效。
+
+[CarouselPanel.Prefetch.cs](CarouselPanel.Prefetch.cs) 在逻辑树中准备和测量，不创建可见或可聚焦副本。方向、集合、约束或宿主改变时释放无效请求。到达预取页时重用原容器，放置后照常通知 Prepared。应用若依赖模板只在正常布局时创建，可保留默认值。测试覆盖反向、关闭、换源、卸载、准备期间取消及模板复用。
 
 `IScrollProvider` 将大、小增减都映射为一项分页，百分比映射到逻辑滚动范围。分页消费 Pager 的 `calculateDistanceTo`，与 CarouselState 程序导航的距离独立。禁用用户滚动隐藏该 provider，禁用控件拒绝操作。
 
@@ -96,14 +106,22 @@ MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使�
 
 显式路径按遮罩尺寸生成、按真实 FlowDirection 解析逻辑角，再平移到 mask 起点；CarouselMask 本身绕过 Avalonia 镜像，不重复反转路径。边框以原始布局尺寸运行已有 Generic 分支，保留粗描边判定、路径原点、缓存尺寸和反向擦除。MaskShape 的 addOutline 不复制源的 EvenOdd 填充，使用新路径默认 NonZero；MultiAspect 空路径回退完整矩形，经典 GenericShape 保留空路径。不能把这些规则改成 Surface 的直接路径消费规则。
 
-**尚未实现**：设备专用触控板 Pan/惯性、嵌套滚动；SmoothScroll 合成线程遮罩接入。
+平移与惯性的边界见[共享决定](../../../../docs/DECISIONS.md#55-分页和日历的触控板平移本轮授权)。
+
+经典三变体作为父级和子级均接入[分页的嵌套滚动](../../../../docs/DECISIONS.md#57-分页与日历的嵌套滚动本轮授权)。
+
+[本轮授权的合成接线](../../../../docs/DECISIONS.md#58-物理滚动的同步遮罩本轮授权)使用内容根相对位置、边距和缩放，两个线程共用 MaskLayout.At。MultiAspectOutline 的轮廓算法和 SurfaceOutline 共用 PathBorderMask。边框缓存跟随挂载期，显式 DrawInfo 后恢复自动模式仍可复用先前的大位图。沿曲线先给 Alpha8 着色再采样，反转操作会使 Fan 的 RTL 边缘色差达到 5。模板替换、属性变更、卸载或显式 DrawInfo 解除订阅。
+
+固定版 LazyListMeasure 和 LazyGridMeasure 在项末尾的正间隔仍可见时保留该项。StackPanel 与 Grid 分别用子项和行列判断末端。负间隔由上游 minOffset 抵消。自定义排列及逻辑视口可用显式 DrawInfo。
+
+
 滚轮算法和设备元数据边界见[桌面滚轮决定](../../../../docs/DECISIONS.md#33-pager-组件的桌面滚轮算法复用)。
 
 **未经验证**：实际触屏、精确滚轮／触控板硬件、辅助技术、跨平台栅格、非均匀/非纯色描边以及第三方虚拟化宿主的适配。双端失败如实保留，不修改基准或容差。
 
 ## 4. 验证入口
 
-`CarouselShapeTests` 和双端 `carousel-shape` 覆盖两轴、约束、粗描边及形状替换。CenteredHero、MultiBrowse 非对称圆角的边缘栅格曾超差。Uncontained 重复翻页、取消焦点导航和调整视口也需分开比较边缘与实际几何。MultiBrowse LTR 放大视口时正在进行的焦点导航曾有短暂位置差；跟踪 `CarouselCases` 的 grow 场景。
+`CarouselShapeTests` 和双端 `carousel-shape` 覆盖两轴、约束、粗描边及形状替换。本轮授权下复核 CenteredHero、MultiBrowse 的四个非对称圆角方向组合，原容差下均通过。MultiBrowse LTR 在焦点导航中放大视口，旧实现曾连续五帧偏移 0.5 至 0.75 DIP。固定 Core 的 `UpdatableAnimationState` 在 `afterFrame` 读取刚消费滚动的网格。本地先以 Normal 优先级结算这笔位移和剩余距离，再让 Render 布局更换吸附网格。回退该顺序会恢复上述中间帧偏移。`GrowingViewportDuringFocusUsesTheGridThatConsumedTheFrame` 固定了双端 grow 的连续位置及终点。Uncontained 重复翻页及取消焦点导航仍需区分边缘与实际几何。
 
 虚拟化的 `carousel.measuredPageIndices` 读取 Pager 实际测量的可见页与视口前后的额外页，排除已停用的组合槽。`carousel-focus-search` 检查稀疏可聚焦项以及两个视口的搜索上限。Uncontained 的焦点接受结果取决于目标页是否仍在活动页中；使用 `carousel-focus` 的 previous / reverse 复核。
 
@@ -112,7 +130,7 @@ MultiAspect 自动接入更新 UI 布局的视口；Catalog 和双端场景使�
 - Catalog：`CarouselDemo`。
 - `CarouselTests` 和 `CarouselCases.cs` / `.kt`：经典三变体、RTL、首中末项目、少量集合、内容 padding、窄视口、分数尺寸、程序动画、fling、触屏事件与辅助技术分页；参考调用真实固定 Core 组件。
 
-MultiAspect 的 `static.offset-250` 中，Compose LazyList 仍报告主体离开视口但尾部间距相交的项目；本地按主体几何枚举，该读数缺少可配对项。两端分别按实际宿主读取。
+本轮授权。原来只看主体几何会提前丢掉尾部间距尚可见的项。固定两端 `LazyListMeasure.kt` 与 `LazyGridMeasure.kt` 在排除前一项或行前加上间隔。自动测量对同轴 StackPanel、Grid 取实际尾距，明确传入的 DrawInfo 不变。列表和网格在 107/108 的边界测试及 `static.offset-128`、`static.offset-250` 双端全等。需要完全由宿主决定可见性时可继续提供 DrawInfo。
 
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --filter FullyQualifiedName~MultiAspectCarouselTests

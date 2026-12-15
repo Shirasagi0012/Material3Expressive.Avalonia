@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -71,11 +70,6 @@ public sealed class DateRangeMonthMotionCases
             writer.Submit(host.Snapshot(id, id, [new ProbePoint("months", picker is null ? "date-range-month-list" : "date-range-calendar", null, facts.ToArray())], true));
         }
         Sample("initial");
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
-        var mouse = (IMouseDevice)impl.GetType().GetProperty("MouseDevice")!.GetValue(impl)!;
         var origin = c.RealPicker ? new Point(220, 450) : new Point(84, 124);
         Task? fling = null;
         for (long elapsed = 16000; elapsed <= 1280000; elapsed += 16000)
@@ -105,7 +99,7 @@ public sealed class DateRangeMonthMotionCases
                     if (elapsed == release) distance = 88;
                     var point = origin - new Vector(0, distance);
                     var type = elapsed == 16000 ? RawPointerEventType.TouchBegin : elapsed == release ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
-                    input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root, type, point, RawInputModifiers.None, 1L)!);
+                    host.SendTouch(type, point);
                     writer.Record(time, "input", $"touch {type} ({point.X},{point.Y})");
                 }
                 if (elapsed == 160000 && c.Action == "interrupt")
@@ -116,7 +110,7 @@ public sealed class DateRangeMonthMotionCases
             }
             if (c.Action == "wheel" && elapsed == 16000)
             {
-                input((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse, (ulong)(1000 + time / 1000), root, origin, new Vector(0, -3), RawInputModifiers.None)!);
+                host.SendWheel(origin, new Vector(0, -3));
                 writer.Record(time, "input", "vertical wheel -3");
             }
             host.Frame(time);

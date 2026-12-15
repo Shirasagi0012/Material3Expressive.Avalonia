@@ -2,6 +2,7 @@
 // Copyright 2023 The Android Open Source Project. Licensed under Apache-2.0 (LICENSE.txt).
 using Avalonia.Controls;
 using Avalonia.Input;
+using ComposeAnimation;
 
 namespace Material3Expressive.Components;
 
@@ -9,11 +10,40 @@ internal sealed partial class ClockFace
 {
     private bool _dialFocusable;
     private bool _keyboardActivation;
+    private IDisposable? _activationCommit;
+    private Action? _focusOnArrange;
 
     internal void SetDialFocusable(bool value)
     {
+        if (!value)
+        {
+            _activationCommit?.Dispose();
+            _activationCommit = null;
+            _focusOnArrange = null;
+            _keyboardActivation = false;
+        }
         _dialFocusable = value;
         foreach (var label in _labels) label.Focusable = value;
+    }
+
+    // ClockText requests focus from LaunchedEffect on the active screen. The selector
+    // and the new clock labels can commit in either order within the same frame.
+    internal void RequestActivation()
+    {
+        if (_scope is not { } scope || TopLevel.GetTopLevel(this)?.FocusManager is not { } manager) return;
+        var focus = manager.GetFocusedElement();
+        var selection = _controller.Selection;
+        _activationCommit?.Dispose();
+        _activationCommit = scope.ScheduleFrameCommit(() =>
+        {
+            _activationCommit = null;
+            _focusOnArrange = () =>
+            {
+                if (selection == _controller.Selection && ReferenceEquals(focus, manager.GetFocusedElement()))
+                    Activate();
+            };
+            InvalidateArrange();
+        });
     }
 
     internal void Activate()

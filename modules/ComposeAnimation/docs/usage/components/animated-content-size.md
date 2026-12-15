@@ -73,7 +73,15 @@ Use an explicit [LookaheadRoot](animated-bounds.md) only when a parent or anothe
 </ca:LookaheadRoot>
 ```
 
-The predictive path requires the default template, direct control content, stretch horizontal and vertical content alignment, and no content template, padding or border thickness on the host. Use a `LookaheadBoundary` as the direct content for a decorated native subtree. Unsupported configurations fail at target measurement.
+Use the default template with a direct control or empty content. The host can supply its own padding, border and alignment. For a data template, put a regular `ContentControl` inside a `LookaheadBoundary` and use the boundary as the direct content.
+
+### 在预布局中使用装饰（本轮授权）
+
+原先预布局只预测子项几何，因而拒绝内边距、边框和非拉伸对齐。默认模板在每一帧都给呈现器完整的目标尺寸。
+现在与原生 `ContentPresenter` 一样，分别取整 `Padding` 和 `BorderThickness` 再合并。
+外层的 `ContentAlignment` 放置整个装饰框。内层水平和垂直内容对齐仍可设置，呈现器恰好获得请求尺寸时没有剩余空间可分配。
+自然文字高度保留小数，容器按自己的 `UseLayoutRounding` 处理最终尺寸。
+已有的装饰子树无需改动。切换为默认模板提供的装饰时去掉子树中的重复留白，回退可将装饰移回子项。
 
 For a change of slot in an existing layout, see [MotionSlot](native-layout.md). For transitions between old and new content, see [AnimatedContent](animated-content.md). For coordinated reflow at intermediate widths, see [AnimatedBounds](animated-bounds.md) and [custom predictive containers](../advanced/custom-lookahead-containers.md).
 

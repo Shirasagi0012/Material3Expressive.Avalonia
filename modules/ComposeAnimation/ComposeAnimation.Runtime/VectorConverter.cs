@@ -69,8 +69,16 @@ public sealed class VectorConverter : ITwoWayConverter<Avalonia.Vector>
         destination[1] = value.Y;
     }
 
-    public Avalonia.Vector From(ReadOnlySpan<double> vector) =>
-        new(vector[0], vector[1]);
+    // Slide and alignment channels model IntOffset. Signed offsets round like
+    // IntSize but must not be clamped to zero. A public Vector stays continuous.
+    internal double LayoutScale { get; set; }
+
+    public Avalonia.Vector From(ReadOnlySpan<double> vector) => Project(new(vector[0], vector[1]));
+
+    internal Avalonia.Vector Project(Avalonia.Vector value) => LayoutScale > 0
+        ? new(Math.Floor((float)(value.X * LayoutScale) + .5) / LayoutScale,
+            Math.Floor((float)(value.Y * LayoutScale) + .5) / LayoutScale)
+        : value;
 }
 
 public sealed class SizeConverter : ITwoWayConverter<Avalonia.Size>
@@ -83,8 +91,17 @@ public sealed class SizeConverter : ITwoWayConverter<Avalonia.Size>
         destination[1] = value.Height;
     }
 
-    public Avalonia.Size From(ReadOnlySpan<double> vector) =>
-        new(vector[0], vector[1]);
+    // Only layout size channels opt into Compose's IntSize projection. Keep the
+    // vector in DIPs, including its signed velocity, and quantize sampled values
+    // before a reversed segment reads them. Ordinary Size animations stay continuous.
+    internal double LayoutScale { get; set; }
+
+    public Avalonia.Size From(ReadOnlySpan<double> vector) => LayoutScale > 0
+        ? new(PixelSize(vector[0]), PixelSize(vector[1]))
+        : new(vector[0], vector[1]);
+
+    private double PixelSize(double value)
+        => Math.Max(0, Math.Floor((float)(value * LayoutScale) + .5)) / LayoutScale;
 }
 
 /// <summary>

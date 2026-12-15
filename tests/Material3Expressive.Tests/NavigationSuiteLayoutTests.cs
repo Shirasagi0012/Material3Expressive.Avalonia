@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -48,6 +49,46 @@ public class NavigationSuiteLayoutTests
             Assert.Equal(new Point(138, 126), primary.TranslatePoint(default, suite));
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SnapPublishesStateBeforeLayoutStartsItsOwnFrameSequence()
+    {
+        using var clock = new MotionTestClockScope();
+        var state = new NavigationSuiteScaffoldState();
+        var body = new Border();
+        var suite = new NavigationSuiteScaffoldLayout
+        {
+            Width = 241, Height = 167, Content = body, State = state,
+            NavigationSuite = new Border { Width = 53.25, Height = 167 },
+            NavigationSuiteType = NavigationSuiteType.WideNavigationRailExpanded,
+            FlowDirection = Avalonia.Media.FlowDirection.RightToLeft
+        };
+        var window = DialogTests.Show(suite);
+        window.SetRenderScaling(4);
+        void At(int millis)
+        {
+            clock.SendFrame(TimeSpan.FromMilliseconds(millis));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        try
+        {
+            At(0);
+            Assert.True(state.SnapToAsync(NavigationSuiteScaffoldValue.Hidden).IsCompletedSuccessfully);
+            Assert.Equal(NavigationSuiteScaffoldValue.Hidden, state.CurrentValue);
+            Assert.False(state.IsAnimating);
+            At(16);
+            At(32);
+            Assert.Equal(187.75, body.Bounds.Width);
+            At(48);
+            // Core navigation-suite-layout.rail.rtl, 32ms after the snap frame.
+            Assert.Equal(191.5, body.Bounds.Width);
+            At(96);
+            Assert.Equal(216.5, body.Bounds.Width);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
     }
 
     [AvaloniaFact]

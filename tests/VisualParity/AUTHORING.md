@@ -13,6 +13,20 @@
 ComposeHost 同时向默认平台 WindowInfo 提供实际窗口像素尺寸；仅设置 scene.size 不会更新
 WindowInfo，Core 的桌面阴影光照会单独读取后者。显式非零窗口环境由用例负责，宿主保留它。
 
+注入非零系统栏与输入法时，覆写 `PlatformContext.windowInsets` 为
+[CaptureWindowInsets](reference/src/main/kotlin/capture/CaptureWindowInsets.kt)。两个 getter 返回物理像素，
+可读取随时间变化的快照状态。空平台默认的 `excluding` 会保留已被外层 Dialog 处理的键盘高度，
+这个测试实现沿用固定 Core 平台的排除语义。组件的消费和布局仍由上游代码执行。
+
+捕获窗口内弹层时，在 Mount 前使用 `host.UsePopupLayer()` 让窗口模板提供 PART_VisualLayerManager。
+默认注册 PART_ContentPresenter。需要保留匿名呈现器的场景传 `registerPresenter: false`，
+需要窗口背景随模板绘制时传 `bindBackground: true`。场景自己选择窗口尺寸、定位及输入。
+
+要读取已提交的 Core 语义，用 `semanticsUnder(probe.coordinates)` 取得当前节点及其后代的缓存，
+按布局树前序排列。需要节点身份、祖先条件或短路查找时，使用
+[layoutChildren 和 cachedSemantics](reference/src/main/kotlin/capture/LayoutInspection.kt)。
+场景自己选择要观测的节点、执行的动作和读数。避免从用例直接反射布局子项或用计算语义的 getter 触发更新。
+
 ## 用例分类与稳定输入
 
 鼠标主键场景通过 `host.AdvanceTo(timeUs); host.Input("down" / "move" / "up", position)` 发送，
@@ -20,7 +34,11 @@ WindowInfo，Core 的桌面阴影光照会单独读取后者。显式非零窗�
 Avalonia 入口复用 Headless 窗口的原生 MouseDevice、InputRoot 和 raw-input 路由，保留捕获与按键状态；
 Input 本身不发送动画帧、不主动绘制，场景继续显式调用 Draw/Frame，输入前应已提交实际命中几何。
 不要用 Headless `Window.MouseMove/MouseDown/MouseUp` 编写需要时间一致的主键场景：这些扩展从真实秒表取时间，
-会使速度受截图和机器耗时影响。右键、触摸与键盘的专用入口不由这个主键适配器覆盖。
+会使速度受截图和机器耗时影响。右键与键盘仍使用各自入口。
+
+单点触摸可在同一个 DIP 入口使用 Avalonia `host.Input("down", position, touch: true)` 和 Core `host.input("down", position, touch = true)`。移动和抬起时也传入该参数。它们按相同规则投递事件、处理待执行任务并记录 `pointerType = touch` 和 `button = null`。不要用鼠标主键代替触摸，桌面 Core 会根据 button 选择输入模式。
+
+直接投递触摸和滚轮也先推进场景时间。Avalonia 用 `host.SendTouch(RawPointerEventType.TouchBegin, point)` 和 `host.SendWheel(point, delta)`，位置单位为 DIP。Core 用 `host.sendTouchPx(PointerEventType.Press, position)` 和 `host.sendWheelPx(position, delta)`，位置单位为场景物理像素。两端各自的滚轮方向和单位不变。这些入口及 `host.SendMouse` 只投递输入，不排空调度器，不记录场景事件。用例负责记录并安排 Draw、Frame，适合同一时刻连续输入。保留一个窗口内的设备和捕获，设备在窗口关闭前释放。
 
 输入需要经过合成线程事务时，应明确比较相同的事件完成阶段。若 Core 在输入后调用
 `scheduler.runCurrent()` 再发送动画帧，Avalonia 场景在 raw input 后先调用 `host.Draw()`，
@@ -43,6 +61,9 @@ Compose 场景按同一节奏补帧时，在场景开始处创建一次 `val fra
 
 涉及真实本地化文本时，应在元数据中显式指定语言/地区和字体，并在用例退出时恢复进程语言。
 不能把 JVM 默认语言与 .NET CurrentUICulture 当作天然相同，也不能用主字体哈希代替实际角色的字体配置。
+需要改变 JVM 语言时用 `withReferenceLocale(Locale.forLanguageTag(c.culture)) { … }` 包住采集。
+传入 `null` 保留进入时的环境。即使用例中途切换语言或抛错，退出时也会分别恢复默认值、界面语言和格式地区。
+这个入口仅用于参考进程内串行执行的场景，并行采集按进程隔离。
 TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别比较。读数应保留同一输入下的字体回退、行高和图像差异。
 
 用例分为静态和动态两类，组件用例 ID 分别采用 `<component>.static.*` 和
@@ -61,6 +82,7 @@ TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别
 | `text-link` | 两端用同一段文字与 Roboto 排版，观察链接路径、换行空隙及状态样式。 |
 | `state-text-field` 的 styled-output 场景 | 通过 Filled、Outlined 或搜索输入入口读取实际布局、逐 UTF-16 位置的字重及颜色。全选复制订位码时分别读取两端剪贴板（本地导出原始值，Core 导出显示值），原始与显示选区单独比较。 |
 | `date-picker`、`time-picker` | 捕获日期、月份名和时间读数。 |
+| `text-field.static.roboto-*` | 以同一 Roboto 检查空段落和实际数字的首行下沿及容器自然高度，原始平台字体用例独立保留。 |
 | `scroll-field-number` | 捕获本地化数字与选中排版动画。ScrollField 的滚动几何、触摸与滚轮使用非文字夹具。见[数字项目的覆盖决定](DECISIONS.md#scrollfield-数字项目的必要文字覆盖)。 |
 | `secure-obfuscation`、`secure-ime` | 仅使用合成字符串。捕获显示文字、长度、焦点和全图，两端通过公开 API 设置透明光标以隔离闪烁。范围见[安全输入的覆盖决定](DECISIONS.md#securetextfield-遮蔽呈现的必要文字覆盖)。 |
 | `appbar-overflow-indicator`、`button-group-indicator` | 捕获本地化工具提示。前者固定 en-US 和 Roboto，纯图标场景使用路径。后者覆盖英语与繁体中文。 |
@@ -69,6 +91,18 @@ TimeInput 的固定语言、字体场景与 platform-defaults 诊断配置分别
 透明或隐藏文字作为替代。内容通过组件正常入口参与布局；验证前景色时继承组件实际提供的颜色，
 不得在子元素上写死预期颜色。双端使用相同的逻辑尺寸和几何定义。
 空内容仅用于容器、最小尺寸等适合的场景，不作为全部用例的统一夹具。
+
+对照 `MotionScheme.standard()` 或未显式指定动效的普通 `MaterialTheme` 时，挂载前调用
+`CaseDefaults.SetStandardMotion(host)`。该方法设置所有速度的参数，组件切换使用的 Token 后不必改用例。
+对照 `MotionScheme.expressive()` 时保持库默认值。检查两端原始默认行为的场景另列，不覆盖动效。
+
+固定的桌面 `lightColorScheme()` / `darkColorScheme()` 输入取自
+[CaseDefaults.Palette.g.cs](Material3Expressive.Parity/Cases/CaseDefaults.Palette.g.cs)。
+`CaseDefaults.SetThemeColors(host, dark)` 设置主题和通用角色。指定额外角色时例如
+`CaseDefaults.SetColorRoles(host, dark, Sys.Color.Surface, Sys.Color.Outline)`。
+仅固定参考也使用这些输入的角色。自定义配色仍在各用例定义，测量平台主题时保留原角色。
+参考端使用默认 `surfaceTint = primary`，显式覆盖 primary 时同步检查其依赖项。
+[生成与核验](DECISIONS.md#桌面默认配色本轮授权)不需要运行截图。
 
 固定尺寸用于排除与目标无关的测量依赖，不得固定正在验证的结果：
 
@@ -193,7 +227,13 @@ completed / settled 等名称需要明确的完成依据；仅在固定较晚时
 ## 组件文件
 
 每个组件维护独立的 `XxxCases.cs` / `XxxCases.kt`，包含配置类型、数据源（仅 C#）、场景过程与专用测量。
-共享的主题、字体和布局辅助函数放在 `CaseDefaults`；没有中央场景类或手工入口注册表。
+共享的主题、字体和布局辅助函数放在 `CaseDefaults`。没有中央场景类或手工入口注册表。
+
+本轮授权把 `CaseDefaults.Center(control)` 的固定参考定义为 `Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center)`。
+它在父容器的物理坐标内按整像素居中，半像素向右、向下取整，保留子项原有的对齐属性。
+返回值是 Control，旧用例将它强转为 Grid 或依赖覆写子项的对齐属性都需要迁移。背景用外层 Border，
+要直接拆装目标时使用 `MaterialCenter.Child`。专门对照原生 Grid 行为的用例应显式构造 Grid。
+回退到旧宿主会重新引入 RTL 下半像素平局的整组位移。
 框架自测的最小夹具位于独立测试项目，不依赖组件用例，也不参与生产用例发现。
 
 ## 定义测试类和数据源
@@ -299,8 +339,10 @@ Point ID 在样本内唯一，Field 名在 Point 内唯一，双端按身份配�
 ## 执行与采集边界
 
 - Frame 只投递一次动画帧，然后 Draw。AdvanceTo 只推进事件逻辑时间，不投递帧。
-- Compose 的 AdvanceTo 同时推进 TestCoroutineScheduler，Compose 调度上下文中的 delay、withTimeout / withTimeoutOrNull 精度均为整毫秒；Skiko 后台任务不接管。Avalonia 的任意 Task.Delay 和框架计时器未虚拟化。
+- Compose 的 AdvanceTo 同时推进 TestCoroutineScheduler，Compose 调度上下文中的 delay、withTimeout / withTimeoutOrNull 精度均为整毫秒；Skiko 后台任务不接管。Avalonia 默认不接管框架计时器。需要手动延迟时给宿主传入 `ManualTimeProvider`。
+- 需要验证原生计时器（例如输入光标）时使用 `await using var host = new AvaloniaHost(writer, 400, 360, useDispatcherClock: true);`。此时根延迟和 DispatcherTimer 共用毫秒时间，自动渲染暂停，仍要在样本前显式 Draw 或 Frame。从构造到释放独占当前 Headless 线程的调度时钟，禁止嵌套，勿直接等待一个还需要手动推进的定时器。任意 Task.Delay 和 Skia 后台工作保留真实时间。[范围与升级说明](DECISIONS.md#原生计时器与主动绘制本轮授权)
 - Draw 处理布局/渲染而不投递 ComposeAnimation 帧；Snapshot 被动读取已有结果，不 Draw、不 Frame。
+- 观察函数参数时保持原函数的身份变化时机。例如 `toggle-fab-icon.dynamic.subtree` 的颜色探针以原函数为 `remember` 键。重组时每次换一个回调会使 `drawWithCache` 过早失效。接入探针前后要对照同一场景的原图。
 - Sample 同时保存 timeUs 和 frameTimeUs。时间相同不保证输入、注册与动画开始顺序相同，trace 保留操作次序。
 - Avalonia 使用 Skia headless 和手动帧时钟。Draw 最多处理 20 轮 Dispatcher 与合成批次，超限报错。Snapshot 在原始锁内复制已完成的 framebuffer 并保留 AlphaFormat。见[透明度约定](DECISIONS.md#headless-framebuffer-的-alpha-保留)。
 - ExtraImages 只在作者已定义的非截图采样点增加被动截图，不增加样本、帧或绘制。
@@ -334,8 +376,20 @@ Compose probe 使用普通 holder，不能通过采集回调触发重组。
 | [Comparison/](Material3Expressive.Parity/Comparison) | 比较结果模型、事实配对与精确差分 | 参考端不负责比较 |
 | [Results/](Material3Expressive.Parity/Results) | YAML、Markdown 概览和 run 索引；交互前端在 report/ | 参考端不负责报告 |
 
-C# Program.cs 和 Kotlin Main.kt 保留为运行入口。框架测试按 Cases、Protocol、Capture、Comparison、Results 归类，
-测试项目根目录 ParityTests.cs 保存共享夹具，TestAssembly.cs 配置测试宿主。
+C# Program.cs 和 Kotlin Main.kt 保留为运行入口。框架测试按 Cases、Protocol、Capture、Comparison、Results 归类。
+[TestAssembly.cs](Material3Expressive.Parity.Tests/TestAssembly.cs) 配置测试宿主与串行执行。
+
+### 单独验证框架改动（本轮授权）
+
+旧版 17 份测试文件共用 `ParityTests`，按文件名选中零项时仍可能得到成功退出码。现有测试类与文件同名，测试方法和断言保持不变。新建同名测试类，按需引入 [ParityFixture](Material3Expressive.Parity.Tests/Fixtures/ParityFixture.cs) 的样例或实际捕获入口。单个套件使用的帮助函数留在该套件。
+
+只检查指针注入时可以从仓库根目录运行
+
+```powershell
+dotnet test tests/VisualParity/Material3Expressive.Parity.Tests -c Release -m:1 --filter 'FullyQualifiedName~PointerTimeTests' -- RunConfiguration.TreatNoTestsAsError=true
+```
+
+外部筛选器由 `ParityTests.方法名` 改为 `文件名去掉扩展名.方法名`。需要兼容前后版本时用唯一的方法名。上例的运行设置只拒绝整次没有匹配项，合并多个筛选条件后仍需核对测试名和数量。该命令不运行 Gradle 和双端视觉用例。
 
 场景、输入、取样时间及测量内容均由作者决定。框架不自动发现控件属性，也不声明覆盖完整。
 专用读数器也应明确来源与语义限制，不能用推测值替代无法采集的事实。

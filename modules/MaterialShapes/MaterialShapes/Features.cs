@@ -24,8 +24,7 @@ namespace MaterialShapes;
 
 public abstract class Feature(IReadOnlyList<CubicBezier> cubics)
 {
-    private readonly ImmutableArray<CubicBezier> _cubics = [..cubics];
-    public IReadOnlyList<CubicBezier> Cubics => _cubics;
+    public IReadOnlyList<CubicBezier> Cubics { get; } = cubics.ToImmutableArray();
     public abstract bool IsIgnorableFeature { get; }
     public abstract bool IsEdge { get; }
     public abstract bool IsConvexCorner { get; }
@@ -45,7 +44,7 @@ public abstract class Feature(IReadOnlyList<CubicBezier> cubics)
 
     public static Feature BuildEdge(CubicBezier cubic)
     {
-        return new EdgeFeature([cubic]);
+        return new EdgeFeature(ImmutableArray.Create(cubic));
     }
 
     public static Feature BuildConvexCorner(IReadOnlyList<CubicBezier> cubics)
@@ -97,12 +96,12 @@ internal sealed class EdgeFeature(IReadOnlyList<CubicBezier> cubics) : Feature(c
 
     public override Feature Transformed(Func<Point, Point> f)
     {
-        return new EdgeFeature([..Cubics.Select(c => c.Transformed(f))]);
+        return new EdgeFeature(Cubics.Select(c => c.Transformed(f)).ToImmutableArray());
     }
 
     public override Feature Reversed()
     {
-        return new EdgeFeature([..Cubics.Reverse().Select(x => x.Reversed())]);
+        return new EdgeFeature(Cubics.Reverse().Select(x => x.Reversed()).ToImmutableArray());
     }
 
     public override bool Equals(object? obj)
@@ -135,12 +134,12 @@ internal sealed class CornerFeature(IReadOnlyList<CubicBezier> cubics, bool conv
 
     public override Feature Transformed(Func<Point, Point> f)
     {
-        return new CornerFeature([..Cubics.Select(c => c.Transformed(f))], Convex);
+        return new CornerFeature(Cubics.Select(c => c.Transformed(f)).ToImmutableArray(), Convex);
     }
 
     public override Feature Reversed()
     {
-        return new CornerFeature([..Cubics.Reverse().Select(x => x.Reversed())], !Convex);
+        return new CornerFeature(Cubics.Reverse().Select(x => x.Reversed()).ToImmutableArray(), !Convex);
     }
 
     public override bool Equals(object? obj)

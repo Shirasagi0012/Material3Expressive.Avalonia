@@ -2,7 +2,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
@@ -23,15 +22,15 @@ public sealed class SearchBarState : AvaloniaObject
     private readonly Animatable<float> _animation, _content;
     private readonly IAnimationSpec<float>? _expandSpec, _collapseSpec;
     private readonly IAnimationSpec<float> _contentInSpec, _contentOutSpec;
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
-    private TopLevel? _topLevel;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Search bar state");
     private float _progress;
     private SearchBarValue _current, _target;
     private bool _running;
     private enum DefaultMotion { Standard, Contained, WithGap }
     private DefaultMotion _defaultMotion;
     internal bool ExpandsToFullScreen { get; private set; }
+    internal bool IsCollapsedBarVisible => !ExpandsToFullScreen ||
+        CurrentValue == SearchBarValue.Collapsed || TargetValue == SearchBarValue.Expanded;
     internal void MarkFullScreen() { if (ExpandsToFullScreen) return; ExpandsToFullScreen = true; NotifyLayoutChanged(); }
     internal SearchBar? CollapsedBar { get; set; }
     internal event EventHandler? LayoutChanged;
@@ -92,28 +91,14 @@ public sealed class SearchBarState : AvaloniaObject
     /// <summary>Sets raw progress without clamping or changing the independent content animation.</summary>
     public Task SnapToAsync(float fraction, CancellationToken cancellationToken = default) => _animation.SnapToAsync(fraction, cancellationToken);
 
-    internal void Attach(Control owner)
-    {
-        var topLevel = TopLevel.GetTopLevel(owner) ?? throw new InvalidOperationException("The search bar must be mounted.");
-        if (_topLevel is not null && !ReferenceEquals(_topLevel, topLevel))
-            throw new InvalidOperationException("A SearchBarState cannot animate in multiple windows at the same time.");
-        if (!_owners.Add(owner)) return;
-        _topLevel = topLevel;
-        // The application-owned state outlives either individual consumer (anchor or popup).
-        _scope ??= AnimationScope.GetRoot(topLevel).CreateChild("Search bar state");
-    }
-    internal void Detach(Control owner)
-    {
-        if (!_owners.Remove(owner) || _owners.Count != 0) return;
-        _scope?.Dispose(); _scope = null;
-        _topLevel = null;
-    }
+    internal void Attach(Control owner) => _host.Attach(owner);
+    internal void Detach(Control owner) => _host.Detach(owner);
 
     private Task Animate(bool expanded, CancellationToken cancellationToken)
     {
         VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
-        var scope = _scope ?? throw new InvalidOperationException("Mount a SearchBar or ExpandedDockedSearchBar before animating its state. SnapToAsync can seed an unmounted state.");
+        var scope = _host.Scope ?? throw new InvalidOperationException("Mount a SearchBar or ExpandedDockedSearchBar before animating its state. SnapToAsync can seed an unmounted state.");
         var spec = AnimationSpec(expanded);
         return scope.Launch(async lifetime =>
         {
@@ -141,7 +126,7 @@ public sealed class SearchBarState : AvaloniaObject
                 DefaultMotion.WithGap => expanded ? SearchBar.GapExpandAnimationProperty : SearchBar.GapCollapseAnimationProperty,
                 _ => expanded ? SearchBar.ExpandAnimationProperty : SearchBar.CollapseAnimationProperty
             };
-            var configured = _owners.Select(owner => owner.GetValue(property)).FirstOrDefault(value => value is not null)
+            var configured = _host.Consumers.Select(owner => owner.GetValue(property)).FirstOrDefault(value => value is not null)
                 ?? throw new InvalidOperationException("The search bar motion theme is not ready.");
             spec = new SpringSpec<float>(configured.DampingRatio, configured.Stiffness);
         }

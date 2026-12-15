@@ -28,7 +28,7 @@ public sealed class DatePickerStateCases
         DatePickerStateBase state = c.Range
             ? new DateRangePickerState(new(start, c.Partial ? null : start.AddDays(2)), initial, 2023, 2025, culture: culture)
             : new DatePickerState(start, initial, 2023, 2025, culture: culture);
-        await using var host = new AvaloniaHost(writer, 400, 640);
+        await using var host = new AvaloniaHost(writer, 400, 640, useDispatcherClock: true);
         CaseDefaults.SetThemeColors(host, false);
         TemplatedControl picker = null!;
         void Mount()

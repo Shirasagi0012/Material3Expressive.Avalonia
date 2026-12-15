@@ -15,9 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.WindowInfo
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -26,13 +23,13 @@ data class FloatingActionButtonConfig(val kind:String="icon",val size:String="de
     val checked:Boolean=false,val dark:Boolean=false,val rtl:Boolean=false,val alignment:String="end",val count:Int=3,
     val iconWidth:Double=24.0,val iconHeight:Double=24.0,val labelWidth:Double=48.0,val labelHeight:Double=16.0,
     val width:Double?=null,val height:Double?=null,val color:String="default",val elevation:String="default",
-    val visible:Boolean=true,val action:String="none",val animatedIcon:Boolean=false,val shape:String="default")
+    val visible:Boolean=true,val action:String="none",val animatedIcon:Boolean=false,val shape:String="default",val inspectSlots:Boolean=false)
 
 @ParitySuite("floating-action-button")
 class FloatingActionButtonCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
-        ComposeHost(writer,360,400,desktopContext()).use { host ->
+        ComposeHost(writer,360,400).use { host ->
             val scene=FabScene(writer.readConfig<FloatingActionButtonConfig>())
             host.mount { scene.Content() }; host.frame(-1000);host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
@@ -41,7 +38,7 @@ class FloatingActionButtonCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val config=writer.readConfig<FloatingActionButtonConfig>()
-        ComposeHost(writer,360,400,desktopContext()).use { host ->
+        ComposeHost(writer,360,400).use { host ->
             val scene=FabScene(config)
             host.mount { scene.Content() };host.frame(-1000);host.frame(0)
             fun sample(id:String,image:Boolean=true)=writer.submit(host.snapshot(id,id,scene.measure(),image))
@@ -84,23 +81,10 @@ class FloatingActionButtonCases {
             host.advanceTo(900000);sample("passive-idle",false)
         }
     }
-    companion object {
-        private fun desktopContext():PlatformContext {
-            val empty:PlatformContext=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(360*ComposeHost.RenderScale,400*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
-        }
-    }
     internal class FabScene(val config:FloatingActionButtonConfig) {
         var interactions by mutableStateOf<MutableInteractionSource?>(null)
         val probe=Probe();val itemProbe=Probe();val buttonProbe=Probe()
+        val iconSlot=Probe();val labelSlot=Probe()
         val itemProbes=List(config.count+1) {Probe()}
         var expanded by mutableStateOf(config.expanded)
         var checked by mutableStateOf(config.checked)
@@ -112,9 +96,9 @@ class FloatingActionButtonCases {
         var clicks=0
         var progressReader:()->Float={if(config.checked)1f else 0f}
         fun toggle() {if(config.kind=="toggle")checked=!checked else expanded=!expanded}
-        @Composable fun glyph(width:Double,height:Double) {
+        @Composable fun glyph(width:Double,height:Double,slot:Probe?=null) {
             val color=LocalContentColor.current
-            Canvas(Modifier.size(width.toFloat().dp,height.toFloat().dp)) {drawRect(color)}
+            Canvas((if(config.inspectSlots && slot!=null) slot.modifier() else Modifier).size(width.toFloat().dp,height.toFloat().dp)) {drawRect(color)}
         }
         @Composable fun Content() {
             MaterialTheme(colorScheme=if(dark)darkColorScheme()else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
@@ -156,8 +140,8 @@ class FloatingActionButtonCases {
                     else -> FloatingActionButtonDefaults.shape
                 }
             }
-            val icon:@Composable ()->Unit={glyph(config.iconWidth,config.iconHeight)}
-            val text:@Composable ()->Unit={glyph(config.labelWidth,config.labelHeight)}
+            val icon:@Composable ()->Unit={glyph(config.iconWidth,config.iconHeight,iconSlot)}
+            val text:@Composable ()->Unit={glyph(config.labelWidth,config.labelHeight,labelSlot)}
             when(config.kind) {
                 "toggle" -> {
                     // The paired Size property keeps its mapping identity across state changes.
@@ -209,6 +193,11 @@ class FloatingActionButtonCases {
                 fields+=number("checkedProgress",progressReader().toDouble(),"ratio",category="motion",definition="fab.checked-progress")
             }
             val points=mutableListOf(ProbePoint("fab","fab",null,fields))
+            if(config.inspectSlots) {
+                fun slot(name:String,p:Probe)=ProbePoint(name,name,"fab",p.geometry().filter { it.name=="box" || it.name=="size" })
+                points+=slot("icon",iconSlot)
+                points+=slot("label",labelSlot)
+            }
             if(config.action=="count") {
                 // Alpha-zero items are not placed upstream. The ordinary holders only
                 // observe placed slots; they do not invalidate composition or layout.

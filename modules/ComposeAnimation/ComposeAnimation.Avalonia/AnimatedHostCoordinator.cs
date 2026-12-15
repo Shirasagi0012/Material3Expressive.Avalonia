@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Runtime.ExceptionServices;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Threading;
@@ -30,6 +31,9 @@ internal sealed class AnimatedHostCoordinator : IDisposable
     private readonly Dictionary<AnimatedProperty, IPropertySession?> _sessions = new();
     private readonly Queue<Action> _work = new();
     private AnimatedPropertyCollection? _collection;
+    private Transitions? _transitions;
+    private TransitionBase[] _observed = [];
+    private HashSet<AvaloniaProperty>? _nativeTargets;
     private AnimationScope? _motion;
     private ObservedFrameScope? _sessionScope;
     private IDisposable? _beforeFrame;
@@ -47,6 +51,7 @@ internal sealed class AnimatedHostCoordinator : IDisposable
         _host.PropertyChanged += OnHostPropertyChanged;
         AnimationScope.AddScopeChangedHandler(_host, OnScopeChanged);
         _attached = TopLevel.GetTopLevel(host) is not null;
+        if (_attached) ObserveTransitions();
     }
 
     public static void Replace(Visual visual, AnimatedPropertyCollection? oldList,
@@ -117,10 +122,73 @@ internal sealed class AnimatedHostCoordinator : IDisposable
         var session = CreateSession(declaration);
         _sessions.Add(declaration, session);
         declaration.PropertyChanged += OnDeclarationPropertyChanged;
-        session?.Attach(SessionScope, _motion);
+        if (session is not null) BindSession(session);
     }
 
-    private FrameScope? SessionScope => _scopeFailed ? null : _sessionScope;
+    // Avalonia starts native transitions on its own clock inside OnPropertyChangedCore.
+    // Never overlay one with a second clock or mutate a possibly shared style collection.
+    private void BindSession(IPropertySession session, bool resume = false)
+    {
+        if (_scopeFailed || _motion is null || _nativeTargets?.Contains(session.Property) == true)
+            session.Attach(null);
+        else if (resume) session.Resume(_sessionScope!, _motion);
+        else session.Attach(_sessionScope, _motion);
+    }
+
+    private void ObserveTransitions()
+    {
+        StopObservingTransitions();
+        if (!_attached) return;
+        var previous = _nativeTargets;
+        _transitions = _host.Transitions;
+        if (_transitions is not null)
+        {
+            _transitions.CollectionChanged += NativeCollectionChanged;
+            _observed = _transitions.OfType<TransitionBase>().ToArray();
+            foreach (var transition in _observed) transition.PropertyChanged += NativePropertyChanged;
+        }
+
+        _nativeTargets = _observed.Length == 0 ? null :
+            _observed.Select(t => t.Property).OfType<AvaloniaProperty>().ToHashSet();
+        if (previous is null && _nativeTargets is null) return;
+        foreach (var session in _sessions.Values)
+            if (session is not null &&
+                (previous?.Contains(session.Property) == true) != (_nativeTargets?.Contains(session.Property) == true))
+                Guard(session, () => BindSession(session));
+    }
+
+    private void StopObservingTransitions()
+    {
+        if (_transitions is null) return;
+        _transitions.CollectionChanged -= NativeCollectionChanged;
+        foreach (var transition in _observed) transition.PropertyChanged -= NativePropertyChanged;
+        _transitions = null;
+        _observed = [];
+    }
+
+    private void NativeCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        Execute(ObserveTransitions);
+
+    private void NativePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != TransitionBase.PropertyProperty || sender is not TransitionBase changed) return;
+        Execute(() =>
+        {
+            if (!_attached || _host.Transitions is not { } current || !current.Contains(changed)) return;
+            // Avalonia 12.1.5 keys the cached base value by transition instance. Changing its
+            // property in place would e.g. start an Opacity fade at the previous Width (40).
+            // Re-register only that transition on this host before releasing the old overlay.
+            var previous = e.OldValue as AvaloniaProperty;
+            if (_sessions.Values.Any(s => s is not null && (s.Property == changed.Property || s.Property == previous)))
+            {
+                var others = new Transitions();
+                foreach (var transition in current)
+                    if (transition != changed) others.Add(transition);
+                _host.SetValue(Avalonia.Animation.Animatable.TransitionsProperty, others, BindingPriority.Animation)?.Dispose();
+            }
+            ObserveTransitions();
+        });
+    }
 
     private IPropertySession? CreateSession(AnimatedProperty declaration)
     {
@@ -151,7 +219,7 @@ internal sealed class AnimatedHostCoordinator : IDisposable
             var replacement = CreateSession(declaration);
             _sessions[declaration] = replacement;
             previous?.Dispose();
-            replacement?.Attach(SessionScope, _motion);
+            if (replacement is not null) BindSession(replacement);
         });
     }
 
@@ -166,12 +234,12 @@ internal sealed class AnimatedHostCoordinator : IDisposable
     }
 
     private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
-        => Execute(() => { _attached = true; ApplyScope(); });
+        => Execute(() => { _attached = true; ObserveTransitions(); ApplyScope(); });
 
     // The host's Get scope is released by the drain (D17), not here: a reparent in the same pass
     // keeps the runs, and a detach without return ends them in OnScopeChanged.
     private void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
-        => Execute(() => _attached = false);
+        => Execute(() => { _attached = false; StopObservingTransitions(); });
 
     // Drain rebuild (D17): the runs move into the replacement scope; an end releases them.
     // Not ScopeResumeBinding.Handle: the coordinator is not an IAnimationScopeHost (it may sit on
@@ -179,7 +247,7 @@ internal sealed class AnimatedHostCoordinator : IDisposable
     // and it tells a rebuild from a final end by the event itself (OldScope is its scope, NewScope
     // null or not) rather than by a scope resource plus an attached check: a detached host that
     // does not come back gets NewScope == null at the same drain. Each session keeps its own
-    // interruption snapshot (OnScopeEnding) because its Animatable's run has already unwound here.
+    // interruption snapshot (OnScopeEnding) regardless of when the canceled task unwinds.
     private void OnScopeChanged(object? sender, AnimationScopeChangedEventArgs e)
         => Execute(() =>
         {
@@ -190,6 +258,14 @@ internal sealed class AnimatedHostCoordinator : IDisposable
 
     private void OnHostPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property == Avalonia.Animation.Animatable.TransitionsProperty)
+        {
+            if (_attached) Execute(() =>
+            {
+                if (!ReferenceEquals(_host.Transitions, _transitions)) ObserveTransitions();
+            });
+            return;
+        }
         if (e.Priority <= BindingPriority.Animation) return;
         Execute(() =>
         {
@@ -223,8 +299,7 @@ internal sealed class AnimatedHostCoordinator : IDisposable
         foreach (var session in _sessions.Values)
         {
             if (session is null) continue;
-            if (resume) Guard(session, () => session.Resume(_sessionScope!, _motion!));
-            else Guard(session, () => session.Attach(SessionScope, _motion));
+            Guard(session, () => BindSession(session, resume));
         }
     }
 
@@ -313,6 +388,7 @@ internal sealed class AnimatedHostCoordinator : IDisposable
         _host.AttachedToVisualTree -= OnAttached;
         _host.DetachedFromVisualTree -= OnDetached;
         _host.PropertyChanged -= OnHostPropertyChanged;
+        StopObservingTransitions();
         AnimationScope.RemoveScopeChangedHandler(_host, OnScopeChanged);
         if (_collection is not null)
             _collection.CollectionChanged -= OnCollectionChanged;

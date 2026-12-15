@@ -25,7 +25,7 @@ public sealed class TextFieldLinesCases
         var c = writer.Metadata.ReadConfig<FieldLinesConfig>();
         await using var host = new AvaloniaHost(writer, 400, 220);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest);
         var state = new TextFieldState("a\r\nb\nc");
         var submits = 0;
         StateTextField field;

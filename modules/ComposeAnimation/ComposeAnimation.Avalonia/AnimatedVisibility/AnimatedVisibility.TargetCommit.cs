@@ -2,7 +2,7 @@ using Avalonia;
 
 namespace ComposeAnimation;
 
-public partial class AnimatedVisibility : IAnimatedStateCommit
+public partial class AnimatedVisibility
 {
     public static readonly StyledProperty<AnimationCommitPhase> TargetCommitPhaseProperty =
         AvaloniaProperty.Register<AnimatedVisibility, AnimationCommitPhase>(nameof(TargetCommitPhase));
@@ -14,61 +14,35 @@ public partial class AnimatedVisibility : IAnimatedStateCommit
         set => SetValue(TargetCommitPhaseProperty, value);
     }
 
-    private AnimatedStateCoordinator? _targetCoordinator;
-    private bool _targetCommitQueued, _targetCommitCaptured;
-    private int _targetCommitEpoch;
+    private FrameTarget<bool>? _targetCommit;
 
     // Returns true while the requested local target belongs to a future frame commit.
     private bool UpdateVisibleTarget()
     {
         if (Source is not null || _visibilityConnection is not { } connection)
-        { CancelTargetCommit(); return false; }
+        { _targetCommit?.Cancel(); return false; }
         if (TargetCommitPhase != AnimationCommitPhase.AfterFrame || !_attached || !IsVisible)
         {
-            CancelTargetCommit();
+            _targetCommit?.Cancel();
             connection.Transition.UpdateTarget(Visible);
             return false;
         }
-        if (connection.Transition.TargetState == Visible && !_targetCommitCaptured)
-        { CancelTargetCommit(); return false; }
+        if (connection.Transition.TargetState == Visible && _targetCommit?.Captured != true)
+        { _targetCommit?.Cancel(); return false; }
 
-        _targetCoordinator ??= AnimatedStateCoordinator.Get(AnimationScope.Get(this), AnimationCommitPhase.AfterFrame);
-        _targetCommitQueued = true;
-        _targetCoordinator.Schedule(this);
+        _targetCommit ??= new(CommitVisible, RejectTarget);
+        _targetCommit.Schedule(AnimationScope.Get(this), Visible);
         SetAndRaise(IsIdleProperty, ref _isIdle, false);
         return true;
     }
 
-    private void CancelTargetCommit()
+    private void CommitVisible(bool visible)
     {
-        _targetCoordinator?.Remove(this);
-        _targetCoordinator = null;
-        _targetCommitQueued = _targetCommitCaptured = false;
-        _targetCommitEpoch++;
+        _visibilityConnection!.Transition.UpdateTarget(visible);
+        SynchronizePresentation();
     }
 
-    Action IAnimatedStateCommit.CaptureCommit()
-    {
-        var target = Visible;
-        var connection = _visibilityConnection;
-        var epoch = _targetCommitEpoch;
-        _targetCommitQueued = false;
-        _targetCommitCaptured = true;
-        return () =>
-        {
-            if (epoch != _targetCommitEpoch || !_attached || Source is not null
-                || connection is null || !ReferenceEquals(connection, _visibilityConnection)) return;
-            _targetCommitCaptured = false;
-            try
-            {
-                connection.Transition.UpdateTarget(target);
-                SynchronizePresentation();
-            }
-            catch (Exception error) { ((IAnimatedStateCommit)this).RejectCommitFrame(error, true); }
-        };
-    }
-
-    void IAnimatedStateCommit.RejectCommitFrame(Exception error, bool report)
+    private void RejectTarget(Exception error, bool report)
     {
         _failed = true;
         DisconnectVisibilitySource();

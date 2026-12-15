@@ -41,7 +41,7 @@ public sealed class TonalElevationCases
         CaseDefaults.SetThemeColors(host, config.Dark);
         var surfaceColor = Color.Parse(config.Dark ? "#141218" : "#FFF7FF");
         host.Window.Resources[Sys.Color.Surface] = surfaceColor;
-        host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(config.Dark ? "#D0BCFF" : "#6750A4");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceTint);
         Control inner = config.Kind switch
         {
             "clickable" => new ClickableSurface { TonalElevation = 3, ShadowElevation = config.Shadow },
@@ -62,8 +62,7 @@ public sealed class TonalElevationCases
         if (config.InnerEnabled is { } enabled) MaterialTonalElevation.SetIsEnabled(inner, enabled);
         var outer = new MaterialSurface { Width = 180, Height = 130, CornerRadius = new(16), TonalElevation = 2,
             Child = new Grid { Children = { inner } } };
-        var root = (Grid)CaseDefaults.Center(outer);
-        root.Background = Brushes.White;
+        var root = new Border { Background = Brushes.White, Child = CaseDefaults.Center(outer) };
         MaterialTonalElevation.SetIsEnabled(root, config.Enabled);
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         MaterialSurface InnerSurface() => inner as MaterialSurface ?? inner.GetVisualDescendants().OfType<MaterialSurface>().First();

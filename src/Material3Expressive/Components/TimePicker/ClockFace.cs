@@ -3,7 +3,6 @@
 using Avalonia;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -12,6 +11,7 @@ using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Interaction;
+using MotionScheme = Material3Expressive.Foundation.Motion.MotionScheme;
 using Spring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
@@ -28,7 +28,7 @@ internal sealed partial class ClockFace : Control
     public double HandleSize { get => GetValue(HandleSizeProperty); set => SetValue(HandleSizeProperty, value); }
     public static readonly StyledProperty<IBrush?> DialBrushProperty=AvaloniaProperty.Register<ClockFace,IBrush?>(nameof(DialBrush));
     public static readonly StyledProperty<IBrush?> SelectorBrushProperty=AvaloniaProperty.Register<ClockFace,IBrush?>(nameof(SelectorBrush));
-    public static readonly StyledProperty<Spring> MotionProperty=AvaloniaProperty.Register<ClockFace,Spring>(nameof(Motion),new(0.9,700));
+    public static readonly StyledProperty<Spring> MotionProperty=AvaloniaProperty.Register<ClockFace,Spring>(nameof(Motion), MotionScheme.Standard.DefaultSpatial);
     public IBrush? DialBrush {get=>GetValue(DialBrushProperty);set=>SetValue(DialBrushProperty,value);}
     public IBrush? SelectorBrush {get=>GetValue(SelectorBrushProperty);set=>SetValue(SelectorBrushProperty,value);}
     public Spring Motion {get=>GetValue(MotionProperty);set=>SetValue(MotionProperty,value);}
@@ -43,11 +43,13 @@ internal sealed partial class ClockFace : Control
     private float _hourAngle, _minuteAngle;
     private TimeOnly _observedTime;
     private TimeSelection _committedSelection;
-    private bool _selectionCommitPending;
+    private IDisposable? _selectionCommit, _numbersCommit, _inputModeCommit;
+    private MaterialInputMode? _inputMode;
+    private bool _keyboardMode;
+    private bool AutoSwitchToMinute => !_keyboardMode && !_controller.TouchExplorationEnabled;
     private IDisposable? _externalTimeCommit;
     private TimeSelection? _lastSelection;
-    private bool _last24;
-    static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
+    static ClockFace(){AffectsRender<ClockFace>(DialBrushProperty,SelectorBrushProperty,SelectedTextBrushProperty,CenterSizeProperty,HandleSizeProperty);AffectsMeasure<ClockFace>(DialSizeProperty,LabelSizeProperty);}
     internal ClockFace(TimeEntryController controller)
     {
         _controller=controller;FlowDirection=FlowDirection.LeftToRight;
@@ -57,20 +59,11 @@ internal sealed partial class ClockFace : Control
         BindDimension(this, LabelSizeProperty, Comp.TimePicker.ClockDialLabelContainerSize);
         BindDimension(this, CenterSizeProperty, Comp.TimePicker.ClockDialSelectorCenterContainerSize);
         BindDimension(this, HandleSizeProperty, Comp.TimePicker.ClockDialSelectorHandleContainerSize);
-        AutomationProperties.SetName(this,"Time selection dial");
         AddHandler(PointerPressedEvent,Pressed,RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent,Moved,RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent,Released,RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, DialKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, DialKeyUp, RoutingStrategies.Tunnel);
-        AnimationScope.AddScopeChangedHandler(this, (_, e) =>
-        {
-            if (e.NewScope is { } scope && this.IsAttachedToVisualTree())
-            {
-                BindScope(scope);
-                Update();
-            }
-        });
         _observedTime = _controller.Value;
         _hourAngle = RadiansPerHour * (_observedTime.Hour % 12) - MathF.Tau / 4;
         _minuteAngle = RadiansPerMinute * _observedTime.Minute - MathF.Tau / 4;
@@ -107,36 +100,49 @@ internal sealed partial class ClockFace : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _ = MaterialInputMode.For(this);
+        _inputMode = MaterialInputMode.For(this);
+        _keyboardMode = _inputMode?.IsKeyboard ?? true;
+        if (_inputMode is not null) _inputMode.Changed += InputModeChanged;
         _committedSelection = _controller.Selection;
-        _angle=new Animatable<float>(new FloatConverter(),TargetAngle,VisibilityThresholds.Float);
-        BindScope(AnimationScope.Get(this));Update();
-    }
-    private void BindScope(AnimationScope scope)
-    {
-        _externalTimeCommit?.Dispose();
-        _scope?.Dispose();
-        _selectionCommitPending = false;
-        _scope=scope.CreateChild("Clock dial");
-        if (_labelTransition is not null)
+        _angle = new Animatable<float>(new FloatConverter(), TargetAngle, VisibilityThresholds.Float);
+        _scope = AnimationScope.CreateAttachment(this, "Clock dial");
+        _scope.SubscribeValue(_angle, angle =>
         {
-            if (_crossfade is { } host)
-            {
-                _ = AnimationScope.Get(host);
-                // This component owns the parent loop. Reconnect its mapped child after
-                // an explicit scope end, preserving the parent transition's play time.
-                host.Source = ContentSource.From(_labelTransition, screen => screen == TimeSelection.Hour ? HourScreen : MinuteScreen);
-            }
-            StartLabelTransition(false);
-        }
-        _scope.SubscribeValue(_angle!,v=>{_position=v;UpdateLabelSelection();InvalidateVisual();_selectorOverlay.InvalidateVisual();});
+            _position = angle;
+            UpdateLabelSelection();
+            InvalidateVisual();
+            _selectorOverlay.InvalidateVisual();
+        });
+        Update();
     }
+
+    // TimePickerImpl reads LocalInputModeManager during composition. A press
+    // and release between two frames still see the previous ClockDialNode.
+    private void InputModeChanged(object? sender, EventArgs e)
+    {
+        if (_scope is not { } scope) return;
+        _inputModeCommit ??= scope.ScheduleFrameCommit(() =>
+        {
+            _inputModeCommit = null;
+            if (_inputMode is null || _keyboardMode == _inputMode.IsKeyboard) return;
+            _keyboardMode = _inputMode.IsKeyboard;
+            // Updating the layout-aware dial node also rechecks a stationary mouse.
+            if (!_controller.TouchExplorationEnabled) InvalidateMeasure();
+        });
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        if (_inputMode is not null) _inputMode.Changed -= InputModeChanged;
+        _inputMode = null;
         CancelPointer();
-        _externalTimeCommit?.Dispose();
-        _selectionCommitPending = false;
-        _scope?.Dispose();_scope=null;_angle=null; ReleaseLabels(); base.OnDetachedFromVisualTree(e);
+        SetDialFocusable(false);
+        _scope?.Dispose();
+        _scope = null;
+        _externalTimeCommit = _selectionCommit = _numbersCommit = _inputModeCommit = null;
+        _angle = null;
+        ReleaseLabels();
+        base.OnDetachedFromVisualTree(e);
     }
     internal void Update()
     {
@@ -164,30 +170,33 @@ internal sealed partial class ClockFace : Control
             }
             _observedTime = _controller.Value;
         }
+        // The dial updates time and accessibility synchronously. TimeSelector's Text reads
+        // the most recent value at recomposition, even if several moves shared one frame.
+        if (_pointerUpdating && _scope is { } inputScope)
+            _numbersCommit ??= inputScope.ScheduleFrameCommit(() =>
+            {
+                _numbersCommit = null;
+                _controller.PresentDialNumbers();
+            });
+        else
+            _controller.PresentDialNumbers();
+
         var previousSelected = _labels.FindIndex(label => label.Classes.Contains("selected"));
-        var selectionChanged = _lastSelection != _controller.Selection || _last24 != _controller.Is24Hour;
         UpdateLabels();
-        for(var i=0;i<_labels.Count;i++)
-            _labels[i].Classes.Set("selected",IsSelected(ClockValue(i)));
-        if (_dialFocusable && (selectionChanged || previousSelected != _labels.FindIndex(label => label.Classes.Contains("selected"))))
+        if (_dialFocusable && IsKeyboardFocusWithin && _lastSelection == _controller.Selection
+            && previousSelected != _labels.FindIndex(label => label.Classes.Contains("selected")))
             Activate();
         if (!_pointerUpdating)
         {
             if (_committedSelection != _controller.Selection && _scope is { } scope)
             {
-                if (!_selectionCommitPending)
+                _selectionCommit ??= scope.ScheduleFrameCommit(() =>
                 {
-                    _selectionCommitPending = true;
-                    _ = scope.Launch(async ct =>
-                    {
-                        if (!await scope.WaitForNextFrameAsync(ct)) return;
-                        await Task.Yield(); if (ct.IsCancellationRequested) return;
-                        _selectionCommitPending = false;
-                        if (_committedSelection == _controller.Selection) return;
-                        _committedSelection = _controller.Selection;
-                        Animate(TargetAngle);
-                    }, "Clock selection composition");
-                }
+                    _selectionCommit = null;
+                    if (_committedSelection == _controller.Selection) return;
+                    _committedSelection = _controller.Selection;
+                    Animate(TargetAngle);
+                });
             }
             else Animate(TargetAngle);
         }
@@ -223,6 +232,11 @@ internal sealed partial class ClockFace : Control
     {
         _crossfade?.Arrange(new Rect(size));
         _selectorOverlay.Arrange(new Rect(size));
+        if (_focusOnArrange is { } transfer)
+        {
+            _focusOnArrange = null;
+            if (IsEffectivelyEnabled && IsEffectivelyVisible) transfer();
+        }
         return size;
     }
     public override void Render(DrawingContext context)

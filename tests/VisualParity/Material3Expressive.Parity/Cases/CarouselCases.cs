@@ -51,9 +51,9 @@ public sealed class CarouselCases
     [ParityScenario("static", Data = nameof(StaticConfigurations))] public Task Static(CaptureWriter writer) => Capture(writer);
     [ParityScenario("dynamic", Data = nameof(DynamicConfigurations))] public Task Dynamic(CaptureWriter writer) => Capture(writer);
 
-    internal static async Task Capture(CaptureWriter writer)
+    internal static async Task Capture(CaptureWriter writer, PagerPanConfig? pan = null)
     {
-        var c = writer.Metadata.ReadConfig<CarouselConfig>();
+        var c = pan?.Carousel ?? writer.Metadata.ReadConfig<CarouselConfig>();
         var resize = c.Action.StartsWith("focus-shrink") || c.Action == "focus-grow";
         await using var host = new AvaloniaHost(writer, resize ? 480 : 400, 180, new ManualTimeProvider());
         var carousel = new HorizontalCarousel { Width = c.Width, Height = c.AutoHeight ? double.NaN : 120, ItemWidth = c.ItemWidth == 0 ? double.NaN : c.ItemWidth,
@@ -69,7 +69,7 @@ public sealed class CarouselCases
         {
             carousel.ItemsSource = Enumerable.Range(0, c.Count).ToArray();
             carousel.ItemTemplate = new FuncDataTemplate<int>((index, _) => new Marker(index)
-            { Tag = index, Height = c.AutoHeight ? index < 10 ? 40 : 90 : double.NaN, Focusable = c.Action.StartsWith("nav-") && (c.Action != "nav-sparse" || index % 3 == 0) });
+            { Tag = index, Height = c.AutoHeight ? index < 10 ? 40 : 90 : double.NaN, Focusable = c.Action.StartsWith("nav-") && (!c.Action.EndsWith("-sparse") || index % 3 == 0) });
         }
         else foreach (var item in items) carousel.Items.Add(item);
         host.Mount(new Grid { Margin = new Thickness(24), Children = { carousel } }); host.Frame(0);
@@ -118,6 +118,11 @@ public sealed class CarouselCases
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         Sample("initial");
+        if (pan is not null)
+        {
+            pan.Replay(host, carousel, writer, Sample);
+            return;
+        }
         if (c.Action == "none") return;
         if (c.Action.StartsWith("distance-"))
         {
@@ -168,12 +173,21 @@ public sealed class CarouselCases
                 host.AdvanceTo(time);
                 if (time is 16000 or 336000 or 656000 or 976000)
                 {
-                    var backwards = c.Action == "nav-reverse" && time >= 656000;
-                    var key = c.Action != "nav-next" ? Key.Tab : c.Rtl ? Key.Left : Key.Right;
-                    var modifiers = backwards ? RawInputModifiers.Shift : RawInputModifiers.None;
-                    host.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
-                    host.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
-                    writer.Record(time, "input", $"focus navigation {key}");
+                    var backwards = (c.Action == "nav-reverse" || c.Action.StartsWith("nav-move")) && time >= 656000;
+                    if (c.Action.StartsWith("nav-move"))
+                    {
+                        var direction = c.Rtl != backwards ? NavigationDirection.Left : NavigationDirection.Right;
+                        carousel.TryMoveFocus(direction);
+                        writer.Record(time, "input", $"move focus {direction}");
+                    }
+                    else
+                    {
+                        var key = c.Action != "nav-next" ? Key.Tab : c.Rtl ? Key.Left : Key.Right;
+                        var modifiers = backwards ? RawInputModifiers.Shift : RawInputModifiers.None;
+                        host.Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+                        host.Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+                        writer.Record(time, "input", $"focus navigation {key}");
+                    }
                 }
                 host.Frame(time);
                 if (time <= 96000 || time % 80000 == 0 || time is 336000 or 656000 or 976000) Sample($"time-{time}");
@@ -228,11 +242,6 @@ public sealed class CarouselCases
         }
         if (c.Action.StartsWith("wheel-"))
         {
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
-            var mouse = (IMouseDevice)impl.GetType().GetProperty("MouseDevice")!.GetValue(impl)!;
             for (long time = 16000; time <= 1600000; time += 16000)
             {
                 host.AdvanceTo(time);
@@ -246,8 +255,7 @@ public sealed class CarouselCases
                     if (c.Action == "wheel-start-bound") delta = 3;
                     if (c.Rtl) delta = -delta;
                     var vector = c.Action == "wheel-vertical" ? new Vector(0, -3) : new Vector(delta, 0);
-                    input((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse, (ulong)(1000 + time / 1000), root,
-                        new Point(184, 84), vector, RawInputModifiers.None)!);
+                    host.SendWheel(new Point(184, 84), vector);
                     writer.Record(time, "input", $"wheel {vector}");
                 }
                 host.Frame(time);
@@ -257,11 +265,6 @@ public sealed class CarouselCases
         }
         if (c.Action.StartsWith("touch-"))
         {
-            using var touch = Activator.CreateInstance<TouchDevice>();
-            var impl = typeof(TopLevel).GetProperty("PlatformImpl", System.Reflection.BindingFlags.Instance
-                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(host.Window)!;
-            var root = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-            var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
             for (long time = 16000; time <= 1280000; time += 16000)
             {
                 host.AdvanceTo(time);
@@ -277,8 +280,7 @@ public sealed class CarouselCases
                     if (time == release) distance = 120;
                     var point = new Point(24 + 200 + (c.Rtl ? distance : -distance), 84);
                     var type = time == 16000 ? RawPointerEventType.TouchBegin : time == release ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
-                    input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000), root,
-                        type, point, RawInputModifiers.None, 1L)!);
+                    host.SendTouch(type, point);
                     writer.Record(time, "input", $"touch {type} ({point.X},{point.Y})");
                 }
                 if (disable) host.Draw(); else host.Frame(time);
@@ -367,7 +369,7 @@ public sealed class CarouselFocusSearchCases
     {
         foreach (var variant in Enum.GetNames<CarouselVariant>())
         foreach (var rtl in new[] { false, true })
-        foreach (var action in new[] { "nav-next", "nav-tab", "nav-reverse", "nav-sparse" })
+        foreach (var action in new[] { "nav-next", "nav-tab", "nav-reverse", "nav-sparse", "nav-move", "nav-move-sparse" })
         {
             var id = $"{variant.ToLowerInvariant()}.{(rtl ? "rtl" : "ltr")}.{action}";
             yield return new(id, id, new(variant, rtl, Count: 50, Radius: 0, Action: action, ObserveRealization: true));

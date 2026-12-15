@@ -14,10 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -35,7 +32,7 @@ class ModalWideNavigationRailCases {
     @ParityScenario("static")
     suspend fun static(writer:CaptureWriter) {
         val config=writer.readConfig<ModalWideNavigationRailConfig>()
-        ComposeHost(writer,520,360,desktopContext()).use { host ->
+        ComposeHost(writer,520,360).use { host ->
             val scene=Scene(config,host)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             writer.submit(host.snapshot("initial","initial",scene.measure()))
@@ -44,7 +41,12 @@ class ModalWideNavigationRailCases {
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
         val config=writer.readConfig<ModalWideNavigationRailConfig>()
-        ComposeHost(writer,520,360,desktopContext()).use { host ->
+        var bars by mutableStateOf(if (config.action == "window-insets") PlatformInsets(52, 28, 20, 44) else PlatformInsets.Zero)
+        var keyboard by mutableStateOf(PlatformInsets.Zero)
+        val context = object : PlatformContext by PlatformContext.Empty() {
+            override val windowInsets = CaptureWindowInsets({ bars }, { keyboard })
+        }
+        ComposeHost(writer,520,360,context).use { host ->
             val scene=Scene(config,host)
             host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,scene.measure()))
@@ -57,6 +59,25 @@ class ModalWideNavigationRailCases {
             }
             sample("initial")
             when(config.action) {
+                "back-layout" -> {
+                    val back = checkNotNull(scene.back)
+                    mutate(1000, "same-edge") { back.update(.35f, !config.rtl) }
+                    times(16000)
+                    mutate(17000, "opposite-edge") { back.update(.35f, config.rtl) }
+                    times(32000)
+                    mutate(33000, "full") { back.update(1f, config.rtl) }
+                    times(48000)
+                    mutate(49000, "cancel") { back.cancel() }
+                    times(64000, 80000, 112000, 160000, 400000)
+                }
+                "window-insets" -> {
+                    mutate(1000, "keyboard") { keyboard = PlatformInsets(bottom = 320) }
+                    times(16000)
+                    mutate(17000, "new-bars") { bars = PlatformInsets(84, 56, 68, 76) }
+                    times(32000)
+                    mutate(33000, "hide") { keyboard = PlatformInsets.Zero }
+                    times(48000)
+                }
                 "insets-change" -> {
                     mutate(1000,"changed-insets") { scene.changedInsets=true }; times(16000)
                     mutate(17000,"restored-insets") { scene.changedInsets=false }; times(32000)
@@ -96,7 +117,8 @@ class ModalWideNavigationRailCases {
                 }
                 "scrim" -> {
                     input(1000,"move",Offset(500f,340f)); input(2000,"down",Offset(500f,340f)); sample("scrim-down")
-                    input(5000,"up",Offset(500f,340f)); sample("scrim-up"); times(16000,64000,160000,400000,800000,1200000)
+                    input(5000,"up",Offset(500f,340f)); sample("scrim-up")
+                    times(16000,64000,160000,400000,736000,752000,768000,784000,800000,816000,1200000)
                 }
                 else -> {
                     val direction=if(config.rtl) -1f else 1f
@@ -108,7 +130,10 @@ class ModalWideNavigationRailCases {
                     if(config.action=="fling-return") input(50000,"move",origin+Offset(-120f*direction,0f))
                     val release=if(config.action.startsWith("fling")) 51000L else 90000L
                     val end=origin+Offset(-(if(config.action=="fling-return") 120f else distance)*direction,0f)
-                    input(release,"up",end); sample("drag-up"); times(96000,160000,240000,400000,800000,1200000)
+                    input(release,"up",end); sample("drag-up")
+                    times(96000,160000,240000)
+                    if (config.action=="drag-close") times(272000,288000,304000,320000,336000,352000,368000,384000)
+                    times(400000,800000,1200000)
                 }
             }
         }
@@ -121,6 +146,7 @@ class ModalWideNavigationRailCases {
         lateinit var scope:CoroutineScope
         val page=Probe(); val item=Probe(); val icon=Probe(); val label=Probe()
         val painted=mutableMapOf<String,Color>()
+        val back = if (config.action == "back-layout") WideRailBackLayout(config.rtl) else null
         var clicks=0
         @Composable fun Content() {
             MaterialTheme(colorScheme=if(dark) darkColorScheme() else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
@@ -134,7 +160,9 @@ class ModalWideNavigationRailCases {
                         if(changedInsets || config.ownPadding)modifier=modifier.consumeWindowInsets(if(changedInsets) PaddingValues(start=18.dp,top=4.dp,end=2.dp,bottom=3.dp) else PaddingValues(start=3.dp,top=2.dp,end=9.dp,bottom=1.dp))
                         if(config.ownInsets)modifier=modifier.consumeWindowInsets(WindowInsets(30.dp,30.dp,30.dp,30.dp))
                         if(config.width!=null) modifier=modifier.width(config.width.toFloat().dp)
-                        ModalWideNavigationRail(modifier=modifier,state=state,hideOnCollapse=config.hide,
+                        if (back != null) {
+                            back.Mount(state, { Box { Marker(null,48.0,40.0,false,null) } }, { Items() })
+                        } else ModalWideNavigationRail(modifier=modifier,state=state,hideOnCollapse=config.hide,
                             header=if(config.header) ({ Marker(null,48.0,40.0,false,null) }) else null,
                             expandedHeaderTopPadding=config.headerTopPadding.toFloat().dp,
                             arrangement=arrange(config.arrangement),
@@ -145,21 +173,25 @@ class ModalWideNavigationRailCases {
                                 modalContainerColor=Color(0xFFD6E8F6),modalContentColor=Color(0xFF246893),modalScrimColor=Color(0x66365A80)) else WideNavigationRailDefaults.colors(),
                             collapsedShape=resolveSheetShape(shape) ?: if(config.customColors) RoundedCornerShape(8.dp) else WideNavigationRailDefaults.modalCollapsedShape,
                             expandedShape=resolveSheetShape(shape) ?: if(config.customColors) RoundedCornerShape(28.dp) else WideNavigationRailDefaults.modalExpandedShape) {
-                            if(!config.empty) {
-                                WideNavigationRailItem(true,{clicks++},icon={
-                                    if(config.nestedInsets)Box(Modifier.windowInsetsPadding(WindowInsets(left=13.dp,top=7.dp,right=5.dp,bottom=11.dp))){Marker(icon,24.0,24.0,true,"icon")}
-                                    else Marker(icon,24.0,24.0,true,"icon")
-                                },
-                                    label={Marker(label,config.labelWidth,16.0,false,"label")},railExpanded=state.targetValue==WideNavigationRailValue.Expanded,modifier=item.modifier())
-                                WideNavigationRailItem(false,{},icon={Marker(null,24.0,24.0,true,null)},label={Marker(null,48.0,16.0,false,null)},railExpanded=state.targetValue==WideNavigationRailValue.Expanded)
-                                WideNavigationRailItem(false,{},icon={Marker(null,24.0,24.0,true,null)},label=null,railExpanded=state.targetValue==WideNavigationRailValue.Expanded)
-                            }
+                            Items()
                         }
                         Canvas(page.modifier().weight(1f).fillMaxHeight()) { drawRect(Color(0xFFF0F0F0)) }
                     }
                 }
             }
         }
+        @Composable private fun Items() {
+            if(!config.empty) {
+                WideNavigationRailItem(true,{clicks++},icon={
+                    if(config.nestedInsets)Box(Modifier.windowInsetsPadding(WindowInsets(left=13.dp,top=7.dp,right=5.dp,bottom=11.dp))){Marker(icon,24.0,24.0,true,"icon")}
+                    else Marker(icon,24.0,24.0,true,"icon")
+                },
+                    label={Marker(label,config.labelWidth,16.0,false,"label")},railExpanded=state.targetValue==WideNavigationRailValue.Expanded,modifier=item.modifier())
+                WideNavigationRailItem(false,{},icon={Marker(null,24.0,24.0,true,null)},label={Marker(null,48.0,16.0,false,null)},railExpanded=state.targetValue==WideNavigationRailValue.Expanded)
+                WideNavigationRailItem(false,{},icon={Marker(null,24.0,24.0,true,null)},label=null,railExpanded=state.targetValue==WideNavigationRailValue.Expanded)
+            }
+        }
+
         private var consumedInsets=List(4){0.0}
         @Composable fun Marker(probe:Probe?,width:Double,height:Double,isIcon:Boolean,id:String?) {
             val color=LocalContentColor.current
@@ -179,6 +211,8 @@ class ModalWideNavigationRailCases {
         }
         fun measure():List<ProbePoint> {
             fun geometry(probe:Probe):List<Measurement> {
+                // A scaled scene box needs all four transformed corners.
+                if (back != null) return probe.geometry().filter { it.name=="box" || it.name=="size" }
                 val c=checkNotNull(probe.coordinates)
                 val root=c.findRootCoordinates()
                 // NodeCoordinator.localToRoot uses RectManager's cached offsets.
@@ -208,21 +242,6 @@ class ModalWideNavigationRailCases {
         }
     }
     companion object {
-        private fun desktopContext():PlatformContext {
-            // Supply the window environment normally provided by ComposeSceneMediator:
-            // full client pixels, window focus, and density-scaled 18dp touch slop.
-            // Dialog's scene layers use the same platform context as the root owner.
-            val empty:PlatformContext=PlatformContext.Empty()
-            return object:PlatformContext by empty {
-                override val windowInfo=object:WindowInfo by empty.windowInfo {
-                    override val containerSize=IntSize(520*ComposeHost.RenderScale,360*ComposeHost.RenderScale)
-                    override val isWindowFocused=true
-                }
-                override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                    override val touchSlop=18f*ComposeHost.RenderScale
-                }
-            }
-        }
         private fun arrange(value:String):Arrangement.Vertical=when(value) {
             "custom-inset"->CustomRailArrangement(false); "custom-reverse"->CustomRailArrangement(true);
             "center"->Arrangement.Center; "bottom"->Arrangement.Bottom; "space-between"->Arrangement.SpaceBetween;

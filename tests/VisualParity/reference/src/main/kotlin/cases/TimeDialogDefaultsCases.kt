@@ -22,9 +22,7 @@ import kotlinx.serialization.Serializable
 class TimeDialogDefaultsCases {
     @ParityScenario("content") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<TimeDialogDefaultsConfig>()
-        val previousLocale=java.util.Locale.getDefault()
-        try {
-            java.util.Locale.setDefault(java.util.Locale.forLanguageTag(c.culture))
+        withReferenceLocale(java.util.Locale.forLanguageTag(c.culture)) {
             ComposeHost(writer,320,240).use { host ->
                 val probe=Probe();val focus=FocusRequester();var clicks=0
                 var mode by mutableStateOf(when(c.mode){"input"->TimePickerDisplayMode.Input;"scroll"->TimePickerDisplayMode.Scroll;else->TimePickerDisplayMode.Picker})
@@ -44,14 +42,9 @@ class TimeDialogDefaultsCases {
                         }
                     }
                 };host.frame(-1000);host.frame(0)
-                fun semantics(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap {semantics(checkNotNull(it))}
-                }
                 val frameGrid = FrameGrid(host)
                 fun sample(id:String) {
-                    val all=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                    val all=semanticsUnder(probe.coordinates)
                     val label=if(c.kind=="title")all.firstNotNullOf{it.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text}
                         else all.firstNotNullOf{it.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()}
                     val typography=if(c.kind=="title") {
@@ -80,6 +73,6 @@ class TimeDialogDefaultsCases {
                     "press"->{change(1000,"press"){host.input("move",Offset(84f,124f));host.input("down",Offset(84f,124f))};times(16000,64000,160000);change(161000,"release"){host.input("up",Offset(84f,124f))};times(176000,400000)}
                 }
             }
-        } finally { java.util.Locale.setDefault(previousLocale) }
+        }
     }
 }

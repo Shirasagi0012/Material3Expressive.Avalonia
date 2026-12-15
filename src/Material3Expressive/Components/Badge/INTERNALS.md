@@ -92,7 +92,7 @@ ContentPresenter.ArrangeOverrideImpl 和 Layoutable.ArrangeCore。
 方向、内容、锚点尺寸和布局切换；控件测试使用真实文字检查选择、重挂及方向变化后的边界。
 可变 intrinsic 几何服从父最大约束，不以夹具补偿组件位置。
 
-两个 `badge.dynamic.tab.rtl.*` 用例的外层宽度是 80.25 DIP，Core 居中 x=60，Avalonia x=59.75。子槽整体偏移 0.25 DIP，局部徽标边界相同。该宿主布局差异仍可用双端用例复核。
+两个 `badge.dynamic.tab.rtl.*` 的外层宽度是 80.25 DIP，原生 Grid 在 RTL 将整组放到 x=59.75，固定 Core 为 60。本轮授权修正 `CaseDefaults.Center` 的物理取整后，初始和换向的几何与图像均与参考相同。徽标的局部定位未加偏移。
 ```powershell
 dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c Release --filter "FullyQualifiedName~BadgeTests"
 ./tests/VisualParity/parity.ps1 self-test --family badge --require-equal

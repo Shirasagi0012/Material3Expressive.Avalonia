@@ -17,7 +17,7 @@ Compose Multiplatform Core `a9e47e8aa04c95cfe572ab4297c770f3cbfb234e`（`v1.13.0
 | --- | --- |
 | `ToggleButton`、`FilledTonalToggleButton`、`ElevatedToggleButton`、`OutlinedToggleButton` | [ToggleButton.axaml](ToggleButton.axaml) 四种原生主题 |
 | `ToggleButtonColors`、checked/pressed shapes | [ToggleButtonAppearance.cs](ToggleButtonAppearance.cs)、[ToggleButtonTokenSource.cs](ToggleButtonTokenSource.cs) |
-| `ButtonDefaults.iconSizeFor` / `iconSpacingFor` | [共享 ButtonContentRow](../Button/ButtonContentRow.cs)，标签复用 ButtonContentPresenter |
+| `ButtonDefaults.iconSizeFor` / `iconSpacingFor` | [共享 ButtonContentRow](../Button/ButtonContentRow.cs)，标签复用 MaterialLabelPresenter |
 | `shapeByInteraction` / `rememberAnimatedShape` | [ButtonSurfaceState.cs](../Surface/ButtonSurfaceState.cs) 将三形状状态输入共享 MaterialSurface / AnimatedCornerRadius |
 | `animateBorderStrokeAsState` | [AnimatedButtonBorder.cs](../Surface/AnimatedButtonBorder.cs) 连接共享 SurfaceOutline |
 
@@ -47,7 +47,7 @@ ButtonLayout 的 ContainerMinWidth 为 0，没有普通 Button 的 58 DIP 默认
 `ToggleButtonAppearance.Icon` / `IconTemplate` 是同一属性 identity 的兼容别名，注册旧 owner 名称以保留
 旧 XAML/reflection 路径，不维护第二份状态。共享 ButtonContentRow 用固定图标盒，XS 间距按
 iconSpacingFor 为 4 DIP，不能使用原始 ButtonXSmall 的 8 DIP。无图标时 Toggle 保留自然尺寸标签居中；
-这与普通 Button / SplitButton 的完整分配行为不同。标签使用 ButtonContentPresenter，任意图标需自己消费前景色或用 MaterialSymbol。
+这与普通 Button / SplitButton 的完整分配行为不同。标签使用 MaterialLabelPresenter，任意图标需自己消费前景色或用 MaterialSymbol。
 颜色转换把实时 Token、可选六槽配置、原生 IsChecked/IsEffectivelyEnabled 组合为背景/内容色；
 IsChecked=null 按未选中，禁用忽略选中状态。普通用户 Style、原生局部值/绑定仍优先。
 
@@ -57,8 +57,16 @@ IsChecked=null 按未选中，禁用忽略选中状态。普通用户 Style、�
 SplitButton 也复用 ButtonSurfaceState，但它的配置重置、spring 和光学布局规则不同，不能统一成 Toggle 规则。
 
 AnimatedButtonBorder 宽度使用 FastSpatial Dp spring（可见阈值 0.4 DIP），实色颜色用 DefaultEffects，
-目标合并在下一时钟帧。动画值保持连续，SurfaceOutline 统一执行物理 ceil、hairline 和尺寸上限；
+目标合并在下一时钟帧。仅正宽度进入 SurfaceOutline 的物理 ceil 和尺寸上限，
 动画层不重复内缩圆角。非实色 Brush 按原画笔传给绘制层。
+
+本轮授权修订零宽语义。早期共用 Foundation 的 0.dp 发丝线，固定两端
+`ToggleButton.kt.animateBorderStrokeAsState` 在调用 Surface 之前即对非正动画宽度返回 null。
+`toggle-button.static.stroke.{zero,fraction,translucent}` 单端重复稳定。修正前 0.25 DIP 全等，
+另外两组有 1058 和 5764 像素的通道差超过 4。修正后三组逐像素相同。
+实色用 Color.A 乘画刷 Opacity 得到目标 alpha，原地变化更新目标，旧模板停止驱动动画。
+[迁移说明](README.md#自定义描边本轮授权)给出保持原细线的写法。回退本批恢复旧的零宽与画刷处理，
+应保留前一提交的对照用例。
 模板替换/卸载释放子动画作用域，重挂载建立新生命周期，不复用旧的 border 播放状态。
 Elevation、状态层和 ripple 仍由共享层维护，Surface 内部裁剪而外层不裁剪。
 
@@ -69,6 +77,13 @@ Elevation、状态层和 ripple 仍由共享层维护，Surface 内部裁剪而�
 2026-10-04，维护者确认原生 ToggleButton 与附加外观 API：复用原生输入、命令、状态绑定与 automation peer，
 IsChecked 先变更再触发 Click/Command，Enter 按下、Space 默认松开，nullable/三态按本地扩展保留。
 与 Compose 受控 checked/onCheckedChange 不同，属性写入当帧与下一次重组更新的时机也不同。
+
+本轮授权保留原生回调、绑定、自动化与公开画刷的同步时序。原来模板跟着绑定立即绘制，
+`toggle-button.dynamic.press.filled` 松开时比固定 Core 早了一帧，connected 两方向同样可复现。
+`ButtonInteraction` 在原生事件到达、绑定刷新前用一次性动画优先级保留模板表面的背景、内容色和反馈色，
+在下一组合阶段释放，实际值由当时的绑定决定。等待期间的同帧画刷修改也在此时可见。
+卸载时立即还原绑定并注销回调。独立反馈事件、形变目标和描边动画按原时序继续。
+见 `CheckedPaintCommitsOncePerFrameAndRestoresTemplateBindingsOnDetach`。回退该提交可恢复同步上色。
 这些适配适用于 SplitButton 尾部原生 ToggleButton，不能推广到外部选择职责的 Chip 或 SegmentedButton。
 
 共享决定只链接原文范围：
@@ -85,8 +100,9 @@ Surface。切角族保留固定 ToggleButton.kt 的 CornerBasedShape 三状态�
 非圆角边框复用共享 PathBorderMask，仍由既有 AnimatedButtonBorder 提供动画线宽/颜色。
 `ToggleSplitButtonTests` 和双端 `material-shape.*.toggle-*` 覆盖四种主题的固定切角、按压、三状态切换、
 RTL 与中途缩放；另验证原生 Click 顺序、清除恢复、配置变更及卸载。Catalog 主窗口提供 Cut toggle。
-`toggle-button` 的属性/主题/禁用变更与原生 Enter 在事件当帧分别比较。既有 hover 样本在 64ms 报告过微小 elevation 尾差；若复核残差，需使用当前共享高度运算，不能套用其他组件的精度决定。
-非常大的非对称角、运行中约束更换、任意自定义内容组合尚未验证完整 Shape 等价性。
+`toggle-button` 的属性、主题、禁用变更与原生 Enter 在事件当帧分别比较。当前 `dynamic.hover.{filled,elevated}` 的 64 ms 高度两端分别同为 0.2780538499 与 1.5561076403 DIP。两组重复采集稳定。
+`dynamic.resize.{asymmetric,before-overshoot}.{ltr,rtl}` 在选中动画中把 148×72 改为 96×48，再改为 72×104。逻辑角使用 152 DIP、25%、95 DIP、3 DIP，目标为 24 或 7 DIP、120 DIP、11 DIP、95%。四组 46 次采样中，34 次读数相同且整图在原容差内。另 12 个样本在选中或调整约束的事件当帧，Avalonia 原生赋值立即可读，Core 到下帧重组。保留同步属性，未给原生布局加一帧延迟。任意自定义内容组合仍未完整验证。
+**本轮授权的边界。** 7 DIP 目标在 128 ms 后继续送到 144 ms，固定 Core 的 CornerBasedShape.createOutline 会报告 topStart = −6.0840073 px。复现时在参考端 ToggleButtonCases 的 before-overshoot 分支追加该帧。该组只对比可完成的前缀，24 DIP 目标仍完整对比到 400 ms。本地 `OvershootingCornersStayInsideTheOutlineWithoutStoppingTheSpring` 用 7 DIP 跑到收敛，圆角和切角均按[决定 §35](../../../../docs/DECISIONS.md#35-surface-与-card-的显式路径形状)处理。
 无字形 marker 不证明字体栅格、系统屏幕阅读器或真实桌面体验一致。
 
 `MaterialButton.InteractionSource` 复用 Button 模板局部的 `ButtonInteraction`，shape 的 press 列表与

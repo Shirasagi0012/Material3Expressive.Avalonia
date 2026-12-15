@@ -24,8 +24,8 @@ class FabSourceCases {
                 // Observe the already-applied layer without executing its block or advancing time.
                 val elevation=generateSequence(checkNotNull(scene.buttonProbe.coordinates) as Any) {field(it,"wrapped")}
                     .mapNotNull {field(it,"layer")}.maxOfOrNull { layer ->
-                        val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                        (graphics.javaClass.methods.single {it.name=="getShadowElevation"&&it.parameterCount==0}.invoke(graphics) as Number).toDouble()
+                        val graphics = ownedGraphicsLayer(layer)
+                        graphics.shadowElevation.toDouble()
                     } ?: 0.0
                 val points=scene.measure().map {point->if(point.id!="fab")point else point.copy(measurements=point.measurements+
                     number("shadowElevation",elevation/ComposeHost.RenderScale,category="motion",definition="fab.shadow-elevation",
@@ -42,8 +42,8 @@ class FabSourceCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    if(graphics.javaClass.methods.single{it.name=="getClip"&&it.parameterCount==0}.invoke(graphics)==true) {
+                    val graphics = ownedGraphicsLayer(layer)
+                    if(graphics.clip) {
                         val size=(coordinator as LayoutCoordinates).size
                         center=Offset(size.width/2f,size.height/2f)
                     }

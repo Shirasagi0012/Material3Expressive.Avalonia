@@ -2,7 +2,7 @@
 
 `Snackbar` 显示简短消息和可选动作；`SnackbarHost` 结合 `SnackbarHostState` 排队、计时并呈现消息。
 它们是库控件，不是原生通知服务。先完成[公共接入](../../../../docs/GETTING_STARTED.md)，
-在 Window 加载内容前初始化动画作用域。维护说明见 [INTERNALS.md](INTERNALS.md)。
+维护说明见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
 
@@ -112,8 +112,15 @@ MaterialTextBaseline.SetLast(customContent, 34); // 单行内容只需 First
 
 类型位于 `Material3Expressive.Foundation.Typography`，XAML 对应 `m3:MaterialTextBaseline.First/Last`。
 数值是从根控件顶边起算、排除 Margin 的 DIP；由调用方随真实内容布局更新。清除或设 null 恢复自动读取，
-变更不要求控件尺寸改变。没有通用的任意容器自动传播；消息缺基线而动作有基线时仍保留上游异常对齐分支，
-应为复杂消息提供实际基线。详见 [共享用法](../../Foundation/Typography/README.md#自定义内容的文字基线)。
+变更不要求控件尺寸改变。本轮授权让 Panel、Decorator 和 UserControl 在实际排列后自动合并可见子项的基线。需要只取某一项时继续在槽根发布。
+按钮与其他 ContentControl 使用已注册的内容呈现器。替换模板时沿用 `PART_ContentPresenter`，
+或在动作根指定基线。若要保留旧的无基线顶对齐，自定义模板可省略该呈现器并自行放置内容。
+本轮授权修正了同行动作移出屏幕的问题。消息没有首基线、动作有首基线时，动作垂直居中。
+需要原有文字对齐时，为消息根设置实际的 `First`，换行时同时设置 `Last`。
+需要隐藏动作时应清除 `Action`。详见 [共享用法](../../Foundation/Typography/README.md#自定义内容的文字基线)。
+
+本轮授权修正了 Host 的淡入淡出。半透明期间，槽外的阴影或自绘装饰会被截到缩放后的像素边界，
+不透明后恢复。需要装饰始终完整时，在 `SnackbarTemplate` 内为它留出空间。
 
 当前项提供 Pane automation、Invoke 关闭与 Polite live setting，实际屏幕阅读器播报尚未经验证。
 文字像素一致性、实体桌面与其他操作系统验收也未完成。

@@ -7,8 +7,8 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.VisualTree;
 using ComposeAnimation;
-using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Interaction;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -24,69 +24,100 @@ internal sealed partial class ClockFace
     private static readonly object HourScreen = TimeSelection.Hour, MinuteScreen = TimeSelection.Minute;
     private Crossfade? _crossfade;
     private readonly ClockLabels?[] _screens = new ClockLabels?[2];
-    private Transition<TimeSelection>? _labelTransition;
-    private CancellationTokenSource? _labelLoopCancellation;
-    private Task? _labelLoop;
 
     private void UpdateLabels()
     {
-        if (EffectsMotion is not { Stiffness: > 0 } effects) return;
-        var selection = _controller.Selection;
+        if (EffectsMotion is not { IsReady: true } effects)
+        {
+            _controller.PresentDialSelection(_controller.Selection);
+            return;
+        }
+        var target = _controller.Selection == TimeSelection.Hour ? HourScreen : MinuteScreen;
         if (_crossfade is null)
         {
-            _labelTransition = new Transition<TimeSelection>(selection, "Clock labels");
             _crossfade = new Crossfade
             {
-                ClipToBounds = false,
-                Content = selection == TimeSelection.Hour ? HourScreen : MinuteScreen,
-                Source = ContentSource.From(_labelTransition, screen => screen == TimeSelection.Hour ? HourScreen : MinuteScreen),
-                Spec = effects.ToAnimationSpec(),
+                ClipToBounds = false, Label = "Clock labels",
+                Content = target, TargetCommitPhase = AnimationCommitPhase.AfterFrame,
+                Spec = effects.ToAnimationSpec(useFloatPrecision: true),
                 ContentTemplate = new FuncDataTemplate<TimeSelection>((screen, _) => Screen(screen)),
             };
-            LogicalChildren.Add(_crossfade); VisualChildren.Insert(0, _crossfade);
-            StartLabelTransition(false);
+            _crossfade.PropertyChanged += OnLabelTargetChanged;
+            LogicalChildren.Add(_crossfade);
+            VisualChildren.Insert(0, _crossfade);
         }
-        _crossfade.Spec = effects.ToAnimationSpec();
-        _labels = Screen(selection).Labels;
-        foreach (var screen in _screens.OfType<ClockLabels>()) screen.Refresh();
-        _lastSelection = selection; _last24 = _controller.Is24Hour;
-        if (_labelTransition!.TargetState != selection)
-        {
-            _labelLoopCancellation?.Cancel();
-            _labelTransition.UpdateTarget(selection);
-            StartLabelTransition(true);
-        }
-        InvalidateMeasure();
-
-        ClockLabels Screen(TimeSelection screen) => _screens[(int)screen] ??= new ClockLabels(this, screen) { Tag = screen };
+        else _crossfade.Content = target;
+        if (!_crossfade.IsAttachedToVisualTree() || Equals(_crossfade.TargetContent, target))
+            RefreshScreens(_controller.Selection);
     }
 
-    private void StartLabelTransition(bool defer)
+    private ClockLabels Screen(TimeSelection screen) =>
+        _screens[(int)screen] ??= new ClockLabels(this, screen) { Tag = screen };
+
+    private void OnLabelTargetChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (_scope is not { } scope || _labelTransition is not { } transition) return;
-        var previous = _labelLoop;
-        _labelLoopCancellation?.Cancel();
-        var old = _labelLoopCancellation;
-        var cancellation = _labelLoopCancellation = new CancellationTokenSource();
-        _labelLoop = scope.Launch(async ct =>
-        {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, cancellation.Token);
-            if (previous is not null) try { await previous; } catch (OperationCanceledException) { }
-            old?.Dispose(); if (linked.IsCancellationRequested) return;
-            // updateTransition's new segment is committed in recomposition, after the
-            // preceding segment's frame. Reuse the library's transition and Crossfade.
-            if (defer && !await scope.WaitForNextFrameAsync(linked.Token)) return;
-            await transition.RunAsync(scope, linked.Token);
-        }, "Clock labels crossfade");
+        if (change.Property == AnimatedContent.TargetContentProperty && change.NewValue is TimeSelection selection)
+            RefreshScreens(selection);
+    }
+
+    private void RefreshScreens(TimeSelection selection)
+    {
+        if (_dialFocusable && IsKeyboardFocusWithin && _lastSelection != selection)
+            _focusOnArrange = () =>
+            {
+                if (IsKeyboardFocusWithin || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+                    Activate();
+            };
+        var previous = _lastSelection;
+        var count = _labels.Count;
+        _labels = Screen(selection).Labels;
+        foreach (var screen in _screens.OfType<ClockLabels>()) screen.Refresh(selection);
+        _controller.PresentDialSelection(selection);
+        _lastSelection = selection;
+        if ((previous != selection || count != _labels.Count) && ControlAutomationPeer.FromElement(this) is DialPeer peer)
+            peer.LabelsChanged(previous);
+        InvalidateMeasure();
     }
 
     private void ReleaseLabels()
     {
-        _labelLoopCancellation?.Cancel();
-        _labelLoopCancellation?.Dispose(); _labelLoopCancellation = null; _labelLoop = null;
-        if (_crossfade is { } crossfade) { VisualChildren.Remove(crossfade); LogicalChildren.Remove(crossfade); }
-        _crossfade = null; _labelTransition = null;
+        if (_crossfade is { } crossfade)
+        {
+            crossfade.PropertyChanged -= OnLabelTargetChanged;
+            crossfade.IsVisible = false;
+            VisualChildren.Remove(crossfade);
+            LogicalChildren.Remove(crossfade);
+            _crossfade = null;
+        }
+        var previous = _lastSelection;
         Array.Clear(_screens); _labels = []; _lastSelection = null;
+        if (ControlAutomationPeer.FromElement(this) is DialPeer peer) peer.LabelsChanged(previous);
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new DialPeer(this);
+
+    // The dial is a selectableGroup. The outgoing Crossfade content can remain
+    // visible while its labels are no longer available for interaction.
+    private sealed class DialPeer(ClockFace owner) : ControlAutomationPeer(owner), ISelectionProvider
+    {
+        public bool CanSelectMultiple => false;
+        public bool IsSelectionRequired => false; // The moving handle may be between labels.
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+        protected override string GetNameCore() => NameFor(owner._lastSelection);
+        private string NameFor(TimeSelection? selection) => base.GetNameCore() is { Length: > 0 } name ? name
+            : DateTimeStrings.Get((selection ?? owner._controller.Selection) == TimeSelection.Hour
+                ? "TimePickerHourSelection" : "TimePickerMinuteSelection");
+        protected override IReadOnlyList<AutomationPeer> GetChildrenCore() => owner._labels.Select(CreatePeerForElement).ToArray();
+        public IReadOnlyList<AutomationPeer> GetSelection() => owner._labels.OfType<ClockLabel>()
+            .Where(label => label.SelectorSelected).Select(CreatePeerForElement).ToArray();
+
+        internal void LabelsChanged(TimeSelection? previous)
+        {
+            InvalidateChildren();
+            var before = NameFor(previous);
+            var after = GetNameCore();
+            if (before != after) RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, after);
+        }
     }
 
     private void UpdateLabelSelection()
@@ -119,7 +150,8 @@ internal sealed partial class ClockFace
                 };
             }
             public bool IsSelected => _label.SelectorSelected;
-            public ISelectionProvider? SelectionContainer => null;
+            public ISelectionProvider? SelectionContainer => _label.FindAncestorOfType<ClockFace>() is { } dial && dial._labels.Contains(_label)
+                ? CreatePeerForElement(dial) as ISelectionProvider : null;
             public void Select() => Invoke();
             public void AddToSelection() => Invoke();
             public void RemoveFromSelection() { }
@@ -131,10 +163,10 @@ internal sealed partial class ClockFace
     private sealed class ClockLabels(ClockFace owner, TimeSelection screen) : Panel
     {
         internal List<Button> Labels { get; } = [];
-        internal void Refresh()
+        internal void Refresh(TimeSelection selection)
         {
-            var active = screen == owner._controller.Selection;
-            var inner = owner._controller.Is24Hour && owner._controller.Selection == TimeSelection.Hour;
+            var active = screen == selection;
+            var inner = owner._controller.Is24Hour && selection == TimeSelection.Hour;
             var count = inner ? 24 : 12;
             while (Labels.Count > count)
             {
@@ -143,7 +175,10 @@ internal sealed partial class ClockFace
             while (Labels.Count < count)
             {
                 var button = new ClockLabel { Padding = new(0) };
-                MaterialInteraction.GetOrCreate(button).RippleRadius = 24;
+                // ClockText has focusable + indication. The dial owns pointer input.
+                var feedback = MaterialInteraction.GetOrCreate(button);
+                feedback.ObservedInput = InteractionState.Focused;
+                feedback.RippleRadius = 24;
                 BindDimension(button, WidthProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 BindDimension(button, HeightProperty, Comp.TimePicker.ClockDialLabelContainerSize);
                 button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialClockLabelTheme"));
@@ -163,7 +198,7 @@ internal sealed partial class ClockFace
                 Labels[i].IsHitTestVisible = active;
                 Labels[i].Classes.Set("selected", owner.IsSelected(value));
                 AutomationProperties.SetName(Labels[i], DateTimeStrings.DescribeTimeNumber(value,
-                    owner._controller.Selection == TimeSelection.Hour, owner._controller.Is24Hour));
+                    selection == TimeSelection.Hour, owner._controller.Is24Hour));
             }
             InvalidateMeasure();
         }

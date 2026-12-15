@@ -4,7 +4,7 @@
 
 内部必需 spring 的 stiffness 必须大于零。模板首次挂载、重挂或资源暂时撤回时，未就绪配置不构造或提交运行时 spring；有效配置恢复后重新提交当前视觉目标。正在运行的通道继续使用已验证并捕获的规格，不回退 Expressive、Snap 或另一套默认值。
 
-尺寸与运动规格由主题 Token 绑定到内部布局属性；按压映射读取同一有效指示器宽度。默认 Insets 也来自组件 Token。颜色配置与内部颜色/尺寸动画结果分开，保留固定 12 DIP 偏移与原始动画目标提交时机。
+尺寸与运动规格由主题 Token 绑定到内部布局属性；按压映射读取同一有效指示器宽度。非零 Insets Token 优先于窗口默认值。颜色配置与内部颜色/尺寸动画结果分开，保留固定 12 DIP 偏移与原始动画目标提交时机。
 
 本文面向维护者；使用入口见 [README.md](README.md)。固定基线以
 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
@@ -63,7 +63,7 @@ CanSelectMultiple=false 误认为控件会强制各项互斥。显示标签时�
 
 ## 已确认适配
 
-Compose 内容 lambda 映射为内容对象与模板。宿主提供物理 WindowInsets，桌面默认为零。选择由应用控制，内容遵循 Row 的权重布局。
+Compose 内容 lambda 映射为内容对象与模板。默认选取系统栏水平和底部边距，应用可以传入完整的物理值。选择由应用控制，内容遵循 Row 的权重布局。
 
 <a id="2026-11-09窗口-insets-消费接入"></a>
 
@@ -73,10 +73,10 @@ Compose 内容 lambda 映射为内容对象与模板。宿主提供物理 Window
 
 ### 共享选择动画
 
-Bar 与 Rail 共用 [SelectionIndicatorAnimation](../NavigationBar/SelectionIndicatorAnimation.cs)。四条轨迹以 AfterFrame 提交目标，反向时从最后显示值以零速度重启。模板替换或卸载释放轨迹，重挂按当前状态初始化。颜色到画刷的转换与透明度裁限由呈现端完成。见[动画提交与重启](../../../../docs/DECISIONS.md#25-animatedstate-的提交阶段与取消后重启)。
+Bar 与 Rail 共用 [SelectionIndicatorAnimation](../NavigationItem/SelectionIndicatorAnimation.cs)。四条轨迹以 AfterFrame 提交目标，反向时从最后显示值以零速度重启。模板替换或卸载释放轨迹，重挂按当前状态初始化。颜色到画刷的转换与透明度裁限由呈现端完成。见[动画提交与重启](../../../../docs/DECISIONS.md#25-animatedstate-的提交阶段与取消后重启)。
 
-普通 Bar 与 Rail 的内部布局从 [NavigationItemLayout](NavigationItemLayout.cs) 继承标签、指示器和动画属性及失效规则。
-每个 Item 的 [NavigationItemPresenters](NavigationItemPresenters.cs) 持有当前模板部件，连接布局配置和四条动画，按部件可见性筛选可访问子项。
+普通 Bar 与 Rail 的内部布局从 [NavigationItemLayout](../NavigationItem/NavigationItemLayout.cs) 继承标签、指示器和动画属性及失效规则。
+每个 Item 的 [NavigationItemPresenters](../NavigationItem/NavigationItemPresenters.cs) 持有当前模板部件，连接布局配置和四条动画，按部件可见性筛选可访问子项。
 取消选中时立即恢复图标语义，退场标签在尺寸进度大于零时仍保留语义。
 两种布局各自计算约束和放置坐标。按压映射分别取 Bar 实测宽度和 Rail 最小宽度。
 [NavigationSelectionAnimationTests](../../../../tests/Material3Expressive.Tests/NavigationSelectionAnimationTests.cs)
@@ -115,3 +115,7 @@ Catalog 入口为 [MainWindow.axaml](../../../Material3Expressive.Catalog/MainWi
 测试覆盖权重/余数、数据模板、实际内容尺寸与约束、七项颜色、内容色继承及 tonal elevation；
 动态用例覆盖选择反向、两种 motion、全矩形 hover、按压/取消/快点、禁用、换主题、键盘和非标准图标按压映射。
 两端调用真实组件，使用同样事件顺序与连续 16ms 帧网格；几何标签/图标用于隔离字体栅格。
+
+### 外层最小高度与边距（本轮授权）
+
+固定 `Surface` 传递最小约束，随后 `windowInsetsPadding` 扣除尚未消费的上下边距，最后 `defaultMinSize` 仅在内层最小值为零时提供默认值。原面板在此处丢失或重复计算了外层最小值。Avalonia Border 只传剩余可用尺寸，`MaterialWindowInsets.DefaultMinHeightPx` 补上最小值传递。显式高度、运行时最小高度、祖先已消费和边距耗尽由 WindowInsetsDefaultsTests 覆盖。传统栏空容器与具有自身最小高度的导航项分别采样。

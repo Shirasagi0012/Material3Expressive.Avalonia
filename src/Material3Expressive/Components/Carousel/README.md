@@ -16,22 +16,13 @@
 </m3:HorizontalCarousel>
 ```
 
-MultiAspect 不拥有滚动容器。在已加载 MaterialTheme 的应用中，为它声明原生物理滚动视口模板，再放入内容项：
+MultiAspect 不拥有滚动容器。加载 MaterialTheme 后可直接使用主题自带的平滑滚动。已有应用可删除示例曾用的局部 ScrollViewer.Template，保留原生 ScrollContentPresenter 也可以。
 
 ```xml
 <ScrollViewer xmlns="https://github.com/avaloniaui"
-              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
               Width="320" Height="160"
               HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-  <ScrollViewer.Template>
-    <ControlTemplate TargetType="ScrollViewer">
-      <ScrollContentPresenter Name="PART_ContentPresenter"
-          Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-          Offset="{TemplateBinding Offset}" CanHorizontallyScroll="True"
-          CanVerticallyScroll="False" ClipToBounds="True" />
-    </ControlTemplate>
-  </ScrollViewer.Template>
   <StackPanel Orientation="Horizontal" Spacing="8">
     <m3:MultiAspectCarouselItem Width="240" Height="160" CornerRadius="24" Background="SkyBlue">
       <TextBlock Text="Landscape" Margin="24" />
@@ -86,6 +77,8 @@ nextPageCarousel.RestorePosition(saved);
 ```
 
 `CarouselPosition.Item` 为非负索引，`OffsetFraction` 为 -0.5 到 0.5 的有限 float；
+需要在重建页面时自动记住位置，可在视图模型持有 `Material3Expressive.Foundation.Input.PagerSaveState`，每个轮播单独创建一个，新旧视图依次绑定到同一个 `SavedState`。它随有效布局更新，使用 `JsonSerializer.Serialize` 可一并保存页码、偏移和当时的页数。要开始查看其他集合，换用全新实例。原有 `CarouselPosition` 格式保持有效。
+
 应用需要指定初始页内位置时可直接 `new CarouselPosition(3, .25f)`。
 集合为空时保留待恢复位置，首个非空布局按当前集合约束索引和边界；项目数来自目标控件，
 不会用保存时的数据集覆盖新的 ItemsSource。之后显式写 ScrollOffset 或导航会取代待恢复请求。
@@ -156,13 +149,15 @@ item.DrawInfo = null;
 
 ## 使用限制与注意事项
 
-经典容器支持触屏／笔拖动、水平滚轮、Tab / Shift+Tab、PageUp/PageDown 及程序导航，鼠标左键拖动不启用。原生滚轮事件采用当前平台的默认单位换算；设备专用触控板 Pan/惯性和嵌套滚动尚未实现。普通纵向滚轮不会改为横向浏览，鼠标用户也可用外部滑块绑定 `ScrollOffset` 或导航按钮。Tab / Shift+Tab 会逐页查找下一可聚焦内容，最多额外搜索两个视口的页数，找到后释放临时页并保留焦点页。到达边界后由窗口继续原生导航；内容自己的 TabIndex、导航组和已消费按键保持有效。此搜索不因 UserScrollEnabled=false 而关闭。固定 Core 桌面端不把左右键映射成默认焦点遍历，本地也不新增该映射。
+经典容器支持触屏／笔拖动、水平滚轮、Tab / Shift+Tab、PageUp/PageDown 及程序导航，鼠标左键拖动不启用。原生滚轮按平台设置换算。默认支持触控板平移和嵌套滚动，设备元数据、惯性阶段和关闭嵌套的方法见[桌面输入](../../Foundation/Input/README.md)。普通纵向滚轮不会改为横向浏览，鼠标用户也可用外部滑块绑定 `ScrollOffset` 或导航按钮。Tab / Shift+Tab 会逐页查找下一可聚焦内容，最多额外搜索两个视口的页数，找到后释放临时页并保留焦点页。到达边界后由窗口继续原生导航；内容自己的 TabIndex、导航组和已消费按键保持有效。此搜索不因 UserScrollEnabled=false 而关闭。固定 Core 桌面端未给左右键设置默认焦点遍历，本地保持相同约定。
 
-未创建的内容不能直接通过 Focus() 获得焦点，应先滚入。请勿在滚动方向无限测量的容器中使用。动画需要按接入指南初始化窗口的 `AnimationScope`。
+已有项目持有焦点时，应用可调用 `carousel.TryMoveFocus(NavigationDirection.Left)`。Left、Right、Up、Down 使用屏幕物理方向，Next 和 Previous 按 Tab 顺序搜索。到达边界、没有合适目标或焦点在其他容器时返回 false。只在需要的按键或手柄命令中调用，避免接管文本编辑器等子控件已处理的输入。
+
+未创建的内容不能直接通过 Focus() 获得焦点，应先滚入。请勿在滚动方向无限测量的容器中使用。
 
 `CarouselItem` 的遮罩与边框都记住首次形状，与 MultiAspect 生命周期不同；布局中的遮罩位置和尺寸仍持续更新。在吸附点直接调用单项 fling 可以消费速度但不换页。中途重定向程序动画按固定移植基线计算位移，可能保留起始页内偏移；需要精确定位时调用 `ScrollToItem`。
 
-MultiAspect 自动测量针对 UI 布局坐标随滚动更新的视口。全局 Material ScrollViewer 使用合成线程平滑滚动，不能把其 UI 坐标当作逐帧最终显示坐标；当前使用上面的原生物理 presenter，或由自定义宿主显式提供同步的 `DrawInfo`。该组件不更改全局滚动主题。
+MultiAspect 的默认模板在物理平滑滚动时同步裁剪、内容视差和边框。支持圆角、切角、内置多边形及等宽实色边框。`ActualDrawInfo` 报告 UI 最近收到的快照，不能用它同步驱动另一层合成动画。自定义形状、渐变或非等宽描边在 UI 接收滚动位置后更新，UI 繁忙时可能落后于滚动。对这些形状有严格逐帧要求时可使用原生 ScrollContentPresenter，或由布局显式提供 `DrawInfo`。使用 MaterialShape 时描边必须等宽。
 
 `MultiAspectCarouselItem` 不拥有滚动、吸附、惯性或分页状态；滚动和键盘焦点仍由宿主及内容处理。视口必须裁剪溢出内容，沿滚动轴提供有限尺寸。
 
@@ -185,3 +180,9 @@ double consumed = await carousel.AnimateScrollByAsync(120, cancellationToken: to
 窗口构造或数据绑定时可以调用 `await carousel.ScrollToItemAsync(240, token)`。它等待首次放置，再按当时的集合和视口定位，返回时可读取更新后的 CurrentItem。等待期间取消不会改变页码。同步 ScrollToItem 适用于已测量的轮播。Catalog 的万项虚拟列表在窗口构造时请求第 241 项。
 
 ScrollByAsync、AnimateScrollByAsync 和 StopScrollAsync 同样支持等待首次布局。AnimateScrollToItemAsync 对空集合或已位于目标且偏移为零立即完成，其余情况等到布局再计算预跳与动画。未挂载且以后不再显示的轮播，应取消调用方的令牌。
+
+### 可选预取
+
+对创建代价较高的数据模板，设置 `carousel.IsPrefetchEnabled = true` 可在滚动中提前准备和测量下一页，常驻布局以外最多多保留一页。模板及其绑定可能在页面显示前运行。只有正式放置后才会发布容器和接受键盘焦点。默认关闭，运行中可随时关闭以释放预留页。
+
+原生 Windows 窗口现在跟随系统滚轮设置。调整每格单位、整页和平滑行为见[桌面输入](../../Foundation/Input/README.md#滚轮)。

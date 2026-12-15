@@ -6,11 +6,12 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Rendering;
+using SmoothScroll.Avalonia.Controls;
 
 namespace Material3Expressive.Components;
 
 /// <summary>Clips and parallaxes content at a scrolling viewport's edges without changing its layout size.</summary>
-public class MultiAspectCarouselItem : ContentControl
+public partial class MultiAspectCarouselItem : ContentControl
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<MultiAspectCarouselItem>();
     /// <summary>Optional logical mask shape. Null uses CornerRadius; an active border remembers its initial shape.</summary>
@@ -45,12 +46,13 @@ public class MultiAspectCarouselItem : ContentControl
 
     public MultiAspectCarouselItem()
     {
-        _maskShape = new(UpdateMask);
-        _borderShape = new(UpdateMask);
+        _maskShape = new(ShapeChanged);
+        _borderShape = new(ShapeChanged);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
+        ReleaseComposition();
         base.OnApplyTemplate(e);
         _maskShape.Reset(); _borderShape.Reset();
         _mask = e.NameScope.Find<Border>("PART_Mask");
@@ -71,6 +73,7 @@ public class MultiAspectCarouselItem : ContentControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        ReleaseComposition();
         LayoutUpdated -= LayoutChanged;
         if (_viewer is not null) _viewer.ScrollChanged -= ScrollChanged;
         _viewer = null;
@@ -85,11 +88,37 @@ public class MultiAspectCarouselItem : ContentControl
             change.Property == UseItemCrossAxisSizeProperty || change.Property == DrawInfoProperty ||
             change.Property == CornerRadiusProperty || change.Property == ShapeProperty || change.Property == FlowDirectionProperty ||
             change.Property == BorderBrushProperty || change.Property == BorderThicknessProperty)
-            UpdateMask();
+            ShapeChanged();
+    }
+
+    protected override void OnLoaded(Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        UpdateMask();
+    }
+
+    private void ShapeChanged()
+    {
+        ReleaseComposition();
+        UpdateMask();
     }
 
     private void LayoutChanged(object? sender, EventArgs e) => UpdateMask();
     private void ScrollChanged(object? sender, ScrollChangedEventArgs e) => UpdateMask();
+
+    // LazyListMeasure and LazyGridMeasure keep the preceding item/line while
+    // its trailing spacing still intersects the viewport. Negative spacing is
+    // balanced by minOffset, and the final item has no trailing spacing.
+    private float TrailingSpacing => (float)Math.Max(0, this.GetVisualParent() switch
+    {
+        StackPanel stack when stack.Orientation == Orientation &&
+            stack.Children.LastOrDefault(child => child.IsVisible) != this => stack.Spacing,
+        Grid grid when Orientation == Orientation.Horizontal &&
+            Grid.GetColumn(this) + Grid.GetColumnSpan(this) < grid.ColumnDefinitions.Count => grid.ColumnSpacing,
+        Grid grid when Orientation == Orientation.Vertical &&
+            Grid.GetRow(this) + Grid.GetRowSpan(this) < grid.RowDefinitions.Count => grid.RowSpacing,
+        _ => 0
+    });
 
     private void UpdateMask()
     {
@@ -100,8 +129,30 @@ public class MultiAspectCarouselItem : ContentControl
         var size = _mask.Bounds.Size;
         var main = (float)(horizontal ? size.Width : size.Height);
         var cross = (float)(horizontal ? size.Height : size.Width);
+        var density = LayoutHelper.GetLayoutScale(this);
+        _maskShape.Configure(Shape, CornerRadius, remember: false);
+        if (BorderBrush is null || BorderThickness == default) _borderShape.Reset();
+        else _borderShape.Configure(Shape, CornerRadius, remember: true);
+        if (_borderShape.HasShape && !BorderThickness.IsUniform)
+            throw new InvalidOperationException("MaterialShape borders require uniform BorderThickness.");
+
         var info = DrawInfo;
-        if (info is null && viewport is not null && this.TranslatePoint(default, viewport) is { } origin &&
+        var composited = false;
+        if (info is null && viewport is ScrollPresenter presenter &&
+            presenter.CompositionPosition is { } position && presenter.Child is { } child &&
+            this.TranslatePoint(default, child) is { } local &&
+            this.TranslatePoint(new Point(Bounds.Width, Bounds.Height), child) is { } opposite)
+        {
+            // Layout is intentionally throttled during physical scrolling. Measure
+            // relative to the content root once, then subtract the physical tracker.
+            var margin = child.Margin + presenter.Padding;
+            var layout = new MaskLayout(size, Orientation,
+                horizontal ? Math.Min(local.X, opposite.X) : Math.Min(local.Y, opposite.Y),
+                horizontal ? margin.Left : margin.Top, presenter.Bounds.Size, UseItemCrossAxisSize, TrailingSpacing);
+            info = layout.At(position, presenter.ZoomFactor);
+            composited = BindComposition(presenter, layout, density);
+        }
+        else if (info is null && viewport is not null && this.TranslatePoint(default, viewport) is { } origin &&
             this.TranslatePoint(new Point(Bounds.Width, Bounds.Height), viewport) is { } end)
         {
             var offset = (float)(horizontal ? Math.Min(origin.X, end.X) : Math.Min(origin.Y, end.Y));
@@ -109,27 +160,26 @@ public class MultiAspectCarouselItem : ContentControl
             var viewportCross = (float)(horizontal ? viewport.Bounds.Height : viewport.Bounds.Width);
             info = MultiAspectCarouselItemDrawInfo.Calculate(0, viewportMain, offset, main,
                 UseItemCrossAxisSize ? cross : viewportCross,
-                offset < viewportMain && offset + main > 0, Orientation);
+                offset < viewportMain && offset + main + TrailingSpacing > 0, Orientation);
         }
+        if (!composited) ReleaseComposition();
         SetAndRaise(ActualDrawInfoProperty, ref _actualDrawInfo,
             info ?? MultiAspectCarouselItemDrawInfo.Calculate(0, main, 0, main, cross, orientation: Orientation));
-        horizontal = ActualDrawInfo.Orientation == Orientation.Horizontal;
-        // MaskShape uses the full bounds for size == 0, including invisible/unmeasured items.
-        var rect = ActualDrawInfo.Size == 0 ? new Rect(size) : horizontal
-            ? new Rect(ActualDrawInfo.MaskStart, 0, ActualDrawInfo.Size, size.Height)
-            : new Rect(0, ActualDrawInfo.MaskStart, size.Width, ActualDrawInfo.Size);
+        var rect = ActualDrawInfo.Mask(size);
         if (rect.Width < 0 || rect.Height < 0) return;
-        var density = LayoutHelper.GetLayoutScale(this);
-        _maskShape.Configure(Shape, CornerRadius, remember: false);
         _mask.Clip = _maskShape.Geometry(rect, FlowDirection, density, size);
-        // MaskParallaxNode draws in physical coordinates even for a logical RTL lazy-list offset.
-        // The mask bypasses automatic mirroring; content retains its inherited layout direction.
-        _translation.X = horizontal ? ActualDrawInfo.Parallax : 0;
-        _translation.Y = horizontal ? 0 : ActualDrawInfo.Parallax;
-        if (BorderBrush is null || BorderThickness == default) _borderShape.Reset();
-        else _borderShape.Configure(Shape, CornerRadius, remember: true);
-        if (_borderShape.HasShape && !BorderThickness.IsUniform)
-            throw new InvalidOperationException("MaterialShape borders require uniform BorderThickness.");
+        var translation = composited ? default : ActualDrawInfo.Translation;
+        _translation.X = translation.X;
+        _translation.Y = translation.Y;
+        if (composited)
+        {
+            _outline.Width = size.Width;
+            _outline.Height = size.Height;
+            _outline.RenderTransform = null;
+            _outline.ShapePath = null;
+            _outline.CornerRadius = _borderShape.Corners;
+            return;
+        }
         _outline.Width = _borderShape.HasShape ? size.Width : rect.Width;
         _outline.Height = _borderShape.HasShape ? size.Height : rect.Height;
         _outline.PathLayoutSize = size;

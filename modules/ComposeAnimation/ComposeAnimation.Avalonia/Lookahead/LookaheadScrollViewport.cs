@@ -62,13 +62,13 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadLayoutNode, I
 
     private Size MeasureContent(Size available, Func<Control, LayoutConstraints, Size> measure)
     {
-        if (Padding != default) throw new NotSupportedException("LookaheadScrollViewport does not support Padding; use an inner layout.");
         if (!double.IsFinite(available.Width) || !double.IsFinite(available.Height))
             throw new NotSupportedException("LookaheadScrollViewport requires a finite viewport. Set a size on unconstrained axes.");
         var childConstraints = LayoutConstraints.AtMost(new Size(
             CanHorizontallyScroll ? double.PositiveInfinity : available.Width,
             CanVerticallyScroll ? double.PositiveInfinity : available.Height));
-        return Child is { } child ? measure(child, childConstraints) : default;
+        // Padding scrolls with the content.
+        return ConstrainedMeasure.MeasureContent(this, childConstraints, measure);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -102,7 +102,7 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadLayoutNode, I
     protected override Size ArrangeOverride(Size finalSize)
     {
         UpdateMetrics(finalSize);
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(Extent));
+        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(Extent).Deflate(ConstrainedMeasure.Padding(this)));
         return finalSize;
     }
 
@@ -131,7 +131,8 @@ public sealed class LookaheadScrollViewport : Decorator, ILookaheadLayoutNode, I
         if (Child is { } child)
         {
             var extent = (Size)builder.GetLayoutData(this)!;
-            builder.Place(child, new Rect(bounds.TopLeft, new Size(Math.Max(bounds.Width, extent.Width), Math.Max(bounds.Height, extent.Height))));
+            var size = new Size(Math.Max(bounds.Width, extent.Width), Math.Max(bounds.Height, extent.Height));
+            builder.Place(child, new Rect(bounds.TopLeft, size).Deflate(ConstrainedMeasure.Padding(this)));
         }
     }
 

@@ -56,7 +56,7 @@ internal sealed class FloatingToolbarLayout : Panel
     private FloatingToolbarScrollConnection? _scrollConnection;
     private readonly TranslateTransform _offset = new();
     private readonly TranslateTransform _zeroWidthPlacement = new();
-    private readonly VelocityTracker _velocity = new();
+    private readonly Lsq2VelocityTracker _velocity = new();
     private bool _pending, _dragging;
     private bool _initialExpanded;
     private Point? _pressed;
@@ -70,7 +70,7 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         base.OnAttachedToVisualTree(e);
         _owner = this.FindAncestorOfType<FloatingToolbar>()!;
-        _attachScope = AnimationScope.Get(this).CreateChild("Floating toolbar");
+        _attachScope = AnimationScope.CreateAttachment(this, "Floating toolbar");
         _initialExpanded = _owner.EffectiveExpanded;
         InitializeMotion();
         _owner.PropertyChanged += OwnerChanged;
@@ -84,7 +84,7 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         if (!this.IsAttachedToVisualTree() || _transition is not null || _owner?.AnimationSpec is not { } animationSpec
             || _attachScope is not { } scope || scope.Lifetime.IsCancellationRequested
-            || ElevationAnimation.Stiffness <= 0) return;
+            || !ElevationAnimation.IsReady) return;
         _transition = new Transition<bool>(_initialExpanded, "Floating toolbar expanded");
         _progress = _transition.AnimateValue(new FloatConverter(), expanded => expanded ? 1f : 0f,
             _ => animationSpec);
@@ -139,7 +139,7 @@ internal sealed class FloatingToolbarLayout : Panel
         {
             if (!await scope.WaitForNextFrameAsync(ct)) return; _pending = false;
             if (_transition is null || _progress is null || _elevation is null) return;
-            if (_owner?.AnimationSpec is not { } animationSpec || ElevationAnimation.Stiffness <= 0) return;
+            if (_owner?.AnimationSpec is not { } animationSpec || !ElevationAnimation.IsReady) return;
             var elevation = ElevationAnimation;
             _progress.Update(expanded => expanded ? 1f : 0f, _ => animationSpec);
             _transition.UpdateTarget(_owner.EffectiveExpanded);
@@ -153,7 +153,12 @@ internal sealed class FloatingToolbarLayout : Panel
         if (_owner is null || !this.IsAttachedToVisualTree() || _owner.TouchExplorationEnabled
             || _attachScope is not { } scope || scope.Lifetime.IsCancellationRequested) return;
         _behavior = _owner.ScrollBehavior;
-        if (_behavior is not null) { _behavior.Attach(_owner, scope); _behavior.State.PropertyChanged += ScrollStateChanged; }
+        if (_behavior is not null)
+        {
+            _behavior.Attach(_owner, scope);
+            _behavior.State.PropertyChanged += ScrollStateChanged;
+            LayoutUpdated += UpdateOffsetLimit;
+        }
         _source = _owner.ScrollSource;
         if (_source is not null)
         {
@@ -166,7 +171,12 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         _scrollConnection?.Dispose(); _scrollConnection = null;
         if (_source is not null) { _source.ScrollChanged -= Scrolled; _source.LayoutUpdated -= UpdateScrollConnection; }
-        if (_behavior is not null) { _behavior.State.PropertyChanged -= ScrollStateChanged; _behavior.Detach(); }
+        if (_behavior is not null)
+        {
+            LayoutUpdated -= UpdateOffsetLimit;
+            _behavior.State.PropertyChanged -= ScrollStateChanged;
+            _behavior.Detach();
+        }
         _behavior = null; _source = null; _offset.X = _offset.Y = 0;
     }
     private void UpdateScrollConnection(object? sender, EventArgs e)
@@ -189,7 +199,29 @@ internal sealed class FloatingToolbarLayout : Panel
     {
         if (_owner?.IsScrollConnected != true) _behavior?.OnPostScroll(-(float)e.OffsetDelta.Y);
     }
-    private void ScrollStateChanged(object? sender, PropertyChangedEventArgs e) => InvalidateArrange();
+    private void ScrollStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(FloatingToolbarState.Offset)) InvalidateArrange();
+    }
+
+    // Like onGloballyPositioned: the parent can resize without re-arranging the toolbar's children.
+    private void UpdateOffsetLimit(object? sender, EventArgs e)
+    {
+        if (_behavior is not { } behavior || _owner?.Parent is not Control parent ||
+            _owner.PhysicalOriginIn(parent) is not { } position) return;
+        var rtl = FlowDirection == FlowDirection.RightToLeft;
+        var limit = behavior.ExitDirection switch
+        {
+            FloatingToolbarExitDirection.Start => rtl ? parent.Bounds.Width - position.X : Bounds.Width + position.X,
+            FloatingToolbarExitDirection.End => rtl ? Bounds.Width + position.X : parent.Bounds.Width - position.X,
+            FloatingToolbarExitDirection.Top => Bounds.Height + position.Y,
+            _ => parent.Bounds.Height - position.Y,
+        };
+        // positionInParent observes rounded placement, then subtracts the unrounded Float state.
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        var offsetPx = behavior.State.Offset * scale;
+        behavior.State.OffsetLimit = -((float)(limit * scale) + MathUtils.RoundToInt(offsetPx) - offsetPx) / scale;
+    }
     private double Axis(Point point) => _behavior?.ExitDirection is FloatingToolbarExitDirection.Start or FloatingToolbarExitDirection.End ? point.X : point.Y;
     private void Pressed(object? sender, PointerPressedEventArgs e)
     {
@@ -203,11 +235,8 @@ internal sealed class FloatingToolbarLayout : Panel
         var delta = (float)(Axis(point) - Axis(previous));
         if (!_dragging)
         {
-            // Foundation awaitPointerSlopOrCancellation uses 0.125dp for a mouse and
-            // the default ViewConfiguration's 18dp touch slop for other pointers.
-            var threshold = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-            if (Math.Abs(delta) <= threshold) return;
-            delta -= Math.Sign(delta) * (float)threshold;
+            if (!PointerSlop.TryCross(e.Pointer.Type, delta, out var slop)) return;
+            delta -= (float)slop;
             _dragging = true; _behavior.Interrupt(); e.Pointer.Capture(this);
         }
         _pressed = point; _dragPosition += delta; _velocity.Add(e.Timestamp, _dragPosition);
@@ -290,23 +319,9 @@ internal sealed class FloatingToolbarLayout : Panel
                 scroller.RenderTransform = _zeroWidthPlacement;
             }
         }
-        if (_behavior is { } behavior && _owner.Parent is Control parent)
+        if (_behavior is { } behavior)
         {
-            var position = _owner.TranslatePoint(default, parent) ?? default;
-            var rtl = FlowDirection == FlowDirection.RightToLeft;
-            var limit = behavior.ExitDirection switch
-            {
-                FloatingToolbarExitDirection.Start => rtl ? parent.Bounds.Width - position.X : final.Width + position.X,
-                FloatingToolbarExitDirection.End => rtl ? final.Width + position.X : parent.Bounds.Width - position.X,
-                FloatingToolbarExitDirection.Top => final.Height + position.Y,
-                _ => parent.Bounds.Height - position.Y,
-            };
-            // positionInParent observes the rounded pixel placement, but subtracts the
-            // unrounded Float state. Keep that difference and the physical Float arithmetic.
-            var offsetPx = behavior.State.Offset * (float)scale;
-            var roundedOffset = MathUtils.RoundToInt(offsetPx);
-            behavior.State.OffsetLimit = -((float)(limit * scale) + roundedOffset - offsetPx) / (float)scale;
-            var offset = roundedOffset / scale;
+            var offset = MathUtils.RoundToInt(behavior.State.Offset * (float)scale) / scale;
             // The visual subtree already mirrors horizontal translation for RTL.
             _offset.X = behavior.ExitDirection switch { FloatingToolbarExitDirection.Start => offset, FloatingToolbarExitDirection.End => -offset, _ => 0 };
             _offset.Y = behavior.ExitDirection switch { FloatingToolbarExitDirection.Top => offset, FloatingToolbarExitDirection.Bottom => -offset, _ => 0 };
@@ -387,7 +402,7 @@ internal sealed class FloatingToolbarBalancedPadding : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e); _owner = this.FindAncestorOfType<FloatingToolbar>()!;
-        var scope = _attachScope = AnimationScope.Get(this).CreateChild("Floating toolbar padding");
+        var scope = _attachScope = AnimationScope.CreateAttachment(this, "Floating toolbar padding");
         _padding = new Animatable<float>(new FloatConverter(), HasSide ? 0f : 1f, VisibilityThresholds.Float);
         scope.SubscribeValue(_padding, _ => InvalidateMeasure()); _owner.PropertyChanged += Changed;
     }
@@ -415,7 +430,7 @@ internal sealed class FloatingToolbarBalancedPadding : Decorator
         _ = scope.Launch(async ct => { if (!await scope.WaitForNextFrameAsync(ct)) return; _pending = false;
             if (_padding is null || _owner is null) return;
             var animation = PaddingAnimation;
-            if (animation.Stiffness <= 0) return;
+            if (!animation.IsReady) return;
             await _padding.AnimateToAsync(scope, HasSide ? 0 : 1, new SpringSpec<float>((float)animation.DampingRatio, (float)animation.Stiffness, .01f), cancellationToken: ct); }, "Floating toolbar balanced padding");
         InvalidateMeasure();
     }

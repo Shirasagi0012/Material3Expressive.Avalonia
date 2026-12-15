@@ -11,6 +11,8 @@ public sealed class SearchBarGapCases
         foreach (var noScrim in new[] { false, true })
             yield return new($"static.{(expanded ? "expanded" : "collapsed")}.{(dark ? "dark" : "light")}.{(rtl ? "rtl" : "ltr")}.{(noScrim ? "no-scrim" : "scrim")}",
                 "separate input and dropdown surfaces", new(expanded, dark, rtl, Gap: true, NoScrim: noScrim));
+        yield return new("dynamic.popup-focus", "Search overlay keyboard routing",
+            new(Action: "popup-focus", Rtl: true, Gap: true, ConsumeOutside: false));
         yield return new("static.tall", "half-window height maximum", new(ContentHeight: 700, Gap: true));
         yield return new("static.small-window", "minimum height constrained by window", new(HostWidth: 240, HostHeight: 240, ContentHeight: 700, Gap: true));
         yield return new("static.input-size", "intrinsic input size and dropdown width", new(InputWidth: 280, InputHeight: 72, Gap: true));
@@ -38,11 +40,18 @@ public sealed class SearchPopupClippingCases
     {
         foreach (var variant in new[] { "docked", "gap-transparent", "gap-scrim" })
         foreach (var rtl in new[] { false, true })
-        foreach (var clipped in new[] { false, true })
-            yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}.{(clipped ? "enabled" : "disabled")}",
-                "Toggle window-edge placement with the search anchor near the bottom",
+        {
+            yield return new($"insets.{variant}.{(rtl ? "rtl" : "ltr")}",
+                "Safe area and platform constraint during composition",
                 new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", Rtl: rtl,
-                    Action: "toggle-clipping", ClippingEnabled: clipped, AnchorTop: 490));
+                    HostWidth: 640, InputWidth: 610, Action: "system-bars", ClippingEnabled: true,
+                    PlatformWidth: true, AnchorTop: 400));
+            foreach (var clipped in new[] { false, true })
+                yield return new($"{variant}.{(rtl ? "rtl" : "ltr")}.{(clipped ? "enabled" : "disabled")}",
+                    "Toggle window-edge placement with the search anchor near the bottom",
+                    new(Gap: variant != "docked", NoScrim: variant == "gap-transparent", Rtl: rtl,
+                        Action: "toggle-clipping", ClippingEnabled: clipped, AnchorTop: 490));
+        }
     }
 
     [ParityScenario("presentation", Data = nameof(Configurations))]

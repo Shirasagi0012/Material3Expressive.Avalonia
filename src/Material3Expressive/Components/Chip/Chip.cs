@@ -81,19 +81,12 @@ public abstract partial class Chip : Button
     private Task? _elevationTask;
     private IDisposable? _elevationBinding;
     private IDisposable? _compositionCommit;
-    private readonly MaterialInteractionSource _localSource = new();
-    private MaterialInteractionSource? _source;
+    private FrameInteractionSource? _source;
     private readonly List<MaterialInteractionEvent> _elevationInteractions = [];
     private readonly List<MaterialInteractionEvent.Press> _presses = [];
     private bool _sourcePressed;
-    private InteractionState ElevationInteraction => _elevationInteractions.LastOrDefault() switch
-    {
-        MaterialInteractionEvent.Press => InteractionState.Pressed,
-        MaterialInteractionEvent.HoverEnter => InteractionState.Hovered,
-        MaterialInteractionEvent.Focus => InteractionState.Focused,
-        MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-        _ => InteractionState.None,
-    };
+    private InteractionState ElevationInteraction =>
+        _elevationInteractions.LastOrDefault()?.StartState ?? InteractionState.None;
 
     protected Chip()
     {
@@ -116,17 +109,15 @@ public abstract partial class Chip : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Chip");
-        ConnectSource();
+        _attachScope = AnimationScope.CreateAttachment(this, "Chip");
+        (_source ??= new(this, InteractionSourceProperty, ReceiveInteraction, SourceReplaced)).Attach();
         InitializeMotion();
         Refresh();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = null;
-        MaterialInteraction.GetOrCreate(this).ConnectSource(null);
+        _source?.Detach();
         _elevationInteractions.Clear(); _presses.Clear(); _sourcePressed = false;
         DisposeMotion();
         _lastElevationInteraction = InteractionState.None;
@@ -166,7 +157,7 @@ public abstract partial class Chip : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InteractionSourceProperty) ConnectSource();
+        if (change.Property == InteractionSourceProperty) _source?.Update();
         if (change.Property == LeadingIconProperty || change.Property == TrailingIconProperty
             || change.Property == LeadingIconTemplateProperty || change.Property == TrailingIconTemplateProperty
             || change.Property == LeadingIconColorProperty || change.Property == TrailingIconColorProperty
@@ -183,41 +174,17 @@ public abstract partial class Chip : Button
         }
     }
 
-    private void ConnectSource()
+    private void SourceReplaced(MaterialInteractionController controller)
     {
-        if (!this.IsAttachedToVisualTree()) return;
-        var source = InteractionSource ?? _localSource;
-        if (ReferenceEquals(source, _source)) return;
-        var replacing = _source is not null;
-        var controller = MaterialInteraction.GetOrCreate(this);
-        controller.ConnectSource(null);
-        if (_source is not null) _source.Interaction -= ReceiveInteraction;
-        _source = source;
-        // collectIsPressedAsState's collector list resets, its remembered bool does not.
-        // ChipElevation's remembered interaction list survives source replacement.
+        // ChipElevation keeps its list. collectIsPressedAsState keeps only its boolean.
         _presses.Clear();
-        _source.Interaction += ReceiveInteraction;
-        controller.ConnectSource(source);
-        if (replacing) controller.ResetSourceIndication();
+        controller.ResetSourceIndication();
     }
 
     private void ReceiveInteraction(MaterialInteractionEvent interaction)
     {
-        MaterialInteractionEvent? start = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            _ => null,
-        };
-        if (start is null) _elevationInteractions.Add(interaction);
-        else _elevationInteractions.Remove(start);
-        if (interaction is MaterialInteractionEvent.Press press) _presses.Add(press);
-        else if (start is MaterialInteractionEvent.Press released) _presses.Remove(released);
-        _sourcePressed = _presses.Count > 0;
+        interaction.UpdateActive(_elevationInteractions);
+        _sourcePressed = interaction.UpdatePresses(_presses);
         QueueTargets();
     }
 

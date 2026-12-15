@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
@@ -56,12 +55,21 @@ class ChipCases {
             val outside=Offset(8f,8f)
             sample("initial")
             when(config.action) {
-                "source-drag","source-press","source-replace","source-disable" -> {
+                "source-drag","source-press","source-replace","source-between-frames","source-disable" -> {
                     val source=scene.source
                     val start:Interaction=if(config.action=="source-drag") DragInteraction.Start() else PressInteraction.Press(Offset(12f,12f)*ComposeHost.RenderScale.toFloat())
                     fun end(value:Interaction):Interaction=if(value is DragInteraction.Start) DragInteraction.Stop(value) else PressInteraction.Release(value as PressInteraction.Press)
                     mutate(1000,"start"){source.tryEmit(start)};times(16000,32000,64000)
                     when(config.action) {
+                        "source-between-frames" -> {
+                            val replacement = MutableInteractionSource()
+                            mutate(65000, "replace-and-emit") {
+                                scene.source = replacement
+                                source.tryEmit(end(start))
+                                replacement.tryEmit(HoverInteraction.Enter())
+                            }
+                            times(80000, 160000, 400000, 800000)
+                        }
                         "source-replace" -> {
                             val replacement=MutableInteractionSource();val hover=HoverInteraction.Enter()
                             mutate(65000,"replace"){scene.source=replacement}
@@ -247,7 +255,7 @@ class ChipCases {
         }
         fun measure():List<ProbePoint> {
             val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-            val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+            val semantics=checkNotNull(cachedSemantics(node))
             val selectable=config.kind in listOf("filter","elevated-filter","input")
             var coordinator:Any?=probe.coordinates
             var elevation=0.0
@@ -255,9 +263,9 @@ class ChipCases {
             while(coordinator!=null) {
                 val layer=field(coordinator,"layer")
                 if(layer!=null) {
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    elevation=maxOf(elevation,(graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble())
-                    if(config.action=="source-disable" && graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true)
+                    val graphics = ownedGraphicsLayer(layer)
+                    elevation=maxOf(elevation,graphics.shadowElevation.toDouble())
+                    if(config.action=="source-disable" && graphics.clip)
                         corner=(field(layer,"outline") as? Outline.Rounded ?: error("Chip Surface has no rounded outline")).roundRect.topLeftCornerRadius.x.toDouble()/ComposeHost.RenderScale
                 }
                 coordinator=field(coordinator,"wrapped")

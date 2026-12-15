@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using Avalonia.Controls;
-using ComposeAnimation;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Material3Expressive.Components;
@@ -12,7 +11,6 @@ public partial class AdaptiveNavigationDemo : Window
 {
     public AdaptiveNavigationDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         TypeOverride.Items.Add("Automatic");
         foreach (var kind in Enum.GetValues<NavigationSuiteType>()) TypeOverride.Items.Add(kind);

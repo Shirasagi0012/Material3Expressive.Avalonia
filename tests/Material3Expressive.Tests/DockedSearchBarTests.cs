@@ -5,12 +5,13 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation;
+using Material3Expressive.Styles;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -122,7 +123,7 @@ public class DockedSearchBarTests
         clock.SendFrame(TimeSpan.Zero);
         bar.IsExpanded = true;
         Frames(clock, window, 16, 208);
-        var presenter = Assert.Single(bar.GetVisualDescendants().OfType<DockedSearchResultsPresenter>());
+        var presenter = Assert.Single(bar.GetVisualDescendants().OfType<FrameCommittedContentPresenter>());
         Assert.Equal("first", presenter.Content);
         bar.Content = "second"; bar.Content = null; bar.Content = "latest";
         Flush(window);
@@ -134,7 +135,7 @@ public class DockedSearchBarTests
         bar.Content = "reattached";
         window.Content = bar; Flush(window);
         Frames(clock, window, 240, 832);
-        presenter = Assert.Single(bar.GetVisualDescendants().OfType<DockedSearchResultsPresenter>());
+        presenter = Assert.Single(bar.GetVisualDescendants().OfType<FrameCommittedContentPresenter>());
         Assert.Equal("reattached", presenter.Content);
         bar.ContentTemplate = null;
         var live = new Border();
@@ -254,7 +255,7 @@ public class DockedSearchBarTests
     {
         var window = new MotionTestWindow { Width = width, Height = height };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = control; window.Show(); Flush(window); return window;
     }
     private static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }

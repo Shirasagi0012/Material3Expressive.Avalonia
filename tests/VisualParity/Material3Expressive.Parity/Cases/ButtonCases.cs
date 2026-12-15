@@ -111,6 +111,7 @@ public sealed class ButtonCases
         yield return Data("dynamic.quick-click", new(Action: "quick"));
         yield return Data("dynamic.release-outside", new(Action: "cancel"));
         yield return Data("dynamic.drag-out-back", new(Action: "drag-back"));
+        yield return Data("dynamic.first-press", new(Action: "first-press"));
         yield return Data("dynamic.repress", new(Action: "reverse"));
         yield return Data("dynamic.change-size", new(Action: "size"));
         yield return Data("dynamic.change-content-size", new(Action: "content", Width: null));
@@ -153,6 +154,9 @@ public sealed class ButtonCases
     public async Task Behavior(CaptureWriter writer)
     {
         var config = writer.Metadata.ReadConfig<ButtonConfig>();
+        // A direct press uses all the regular press probes. Only the initial pointer move differs.
+        var directPress = config.Action == "first-press";
+        if (directPress) config = config with { Action = "press" };
         await using var host = new AvaloniaHost(writer, 320, 240);
         var scene = new ButtonScene(host, config, writer);
         host.Mount(CaseDefaults.Center(scene.Button));
@@ -245,9 +249,10 @@ public sealed class ButtonCases
                 writer.Record(401000, "mutation", config.Action + " restored");
                 host.Draw(); Sample("restored"); SamplesAt(416000, 800000); break;
             default:
-                // A mouse reaches the target before pressing it. Explicit Move avoids comparing
-                // the adapters' different implicit hover updates on a teleported Press event.
-                Event(1000, "move", center); Sample("pointer-enter");
+                if (!directPress)
+                {
+                    Event(1000, "move", center); Sample("pointer-enter");
+                }
                 Event(2000, "down", center); Sample("down-event");
                 if (config.Action == "quick")
                 {
@@ -345,8 +350,7 @@ public sealed class ButtonCases
             if (config.InsetRing)
             {
                 // The ring consumes both colors; use the actual Compose scheme inputs.
-                host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-                host.Window.Resources[Sys.Color.OnSecondary] = Color.Parse(dark ? "#332D41" : "#FFFFFF");
+                CaseDefaults.SetColorRoles(host, dark, Sys.Color.Secondary, Sys.Color.OnSecondary);
             }
         }
 

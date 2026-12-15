@@ -9,7 +9,7 @@ public partial class StateTextField
 
     private void OnInputClientRequested(object? sender, TextInputMethodClientRequestedEventArgs e)
     {
-        if (e.Source != this || e.Client is null or SecureTextInputMethodClient || e.Client == _inputClient) return;
+        if (e.Source != this || e.Client is not { SupportsSurroundingText: true } || e.Client == _inputClient) return;
         if (e.Client != _inputClient?.Inner)
         {
             _inputClient?.Dispose();
@@ -18,10 +18,21 @@ public partial class StateTextField
         e.Client = _inputClient;
     }
 
+    // The native client is owned by the TextBox and can outlive a draft. An
+    // adapter returned for an earlier state must stop forwarding in both directions.
+    internal void EndInputClient()
+    {
+        Edits.InvalidateInput();
+        EndDrop();
+        if (_inputClient is not { } client) return;
+        _inputClient = null;
+        client.Dispose();
+        client.Inner.SetPreeditText(null);
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _inputClient?.Dispose();
-        _inputClient = null;
+        EndInputClient();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -45,43 +56,52 @@ public partial class StateTextField
 
         public override Visual TextViewVisual => Inner.TextViewVisual;
         public override Rect CursorRectangle => Inner.CursorRectangle;
-        public override bool SupportsPreedit => Inner.SupportsPreedit;
-        public override bool SupportsSurroundingText => Inner.SupportsSurroundingText;
-        public override string SurroundingText => Inner.SurroundingText;
+        private bool Active => _owner._inputClient == this;
+        public override bool SupportsPreedit => Active && Inner.SupportsPreedit;
+        public override bool SupportsSurroundingText => Active && !_owner.IsProtectedInput && Inner.SupportsSurroundingText;
+        public override string SurroundingText => SupportsSurroundingText ? Inner.SurroundingText : string.Empty;
 
         public override TextSelection Selection
         {
-            get => Inner.Selection;
+            get => SupportsSurroundingText ? Inner.Selection : default;
             set
             {
-                if (_owner._inputClient != this || _owner.IsReadOnly || !_owner.IsEffectivelyEnabled) return;
+                if (!SupportsSurroundingText || _owner.IsReadOnly || !_owner.IsEffectivelyEnabled) return;
                 var state = _owner.EditingState;
                 var range = new TextSelection(Math.Clamp(value.Start, 0, state.Text.Length),
                     Math.Clamp(value.End, 0, state.Text.Length));
                 if (range == state.Selection) return;
-                var buffer = new TextFieldBuffer(state.Text, state.Selection) { Selection = range };
+                var buffer = new TextFieldBuffer(state) { Selection = range };
                 var previous = Inner.Selection;
                 _settingSelection = true;
                 try { _owner.CommitUserEdit(buffer); }
                 finally { _settingSelection = false; }
-                if (Inner.Selection != previous) RaiseSelectionChanged();
+                if (Active && Inner.Selection != previous) RaiseSelectionChanged();
             }
         }
 
-        public override void SetPreeditText(string? text) => Inner.SetPreeditText(text);
-        public override void SetPreeditText(string? text, int? cursorPos) => Inner.SetPreeditText(text, cursorPos);
+        public override void SetPreeditText(string? text) => SetPreeditText(text, null);
+        public override void SetPreeditText(string? text, int? cursorPos)
+        {
+            if (Active) Inner.SetPreeditText(text, cursorPos);
+        }
         public override void ExecuteContextMenuAction(ContextMenuAction action)
         {
-            if (action == ContextMenuAction.SelectAll) Selection = new(0, SurroundingText.Length);
+            if (!Active) return;
+            if (_owner.IsProtectedInput && action is ContextMenuAction.Copy or ContextMenuAction.Cut) return;
+            if (action == ContextMenuAction.SelectAll && SupportsSurroundingText) Selection = new(0, SurroundingText.Length);
             else Inner.ExecuteContextMenuAction(action);
         }
 
         private void VisualChanged(object? sender, EventArgs e) => RaiseTextViewVisualChanged();
         private void CursorChanged(object? sender, EventArgs e) => RaiseCursorRectangleChanged();
-        private void TextChanged(object? sender, EventArgs e) => RaiseSurroundingTextChanged();
+        private void TextChanged(object? sender, EventArgs e)
+        {
+            if (SupportsSurroundingText) RaiseSurroundingTextChanged();
+        }
         private void SelectionUpdated(object? sender, EventArgs e)
         {
-            if (!_settingSelection) RaiseSelectionChanged();
+            if (!_settingSelection && SupportsSurroundingText) RaiseSelectionChanged();
         }
         private void Reset(object? sender, EventArgs e) => RequestReset();
         private void Activate(object? sender, EventArgs e) => RaiseInputPaneActivationRequested();

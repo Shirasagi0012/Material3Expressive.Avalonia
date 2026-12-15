@@ -122,8 +122,9 @@ Differences still present relative to Compose:
   User render transforms or RTL mirroring between an endpoint and its domain `CoordinateReference`,
   and unsupported transforms from that reference to the Host, are rejected. Library visibility
   presentation transforms are excluded from the target coordinate mapping.
-- Resize modes are an enum. The existing ScaleToBounds path uses Stretch.Fill; Compose's sharedBounds
-  default is `scaleToBounds(ContentScale.FillWidth, Center)`. Other scale/alignment policies are not added here.
+- ScaleToBounds now defaults to FillWidth and Center. See the
+  [migration guide](../usage/components/shared-transition.md#共享内容的缩放迁移) for the
+  seven content scale policies, logical alignment and the legacy FillBounds setting.
 - Placeholder selection is not public yet: no AnimatedSize or custom placeholder policy. On session
   completion, each endpoint returns to its own target layout; this does not implement upstream's
   continued matched sizing outside an active transition for endpoints kept in the tree.

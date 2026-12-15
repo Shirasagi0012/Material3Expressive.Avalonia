@@ -18,6 +18,13 @@ public class SpringSpecTest
         Assert.Equal(expectedValue, (double)animation.GetValue(TimeSpan.FromMilliseconds(milliseconds)));
         Assert.Equal(expectedVelocity, (double)animation.GetVelocity(TimeSpan.FromMilliseconds(milliseconds)));
         Assert.Equal(TimeSpan.FromMilliseconds(duration), animation.Duration);
+
+        var property = Animate(new SpringSpec<double>(damping, stiffness, .01) { UseFloatPrecision = true },
+            from, to, velocity);
+        var subMillisecond = TimeSpan.FromMilliseconds(milliseconds + .875);
+        Assert.Equal(expectedValue, property.GetValue(subMillisecond));
+        Assert.Equal(expectedVelocity, property.GetVelocity(subMillisecond));
+        Assert.Equal(animation.Duration, property.Duration);
     }
 
     [Fact]
@@ -114,6 +121,66 @@ public class SpringSpecTest
         Assert.True(toward <= away);
         Assert.True(new TargetBasedAnimation<float>(spec, converter, 0, 100, 50).GetValue(TimeSpan.FromMilliseconds(16)) >
             new TargetBasedAnimation<float>(spec, converter, 0, 100, -50).GetValue(TimeSpan.FromMilliseconds(16)));
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void NonFiniteParametersCannotReachSimulation(double invalid)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>("dampingRatio", () => new SpringSpec<double>(invalid));
+        Assert.Throws<ArgumentOutOfRangeException>("stiffness", () => new SpringSpec<double>(1, invalid));
+        Assert.Throws<ArgumentOutOfRangeException>("dampingRatio", () => new Runtime.FloatSpringSpec(invalid));
+        Assert.Throws<ArgumentOutOfRangeException>("stiffness", () => new VectorizedSpringSpec(1, invalid, [], 1));
+        Assert.Throws<ArgumentOutOfRangeException>("visibilityThreshold", () => new Runtime.FloatSpringSpec(1, 100, invalid));
+        Assert.Throws<ArgumentOutOfRangeException>("visibilityThreshold",
+            () => new VectorizedSpringSpec(1, 100, [1, invalid], 2));
+    }
+
+    [Fact]
+    public void ParameterChecksIncludePositiveNaNAndRoundingToSignedZero()
+    {
+        var positiveNaN = BitConverter.Int64BitsToDouble(0x7ff8000000000000);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpringSpec<double>(positiveNaN));
+        Assert.False(Spring.IsValid(positiveNaN, 1));
+        Assert.False(Spring.IsValid(-double.Epsilon, 1, singlePrecision: true));
+        Assert.True(Spring.IsValid(0, 1, singlePrecision: true));
+        Assert.False(Spring.IsValid(1, 1, 0));
+        _ = new SpringSpec<double>(1, 1, 0).Vectorize(new DoubleConverter()); // Unspecified, not an explicit threshold.
+    }
+
+    [Fact]
+    public void RejectedEditsKeepTheLastUsableSpring()
+    {
+        var spec = new SpringSpec<double>(.9, 700);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spec.DampingRatio = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spec.DampingRatio = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spec.Stiffness = double.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => spec.Stiffness = 0);
+        Assert.Equal(.9, spec.DampingRatio);
+        Assert.Equal(700, spec.Stiffness);
+        spec.DampingRatio = 0;
+        spec.Stiffness = 1400;
+        Assert.True(double.IsFinite(Animate(spec).GetValue(TimeSpan.FromMilliseconds(20))));
+    }
+
+    [Theory]
+    [InlineData(double.MaxValue, 500, .01, "dampingRatio")]
+    [InlineData(1, double.MaxValue, .01, "stiffness")]
+    [InlineData(1, double.Epsilon, .01, "stiffness")]
+    [InlineData(1, 500, double.MaxValue, "visibilityThreshold")]
+    [InlineData(1, 500, double.Epsilon, "visibilityThreshold")]
+    public void ValidateThePrecisionSelectedByTheConverter(double dampingRatio, double stiffness,
+        double threshold, string parameter)
+    {
+        var converter = new DoubleConverter();
+        _ = new SpringSpec<double>(dampingRatio, stiffness, threshold).Vectorize(converter);
+        var asFloat = new SpringSpec<double>(dampingRatio, stiffness, threshold) { UseFloatPrecision = true };
+        Assert.Throws<ArgumentOutOfRangeException>(parameter, () => asFloat.Vectorize(converter));
+        if (parameter != "visibilityThreshold")
+            Assert.Throws<ArgumentOutOfRangeException>(parameter,
+                () => new SpringSpec<float>(dampingRatio, stiffness).Vectorize(new FloatConverter()));
     }
 
     [Fact]

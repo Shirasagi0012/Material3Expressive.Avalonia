@@ -74,5 +74,5 @@ python Scratchpad/SharedTransitionProbe/summarize_perf.py <输出的带时间戳
 ```
 
 输出位于可执行文件旁 `perf-results/<UTC时间戳>/`，每完成一次试验写盘，全部结束才写 COMPLETE.txt；失败写 ERROR.txt。
-本轮原始数据已保存到 [PerformanceResults/20260908-152054](../Scratchpad/SharedTransitionProbe/PerformanceResults/20260908-152054/summary.md)，
+当时的原始数据存放在 `Scratchpad/SharedTransitionProbe/PerformanceResults/20260908-152054/`（已从仓库移除），
 包括全部样本、环境、安装的显示适配器、测量源文件 SHA256 和汇总 CSV。分析脚本检查场景矩阵、批次数和非负有限时间。

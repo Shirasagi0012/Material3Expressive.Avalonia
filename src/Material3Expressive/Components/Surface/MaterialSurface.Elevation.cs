@@ -4,53 +4,33 @@ using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
+// Configuration can be shared, but playback belongs to one attached presenter.
+// Each host chooses its own configuration property and owns the transition policy.
+internal interface ISurfaceElevation
+{
+    IDisposable Update(MaterialSurface surface, Control owner, MaterialInteractionController interaction,
+        bool updateInteraction, IDisposable? playback);
+}
+
 public sealed partial class MaterialSurface
 {
-    // Both animations bind this presenter's ShadowElevation. ResetMotion removes the
-    // bindings before the controller disposes the attachment's animation scope.
-    private ButtonElevationController? _buttonElevation;
-    private FloatingActionButtonElevationController? _fabElevation;
+    internal static readonly AttachedProperty<AvaloniaProperty?> ElevationSourceProperty =
+        AvaloniaProperty.RegisterAttached<Control, AvaloniaProperty?>("ElevationSource", typeof(MaterialSurface));
+
+    private IDisposable? _elevationPlayback;
 
     void IInteractionPresenter.UpdateElevation(Control owner, MaterialInteractionController controller,
         bool updateInteraction, AvaloniaProperty? changedProperty)
     {
-        if (changedProperty is not null && changedProperty != MaterialButton.ElevationProperty
-            && changedProperty != FloatingActionButton.ElevationProperty) return;
-
-        var motion = controller.Motion;
-        if (owner is FloatingActionButton fab)
+        var source = owner.GetValue(ElevationSourceProperty);
+        if (source is null || changedProperty is not null && changedProperty != source) return;
+        if (owner.GetValue(source) is not ISurfaceElevation elevation)
         {
-            if (motion is null || motion.Lifetime.IsCancellationRequested) return;
-            if (fab.Elevation is not { } elevation)
-            {
-                _fabElevation?.Dispose();
-                _fabElevation = null;
-                return;
-            }
-            var interaction = controller.LastPressHoverOrFocus;
-            if (_fabElevation is null)
-                _fabElevation = new FloatingActionButtonElevationController(this, motion, elevation, interaction);
-            else
-            {
-                _fabElevation.UpdateConfiguration(elevation);
-                // FAB updates its interaction collector independently of configuration.
-                if (updateInteraction) _fabElevation.UpdateInteraction(interaction);
-            }
+            _elevationPlayback?.Dispose();
+            _elevationPlayback = null;
             return;
         }
-
-        if (owner is not Button button || MaterialButton.GetElevation(button) is not { } values)
-        {
-            _buttonElevation?.Dispose();
-            _buttonElevation = null;
-            return;
-        }
-        if (motion is null || motion.Lifetime.IsCancellationRequested) return;
-
-        // Button.kt collects only press, hover, and focus; drag belongs to other components.
-        var target = button.GetValue(ButtonInteraction.ElevationInteractionProperty) ?? controller.LastPressHoverOrFocus;
-        _buttonElevation ??= new ButtonElevationController(this, motion,
-            ButtonElevationController.Target(values, target, controller.IsEnabled));
-        _buttonElevation.Update(values, target, controller.IsEnabled);
+        if (controller.Motion is not { Lifetime.IsCancellationRequested: false }) return;
+        _elevationPlayback = elevation.Update(this, owner, controller, updateInteraction, _elevationPlayback);
     }
 }

@@ -12,6 +12,7 @@ using Material3Expressive.TestSupport;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Tokens;
 using ComposeAnimation;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -34,6 +35,11 @@ public sealed class AppBarCases
         foreach (var alignment in new[] { "start", "center", "end" })
             yield return Data($"static.appearance.{variant}.{alignment}.{(subtitle ? "subtitle" : "title")}", new(variant, alignment, subtitle));
         foreach (var variant in new[] { "medium", "large" }) yield return Data($"static.appearance.{variant}", new(variant));
+        // TopTitleAlphaEasing crosses half an alpha byte and then Avalonia's
+        // compositor culling threshold within this short stretch of collapse.
+        foreach (var fraction in new[] { .14, .145, .16, .17, .175 })
+            yield return Data($"static.collapse.medium.{fraction}", new("medium", Fraction: fraction));
+        yield return Data("static.collapse.medium.0.16.dark", new("medium", Dark: true, Fraction: .16));
         foreach (var variant in new[] { "medium", "large", "mediumFlexible", "largeFlexible", "twoRows" })
         foreach (var fraction in new[] { .5, 1 })
             yield return Data($"static.collapse.{variant}.{fraction}", new(variant, Fraction: fraction));
@@ -80,7 +86,7 @@ public sealed class AppBarCases
             yield return Data($"dynamic.scroll.{behavior}", new(behavior == "bottom" ? "bottom" : "medium", Behavior: behavior, Action: "scroll"));
         foreach (var variant in new[] { "medium", "bottom" })
         {
-            foreach (var fraction in new[] { .25, .75 })
+            foreach (var fraction in new[] { .01, .25, .5, .75 })
                 yield return Data($"dynamic.snap.{variant}.{fraction}", new(variant, Fraction: fraction, Action: "fling"));
             foreach (var velocity in new[] { -600.0, 600.0 })
                 yield return Data($"dynamic.fling.{variant}.{velocity}", new(variant, Fraction: .4, Velocity: velocity, Action: "fling"));
@@ -222,8 +228,7 @@ public sealed class AppBarCases
             _host = host; _config = config;
             CaseDefaults.SetThemeColors(host, config.Dark);
             host.Window.Resources[MaterialTokens.Sys.Color.Surface] = Color.Parse(config.Dark ? "#141218" : "#FFF7FF");
-            host.Window.Resources[MaterialTokens.Sys.Color.SurfaceContainer] = Color.Parse(config.Dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[MaterialTokens.Sys.Color.SurfaceTint] = Color.Parse(config.Dark ? "#D0BCFF" : "#6750A4");
+            CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.SurfaceContainer, Sys.Color.SurfaceTint);
             var bottom = config.Variant is "bottom" or "flexibleBottom";
             if (bottom)
             {

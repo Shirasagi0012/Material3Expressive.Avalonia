@@ -14,6 +14,12 @@ import kotlinx.coroutines.test.*
 import org.jetbrains.skia.*
 import java.io.File
 import kotlinx.serialization.json.*
+// Fixed ComposeSceneMediator.desktop.kt changes just the slop. PlatformContext.Empty
+// uses raw pixels. Keep the platform's velocity limit and any explicit test configuration.
+private object DesktopViewConfiguration : ViewConfiguration by PlatformContext.DefaultViewConfiguration {
+    override val touchSlop = 18f * ComposeHost.RenderScale
+}
+
 class ComposeHost(val writer:CaptureWriter, width:Int=240, height:Int=160, platformContext:PlatformContext=PlatformContext.Empty()):AutoCloseable {
     companion object { const val RenderScale=4 }
     val scheduler=TestCoroutineScheduler()
@@ -42,11 +48,16 @@ class ComposeHost(val writer:CaptureWriter, width:Int=240, height:Int=160, platf
         // Empty has a zero WindowInfo.containerSize. Scene size controls layout but does
         // not populate WindowInfo; Core uses it separately for desktop shadow lighting.
         // Preserve explicit caller window environments (including popup/dialog contexts).
-        val context=if(platformContext.windowInfo.containerSize==IntSize.Zero) object:PlatformContext by platformContext {
-            override val windowInfo=object:WindowInfo by platformContext.windowInfo {
-                override val containerSize=IntSize(surface.width,surface.height)
-            }
-        } else platformContext
+        val context = object : PlatformContext by platformContext {
+            override val viewConfiguration =
+                if (platformContext.viewConfiguration === PlatformContext.DefaultViewConfiguration) DesktopViewConfiguration
+                else platformContext.viewConfiguration
+            override val windowInfo = if (platformContext.windowInfo.containerSize == IntSize.Zero) {
+                object : WindowInfo by platformContext.windowInfo {
+                    override val containerSize = IntSize(surface.width, surface.height)
+                }
+            } else platformContext.windowInfo
+        }
         scene=CanvasLayersComposeScene(recomposer,Density(RenderScale.toFloat()),size=IntSize(surface.width,surface.height),platformContext=context)
         } catch (error: Throwable) {
             scope.cancel(); surface.close(); ReferenceTimeoutClock.detach()
@@ -78,15 +89,39 @@ class ComposeHost(val writer:CaptureWriter, width:Int=240, height:Int=160, platf
         }
         error("Compose measure/layout/draw did not finish within 20 render turns.")
     }
-    fun input(operation:String, position:Offset) {
-        if(operation=="down") pressed=true
-        if(operation=="up") pressed=false
-        scene.sendPointerEvent(when(operation) { "down"->PointerEventType.Press; "up"->PointerEventType.Release; "move"->PointerEventType.Move; else->error(operation) },
-            position*RenderScale.toFloat(), buttons=PointerButtons(isPrimaryPressed=pressed), timeMillis=1000+timeUs.coerceAtLeast(0)/1000,
-            type=PointerType.Mouse, button=if(operation=="down" || operation=="up") PointerButton.Primary else null)
-        scheduler.runCurrent(); writer.record(timeUs,"input","$operation (${position.x},${position.y})",buildJsonObject {
-            put("action",operation);put("x",position.x);put("y",position.y);put("unit","dip");put("space","scene");put("pointerType","mouse");put("pointerTimeMs",1000+timeUs.coerceAtLeast(0)/1000);
-            put("button",if(operation=="move") JsonNull else JsonPrimitive("primary")) })
+    // Raw positions are physical scene pixels. Preserve the scene's choice of
+    // scheduler drain and frame phase, including two events at one timestamp.
+    val pointerTimeMs get() = 1000 + timeUs.coerceAtLeast(0) / 1000
+    fun sendTouchPx(type: PointerEventType, position: Offset) =
+        scene.sendPointerEvent(type, position, timeMillis = pointerTimeMs, type = PointerType.Touch)
+    fun sendWheelPx(position: Offset, delta: Offset) =
+        scene.sendPointerEvent(PointerEventType.Scroll, position, scrollDelta = delta, timeMillis = pointerTimeMs)
+
+    fun input(operation: String, position: Offset, touch: Boolean = false) {
+        val event = when (operation) {
+            "down" -> PointerEventType.Press
+            "up" -> PointerEventType.Release
+            "move" -> PointerEventType.Move
+            else -> error(operation)
+        }
+        val pixels = position * RenderScale.toFloat()
+        if (touch) {
+            sendTouchPx(event, pixels)
+        } else {
+            if (operation == "down") pressed = true
+            if (operation == "up") pressed = false
+            scene.sendPointerEvent(event, pixels, buttons = PointerButtons(isPrimaryPressed = pressed),
+                timeMillis = pointerTimeMs, type = PointerType.Mouse,
+                button = if (operation == "move") null else PointerButton.Primary)
+        }
+        scheduler.runCurrent()
+        val prefix = if (touch) "touch " else ""
+        writer.record(timeUs, "input", "$prefix$operation (${position.x},${position.y})", buildJsonObject {
+            put("action", operation); put("x", position.x); put("y", position.y)
+            put("unit", "dip"); put("space", "scene")
+            put("pointerType", if (touch) "touch" else "mouse"); put("pointerTimeMs", pointerTimeMs)
+            put("button", if (touch || operation == "move") JsonNull else JsonPrimitive("primary"))
+        })
     }
     fun snapshot(id:String, stage:String, points:List<ProbePoint>, image:Boolean=true):Sample {
         val rasters=mutableListOf<RasterObservation>()

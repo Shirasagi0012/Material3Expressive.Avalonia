@@ -1,10 +1,8 @@
 // LegacyOneRowSnackbar / LegacyNewLineButtonSnackbar from the fixed Snackbar.kt (Apache-2.0).
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Typography;
 
@@ -68,7 +66,7 @@ internal sealed class SnackbarLayout : Panel
             var innerWidth = Math.Max(0, width - start); var innerHeight = Math.Max(0, maxHeight - Px(NewLineBottomPadding));
             Message.Measure(new Size(Math.Max(0, innerWidth - Px(NewLineTextEndSpacing)) / scale, innerHeight / scale));
             var mw = Px(Message.DesiredSize.Width); var mh = Px(Message.DesiredSize.Height);
-            var (first, last) = Baselines(Message, scale);
+            var (first, last) = MaterialTextBaseline.Read(Message, scale);
             // paddingFromBaseline applies the inner LastBaseline modifier, then FirstBaseline.
             var bottom = Math.Clamp(Px(NewLineLastBaselineOffset) - mh + (last == int.MinValue ? 0 : last), 0, innerHeight - mh);
             var top = Math.Clamp(Px(FirstBaselineOffset) - (first == int.MinValue ? 0 : first), 0, innerHeight - mh - bottom);
@@ -102,7 +100,7 @@ internal sealed class SnackbarLayout : Panel
             var mw = Math.Max(innerMin, Px(Message.DesiredSize.Width));
             var mh = Px(Message.DesiredSize.Height);
             var textHeight = Math.Min(maxHeight, mh + 2 * padding);
-            var (first, last) = Baselines(Message, scale);
+            var (first, last) = MaterialTextBaseline.Read(Message, scale);
             if (first != int.MinValue) first += padding;
             if (last != int.MinValue) last += padding;
             var oneLine = first == last || first == int.MinValue || last == int.MinValue;
@@ -111,8 +109,13 @@ internal sealed class SnackbarLayout : Panel
             {
                 height = Math.Max(Px(SingleLineContainerHeight), Math.Max(ah, dh));
                 textY = (height - textHeight) / 2;
-                var (actionFirst, _) = Baselines(Action, scale);
-                actionY = actionFirst == int.MinValue ? 0 : unchecked(textY + first - actionFirst);
+                var (actionFirst, _) = MaterialTextBaseline.Read(Action, scale);
+                // LegacyOneRowSnackbar subtracts a baseline from Unspecified when
+                // only the action has text. Use OneRowSnackbar's centered fallback
+                // for this case alone, so clearing a baseline cannot hide the action.
+                actionY = actionFirst == int.MinValue ? 0
+                    : first == int.MinValue ? (height - ah) / 2
+                    : textY + first - actionFirst;
             }
             else
             {
@@ -143,45 +146,5 @@ internal sealed class SnackbarLayout : Panel
             var x = rtl ? _layoutSize.Width - rect.X - rect.Width : rect.X;
             control.Arrange(new Rect((x + dx) / scale, (rect.Y + dy) / scale, rect.Width / scale, rect.Height / scale));
         }
-    }
-
-    // Shared explicit/native baseline facts plus the existing standard Button template adapter.
-    private static (int First, int Last) Baselines(Control control, double scale)
-    {
-        int Px(double value) => MathUtils.DipToPx((float)value, (float)scale);
-        var baselines = MaterialTextBaseline.Read(control, scale);
-        if (baselines.First != int.MinValue && baselines.Last != int.MinValue) return baselines;
-        var automatic = (First: int.MinValue, Last: int.MinValue);
-        if (control is ContentPresenter { Child: { } child } presenter)
-        {
-            automatic = Offset(Baselines(child, scale), Px(presenter.Margin.Top + presenter.Padding.Top));
-        }
-        else if (control is Grid grid && grid.Children.Where(c => c.IsVisible).ToArray() is [var only])
-            automatic = Offset(Baselines(only, scale), Px(grid.Margin.Top));
-        else if (control is Button button && button.GetVisualDescendants().OfType<ButtonLayout>().FirstOrDefault() is { } layout
-            && button.GetVisualDescendants().OfType<ButtonContentPresenter>().FirstOrDefault() is { Child: TextBlock } label)
-        {
-            var pair = Baselines(label, scale);
-            var height = Px(button.DesiredSize.Height - button.Margin.Top - button.Margin.Bottom);
-            var containerHeight = Px(layout.ContainerSize.Height);
-            var interactiveHeight = Math.Max(height, Px(layout.MinimumInteractiveSize));
-            var containerY = MathUtils.RoundToInt((interactiveHeight - containerHeight) / 2f) + (height - interactiveHeight) / 2;
-            var contentY = label.VerticalContentAlignment switch
-            {
-                VerticalAlignment.Center => MathUtils.RoundToInt((containerHeight - Px(label.DesiredSize.Height)) / 2f),
-                VerticalAlignment.Bottom => containerHeight - Px(label.DesiredSize.Height),
-                _ => 0
-            };
-            var y = Px(button.Margin.Top) + containerY + contentY;
-            automatic = Offset(pair, y);
-        }
-        // A Last-only override must not suppress the first baseline provided by the
-        // existing Grid/Button adapters, including when wrapped by a presenter.
-        return (baselines.First == int.MinValue ? automatic.First : baselines.First,
-            baselines.Last == int.MinValue ? automatic.Last : baselines.Last);
-
-        static (int First, int Last) Offset((int First, int Last) pair, int y) =>
-            (pair.First == int.MinValue ? int.MinValue : pair.First + y,
-             pair.Last == int.MinValue ? int.MinValue : pair.Last + y);
     }
 }

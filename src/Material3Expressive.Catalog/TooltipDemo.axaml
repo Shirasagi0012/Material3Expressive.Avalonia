@@ -79,6 +79,7 @@
       </m3:TooltipBox.Tooltip>
       <Button Content="Curved tooltip caret" />
     </m3:TooltipBox>
+    <TextBlock Text="Open About collections and press Tab to reach Got it." />
     <m3:TooltipBox x:Name="RichHelp" AnchorPosition="Above" HasAction="True" EnableUserInput="False">
       <m3:TooltipBox.Tooltip>
         <m3:RichTooltip CaretSize="16,8" Title="Collections" Content="Save related items together so you can find them again.">

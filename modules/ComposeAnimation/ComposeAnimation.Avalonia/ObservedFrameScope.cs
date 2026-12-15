@@ -26,6 +26,8 @@ internal sealed class ObservedFrameScope(FrameScope inner, Action<Exception, Can
 
     public override CancellationToken Lifetime => inner.Lifetime;
 
+    internal override InfiniteAnimationPolicy? EffectiveInfiniteAnimationPolicy => inner.EffectiveInfiniteAnimationPolicy;
+
     public override double DurationScale
     {
         get => inner.DurationScale;

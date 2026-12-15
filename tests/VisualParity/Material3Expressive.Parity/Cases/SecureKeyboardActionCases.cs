@@ -34,8 +34,7 @@ public sealed class SecureKeyboardActionCases
         var c = writer.Metadata.ReadConfig<SecureActionConfig>();
         await using var host = new AvaloniaHost(writer, 320, 160, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest);
         TextBox field = c.Secure ? new SecureTextField() : new TextBox();
         field.CaretBrush = Brushes.Transparent;
         field.AcceptsReturn = c.Multiline;

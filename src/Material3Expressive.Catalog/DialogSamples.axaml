@@ -1,0 +1,34 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.DialogSamples" Spacing="16">
+    <Button Content="Open Dialog" Click="OnOpenDialog" Theme="{StaticResource MaterialTonalButtonTheme}" />
+    <m3:Dialog x:Name="DemoDialog" Width="360" DismissRequested="OnDialogDismissRequested">
+        <m3:MaterialSurface Padding="24" CornerRadius="28"
+                            Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+            <StackPanel Spacing="16">
+                <TextBlock Text="Dialog" m3:MaterialText.Style="{m3:Typography HeadlineSmall}" />
+                <TextBox PlaceholderText="Type here" Text="Editable content">
+                    <TextBox.ContextMenu>
+                        <ContextMenu><MenuItem Header="Example action" /></ContextMenu>
+                    </TextBox.ContextMenu>
+                </TextBox>
+                <ComboBox SelectedIndex="0">
+                    <ComboBoxItem>First option</ComboBoxItem>
+                    <ComboBoxItem>Second option</ComboBoxItem>
+                </ComboBox>
+                <Button Content="Open another dialog" Click="OnOpenNestedDialog" />
+                <Button Content="Close" Click="OnCloseDialog" Theme="{StaticResource MaterialTextButtonTheme}" />
+                <m3:Dialog x:Name="DemoNestedDialog" Width="280" DismissRequested="OnDialogDismissRequested">
+                    <m3:MaterialSurface Padding="24" CornerRadius="28"
+                                        Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHigh}}">
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="Another dialog" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
+                            <Button Content="Back" Click="OnCloseNestedDialog" />
+                        </StackPanel>
+                    </m3:MaterialSurface>
+                </m3:Dialog>
+            </StackPanel>
+        </m3:MaterialSurface>
+    </m3:Dialog>
+</StackPanel>

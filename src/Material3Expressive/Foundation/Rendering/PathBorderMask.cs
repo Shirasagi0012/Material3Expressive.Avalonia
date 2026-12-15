@@ -2,9 +2,7 @@
 // Copyright The Android Open Source Project; Apache-2.0. Fixed baseline in docs/upstream-baseline.json.
 using System.Runtime.InteropServices;
 using Avalonia;
-using Avalonia.Media.Imaging;
 using Avalonia.Media;
-using Avalonia.Platform;
 using SkiaSharp;
 
 namespace Material3Expressive.Foundation.Rendering;
@@ -12,26 +10,30 @@ namespace Material3Expressive.Foundation.Rendering;
 internal sealed class PathBorderMask : IDisposable
 {
     private SKBitmap? _bitmap;
-    internal WriteableBitmap Update(Size size, Point origin, CornerRadius corners, float stroke, float density, bool fill, Size layoutSize, Color color)
+
+    internal static void Tint(SKBitmap bitmap, Color color, IntPtr address, int stride)
     {
-        var width = (float)size.Width * density;
-        var height = (float)size.Height * density;
-        var left = (float)origin.X * density;
-        var top = (float)origin.Y * density;
-        using var rounded = new SKRoundRect();
-        rounded.SetRectRadii(new SKRect(left, top, left + width, top + height),
-            [new((float)corners.TopLeft * density, (float)corners.TopLeft * density),
-             new((float)corners.TopRight * density, (float)corners.TopRight * density),
-             new((float)corners.BottomRight * density, (float)corners.BottomRight * density),
-             new((float)corners.BottomLeft * density, (float)corners.BottomLeft * density)]);
-        using var builder = new SKPathBuilder();
-        builder.AddRoundRect(rounded, SKPathDirection.Clockwise);
-        using var path = builder.Detach();
-        return Update(path, stroke, density, fill, layoutSize, color);
+        var alpha = new byte[bitmap.RowBytes];
+        var row = new byte[bitmap.Width * 4];
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            Marshal.Copy(bitmap.GetPixels() + y * bitmap.RowBytes, alpha, 0, alpha.Length);
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                var a = (byte)((alpha[x] * color.A + 127) / 255);
+                row[x * 4] = (byte)((color.B * a + 127) / 255);
+                row[x * 4 + 1] = (byte)((color.G * a + 127) / 255);
+                row[x * 4 + 2] = (byte)((color.R * a + 127) / 255);
+                row[x * 4 + 3] = a;
+            }
+            Marshal.Copy(row, 0, address + y * stride, row.Length);
+        }
     }
 
-    // The caller owns the physical-pixel path. Focus borders additionally erase the inset stroke.
-    internal WriteableBitmap Update(SKPath path, float stroke, float density, bool fill, Size layoutSize, Color color, float inset = 0, bool eraseInset = false)
+    // The mask is owned by this cache. The UI copies it into a WriteableBitmap.
+    // Compositor drawing tints the same alpha into its own premultiplied bitmap.
+    internal SKBitmap Rasterize(SKPath path, float stroke, float density, bool fill, Size layoutSize,
+        float inset = 0, bool eraseInset = false)
     {
         var bounds = path.Bounds;
         var width = bounds.Width;
@@ -77,24 +79,9 @@ internal sealed class PathBorderMask : IDisposable
             canvas.DrawPath(inverse, paint);
         }
         canvas.Flush();
-        var result = new WriteableBitmap(new PixelSize(bitmap.Width, bitmap.Height), new Vector(96 * density, 96 * density), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var target = result.Lock();
-        var alpha = new byte[bitmap.RowBytes];
-        var row = new byte[bitmap.Width * 4];
-        for (var y = 0; y < bitmap.Height; y++)
-        {
-            Marshal.Copy(bitmap.GetPixels() + y * bitmap.RowBytes, alpha, 0, alpha.Length);
-            for (var x = 0; x < bitmap.Width; x++)
-            {
-                var a = (byte)((alpha[x] * color.A + 127) / 255);
-                row[x * 4] = (byte)((color.B * a + 127) / 255);
-                row[x * 4 + 1] = (byte)((color.G * a + 127) / 255);
-                row[x * 4 + 2] = (byte)((color.R * a + 127) / 255);
-                row[x * 4 + 3] = a;
-            }
-            Marshal.Copy(row, 0, target.Address + y * target.RowBytes, row.Length);
-        }
-        return result;
+        bitmap.NotifyPixelsChanged();
+        return bitmap;
     }
+
     public void Dispose() { _bitmap?.Dispose(); _bitmap = null; }
 }

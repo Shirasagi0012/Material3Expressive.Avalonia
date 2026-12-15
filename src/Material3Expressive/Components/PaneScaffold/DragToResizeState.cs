@@ -87,7 +87,7 @@ public sealed class DragToResizeState(DockedEdge dockedEdge, double? minSize = n
 
     private async Task Animate(ThreePaneScaffold owner, float target)
     {
-        using var scope = AnimationScope.Get(owner).CreateChild("Levitated pane size");
+        using var scope = AnimationScope.CreateAttachment(owner, "Levitated pane size");
         await SuspendAnimation.AnimateAsync(scope, new FloatConverter(), Size, target, 0f, new SpringSpec<float>(),
             (value, _) => { SetSize(value); owner.InvalidateArrange(); }, scope.Lifetime);
     }

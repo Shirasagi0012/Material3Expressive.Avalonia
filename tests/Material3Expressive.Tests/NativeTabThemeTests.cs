@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -15,6 +16,8 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
+using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
@@ -194,8 +197,10 @@ public sealed class NativeTabThemeTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void TabStrip_ClickAndBoundSelectionRetargetFromTheRunningPositionAndVelocity()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TabStrip_ClickAndBoundSelectionRetargetFromTheRunningPositionAndVelocity(bool rebuildScope)
     {
         using var clock = new MotionTestClockScope();
         var first = new TabStripItem { Content = "One", Width = 70 };
@@ -219,6 +224,7 @@ public sealed class NativeTabThemeTests
             Assert.InRange(moving.Left, start.Left + 2, end.Left - 2);
             Assert.InRange(moving.Width, start.Width + 2, end.Width - 2);
             IndicatorPixel(window, StripIndicator(strip));
+            if (rebuildScope) await AnimationScope.Get(StripIndicator(strip).GetVisualParent()!).Diagnostics.EndAsync();
 
             // A layout pass with the same selected slot must preserve the in-flight spring.
             strip.InvalidateArrange();
@@ -329,6 +335,313 @@ public sealed class NativeTabThemeTests
             Layout(window);
             Assert.Equal(-1, strip.SelectedIndex);
             Assert.Equal(0, StripIndicator(strip).Opacity);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Dock.Top, false)]
+    [InlineData(Dock.Bottom, false)]
+    [InlineData(Dock.Bottom, true)]
+    [InlineData(Dock.Left, false)]
+    [InlineData(Dock.Left, true)]
+    [InlineData(Dock.Right, false)]
+    [InlineData(Dock.Right, true)]
+    public void MaterialTabControl_PlacesTheStripOnTheRequestedEdgeAndKeepsNativeSelection(Dock placement, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new TabItem { Header = "A", Content = "First" };
+        var middle = new TabItem { Header = "Middle", IsEnabled = false };
+        var last = new TabItem { Header = "Last", Content = "Selected" };
+        var tabs = new TabControl
+        {
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            TabStripPlacement = placement,
+            Items = { first, middle, last },
+        };
+        var window = Show(tabs);
+        try
+        {
+            var strip = Part("PART_TabRowSurface");
+            var page = Part("PART_SelectedContentHost");
+            var divider = Part("PART_Divider");
+            var row = Part("PART_Indicator");
+            var horizontal = placement is Dock.Top or Dock.Bottom;
+            Assert.True(strip.Bounds.Width > 0 && strip.Bounds.Height > 0);
+            Assert.True(page.Bounds.Width > 0 && page.Bounds.Height > 0);
+            var physical = (placement, rtl) switch
+            {
+                (Dock.Left, true) => Dock.Right,
+                (Dock.Right, true) => Dock.Left,
+                _ => placement,
+            };
+            var rail = BoundsInWindow(strip);
+            var body = BoundsInWindow(page);
+            var line = BoundsInWindow(divider);
+            double Inside(Rect bounds) => physical switch
+            {
+                Dock.Left => bounds.Right, Dock.Right => bounds.Left,
+                Dock.Top => bounds.Bottom, _ => bounds.Top,
+            };
+            Assert.Equal(physical switch
+            {
+                Dock.Left => body.Left, Dock.Right => body.Right,
+                Dock.Top => body.Top, _ => body.Bottom,
+            }, Inside(rail));
+            Assert.Equal(Inside(rail), Inside(line));
+            Assert.Equal(1, horizontal ? line.Height : line.Width);
+            Assert.Equal(horizontal ? 3 : 0, TabRowAppearance.GetTabPositions(tabs).Count);
+            Assert.Equal(horizontal, row.IsEffectivelyVisible);
+            if (horizontal)
+            {
+                Assert.Equal(Inside(rail), Inside(BoundsInWindow(row)));
+                Assert.False(ItemIndicator(first).IsEffectivelyVisible);
+                Click(window, last);
+            }
+            else
+            {
+                Assert.True(BoundsInWindow(first).Bottom < BoundsInWindow(last).Top);
+                Assert.True(first.IsEffectivelyEnabled);
+                Assert.True(first.Focus());
+                Press(window, Key.Down, PhysicalKey.ArrowDown);
+                Assert.False(ItemIndicator(first).IsEffectivelyVisible);
+                var indicator = ItemIndicator(last);
+                Assert.True(indicator.IsEffectivelyVisible);
+                Assert.Equal(new Size(3, 24), indicator.Bounds.Size);
+                IndicatorPixel(window, indicator);
+            }
+            Assert.Same(last, tabs.SelectedItem);
+            Assert.Equal("Selected", tabs.SelectedContent);
+
+            Control Part(string name) => tabs.GetTemplateDescendants().OfType<Control>().Single(c => c.Name == name);
+            Rect BoundsInWindow(Control control) => BoundsIn(control, window);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MaterialTabControl_ChangingEdgeRetainsThePageAndSuspendsHorizontalScrolling()
+    {
+        using var clock = new MotionTestClockScope();
+        var tabs = new TabControl();
+        var items = Enumerable.Range(0, 8)
+            .Select(i => new TabItem { Header = $"Tab {i}", Content = new TextBlock { Text = $"Page {i}" } })
+            .ToArray();
+        foreach (var item in items) tabs.Items.Add(item);
+        var scroll = new TabRowScrollState();
+        TabRowAppearance.SetIsScrollable(tabs, true);
+        TabRowAppearance.SetScrollState(tabs, scroll);
+        var window = Show(tabs);
+        try
+        {
+            var chrome = Assert.Single(tabs.GetVisualDescendants().OfType<TabRowChrome>());
+            var hosts = tabs.GetTemplateDescendants().OfType<ContentPresenter>().ToArray();
+            Assert.Equal(2, hosts.Length);
+            Assert.True(scroll.MaxValue > 100);
+            tabs.SelectedIndex = 6;
+            Layout(window);
+            Advance(clock, 6);
+            Layout(window);
+            Assert.True(scroll.Value > 0);
+            Assert.True(scroll.IsScrollInProgress);
+
+            Move(Dock.Left);
+            Assert.False(scroll.IsScrollInProgress);
+            Assert.Equal(default, chrome.Scroller.Offset);
+            Assert.Empty(TabRowAppearance.GetTabPositions(tabs));
+            Assert.True(BoundsIn(items[0], window).Right <= BoundsIn(items[6], window).Left);
+            IndicatorPixel(window, ItemIndicator(items[6]));
+            scroll.ScrollTo(100);
+            Advance(clock, 10);
+            Move(Dock.Right);
+            Assert.Equal(100, scroll.Value);
+            Assert.Equal(default, chrome.Scroller.Offset);
+            Assert.Empty(TabRowAppearance.GetTabPositions(tabs));
+            Assert.True(items[6].Focus());
+            Press(window, Key.Up, PhysicalKey.ArrowUp);
+            Assert.Equal(5, tabs.SelectedIndex);
+            IndicatorPixel(window, ItemIndicator(items[5]));
+
+            Move(Dock.Bottom);
+            Assert.Equal(items.Length, TabRowAppearance.GetTabPositions(tabs).Count);
+            Assert.False(ItemIndicator(items[5]).IsEffectivelyVisible);
+            Assert.True(chrome.Indicator.IsEffectivelyVisible);
+            Advance(clock, 55);
+            Layout(window);
+            Assert.True(scroll.Value > 100);
+            Move(Dock.Top);
+            Assert.Equal(scroll.Value, chrome.Scroller.Offset.X);
+            Assert.True(items[5].Focus());
+            Press(window, Key.Left, PhysicalKey.ArrowLeft);
+            Assert.Equal(4, tabs.SelectedIndex);
+
+            void Move(Dock placement)
+            {
+                var selected = tabs.SelectedItem;
+                var page = tabs.SelectedContent;
+                tabs.TabStripPlacement = placement;
+                Layout(window);
+                Assert.Equal(hosts, tabs.GetTemplateDescendants().OfType<ContentPresenter>());
+                Assert.Same(selected, tabs.SelectedItem);
+                Assert.Same(page, tabs.SelectedContent);
+                Assert.Contains(Assert.IsType<TextBlock>(page), tabs.GetVisualDescendants());
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Dock.Bottom, PageSlide.SlideAxis.Horizontal)]
+    [InlineData(Dock.Left, PageSlide.SlideAxis.Vertical)]
+    public async Task NativeSlidePaintsBothPagesAndDiscardsTheInterruptedTarget(Dock dock, PageSlide.SlideAxis axis)
+    {
+        var red = new Border { Background = Brushes.Red };
+        var blue = new Border { Background = Brushes.Blue };
+        var green = new Border { Background = Brushes.Lime };
+        var tabs = new TabControl
+        {
+            TabStripPlacement = dock,
+            PageTransition = new PageSlide(TimeSpan.FromMinutes(1), axis)
+            {
+                SlideInEasing = new Halfway(), SlideOutEasing = new Halfway(),
+            },
+            Items =
+            {
+                new TabItem { Header = "Start", Content = red },
+                new TabItem { Header = "Finish", Content = green },
+                new TabItem { Header = "Skip", Content = blue },
+            },
+        };
+        var window = Show(tabs);
+        try
+        {
+            var hosts = tabs.GetTemplateDescendants().OfType<ContentPresenter>().ToArray();
+            var body = Assert.IsAssignableFrom<Panel>(hosts[0].GetVisualParent());
+            Assert.Same(body, hosts[1].GetVisualParent());
+            Assert.True(body.ClipToBounds);
+            Assert.Equal(SKColors.Red, Pixel(.75));
+            tabs.SelectedIndex = 2;
+            Layout(window);
+            await PumpUntil(() => BoundsIn(blue, body).Position == PointOnAxis(.5, 0));
+            Assert.Equal(SKColors.Red, Pixel(.25));
+            Assert.Equal(SKColors.Blue, Pixel(.75));
+
+            tabs.PageTransition = new PageSlide(TimeSpan.FromMilliseconds(20), axis);
+            tabs.SelectedIndex = 1;
+            Layout(window);
+            await PumpUntil(() => hosts.Count(h => h.IsVisible) == 1 && green.IsAttachedToVisualTree());
+            var current = Assert.Single(hosts, h => h.IsVisible);
+            Assert.Same(green, current.Content);
+            Assert.Null(current.RenderTransform);
+            Assert.Null(Assert.Single(hosts, h => !h.IsVisible).Content);
+            Assert.False(blue.IsAttachedToVisualTree());
+            Assert.False(red.IsAttachedToVisualTree());
+            Assert.Equal(SKColors.Lime, Pixel(.25));
+            Assert.Equal(SKColors.Lime, Pixel(.75));
+
+            Point PointOnAxis(double progress, double cross) => axis == PageSlide.SlideAxis.Horizontal
+                ? new Point(body.Bounds.Width * progress, body.Bounds.Height * cross)
+                : new Point(body.Bounds.Width * cross, body.Bounds.Height * progress);
+            SKColor Pixel(double progress) => ReadPixel(window, body, PointOnAxis(progress, .5));
+
+            async Task PumpUntil(Func<bool> ready)
+            {
+                for (var i = 0; i < 100 && !ready(); i++)
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    await Task.Delay(10);
+                    Layout(window);
+                }
+                Assert.True(ready());
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    // Keep the real transition at a known frame until selection cancels it.
+    private sealed class Halfway : Avalonia.Animation.Easings.Easing
+    {
+        public override double Ease(double progress) => .5;
+    }
+
+    [AvaloniaFact]
+    public void NativeSideIndicatorUsesTheCurrentTemplateAndYieldsToTheHorizontalRow()
+    {
+        var tab = new TabItem { Header = "Page", DataContext = "key" };
+        var tabs = new TabControl
+        {
+            Items = { tab }, TabStripPlacement = Dock.Right, IndicatorTemplate = Template(Brushes.Blue),
+        };
+        var window = Show(tabs);
+        try
+        {
+            Check(SKColors.Blue);
+            tabs.IndicatorTemplate = Template(Brushes.Red);
+            Check(SKColors.Red);
+            tab.IndicatorTemplate = Template(Brushes.Lime);
+            tabs.IndicatorTemplate = Template(Brushes.Yellow);
+            Check(SKColors.Lime);
+            tab.ClearValue(TabItem.IndicatorTemplateProperty);
+            Check(SKColors.Yellow);
+
+            tabs.TabStripPlacement = Dock.Top;
+            Layout(window);
+            Assert.False(Pipe().IsEffectivelyVisible);
+            Assert.False(ItemIndicator(tab).IsEffectivelyVisible);
+            Assert.True(Assert.Single(tabs.GetVisualDescendants().OfType<TabRowChrome>()).Indicator.IsEffectivelyVisible);
+            tabs.TabStripPlacement = Dock.Left;
+            Check(SKColors.Yellow);
+            tabs.IndicatorTemplate = null;
+            Layout(window);
+            Assert.False(Pipe().IsEffectivelyVisible);
+            Assert.True(ItemIndicator(tab).IsEffectivelyVisible);
+            IndicatorPixel(window, ItemIndicator(tab));
+
+            ContentPresenter Pipe() => tab.GetTemplateDescendants().OfType<ContentPresenter>()
+                .Single(p => p.Name == "PART_SelectedPipe");
+
+            void Check(SKColor color)
+            {
+                Layout(window);
+                var pipe = Pipe();
+                Assert.True(pipe.IsEffectivelyVisible);
+                Assert.False(ItemIndicator(tab).IsEffectivelyVisible);
+                Assert.Equal(new Size(3, 24), pipe.Bounds.Size);
+                Assert.Equal("key", Assert.IsType<Border>(pipe.Child).Tag);
+                Assert.Equal(color, ReadPixel(window, pipe, new Point(1, 12)));
+            }
+        }
+        finally { window.Close(); }
+
+        static IDataTemplate Template(IBrush brush) =>
+            new FuncDataTemplate<string>((key, _) => new Border { Tag = key, Background = brush });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(TabRowVariant.Primary, false)]
+    [InlineData(TabRowVariant.Legacy, true)]
+    public void HorizontalRowsNeverPaintIndividualIndicatorsOnSelectionReversal(TabRowVariant variant, bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var tabs = new TabControl { Width = 352, FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        TabRowAppearance.SetVariant(tabs, variant);
+        TabRowAppearance.SetIsScrollable(tabs, true);
+        var items = Enumerable.Range(0, 5).Select(i => new TabItem { Header = $"Page {i}" }).ToArray();
+        foreach (var item in items) tabs.Items.Add(item);
+        var window = Show(tabs);
+        try
+        {
+            var chrome = Assert.Single(tabs.GetVisualDescendants().OfType<TabRowChrome>());
+            foreach (var index in new[] { 4, 0, 2, 4, 0 })
+            {
+                tabs.SelectedIndex = index;
+                Layout(window);
+                Advance(clock, 4);
+                Layout(window);
+                Assert.True(chrome.Indicator.IsEffectivelyVisible);
+                Assert.True(items[index].IsSelected);
+                Assert.All(items, item => Assert.False(ItemIndicator(item).IsEffectivelyVisible));
+            }
         }
         finally { window.Close(); }
     }

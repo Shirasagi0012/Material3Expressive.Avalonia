@@ -20,6 +20,21 @@ public class PlayTimeAccumulatorTest
     }
 
     [Fact]
+    public void TinyScalesAndCumulativeDeltasSaturateUntilReset()
+    {
+        var clock = new PlayTimeAccumulator();
+        clock.Advance(TimeSpan.Zero, 1);
+        Assert.Equal(TimeSpan.MaxValue, clock.Advance(TimeSpan.FromTicks(1), double.Epsilon));
+        Assert.Equal(TimeSpan.MaxValue, clock.Advance(TimeSpan.FromTicks(2), 1));
+        clock.Reset(TimeSpan.MaxValue - TimeSpan.FromTicks(2));
+        clock.Advance(TimeSpan.Zero, 1);
+        Assert.Equal(TimeSpan.MaxValue, clock.Advance(TimeSpan.FromTicks(3), 1));
+        clock.Reset();
+        clock.Advance(TimeSpan.Zero, 1);
+        Assert.Equal(TimeSpan.FromTicks(1), clock.Advance(TimeSpan.FromTicks(2), 2));
+    }
+
+    [Fact]
     public void ScaleChange_AppliesFromTheNextFrame_AndPauseDoesNotCountInactiveTime()
     {
         var clock = new PlayTimeAccumulator();

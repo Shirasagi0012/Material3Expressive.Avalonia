@@ -181,7 +181,7 @@
                   RequestedOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                   MaxHeight="{TemplateBinding MaxDropDownHeight}" PlacementTarget="Background" Placement="Custom"
                   IsLightDismissEnabled="True" InheritsTransform="True">
-                <m3:ComboBoxPopupChrome Opacity="0" RenderOptions.RequiresFullOpacityHandling="True"
+                <Panel
                     m3:NativeMenuMotion.ScaleAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ShapeAnimation}}"
                     m3:NativeMenuMotion.AlphaAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ColorAnimation}}">
                   <m3:MaterialSurface Name="PART_MenuSurface" Background="{TemplateBinding m3:MaterialComboBox.MenuBackground}"
@@ -195,7 +195,7 @@
                       <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                     </ScrollViewer>
                   </m3:MaterialSurface>
-                </m3:ComboBoxPopupChrome>
+                </Panel>
               </m3:ComboBoxPopup>
             </Grid>
           </DataValidationErrors>

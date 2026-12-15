@@ -75,7 +75,7 @@ Row 支持 RTL 的逻辑起点，Column 从上到下、横向对齐逻辑起点�
 
 本目录提供库控件 `TopAppBar` 及六种顶部变体、`BottomAppBar` / `FlexibleBottomAppBar`，
 以及可选的滚动状态和 `AppBarScrollScope`。栏内按钮仍使用普通事件和命令。
-首次使用请完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题及 TopLevel 动画初始化。
+首次使用请完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 最小示例
 
@@ -115,8 +115,10 @@ TitleHorizontalAlignment 的 Left / Right 表示逻辑 Start / End；Center 相�
 
 `Title`、`Subtitle`、`NavigationIcon` 各有对应的 `...Template`；`Items` / `ItemsSource` /
 `ItemTemplate` 提供动作行。标题字符串可直接使用，复杂数据配 DataTemplate。
-双行需要两棵独立标题树：直接传 Control 时，还必须提供另一个 `CollapsedTitle` 控件；
-使用数据和模板则可生成两份内容。
+双行需要两棵独立标题树。直接传 Control 时，请为折叠槽另给控件或显式设为 null。
+使用数据和模板则可生成两份内容。本轮授权将展开标题与副标题的末行位置合并，
+隐藏的子项不参与。自绘控件可用 `MaterialTextBaseline.Last` 指定相对顶边的末基线。
+需要保留原有的固定间距时，在槽根显式给出原来用于对齐的行位置。
 
 ```xml
 <m3:MediumFlexibleTopAppBar Title="收件箱" Subtitle="个人账户"
@@ -173,7 +175,8 @@ C# 使用 `MaterialHorizontalArrangement.SpacedBy(12, HorizontalAlignment.Center
 旧 `HorizontalArrangement="SpacedBy" Spacing="12"` 改为上面的对象元素。
 Spacing 属性已删除，两个 Arrangement Token 也改为共享排列类型。Catalog 的 AppBar 窗口提供排列选择与 RTL 切换。
 
-`WindowInsets` 使用物理 left/top/right/bottom，桌面默认零；`ContentPadding` 使用逻辑 start/top/end/bottom。
+顶栏默认取系统栏水平和上边，底栏取水平和下边。显式 `WindowInsets` 使用物理边，RTL 不交换。如需原来的零留白，设 `WindowInsets="0"`。
+`ContentPadding` 使用逻辑 start/top/end/bottom。
 Top 的普通容器色使用 `Background`，滚动端色使用 `ScrolledContainerColor`；内容槽使用
 `NavigationIconContentColor`、`TitleContentColor`、`SubtitleContentColor`、`ActionIconContentColor`。
 Top 的颜色插值支持纯色 Background；显式 null 表示透明，非纯色在布局时抛出 ArgumentException。
@@ -259,26 +262,59 @@ C# 使用相同实例类型：`new TopAppBarScrollBehavior(TopAppBarScrollMode.E
 
 Width/Height 绑定让正文根填满 Scaffold；Scaffold 不会自动应用 Padding。
 Material 的 ScrollViewer 主题提供 SmoothScroll presenter，详见 [ScrollViewer](../ScrollViewer/README.md)。
-自动联动只连接唯一的物理主 ScrollViewer，使用标准栏模板和上述正文结构；支持默认/显式 spring snap 或 null。
+自动联动只连接唯一的物理主 ScrollViewer，使用标准栏模板和上述正文结构。
+本轮授权增加自定义吸附规格的自动连接。已手动转发这类正文输入的应用请移除重复分发，
+或在主视口调用 [MaterialScrollInput.SetNestedScrollEnabled(viewer, false)](../../Foundation/Input/README.md#嵌套滚动) 保留手动接管。
 TopBarTemplate / BottomBarTemplate 的根节点直接为 AppBar 时同样自动接入。
 内层滚动器独立滚动，不直接驱动外层栏，到边界后的后续输入才按原生链路冒泡。
 外层显式 Scope 不会重复接管标准 Scaffold 的正文；它暂时保留用于显式组合。
-逻辑主正文、不同正文布局、非 spring snap、主正文原生 snap points 暂不自动联动。
+逻辑主正文、不同正文布局、主正文原生 snap points 不自动联动。
 Scaffold 外的自定义正文可以显式分发滚动和 fling，见下节。
 Scope 不替换调用方的 ScrollViewer 主题或模板；替换 Scaffold 模板时需保留 PART_ScrollScope 与五槽合约以保持自动连接。
 
 ## 验证边界
 
-正文惯性来自 SmoothScroll，栏在正文结束后独立 spring 吸附，不承诺与 Compose decay 曲线相同。
+触摸或笔松开时，正文先按 SmoothScroll 的纵向轨迹滑动。底栏先处理余速并吸附，再交给顶栏。
+`FlingAnimationSpec` 只影响栏本身的衰减。滚轮仍由合成端处理惯性和内置 spring 吸附，其他规格只在拖动释放和显式调用时执行。
 直接设置 Offset、键盘定位、BringIntoView、滚动条定位和定位动画不进入 pre/post 位移消费协议。
 UI 忙碌时只能合成移动已呈现内容；公开状态、命中测试、辅助功能与虚拟化新内容仍依赖 UI 更新。
-AppBar 参与者路径不支持缩放及 overscroll。
+本轮授权接入平滑物理正文缩放。默认不启用缩放手势。已加载后可这样开启。
+
+```csharp
+if (viewer.Presenter is SmoothScroll.Avalonia.Controls.ScrollViewerPresenter presenter)
+{
+    presenter.IsZoomEnabled = true;
+    presenter.ZoomTo(1.5, new Avalonia.Point(0, 80), isAnimated: false);
+}
+```
+
+缩放只移动正文，应用栏仍按实际滚动量折叠。Ctrl 加滚轮或双指缩放遵从呈现器的手势映射。
+同一视口上的参与者都支持时才可用。内置的下拉刷新、底部面板和浮动工具栏可以共同使用。
+仅需调整正文比例时可直接调用 `ZoomTo`，`IsZoomEnabled` 只控制用户手势。要恢复原来固定比例的使用方式，先缩回 1，再关闭
+`IsZoomEnabled` 并移除程序缩放调用。
+
+本轮授权为标准 Scaffold 的主物理正文增加可选的触摸和笔回弹。默认关闭，与固定版桌面行为一致。
+可以在主视口设置 `m3:AppBarScrollScope.IsOverscrollEnabled="True"`，或在运行时调用
+
+```csharp
+AppBarScrollScope.SetIsOverscrollEnabled(viewer, true);
+```
+
+上下栏和正文都处理后仍然剩下的外拉距离才产生拉伸。反向先收回，松手回弹，
+`ScrollViewer.Offset` 和栏目状态不计入这段距离。原生滚轮、键盘和程序定位保持边界约束。
+需要恢复旧行为时清除附加属性或传 false，正在拉出的正文也会归位。
+参与同一视口的处理器均需支持该行为，避免与下拉刷新或底部面板的手势重复。
 
 TouchExplorationEnabled 需由宿主连接辅助服务；它仅关闭底栏直接拖动和隐藏布局，仍保留正文滚动联动。
-合成标题在极小非零透明度下仍有原生剔除差异。硬件触摸、真实文字与屏幕阅读器需要另行验收。
+本轮授权修正了折叠开始时标题漏画和色差。使用默认标题的应用无需更改代码。
+自定义截图若覆盖 14% 到 17.5% 的折叠过程，应按更新后的标题淡入效果核对。
+合成滚动采用控件状态的单精度比例。在 1% 和 50% 附近观察到的旧吸附终点或颜色可能改变。
+判断时请使用 `CollapsedFraction` 和 `OverlappedFraction`。
+硬件触摸、真实文字与屏幕阅读器需要另行验收。
 
 Catalog 的 [AppBarDemo](../../../Material3Expressive.Catalog/AppBarDemo.cs) 可通过 `--app-bars` 打开，
-Nested scrolling 展示独立内层列表/编辑区；切换该选项会重置正文和栏位置。
+Nested scrolling 展示独立内层列表/编辑区，切换该选项会重置正文和栏位置。
+Touch overscroll 控制主视口的边界拉伸。Zoom (Ctrl + wheel) 单独开启正文缩放，关闭时回到 1 倍。
 源码职责、未决问题和验证入口见 [INTERNALS.md](INTERNALS.md)。
 
 ## 底栏内容的 Insets 消费
@@ -296,6 +332,8 @@ Catalog 的 AppBar 窗口提供普通/Flexible 底栏及双行顶栏的父级 In
 原调用方若已经手工从内容的窗口 Insets 中减去底栏消费量，应改为传入完整 Insets。
 
 ## 自定义视口联动
+
+滚轮选择器和日历纵列会自动把[嵌套滚动](../../Foundation/Input/README.md#嵌套滚动)交给祖先 `AppBarScrollScope`，已有手动接线时可在来源上关闭 `MaterialScrollInput.NestedScrollEnabled`。
 
 把正文与栏放入 `AppBarScrollScope`，将栏实际使用的同一个 behavior 设给 TopScrollBehavior、BottomScrollBehavior 或 SearchScrollBehavior。自定义视口在收到输入时传入物理像素位移，正 Y 表示内容向下移动。回调接收父级预消费后的位移，返回正文实际消费的量。返回值是整个链的总消费。
 

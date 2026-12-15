@@ -7,15 +7,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation.Overlays;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -25,7 +24,8 @@ namespace Material3Expressive.Components;
 /// Corresponds to Material3 Label, not Avalonia's text Label. Only press, drag and hover events
 /// control visibility. The content must use the same interaction source; this wrapper does not
 /// synthesize input. Persistent labels are always visible. Labels do not animate or arbitrate with
-/// other tooltips, and do not take keyboard focus.
+/// other tooltips, and do not take keyboard focus. Interaction-driven visibility and changes
+/// to the active source are committed together on the next composition frame.
 /// </remarks>
 public class TooltipLabel : ContentControl
 {
@@ -44,34 +44,23 @@ public class TooltipLabel : ContentControl
     public bool IsPersistent { get => GetValue(IsPersistentProperty); set => SetValue(IsPersistentProperty, value); }
 
     private readonly TooltipPresenter _presenter = new();
-    private readonly Popup _popup;
+    private readonly TooltipPopup _popup;
     private readonly List<MaterialInteractionEvent> _activeInteractions = [];
     private MaterialInteractionSource? _source;
     private Grid? _root;
     private TopLevel? _topLevel;
-    private bool _wasVisible, _visible;
-    private Size _lastWindowSize;
-    private readonly TooltipAnchor _anchor;
+    private bool _wasVisible, _targetVisible, _visible, _persistent;
+    private bool _deferVisibility;
+    private IDisposable? _presentation;
 
     internal bool IsPresented => _popup.IsOpen;
 
     public TooltipLabel()
     {
-        _anchor = new TooltipAnchor(this, () => UpdatePosition());
-        _popup = new Popup
-        {
-            Child = _presenter, ShouldUseOverlayLayer = true, IsLightDismissEnabled = false,
-            TakesFocusFromNativeControl = false, Placement = PlacementMode.Custom,
-            CustomPopupPlacementCallback = PlacePopup
-        };
-        _popup.Styles.Add(new Style(selector => selector.OfType<OverlayPopupHost>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
-        _popup.Styles.Add(new Style(selector => selector.OfType<OverlayPopupHost>().Template().OfType<LayoutTransformControl>())
-            { Setters = { new Setter(ClipToBoundsProperty, false) } });
+        _popup = new TooltipPopup(this, _presenter, _presenter);
         LogicalChildren.Add(_popup);
         _presenter.Bind(ContentPresenter.ContentProperty, this.GetObservable(LabelProperty));
         _presenter.Bind(ContentPresenter.ContentTemplateProperty, this.GetObservable(LabelTemplateProperty));
-        LayoutUpdated += (_, _) => UpdatePosition();
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -88,9 +77,8 @@ public class TooltipLabel : ContentControl
     {
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
-        _anchor.Attach();
         _topLevel?.AddHandler(PointerPressedEvent, OnOutsidePressed, RoutingStrategies.Tunnel, true);
-        AttachSource();
+        CommitPresentation();
         // A Window being mounted establishes its overlay layer in the first layout pass.
         Dispatcher.UIThread.Post(() =>
         {
@@ -100,9 +88,11 @@ public class TooltipLabel : ContentControl
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _anchor.Detach();
         _topLevel?.RemoveHandler(PointerPressedEvent, OnOutsidePressed);
+        _presentation?.Dispose();
+        _presentation = null;
         DetachSource();
+        _visible = _persistent = false;
         _topLevel = null;
         _popup.Close();
         base.OnDetachedFromVisualTree(e);
@@ -118,22 +108,39 @@ public class TooltipLabel : ContentControl
         }
         if ((change.Property == InteractionSourceProperty || change.Property == IsPersistentProperty)
             && this.IsAttachedToVisualTree())
-        {
-            DetachSource();
-            AttachSource();
-        }
+            SchedulePresentation();
         if (change.Property == FlowDirectionProperty)
-            UpdatePosition(force: true);
+            _popup.UpdatePosition(force: true);
     }
 
-    private void AttachSource()
+    // Label.kt changes BasicTooltipState immediately. BasicTooltipBox reads
+    // state.isVisible during composition, so a new popup cannot receive the
+    // outside press which followed a hover in the very same input frame.
+    private void SchedulePresentation()
     {
-        _visible = IsPersistent;
-        if (!IsPersistent && InteractionSource is { } source)
+        if (_topLevel is null || _presentation is not null) return;
+        _presentation = this.ScheduleFrameCommit(CommitPresentation);
+    }
+
+    private void CommitPresentation()
+    {
+        _presentation = null;
+        var source = IsPersistent ? null : InteractionSource;
+        if (_persistent != IsPersistent || _source != source)
         {
+            DetachSource();
+            _persistent = _targetVisible = IsPersistent;
             _source = source;
-            source.Interaction += OnInteraction;
+            if (source is not null) source.Interaction += OnInteraction;
         }
+        if (_deferVisibility)
+        {
+            // End events from disposal happen after this frame read isVisible.
+            _deferVisibility = false;
+            SchedulePresentation();
+            return;
+        }
+        _visible = _targetVisible;
         UpdatePresentation();
     }
 
@@ -142,27 +149,19 @@ public class TooltipLabel : ContentControl
         if (_source is not null) _source.Interaction -= OnInteraction;
         _source = null;
         _activeInteractions.Clear();
-        _wasVisible = _visible = false;
+        _wasVisible = _targetVisible = _deferVisibility = false;
     }
 
     private void OnInteraction(MaterialInteractionEvent interaction)
     {
         // Label.kt HandleInteractions: ending events remove their exact start object. React only
         // when the aggregate changes, so hover exit during an ongoing drag cannot hide the label.
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Press or MaterialInteractionEvent.DragStart or MaterialInteractionEvent.HoverEnter:
-                _activeInteractions.Add(interaction); break;
-            case MaterialInteractionEvent.Release release: _activeInteractions.Remove(release.Start); break;
-            case MaterialInteractionEvent.CancelPress cancel: _activeInteractions.Remove(cancel.Start); break;
-            case MaterialInteractionEvent.DragStop stop: _activeInteractions.Remove(stop.Start); break;
-            case MaterialInteractionEvent.DragCancel cancel: _activeInteractions.Remove(cancel.Start); break;
-            case MaterialInteractionEvent.HoverExit exit: _activeInteractions.Remove(exit.Start); break;
-        }
+        interaction.UpdateActive(_activeInteractions, InteractionState.Pressed | InteractionState.Dragged | InteractionState.Hovered);
         var visible = _activeInteractions.Count != 0;
         if (visible == _wasVisible) return;
-        _wasVisible = _visible = visible;
-        UpdatePresentation();
+        _wasVisible = _targetVisible = visible;
+        _deferVisibility = interaction.FromComposition;
+        SchedulePresentation();
     }
 
     private void UpdatePresentation()
@@ -170,50 +169,17 @@ public class TooltipLabel : ContentControl
         if (_root is null || _topLevel is null) return;
         if (_visible)
         {
-            _popup.PlacementTarget = this;
-            if (!_popup.IsOpen) _popup.Open();
-            UpdatePosition();
+            if (_popup.IsOpen || !OverlayMount.DeferNestedOpen(this, UpdatePresentation)) _popup.ShowFor(_topLevel);
         }
         else _popup.Close();
     }
 
-    private void UpdatePosition(bool force = false)
-    {
-        if (!_popup.IsOpen || _topLevel is null) return;
-        if (_lastWindowSize != _topLevel.ClientSize) force = true;
-        _lastWindowSize = _topLevel.ClientSize;
-        if (force) _popup.PlacementRect = null;
-        _popup.PlacementRect = TooltipAnchor.BoundsInWindow(this, _topLevel);
-    }
-
-    private void PlacePopup(CustomPopupPlacement placement)
-    {
-        var topLevel = _topLevel!;
-        var density = topLevel.RenderScaling;
-        int Pixel(double dip) => (int)MathF.Floor((float)(dip * density) + .5f);
-        var bounds = TooltipAnchor.BoundsInWindow(this, topLevel);
-        var point = TooltipDefaults.CreatePositionProvider(renderScaling: density).CalculatePosition(
-            new PixelRect(Pixel(bounds.Left), Pixel(bounds.Top), Pixel(bounds.Width), Pixel(bounds.Height)),
-            new PixelSize(Pixel(topLevel.ClientSize.Width), Pixel(topLevel.ClientSize.Height)),
-            FlowDirection == FlowDirection.RightToLeft,
-            new PixelSize(Pixel(placement.PopupSize.Width), Pixel(placement.PopupSize.Height)));
-        _presenter.SetValue(TooltipCaret.PlacementProperty, new TooltipCaretPlacement(
-            new(Pixel(bounds.Left), Pixel(bounds.Top), Pixel(bounds.Width), Pixel(bounds.Height)),
-            new(Pixel(topLevel.ClientSize.Width), Pixel(topLevel.ClientSize.Height)), point,
-            TooltipAnchorPosition.Above, FlowDirection == FlowDirection.RightToLeft, density));
-        var rtl = FlowDirection == FlowDirection.RightToLeft;
-        placement.AnchorRectangle = new Rect(point.X / density, point.Y / density, 0, 0);
-        placement.Anchor = rtl ? PopupAnchor.TopRight : PopupAnchor.TopLeft;
-        placement.Gravity = rtl ? PopupGravity.BottomLeft : PopupGravity.BottomRight;
-        placement.ConstraintAdjustment = PopupPositionerConstraintAdjustment.None;
-    }
-
     private void OnOutsidePressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!_popup.IsOpen || IsPersistent || _presenter.Bounds.Contains(e.GetPosition(_presenter))) return;
+        if (!_popup.IsOpen || _persistent || _presenter.Bounds.Contains(e.GetPosition(_presenter))) return;
         // BasicTooltipState.dismiss does not change the interaction collector's wasVisible flag.
         // Another start while the aggregate remains active must not reopen the dismissed popup.
-        _visible = false;
-        UpdatePresentation();
+        _targetVisible = _deferVisibility = false;
+        SchedulePresentation();
     }
 }

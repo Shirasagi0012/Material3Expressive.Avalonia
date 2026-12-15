@@ -184,8 +184,7 @@ public sealed class LoadingIndicatorCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse(dark ? "#4F378B" : "#EADDFF");
-            host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse(dark ? "#EADDFF" : "#21005D");
+            CaseDefaults.SetPrimaryContainerColors(host, dark);
         }
         public void SetColor(Color? color)
         {

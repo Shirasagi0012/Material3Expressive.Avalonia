@@ -1,6 +1,7 @@
 using System.Collections;
 using Avalonia;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Metadata;
 using ComposeAnimation.Runtime;
 
@@ -97,6 +98,28 @@ public sealed class FadeOut : ExitTransition
 
     internal override void Apply(EnterExitEffects.Builder e) =>
         e.Fade = new EnterExitEffects.FadeEffect(EnterExitEffects.Alpha(TargetAlpha), Spec);
+}
+
+/// <summary>Removes a veil drawn over the content as it enters.</summary>
+public sealed class UnveilIn : EnterTransition
+{
+    public Color InitialColor { get; set; } = Color.FromArgb(128, 0, 0, 0);
+    public bool MatchParentSize { get; set; }
+    public IFiniteAnimationSpec<Color> Spec { get; set; } = EnterExitEffects.Spring<Color>();
+
+    internal override void Apply(EnterExitEffects.Builder e) =>
+        e.Veil = new(InitialColor, EnterExitEffects.Transparent(InitialColor), Spec, MatchParentSize);
+}
+
+/// <summary>Draws a veil over the content as it exits.</summary>
+public sealed class VeilOut : ExitTransition
+{
+    public Color TargetColor { get; set; } = Color.FromArgb(128, 0, 0, 0);
+    public bool MatchParentSize { get; set; }
+    public IFiniteAnimationSpec<Color> Spec { get; set; } = EnterExitEffects.Spring<Color>();
+
+    internal override void Apply(EnterExitEffects.Builder e) =>
+        e.Veil = new(EnterExitEffects.Transparent(TargetColor), TargetColor, Spec, MatchParentSize);
 }
 
 public sealed class ScaleIn : EnterTransition
@@ -217,20 +240,6 @@ public sealed class SlideOutVertically : ExitTransition
         e.Slide = new EnterExitEffects.SlideEffect(s => new Vector(0, selector?.Invoke(s.Height) ?? offset + ratio * s.Height),
             Spec);
     }
-}
-
-/// <summary>Logical horizontal alignment; Start and End respect FlowDirection.</summary>
-public enum VisibilityAlignment
-{
-    TopStart,
-    Top,
-    TopEnd,
-    Start,
-    Center,
-    End,
-    BottomStart,
-    Bottom,
-    BottomEnd
 }
 
 public enum VisibilityHorizontalAlignment

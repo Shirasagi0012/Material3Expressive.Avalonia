@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Avalonia.Threading;
 using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation;
@@ -24,7 +23,9 @@ internal sealed class AnimatedStateCoordinator
     private static readonly ConditionalWeakTable<FrameClock, CoordinatorsForClock> Coordinators = new();
     private readonly FrameClock _clock;
     private readonly AnimationCommitPhase _phase;
-    private readonly HashSet<IAnimatedStateCommit> _pending = [];
+    // Coalesce each state at its first position. HashSet can reuse the slot of
+    // a cancelled effect, moving a later effect ahead of its prerequisites.
+    private readonly OrderedDictionary<IAnimatedStateCommit, byte> _pending = [];
     private FrameClock.Registration? _wake;
     private int _generation;
     private bool _committing;
@@ -43,7 +44,7 @@ internal sealed class AnimatedStateCoordinator
     public void Schedule(IAnimatedStateCommit state)
     {
         if (_failed) return;
-        _pending.Add(state);
+        _pending.TryAdd(state, 0);
         if (_wake is not null) return;
         Arm();
     }
@@ -60,7 +61,7 @@ internal sealed class AnimatedStateCoordinator
     private void Commit()
     {
         if (_pending.Count == 0) return;
-        var batch = _pending.Select(state => state.CaptureCommit()).ToArray();
+        var batch = _pending.Keys.Select(state => state.CaptureCommit()).ToArray();
         _pending.Clear();
         _committing = true;
         try { foreach (var commit in batch) commit(); }
@@ -76,7 +77,7 @@ internal sealed class AnimatedStateCoordinator
 
         void Arrived()
         {
-            if (_phase == AnimationCommitPhase.AfterFrame) Dispatcher.UIThread.Post(Complete, FrameClock.ResumePriority);
+            if (_phase == AnimationCommitPhase.AfterFrame) _clock.OwnerDispatcher.Post(Complete, FrameClock.ResumePriority);
             else Complete();
         }
         void Complete()
@@ -92,7 +93,7 @@ internal sealed class AnimatedStateCoordinator
             if (generation != _generation) return;
             _failed = _clock.IsUnavailable;
             _wake?.Dispose(); _wake = null;
-            var pending = _pending.ToArray();
+            var pending = _pending.Keys.ToArray();
             _pending.Clear();
             foreach (var state in pending) state.RejectCommitFrame(error, report: !_failed);
             if (!_failed && _pending.Count != 0 && _wake is null) Arm();

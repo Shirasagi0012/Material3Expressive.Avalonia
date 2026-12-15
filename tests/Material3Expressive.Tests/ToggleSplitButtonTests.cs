@@ -8,7 +8,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -16,6 +15,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Xunit;
 using Comp = Material3Expressive.Tokens.MaterialTokens.Comp;
 using System.ComponentModel;
@@ -25,6 +25,60 @@ namespace Material3Expressive.Tests;
 
 public class ToggleSplitButtonTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OvershootingCornersStayInsideTheOutlineWithoutStoppingTheSpring(bool cut)
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new ToggleButton { Width = 148, Height = 72, Content = "Choice" };
+        MaterialButton.SetShape(button, Corners(152, new(.25, RelativeUnit.Relative), 95, new(3, RelativeUnit.Absolute)));
+        ToggleButtonAppearance.SetCheckedShape(button, Corners(7, new(120, RelativeUnit.Absolute), 11, new(.95, RelativeUnit.Relative)));
+        var window = Show(button);
+        try
+        {
+            button.Theme = (ControlTheme)window.FindResource("MaterialFilledToggleButtonTheme")!;
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var surface = Surface(button);
+            var crossedZero = false;
+            button.IsChecked = true;
+            for (var frame = 1; frame <= 40; frame++)
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                if (frame == 3) { button.Width = 96; button.Height = 48; }
+                if (frame == 6) { button.Width = 72; button.Height = 104; }
+                window.UpdateLayout();
+                var progress = surface.CurrentShapeMotion!.Value.Progress;
+                if (152 * (1 - progress) + 7 * progress < 0)
+                {
+                    crossedZero = true;
+                    Assert.Equal(0, TopStart());
+                    Assert.True(surface.CurrentShapeMotion.Value.IsRunning);
+                }
+                Assert.InRange(TopStart(), 0, Math.Min(surface.Bounds.Width, surface.Bounds.Height));
+            }
+            Assert.True(crossedZero);
+            Assert.False(surface.CurrentShapeMotion!.Value.IsRunning);
+            // 7 and 95% of the shorter side still need to be fitted as a pair.
+            Assert.Equal(7 * 72 / (7 + .95 * 72), TopStart(), 4);
+
+            double TopStart() => cut ? ((PathGeometry)surface.ContainerGeometry!).Figures![0].StartPoint.Y
+                : surface.EffectiveCornerRadius.TopLeft;
+        }
+        finally { window.Close(); }
+
+        MaterialShape Corners(double topStart, RelativeScalar topEnd, double bottomEnd, RelativeScalar bottomStart)
+        {
+            var start = new RelativeScalar(topStart, RelativeUnit.Absolute);
+            var end = new RelativeScalar(bottomEnd, RelativeUnit.Absolute);
+            return cut
+                ? new CutCornerShape { TopStart = start, TopEnd = topEnd, BottomEnd = end, BottomStart = bottomStart }
+                : new RoundedCornerShape { TopStart = start, TopEnd = topEnd, BottomEnd = end, BottomStart = bottomStart };
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("Filled")]
     [InlineData("Tonal")]
@@ -195,6 +249,49 @@ public class ToggleSplitButtonTests
     }
 
     [AvaloniaFact]
+    public void CheckedPaintCommitsOncePerFrameAndRestoresTemplateBindingsOnDetach()
+    {
+        using var clock = new MotionTestClockScope();
+        var toggle = new ToggleButton { Content = "Save" };
+        ToggleButtonAppearance.SetColors(toggle,
+            new(Colors.Red, Colors.Blue, Colors.Gray, Colors.Black, Colors.Green, Colors.White));
+        var window = Show(toggle);
+        try
+        {
+            clock.SendFrame(TimeSpan.Zero);
+            var surface = Surface(toggle);
+            Color ColorOf(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+            Assert.Equal(Colors.Red, ColorOf(surface.Background));
+            Assert.Equal(Colors.Blue, ColorOf(surface.StateLayerBrush));
+            toggle.IsChecked = true;
+            Assert.True(toggle.IsChecked);
+            Assert.Equal(Colors.Green, ColorOf(toggle.Background));
+            Assert.Equal(Colors.Red, ColorOf(surface.Background));
+            Assert.Equal(Colors.Blue, ColorOf(surface.StateLayerBrush));
+            toggle.IsChecked = false;
+            toggle.IsChecked = true;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(Colors.Green, ColorOf(surface.Background));
+            Assert.Equal(Colors.White, ColorOf(surface.StateLayerBrush));
+
+            toggle.IsChecked = false;
+            Assert.Equal(Colors.Green, ColorOf(surface.Background));
+            var root = window.Content;
+            window.Content = null;
+            Assert.False(surface.IsAnimating(MaterialSurface.BackgroundProperty));
+            Assert.False(surface.IsAnimating(MaterialSurface.StateLayerBrushProperty));
+            Assert.Equal(0, clock.PendingFrameCount);
+            window.Content = root;
+            window.UpdateLayout();
+            Assert.Equal(Colors.Red, ColorOf(Surface(toggle).Background));
+            toggle.Background = Brushes.Orange;
+            Assert.Same(Brushes.Orange, Surface(toggle).Background);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
     public void NativeToggleBinding_UsesTwoWayStateAndNullableExtension()
     {
         using var clock = new MotionTestClockScope();
@@ -207,6 +304,44 @@ public class ToggleSplitButtonTests
         var uncheckedColor = ((ISolidColorBrush)toggle.Background!).Color;
         state.Checked = false; Assert.Equal(uncheckedColor, ((ISolidColorBrush)toggle.Background!).Color);
         window.Close();
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void ToggleStrokeTracksMutableBrushAlphaAndStopsWhenTemplateDisablesAnimation()
+    {
+        using var clock = new MotionTestClockScope();
+        var brush = new SolidColorBrush(Colors.Red, .5);
+        var toggle = new ToggleButton
+        {
+            Content = new Border { Width = 32, Height = 16 },
+            BorderBrush = brush, BorderThickness = new Thickness(2)
+        };
+        var window = Show(toggle);
+        try
+        {
+            toggle.Theme = (ControlTheme)window.FindResource("MaterialOutlinedToggleButtonTheme")!;
+            window.UpdateLayout();
+            var surface = Surface(toggle);
+            var outline = surface.GetVisualChildren().OfType<SurfaceOutline>().Single();
+            Color Ink() => Assert.IsAssignableFrom<ISolidColorBrush>(outline.BorderBrush).Color;
+            void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(Color.FromArgb(128, 255, 0, 0), Ink());
+            brush.Color = Colors.Blue;
+            brush.Opacity = .25;
+            Assert.Equal(Color.FromArgb(128, 255, 0, 0), Ink());
+            for (var i = 0; i < 50; i++) Frame();
+            Assert.Equal(Color.FromArgb(64, 0, 0, 255), Ink());
+            brush.Color = Colors.Lime;
+            Frame(); Frame();
+            ButtonSurfaceState.SetAnimateBorder(surface, false);
+            Assert.Same(brush, outline.BorderBrush);
+            Frame(); Frame();
+            Assert.Same(brush, outline.BorderBrush);
+            ButtonSurfaceState.SetAnimateBorder(surface, true);
+            Assert.Equal(Color.FromArgb(64, 0, 255, 0), Ink());
+        }
+        finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
@@ -229,6 +364,37 @@ public class ToggleSplitButtonTests
         for (var frame = 0; frame < 25; frame++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
         Assert.Equal(0, ((ISolidColorBrush)outline.BorderBrush!).Color.A);
         window.Close();
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void SplitSelectionCommitsInkWithoutDeferringTheShapeTarget()
+    {
+        using var clock = new MotionTestClockScope();
+        var trailing = new ToggleButton { Content = new Border { Width = 22, Height = 22 } };
+        var split = new Split { LeadingButton = new Button(), TrailingButton = trailing };
+        var window = Show(split);
+        try
+        {
+            trailing.Theme = (ControlTheme)window.FindResource("MaterialFilledSplitButtonTrailingTheme")!;
+            window.UpdateLayout();
+            clock.SendFrame(TimeSpan.Zero);
+            var surface = Surface(trailing);
+            var original = surface.GetVisualChildren().ToArray();
+            trailing.IsChecked = true;
+            Assert.True(ButtonSurfaceState.GetIsChecked(surface));
+            Assert.Empty(surface.GetVisualChildren().Except(original));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var overlay = Assert.Single(surface.GetVisualChildren().Except(original));
+            byte InkAlpha() => Assert.IsAssignableFrom<ISolidColorBrush>(overlay.GetValue(Border.BackgroundProperty)).Color.A;
+            Assert.True(InkAlpha() > 0);
+            trailing.IsChecked = false;
+            Assert.False(ButtonSurfaceState.GetIsChecked(surface));
+            Assert.True(InkAlpha() > 0);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(0, InkAlpha());
+        }
+        finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
@@ -289,7 +455,7 @@ public class ToggleSplitButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 420, Height = 220 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
 }

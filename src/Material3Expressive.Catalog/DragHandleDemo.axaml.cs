@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 
@@ -18,7 +17,6 @@ public partial class DragHandleDemo : Window
 
     public DragHandleDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         Handle.InteractionSource = _source;
         CutHandle.InteractionSource = _source;

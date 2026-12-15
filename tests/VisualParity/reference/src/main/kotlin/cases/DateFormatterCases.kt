@@ -22,10 +22,8 @@ data class DateFormatterConfig(val range:Boolean=false,val input:Boolean=false,v
 class DateFormatterCases {
     @ParityScenario("capture") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<DateFormatterConfig>()
-        val previous=Locale.getDefault()
         val locale=Locale.forLanguageTag(c.culture)
-        Locale.setDefault(locale)
-        try {
+        withReferenceLocale(locale) {
             val start=if(c.selected)1707523200000L else null
             val end=if(c.selected)1708387200000L else null
             val mode=if(c.input)DisplayMode.Input else DisplayMode.Picker
@@ -45,13 +43,8 @@ class DateFormatterCases {
                         }
                     }
                 };host.frame(0)
-                fun semantics(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap{semantics(checkNotNull(it))}
-                }
                 fun sample(id:String) {
-                    val all=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                    val all=semanticsUnder(probe.coordinates)
                     val headline=all.first{it.getOrNull(SemanticsProperties.LiveRegion)==LiveRegionMode.Polite && it.contains(SemanticsProperties.ContentDescription)}
                     fun day(value:Long?)=if(value==null)-1.0 else (value/86400000+719162).toDouble()
                     writer.submit(host.snapshot(id,id,listOf(ProbePoint("picker","picker",null,listOf(
@@ -69,7 +62,7 @@ class DateFormatterCases {
                     change(560000,"restored",Formatter("F",false))
                 }
             }
-        } finally {Locale.setDefault(previous)}
+        }
     }
     private class Formatter(val prefix:String,val empty:Boolean):DatePickerFormatter {
         override fun formatMonthYear(monthMillis:Long?,locale:CalendarLocale):String? =

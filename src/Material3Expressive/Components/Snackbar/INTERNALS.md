@@ -43,14 +43,18 @@ Filled.Close 路径，不替换为轮廓不同的 Material Symbols 字体图标�
 
 Avalonia 没有 Compose 的 AlignmentLine 传播。局部布局读取实际 TextBlock 的首末文字基线、
 ContentPresenter 和单子项 Grid，并读取已有标准 Button 的实际容器/文字度量。
-默认字符串复用现有 ButtonContentPresenter 的段落测量适配；消息采用 BodyMedium，
+默认字符串复用现有 MaterialLabelPresenter 的段落测量适配；消息采用 BodyMedium，
 动作槽采用 LabelLarge，各槽保留各自内容颜色环境。
 
 自定义槽用共享 `MaterialTextBaseline.First/Last` 发布基线，原生文字与 ContentPresenter 通过 Foundation 读取；标准 Button 的模板适配留在 Snackbar。
 First 单独设置表示单行；Last 显式覆盖末基线，null 恢复自动读取。变化使消费者重新测量，即使 DesiredSize 不变。
-BadgedBox 通过共享读取器转发锚点基线；任意复杂容器的自动传播尚未实现，无可读取基线时沿用 Legacy 缺少基线的分支。
-该分支在“消息没有基线、动作却有基线”时本身可能产生异常放置，本实现保留其计算。
-自定义复杂内容宜使用相应模板或不依赖该对齐关系的布局。
+BadgedBox 通过共享读取器转发锚点基线。组合容器按可见子项的实际排列合并，显式指定时可排除装饰内容。
+
+本轮授权决定保留 Legacy 的尺寸与单行判定，修正一处缺失值运算。原来为复刻两份固定 `Snackbar.kt` 的
+`LegacyOneRowSnackbar`，消息没有首基线时也把 `Int.MinValue` 加到文字位置再减动作基线。
+Headless 实测清除消息基线会让原生 Retry 按钮移到 Y = 2147483617，两个方向均无法点击。
+只在消息缺首基线而动作有首基线时采用同文件 `OneRowSnackbar` 的垂直居中公式。
+动作无首基线仍从顶边放置，双方都有首基线仍对齐。回退可单独撤销该判定，应用可发布真实基线恢复文字对齐。
 
 各槽通过 presenter 建立独立逻辑/继承关系，不能让正文直接继承声明处的文字角色。
 关闭按钮继承 MaterialVibrantIconButtonTheme，消费自身的 DismissActionForeground、禁用颜色与状态层墨色。
@@ -69,6 +73,11 @@ Host 分离只结束自身计时和动画，不结束应用持有的请求；重
 更换当前数据取消旧计时；只替换模板不重置期限。对应固定 SnackbarHost.kt 的 LaunchedEffect(currentSnackbarData) 与 delay。
 应用按所属页面/任务的生命周期取消请求，状态入口与其他 Avalonia 内容状态一样通常在 UI 线程使用。
 
+本轮授权修正跨线程通知。后台请求可在事件已取得订阅者列表后遇到换绑或卸载。原先读全局调度器会在
+Headless 会话结束后把工作线程注册成下一会话的 UI 线程。现在派发到 Host 创建时的调度器，在更新前
+核对当前订阅，仍由原请求持有结果和取消权。调用方无须修改。若回退此修复，应把通知限制在所属窗口
+的 UI 线程并在关窗前结束后台请求。见 `BackgroundNotificationAlreadyInFlightWhenHostClosesCannotClaimANewDispatcher`。
+
 State 立即变化；Host 在下一动画帧提交新呈现，保留固定 Compose 先采样旧动画、再重组的顺序。
 Host 保留退出项，使用 FastEffects/FastSpatial spring 淡入淡出和缩放；透明度应用于完整子树
 的合成结果，避免重叠内容改变效果。作用域由 ComposeAnimation 管理。
@@ -80,15 +89,19 @@ Avalonia 没有 Compose 的 dismiss 语义入口，当前项 Pane AutomationPeer
 
 ## 确认依据与共享能力
 
+本轮授权删除在消息布局中查找 ButtonLayout 并重算按钮高度、对齐和标签位置的分支。
+固定两端 `LegacyOneRowSnackbar` 只读取动作的首基线，旧分支漏掉非 TextBlock 的内容和替换模板。
+现在共用 `ContentControl.Presenter` 的实际位置，模板装饰文字不参与，见
+`ActionBaselineFollowsRegisteredPresenterInDefaultAndCustomTemplates`。
+
 [共享显式基线](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线) 规定自定义槽的覆盖与自动读取顺序。
 排版与 Surface 描边分别复用[共享文字决定](../../../../docs/DECISIONS.md#聚合-textstyle-与-token-层文字单位换算)
 和 [Surface 决定](../../../../docs/DECISIONS.md#surface-圆角描边)。
 
 ## 一致性边界与验证
 
-BadgedBox 锚点基线已接入并由双端组合验证；任意复杂自定义容器的自动传播仍未实现，手动覆盖由共享附加属性提供，没有通用基线布局框架。
-未实现 Compose dismiss 语义入口，以 Invoke 暴露当前项关闭；实际辅助技术
-体验未经验证。文字像素、实体桌面、其他操作系统也未经验证。
+BadgedBox 和其他已排列子项的组合已通过 `badge-baseline.snackbar.*.composite` 验证。清空锚点时保留可见动作，差异及回退见[共享决定](../../../../docs/DECISIONS.md#24-自定义内容的显式文字基线)。
+Avalonia 没有专用 dismiss 模式。[SnackbarPresenter 的自动化节点](SnackbarHost.cs) 通过 Invoke 调用当前数据的 Dismiss。真实辅助技术、实体桌面与其他操作系统的行为仍待实机验证。阴影和缩放的双端结果不覆盖任意字体的文字栅格。
 
 - [SnackbarHostStateTests](../../../../tests/Material3Expressive.Tests/SnackbarHostStateTests.cs)：默认时长、FIFO、当前/排队取消、结果交付前取消、通知异常后的队列交接、自定义数据与幂等结果
 - `SnackbarTimeoutTests` 用现有 ManualTimeProvider 检查精确期限、动画速度独立性、队列、状态/模板替换、卸载和重挂；默认系统时间仍由 SnackbarHostTests 覆盖。
@@ -110,7 +123,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj -c 
 
 参考环境与报告解释见 [VisualParity](../../../../tests/VisualParity/README.md)。
 
-`TextBaselineIntegrationTests` 检查显式基线变化、只给 Last 的槽、Margin 和原生文字。`snackbar` 的同行布局若清除消息基线但动作仍有基线，Core 以 Int.MinValue 参与坐标运算，Avalonia 的 double 场景坐标落在另一端；两边动作均在屏幕外，坐标差异尚未解决。`snackbar-host` 的非文字夹具需保证两端内容的裁剪配置相同。
+`TextBaselineIntegrationTests` 检查显式基线变化、只给 Last 的槽、Margin 和原生文字。`ClearingMessageBaselineKeepsTheActionVisibleAndClickable` 双方向验证清除、鼠标激活、恢复以及只给 Last。双端 `snackbar.dynamic.baseline.false.*` 在 clear 样本保留有意差异，4× 下 Core 动作 Y = −536870848 DIP，Avalonia 为 108 DIP。`snackbar-host` 的非文字夹具需保证两端内容的裁剪配置相同。
 
 <a id="显式容器路径2026-11-08-本轮授权"></a>
 
@@ -123,7 +136,13 @@ Catalog 的自定义消息展示切角；行为测试覆盖 live 角值、清除
 
 Host 仅在动画返回 `Finished` 时移除退出层，中断入场后仍保留正在退出的消息。SnackbarLayout 已按物理位置放置槽，内部 ContentPresenter 使用逻辑起点以免 RTL 再次镜像。
 
-`snackbar-host` 的 shaped interrupt 在 224 ms 的外部阴影仍有超差；当时两端层数、几何、alpha 和 scale 相等。复核应在同一时刻对照阴影边缘。
+本轮授权修正了 Host 离屏边界。固定 `SnackbarHost.kt` 的缩放和透明度来自同一个 graphicsLayer。
+`SkikoGraphicsLayer.nonAndroid.kt` 在 alpha < 1 时分配以层尺寸为界的缓冲。Avalonia 默认把外部阴影也计入子树，
+导致 shaped interrupt 的 224 ms 帧内侧逐像素一致，外侧仍有 27163 个像素的通道差超过 4。
+直接 ClipToBounds 会把变换后的边缘舍入到最近像素，64 ms 帧会损失 1098 个边缘像素。
+按设备像素向外取整并在不透明后解除裁剪，保留父层整体合成。自定义模板需把淡入时仍要显示的装饰计入槽尺寸。
+回退只需移除离屏边界绑定。左右中断、正常消失、重叠和普通中断 70 个 4× 样本均在原容差内，
+另有 1× Headless 验证分数边缘和阴影恢复。
 
 ## 无障碍推荐时长
 

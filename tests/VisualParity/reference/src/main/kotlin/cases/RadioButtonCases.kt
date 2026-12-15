@@ -11,7 +11,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
@@ -141,7 +140,7 @@ class RadioButtonCases {
         fun measure():List<ProbePoint> {
             fun point(probe:Probe,id:String):ProbePoint {
                 val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 return ProbePoint(id,"radio-button",null,probe.geometry().filter { it.name=="box" || it.name=="size" }+listOf(
                     flag("selected",semantics[SemanticsProperties.Selected],definition="radio-button.selected",source="cached selectable semantics"),
                     flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="radio-button.enabled"),

@@ -29,7 +29,7 @@ public sealed class ScopeRebuildResumeTest
         => host.GetVisualDescendants().OfType<EnterExitLayout>().First().Surface.Opacity;
 
     [Fact]
-    public Task AnimatedVisibility_ReparentedMidEnter_ContinuesFromStoredPlayTimeAtTheDrainFrame() => OnUi(() =>
+    public Task AnimatedVisibility_ReparentedMidEnter_PreservesTheFrameOrigin() => OnUi(() =>
     {
         var host = Visibility();
         using var stage = new ReparentFixture(host);
@@ -45,12 +45,42 @@ public sealed class ScopeRebuildResumeTest
         stage.Step(16); // the drain runs in this frame's before-frame hook; the run joins the batch
         Assert.NotSame(oldMotion, AnimationScope.Get(host));
         Assert.Same(scope, host.Scope); // kept, not reset
-        Assert.Equal(before, Opacity(host), 8); // sampled at the drain frame from the stored play time
+        Assert.Equal(before + .16, Opacity(host), 8);
         stage.Step(16);
-        Assert.Equal(before + 0.16, Opacity(host), 6); // no skipped frame
+        Assert.Equal(before + .32, Opacity(host), 6);
         for (var i = 0; i < 20 && !host.IsIdle; i++) stage.Step(16);
         Assert.True(host.IsIdle);
         Assert.Equal(1, Opacity(host));
+    });
+
+    [Fact]
+    public Task NewWindowKeepsPlayTimeButDoesNotReuseThePreviousTimeOrigin() => OnUi(() =>
+    {
+        var host = Visibility();
+        using var stage = new ReparentFixture(host);
+        using var frames = new ManualFrameSource();
+        var slot = new StackPanel();
+        var other = new AnimationTestWindow(frames) { Width = 200, Height = 200, Content = slot };
+        other.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            AnimationScope.Get(slot);
+            host.Visible = true;
+            stage.Step(0);
+            stage.Step(32);
+            Assert.Equal(.32, Opacity(host), 6);
+            stage.Detach();
+            slot.Children.Add(host);
+            Dispatcher.UIThread.RunJobs();
+            frames.SendFrame(TimeSpan.FromSeconds(30));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(.32, Opacity(host), 6);
+            frames.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(.48, Opacity(host), 6);
+        }
+        finally { other.Close(); }
     });
 
     [Fact]
@@ -84,7 +114,7 @@ public sealed class ScopeRebuildResumeTest
     });
 
     [Fact]
-    public Task AnimatedContent_ReparentedMidSwitch_ContinuesFromStoredPlayTime() => OnUi(() =>
+    public Task AnimatedContent_ReparentedMidSwitch_PreservesTheFrameOrigin() => OnUi(() =>
     {
         var enter = Linear(100);
         var host = new AnimatedContent
@@ -106,9 +136,58 @@ public sealed class ScopeRebuildResumeTest
 
         stage.Move();
         stage.Step(16);
-        Assert.Equal(before, Incoming(), 8);
+        Assert.Equal(before + .16, Incoming(), 8);
         stage.Step(16);
-        Assert.Equal(before + 0.16, Incoming(), 6);
+        Assert.Equal(before + .32, Incoming(), 6);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ARebuildRequestedByEveryHandlerCannotStarveAnOwnedTransition(bool content) => OnUi(() =>
+    {
+        double[] Sample(bool move)
+        {
+            var swap = new AnimatedContent
+            {
+                Content = "A",
+                ContentTemplate = new FuncDataTemplate<string>((s, _) => new TextBlock { Text = s, Width = 30, Height = 10 }),
+                ContentTransform = new ContentTransform(new FadeIn { Spec = Linear(100) }, new FadeOut { Spec = Linear(100) }).Using(null)
+            };
+            var visibility = Visibility();
+            Control host = content ? swap : visibility;
+            using var stage = new ReparentFixture(host);
+            stage.Step(0);
+            if (content) swap.Content = "B";
+            else visibility.Visible = true;
+            stage.Step(0);
+            stage.Step(16);
+            var changes = 0;
+            AnimationScope.AddScopeChangedHandler(host, (_, _) =>
+            {
+                changes++;
+                if (changes >= 8) return;
+                if ((changes & 1) == 1) stage.MoveBack();
+                else stage.Move();
+            });
+            if (move) stage.Move();
+            var result = new double[8];
+            for (var i = 0; i < result.Length; i++)
+            {
+                stage.Step(16);
+                result[i] = content
+                    ? swap.GetVisualDescendants().OfType<ContentSlot>().First(s => Equals(s.State, "B")).Layer.Surface.Opacity
+                    : Opacity(visibility);
+            }
+            Assert.Equal(move ? 8 : 0, changes);
+            return result;
+        }
+
+        var still = Sample(false);
+        var moving = Sample(true);
+        Assert.Equal(1, still[^1], 6);
+        Assert.Equal(1, moving[^1], 6);
+        for (var i = 0; i < still.Length; i++) Assert.Equal(still[i], moving[i], 6);
     });
 
     [Fact]

@@ -4,6 +4,8 @@ package parity
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -136,7 +138,8 @@ class ComboBoxCases {
                                     ({ Slot("prefix", 28.0, 16.0) }) else null
                                 val suffix: (@Composable () -> Unit)? = if (config.affixes in setOf("suffix", "both"))
                                     ({ Slot("suffix", 36.0, 12.0) }) else null
-                                val state = rememberTextFieldState()
+                                val showSelectedItem = config.action == "selected-content"
+                                val state = rememberTextFieldState(if (showSelectedItem) config.selected.toString() else "")
                                 val trailing: (@Composable () -> Unit)? = when (config.trailing) {
                                     "none" -> null
                                     "wide", "custom" -> ({ Slot("trailing", if (config.trailing == "wide") 72.0 else 20.0, 18.0) })
@@ -144,7 +147,23 @@ class ComboBoxCases {
                                 }
                                 val shape = if (shapeKind != "none") carouselTestShape(shapeKind)
                                     else if (config.outlined) OutlinedTextFieldDefaults.shape else TextFieldDefaults.shape
-                                if (config.outlined) OutlinedTextField(state = state, shape = shape, modifier = modifier, enabled = enabled, readOnly = true, isError = error,
+                                if (showSelectedItem) {
+                                    // A native ComboBox renders the selected template in the field.
+                                    // Let the real filled field decorator lay out the same row content.
+                                    val interactions = remember { MutableInteractionSource() }
+                                    val decorator = TextFieldDefaults.decorator(
+                                        state, enabled, TextFieldLineLimits.SingleLine, null, interactions,
+                                        labelPosition = position, label = label, trailingIcon = trailing
+                                    )
+                                    Box(modifier.defaultMinSize(TextFieldDefaults.MinWidth, TextFieldDefaults.MinHeight)
+                                        .focusable(enabled, interactions), propagateMinConstraints = true) {
+                                        decorator.Decoration {
+                                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                                                Box { Slot("value", config.itemWidth, 16.0) }
+                                            }
+                                        }
+                                    }
+                                } else if (config.outlined) OutlinedTextField(state = state, shape = shape, modifier = modifier, enabled = enabled, readOnly = true, isError = error,
                                     labelPosition = position, label = label, leadingIcon = leading, trailingIcon = trailing, supportingText = supporting, prefix = prefix, suffix = suffix,
                                     lineLimits = TextFieldLineLimits.SingleLine)
                                 else TextField(state = state, shape = shape, modifier = modifier, enabled = enabled, readOnly = true, isError = error,

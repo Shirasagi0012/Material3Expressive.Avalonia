@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
 namespace Material3Expressive.Components;
@@ -21,11 +20,9 @@ public sealed class WideNavigationRailState : AvaloniaObject, IWideNavigationRai
 
     private WideNavigationRailValue _targetValue, _currentValue;
     private bool _isAnimating;
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Wide rail state", allowWindowTransfer: true);
     private Animatable<float>? _animation;
     private SpringSpec<float>? _spec;
-    private WideNavigationRail? _configurationOwner;
 
     public WideNavigationRailState() : this(WideNavigationRailValue.Collapsed) { }
     public WideNavigationRailState(WideNavigationRailValue initialValue) => _targetValue = _currentValue = initialValue;
@@ -42,7 +39,7 @@ public sealed class WideNavigationRailState : AvaloniaObject, IWideNavigationRai
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
-        if (_scope is not { } scope || scope.Lifetime.IsCancellationRequested || _animation is null)
+        if (_host.Scope is not { } scope || scope.Lifetime.IsCancellationRequested || _animation is null)
         {
             SetAndRaise(TargetValueProperty, ref _targetValue, targetValue);
             SetAndRaise(CurrentValueProperty, ref _currentValue, targetValue);
@@ -59,8 +56,8 @@ public sealed class WideNavigationRailState : AvaloniaObject, IWideNavigationRai
     {
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
-        var scope = _scope is { } active && !active.Lifetime.IsCancellationRequested ? active
-            : throw new InvalidOperationException(_owners.Count == 0
+        var scope = _host.Scope is { } active && !active.Lifetime.IsCancellationRequested && _animation is not null ? active
+            : throw new InvalidOperationException(_host.Primary is null
                 ? "Mount a WideNavigationRail before animating its state. Use the constructor or SnapToAsync for an initial value."
                 : "WideNavigationRail motion configuration is not ready. Provide a valid StateAnimation before requesting an animated state change.");
         return scope.Launch(async lifetime =>
@@ -72,45 +69,30 @@ public sealed class WideNavigationRailState : AvaloniaObject, IWideNavigationRai
 
     internal void Attach(WideNavigationRail owner, Foundation.Motion.SpringSpec spec)
     {
-        if (!_owners.Add(owner) || (_scope is { } active && !active.Lifetime.IsCancellationRequested)) return;
-        _configurationOwner ??= owner;
+        _host.Attach(owner);
         Configure(owner, spec);
     }
 
     internal void Configure(WideNavigationRail owner, Foundation.Motion.SpringSpec spec)
     {
-        if (!ReferenceEquals(owner, _configurationOwner) || (_scope is { } active && !active.Lifetime.IsCancellationRequested) || spec.Stiffness <= 0) return;
-        if (TopLevel.GetTopLevel(owner) is not { } topLevel) return;
-        // A hoisted state can drive multiple rails. Its animation survives an individual
-        // consumer detaching, and ends when the final consumer releases it.
-        _scope = AnimationScope.GetRoot(topLevel).CreateChild("Wide rail state");
+        if (_host.Primary != owner || _animation is not null || !spec.IsReady) return;
         _animation = new Animatable<float>(new FloatConverter(), TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f, VisibilityThresholds.Float);
         _spec = new SpringSpec<float>(spec.DampingRatio, spec.Stiffness, 0.01f);
-        _configurationOwner = null;
         _animation.PropertyChanged += OnAnimationChanged;
         Refresh();
     }
 
     internal void Detach(Control owner)
     {
-        if (!_owners.Remove(owner)) return;
-        if (_owners.Count != 0)
+        if (_host.Detach(owner))
         {
-            // No specification was captured yet. An unavailable consumer cannot
-            // prevent a remaining mounted consumer from finishing initialization.
-            if (_scope is null && ReferenceEquals(owner, _configurationOwner))
-            {
-                _configurationOwner = (WideNavigationRail)_owners.First();
-                Configure(_configurationOwner, _configurationOwner.StateAnimation);
-            }
-            return;
+            if (_animation is not null) _animation.PropertyChanged -= OnAnimationChanged;
+            _animation = null;
+            SetAndRaise(IsAnimatingProperty, ref _isAnimating, false);
         }
-        _configurationOwner = null;
-        if (_animation is not null) _animation.PropertyChanged -= OnAnimationChanged;
-        _scope?.Dispose();
-        _scope = null;
-        _animation = null;
-        SetAndRaise(IsAnimatingProperty, ref _isAnimating, false);
+        // A new window resumes the saved target with its own theme. If the first
+        // consumer never had a valid spec, the next one can supply it even in the same window.
+        if (_host.Primary is WideNavigationRail next) Configure(next, next.StateAnimation);
     }
 
     private void OnAnimationChanged(object? sender, PropertyChangedEventArgs e) => Refresh();

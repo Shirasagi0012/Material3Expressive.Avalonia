@@ -3,14 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Media.Immutable;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
 // Border.kt drawRoundRectBorder / createRoundRectPath. Nonuniform thickness retains
 // Avalonia's native drawing path; neither branch contributes padding to Surface content.
-internal sealed class SurfaceOutline : Control
+internal class SurfaceOutline : Control
 {
     public static readonly StyledProperty<IBrush?> BorderBrushProperty = Border.BorderBrushProperty.AddOwner<SurfaceOutline>();
     public IBrush? BorderBrush { get => GetValue(BorderBrushProperty); set => SetValue(BorderBrushProperty, value); }
@@ -26,7 +25,8 @@ internal sealed class SurfaceOutline : Control
     internal Size PathLayoutSize { get => GetValue(PathLayoutSizeProperty); set => SetValue(PathLayoutSizeProperty, value); }
     internal static readonly StyledProperty<Rect?> PathBoundsProperty = AvaloniaProperty.Register<SurfaceOutline, Rect?>(nameof(PathBounds));
     internal Rect? PathBounds { get => GetValue(PathBoundsProperty); set => SetValue(PathBoundsProperty, value); }
-    private WriteableBitmap? _pathMask;
+    private BrushSnapshotObserver? _ink;
+    private PathBorderDrawing? _pathBorder;
     private PathGeometry? _shapePath;
     internal PathGeometry? ShapePath
     {
@@ -35,12 +35,11 @@ internal sealed class SurfaceOutline : Control
         {
             if (ReferenceEquals(_shapePath, value)) return;
             _shapePath = value;
-            _pathMask?.Dispose(); _pathMask = null;
+            ObserveInk();
+            _pathBorder?.ClearImage();
             InvalidateVisual();
         }
     }
-    private readonly PathBorderMask _pathMaskCache = new();
-    private (Size Size, CornerRadius Corners, float Stroke, float Scale, bool Fill, Point Origin, Color Color, Size Layout) _pathMaskKey;
     private readonly Border _fallback;
 
     static SurfaceOutline() => AffectsRender<SurfaceOutline>(BorderBrushProperty, BorderThicknessProperty, CornerRadiusProperty, UseHairlineProperty, UsePathOutlineProperty, PathLayoutSizeProperty, PathBoundsProperty);
@@ -61,15 +60,18 @@ internal sealed class SurfaceOutline : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == BorderBrushProperty) ObserveInk();
         if (_fallback is not null) _fallback.IsVisible = !BorderThickness.IsUniform;
     }
+    private void ObserveInk() => BrushSnapshotObserver.Track(ref _ink, BorderBrush, InvalidateVisual,
+        includePatterns: ShapePath is not null && BorderBrush is GradientBrush);
     protected override Size MeasureOverride(Size availableSize) { _fallback.Measure(availableSize); return default; }
     protected override Size ArrangeOverride(Size finalSize) { _fallback.Arrange(new Rect(finalSize)); return finalSize; }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _pathMask?.Dispose(); _pathMask = null;
-        _pathMaskCache.Dispose();
+        _pathBorder?.Dispose();
+        _pathBorder = null;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -84,61 +86,8 @@ internal sealed class SurfaceOutline : Control
             MathF.Ceiling(MathF.Min(width, height) / 2));
         if (ShapePath is { } shape)
         {
-            if (stroke * 2 > MathF.Min(width, height))
-            {
-                context.DrawGeometry(BorderBrush, null, shape);
-                return;
-            }
-            using var path = ShapeGeometry.ToSkiaPath(shape, scale);
-            if (path.Bounds.Width <= 0 || path.Bounds.Height <= 0) return;
-            var solid = BorderBrush as ISolidColorBrush;
-            var color = solid is null ? Colors.White : Color.FromArgb((byte)Math.Round(solid.Color.A * solid.Opacity), solid.Color.R, solid.Color.G, solid.Color.B);
-            var bounds = path.Bounds;
-            var key = (new Size(bounds.Width / scale, bounds.Height / scale), default(CornerRadius), stroke, scale,
-                false, new Point(bounds.Left / scale, bounds.Top / scale), color, Bounds.Size);
-            if (_pathMask is null || _pathMaskKey != key)
-            {
-                _pathMask?.Dispose();
-                _pathMask = _pathMaskCache.Update(path, stroke, scale, false, Bounds.Size, color);
-                _pathMaskKey = key;
-            }
-            var destination = new Rect(bounds.Left / scale, bounds.Top / scale,
-                MathF.Ceiling(bounds.Width) / scale, MathF.Ceiling(bounds.Height) / scale);
-            if (solid is not null)
-                context.DrawImage(_pathMask, new Rect(0, 0, MathF.Ceiling(bounds.Width), MathF.Ceiling(bounds.Height)), destination);
-            else
-                using (context.PushTransform(Matrix.CreateTranslation(destination.X, destination.Y)))
-                using (context.PushOpacityMask(new ImageBrush(_pathMask) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, new Rect(destination.Size)))
-                {
-                    // Compose sizes the shader to the ceil-sized cache, then translates the
-                    // canvas by -pathBounds.origin. Avalonia normally anchors it to the filled
-                    // rectangle instead. Preserve the shader's original coordinate system.
-                    var brush = BorderBrush;
-                    if (brush is IGradientBrush gradient)
-                    {
-                        var origin = gradient.TransformOrigin.ToPixels(destination.Size);
-                        var transform = new ImmutableTransform(Matrix.CreateTranslation(-origin.X, -origin.Y)
-                            * (gradient.Transform?.Value ?? Matrix.Identity)
-                            * Matrix.CreateTranslation(origin.X - destination.X, origin.Y - destination.Y));
-                        var stops = gradient.GradientStops.Select(s => new ImmutableGradientStop(s.Offset, s.Color)).ToArray();
-                        brush = gradient switch
-                        {
-                            ILinearGradientBrush linear => new ImmutableLinearGradientBrush(stops, gradient.Opacity, transform,
-                                RelativePoint.TopLeft, gradient.SpreadMethod, linear.StartPoint, linear.EndPoint),
-                            IRadialGradientBrush radial => new RadialGradientBrush
-                            {
-                                GradientStops = [.. gradient.GradientStops.Select(s => new GradientStop(s.Color, s.Offset))],
-                                Opacity = gradient.Opacity, Transform = transform, TransformOrigin = RelativePoint.TopLeft,
-                                SpreadMethod = gradient.SpreadMethod, Center = radial.Center, GradientOrigin = radial.GradientOrigin,
-                                RadiusX = radial.RadiusX, RadiusY = radial.RadiusY
-                            },
-                            IConicGradientBrush conic => new ImmutableConicGradientBrush(stops, gradient.Opacity, transform,
-                                RelativePoint.TopLeft, gradient.SpreadMethod, conic.Center, conic.Angle),
-                            _ => brush
-                        };
-                    }
-                    context.FillRectangle(brush, new Rect(destination.Size));
-                }
+            if (stroke * 2 > MathF.Min(width, height)) context.DrawGeometry(BorderBrush, null, shape);
+            else (_pathBorder ??= new()).DrawShape(context, this, shape, BorderBrush, scale, stroke);
             return;
         }
         if (UsePathOutline)
@@ -146,27 +95,18 @@ internal sealed class SurfaceOutline : Control
             var layout = PathLayoutSize == default ? Bounds.Size : PathLayoutSize;
             var minimum = MathF.Min((float)layout.Width * scale, (float)layout.Height * scale);
             stroke = MathF.Min(BorderThickness.Top == 0 ? 1 : MathF.Ceiling((float)BorderThickness.Top * scale), MathF.Ceiling(minimum / 2));
-            var path = PathBounds ?? new Rect(Bounds.Size);
-            var solid = BorderBrush as ISolidColorBrush;
-            var color = solid is null ? Colors.White : Color.FromArgb((byte)Math.Round(solid.Color.A * solid.Opacity), solid.Color.R, solid.Color.G, solid.Color.B);
-            var key = (path.Size, CornerRadius, stroke, scale, stroke * 2 > minimum, path.Position, color, layout);
-            if (_pathMask is null || _pathMaskKey != key)
-            {
-                _pathMask?.Dispose();
-                _pathMask = _pathMaskCache.Update(path.Size, path.Position, CornerRadius, stroke, scale, key.Item5, layout, color);
-                _pathMaskKey = key;
-            }
-            // Preserve the ceil-sized raster instead of stretching it to the fractional path bounds.
-            var maskBounds = new Rect(0, 0, Math.Ceiling(path.Width * scale) / scale, Math.Ceiling(path.Height * scale) / scale);
-            if (solid is not null)
-                context.DrawImage(_pathMask, new Rect(0, 0, Math.Ceiling(path.Width * scale), Math.Ceiling(path.Height * scale)), maskBounds);
-            else
-                using (context.PushOpacityMask(new ImageBrush(_pathMask) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, maskBounds))
-                    context.FillRectangle(BorderBrush, maskBounds);
+            (_pathBorder ??= new()).DrawRounded(context, PathBounds ?? new Rect(Bounds.Size), CornerRadius,
+                layout, BorderBrush, scale, stroke, stroke * 2 > minimum);
             return;
         }
         if (!CornerRadius.IsUniform)
         {
+            if (BorderBrush is ISolidColorBrush ink)
+            {
+                context.Custom(new RoundedBorderDrawing(Bounds.Size, CornerRadius, scale, stroke, 0, ink.Color, ink.Opacity));
+                return;
+            }
+            // Keep native brush coordinates for gradients and other Avalonia brushes.
             // Compose creates the outer rounded path, then subtracts a full-stroke inset
             // with each corner independently shrunk. A centered Border is not equivalent.
             CornerRadius InsetCorners(float inset) => new(

@@ -21,9 +21,7 @@ class SheetDragHandleCases {
     @ParityScenario("grip")
     suspend fun capture(writer: CaptureWriter) {
         val config = writer.readConfig<SheetDragHandleConfig>()
-        val previous = Locale.getDefault()
-        Locale.setDefault(Locale.forLanguageTag(config.culture))
-        try {
+        withReferenceLocale(Locale.forLanguageTag(config.culture)) {
             ComposeHost(writer, 120, 100).use { host ->
                 val probe = Probe()
                 var customized by mutableStateOf(false)
@@ -47,7 +45,7 @@ class SheetDragHandleCases {
                 }
                 fun sample(id: String) {
                     val node = checkNotNull(field(checkNotNull(probe.coordinates), "layoutNode"))
-                    val semantics = field(node, "_semanticsConfiguration") as SemanticsConfiguration
+                    val semantics = checkNotNull(cachedSemantics(node))
                     val description = semantics[SemanticsProperties.ContentDescription].single()
                     writer.submit(host.snapshot(id, id, listOf(ProbePoint("handle", "grip", null,
                         probe.geometry().filter { it.name == "box" || it.name == "size" } +
@@ -62,6 +60,6 @@ class SheetDragHandleCases {
                 host.frame(32000)
                 sample("restored")
             }
-        } finally { Locale.setDefault(previous) }
+        }
     }
 }

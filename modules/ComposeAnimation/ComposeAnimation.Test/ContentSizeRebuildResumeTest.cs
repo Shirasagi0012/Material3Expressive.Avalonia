@@ -72,6 +72,109 @@ public sealed class ContentSizeRebuildResumeTest
         Assert.InRange(after, before * 0.75, before * 1.1);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InlineOrPostedCleanupKeepsTheLastFrameWhenResumingSize(bool render) => OnUi(() =>
+    {
+        var (host, leaf) = Create(Linear(160));
+        using var stage = new ReparentFixture(host);
+        Dispatcher.UIThread.Post(() =>
+        {
+            leaf.Height = 140;
+            stage.Window.UpdateLayout();
+        }, render ? DispatcherPriority.Render : DispatcherPriority.Normal);
+        stage.Step(0);
+        for (var i = 0; i < 4; i++) stage.Step(16);
+        Assert.Equal(80, host.Bounds.Height);
+        stage.Move();
+        stage.Step(16);
+        Assert.Equal(86, host.Bounds.Height);
+        stage.Step(16);
+        Assert.Equal(92, host.Bounds.Height);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CrossWindowSizeWaitsForItsOwnFirstFrame(bool render) => OnUi(() =>
+    {
+        var (host, leaf) = Create(Linear(160));
+        using var stage = new ReparentFixture(host);
+        using var frames = new ManualFrameSource();
+        var slot = new StackPanel();
+        var other = new AnimationTestWindow(frames) { Width = 200, Height = 200, Content = slot };
+        other.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            AnimationScope.Get(slot);
+            Dispatcher.UIThread.Post(() =>
+            {
+                leaf.Height = 140;
+                stage.Window.UpdateLayout();
+            }, render ? DispatcherPriority.Render : DispatcherPriority.Normal);
+            stage.Step(0);
+            stage.Step(64);
+            Assert.Equal(80, host.Bounds.Height);
+            stage.Detach();
+            slot.Children.Add(host);
+            Dispatcher.UIThread.RunJobs();
+            frames.SendFrame(TimeSpan.FromSeconds(30));
+            Dispatcher.UIThread.RunJobs();
+            other.UpdateLayout();
+            Assert.Equal(80, host.Bounds.Height);
+            frames.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            other.UpdateLayout();
+            Assert.Equal(86, host.Bounds.Height);
+            Assert.Equal(0, stage.Frames.PendingFrameCount);
+        }
+        finally { other.Close(); }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task SpringKeepsItsTrajectoryAcrossSuccessiveRebuilds(bool moveInHandler) => OnUi(() =>
+    {
+        double[] RunIn(bool moving)
+        {
+            var (host, leaf) = Create(new SpringSpec<Size>(Spring.DampingRatioNoBouncy, Spring.StiffnessLow));
+            using var stage = new ReparentFixture(host);
+            stage.Window.UseLayoutRounding = false;
+            var changes = 0;
+            AnimationScope.AddScopeChangedHandler(host, (_, _) =>
+            {
+                changes++;
+                if (!moveInHandler || changes >= 6) return;
+                if ((changes & 1) == 1) stage.MoveBack();
+                else stage.Move();
+            });
+            leaf.Height = 140;
+            stage.Step(0);
+            var samples = new double[16];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                if (moving && (i == 4 || (!moveInHandler && i is >= 5 and <= 9)))
+                {
+                    if ((i & 1) == 0) stage.Move();
+                    else stage.MoveBack();
+                }
+                stage.Step(16);
+                samples[i] = host.Bounds.Height;
+            }
+            Assert.Equal(moving ? 6 : 0, changes);
+            return samples;
+        }
+
+        var still = RunIn(false);
+        var moving = RunIn(true);
+        // Restarting the same damped spring at its last value and velocity preserves its trajectory.
+        for (var i = 0; i < moving.Length; i++)
+            Assert.Equal(still[i], moving[i], 6);
+    });
+
     [Fact]
     public Task AnimatedContentSize_DetachedWithoutReturn_IsReleasedAtTheDrain() => OnUi(() =>
     {
@@ -147,9 +250,8 @@ public sealed class ContentSizeRebuildResumeTest
         var samples = new List<double>();
         for (var i = 0; i < 25; i++) { stage.Step(16); samples.Add(host.Bounds.Height); }
         Assert.Equal(2, changes);
-        // Two resumes back to back (post drain, then the D18-deferred one) each re-anchor on the
-        // interrupted run's last frame, so the deferred frame holds once; then it advances.
-        Assert.True(samples[0] >= before);
+        // Deferring a second rebuild must not consume the time since the last sample.
+        Assert.True(samples[0] > before);
         Assert.True(samples[1] > samples[0]);
         for (var i = 1; i < samples.Count; i++) Assert.True(samples[i] >= samples[i - 1]); // never drops back
         Assert.Equal(140, samples[^1], 6);

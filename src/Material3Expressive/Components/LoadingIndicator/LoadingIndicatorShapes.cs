@@ -17,19 +17,24 @@ internal sealed class LoadingIndicatorShapes
     {
         if (polygons.Count < 2)
             throw new ArgumentException("Polygons should have, at least, two RoundedPolygons", nameof(polygons));
-        Sequence = Enumerable.Range(0, circularSequence ? polygons.Count : polygons.Count - 1)
-            .Select(i => new Morph(polygons[i].Normalized(), polygons[(i + 1) % polygons.Count].Normalized()))
-            .ToArray();
+        var normalized = new RoundedPolygon[polygons.Count];
         var scaleFactor = 1f;
-        foreach (var polygon in polygons)
+        for (var i = 0; i < polygons.Count; i++)
         {
+            var polygon = polygons[i];
+            normalized[i] = polygon.Normalized();
             var bounds = polygon.CalculateBounds();
+            // A point is a valid morph endpoint but imposes no rotation clearance.
+            if (bounds.Width == 0 && bounds.Height == 0) continue;
             var maxBounds = polygon.CalculateMaxBounds();
             var scaleX = (float)bounds.Width / (float)maxBounds.Width;
             var scaleY = (float)bounds.Height / (float)maxBounds.Height;
             scaleFactor = MathF.Min(scaleFactor, MathF.Max(scaleX, scaleY));
         }
         ScaleFactor = scaleFactor;
+        Sequence = Enumerable.Range(0, circularSequence ? normalized.Length : normalized.Length - 1)
+            .Select(i => new Morph(normalized[i], normalized[(i + 1) % normalized.Length]))
+            .ToArray();
     }
 
     internal (int Index, float Progress) DeterminateMorph(float progress)

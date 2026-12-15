@@ -10,7 +10,8 @@ internal sealed class CombinedInertiaHandler(
     double scaleVelocity,
     Point scaleOrigin,
     int requestId,
-    bool allowOverscroll)
+    bool allowOverscroll,
+    VerticalScrollFling? fling = null)
     : ServerObject(interactionTracker.Compositor), IServerClockItem
 {
     private const double PositionStopVelocity = 5;
@@ -20,6 +21,10 @@ internal sealed class CombinedInertiaHandler(
     private const double MaxScaleVelocity = 8;
 
     private TimeSpan _lastTick;
+    private VerticalScrollFling? _fling = fling;
+    private long _lastTimestamp;
+    private long? _firstTimestamp;
+    private double _distance;
     private int _stopRequested;
     private Point _scaleOrigin = scaleOrigin;
     private bool _allowOverscroll = allowOverscroll;
@@ -35,6 +40,8 @@ internal sealed class CombinedInertiaHandler(
     {
         get
         {
+            if (_fling is { } motion)
+                return interactionTracker.Position + new Vector3D(0, motion.Sample(motion.Duration).Distance - _distance, 0);
             var decay = GetDecayConstant(interactionTracker.PositionInertiaDecayRate);
             return new Vector3D(
                 GetNaturalRestingValue(interactionTracker.Position.X, PositionVelocity.X, decay.X),
@@ -56,7 +63,7 @@ internal sealed class CombinedInertiaHandler(
     }
 
     public double ModifiedRestingScale =>
-        Math.Clamp(NaturalRestingScale, interactionTracker.MinScale, interactionTracker.MaxScale);
+        InteractionTracker.ClampScale(NaturalRestingScale, interactionTracker.MinScale, interactionTracker.MaxScale);
 
     public void Start()
     {
@@ -64,6 +71,7 @@ internal sealed class CombinedInertiaHandler(
             return;
 
         _lastTick = Compositor.Clock.Elapsed;
+        if (_fling is { } motion) _lastTimestamp = motion.Clock.GetTimestamp();
         Compositor.Animations.AddToClock(this);
     }
 
@@ -75,6 +83,7 @@ internal sealed class CombinedInertiaHandler(
 
     public void AddTranslationImpulse(Vector3D velocity)
     {
+        _fling = null;
         _modifiedRestingPosition = null;
         _modifiedPositionDecayRate = null;
         PositionVelocity = Vector3D.Dot(PositionVelocity, velocity) < 0 ? velocity : PositionVelocity + velocity;
@@ -133,12 +142,8 @@ internal sealed class CombinedInertiaHandler(
     public void ApplyScaleDelta(Point origin, double delta)
     {
         ScaleVelocity = 0;
-        var scale = Math.Clamp(
-            interactionTracker.Scale * delta,
-            interactionTracker.MinScale,
-            interactionTracker.MaxScale);
         interactionTracker.SetScale(
-            scale,
+            interactionTracker.Scale * delta,
             new Vector3D(origin.X, origin.Y, 0),
             InteractionTrackerValuesChangedArgs.UserRequestId);
     }
@@ -152,17 +157,38 @@ internal sealed class CombinedInertiaHandler(
         }
 
         var now = Compositor.Clock.Elapsed;
-        var elapsed = Math.Clamp((now - _lastTick).TotalSeconds, 0, 1.0 / 15.0);
-        _lastTick = now;
-        if (elapsed <= 0)
-            return;
+        if (_fling is { } motion)
+        {
+            // Multiple compositor batches can belong to a single frame. Only
+            // advance a release on a new timestamp and use absolute play time.
+            _lastTick = now;
+            var stamp = motion.Clock.GetTimestamp();
+            if (stamp == _lastTimestamp && (_firstTimestamp.HasValue || !motion.StartAtRelease)) return;
+            var frame = motion.Clock.GetElapsedTime(_lastTimestamp, stamp);
+            _firstTimestamp ??= motion.StartAtRelease ? _lastTimestamp : stamp;
+            _lastTimestamp = stamp;
+            var playTime = motion.Clock.GetElapsedTime(_firstTimestamp.Value, stamp);
+            var finished = playTime >= motion.Duration;
+            var sample = motion.Sample(finished ? motion.Duration : playTime);
+            var movement = new Vector3D(0, sample.Distance - _distance, 0);
+            _distance = sample.Distance;
+            PositionVelocity = interactionTracker.ApplyScrollDelta(movement, ScrollMovementSource.Inertia,
+                requestId, elapsedSeconds: frame.TotalSeconds, velocity: PositionVelocity,
+                decayedVelocity: new Vector3D(0, sample.Velocity, 0), fling: motion);
+            if (!finished && PositionVelocity.Y != 0) return;
+            _remainingVerticalVelocity = sample.Velocity;
+        }
+        else
+        {
+            var elapsed = Math.Clamp((now - _lastTick).TotalSeconds, 0, 1.0 / 15.0);
+            _lastTick = now;
+            if (elapsed <= 0) return;
 
-        StepScale(elapsed);
-        StepPosition(elapsed);
-        CompleteModifiedPositionIfNeeded();
-
-        if (!HasCompleted())
-            return;
+            StepScale(elapsed);
+            StepPosition(elapsed);
+            CompleteModifiedPositionIfNeeded();
+            if (!HasCompleted()) return;
+        }
 
         var finalPosition = interactionTracker.ClampPosition(interactionTracker.Position);
         if (_modifiedRestingPosition is { } target)
@@ -188,8 +214,7 @@ internal sealed class CombinedInertiaHandler(
             interactionTracker.ScaleInertiaDecayRate,
             elapsed);
         var requestedScale = currentScale * Math.Exp(scaleLogDelta);
-        var scale = Math.Clamp(requestedScale, interactionTracker.MinScale, interactionTracker.MaxScale);
-        interactionTracker.SetScale(scale, new Vector3D(_scaleOrigin.X, _scaleOrigin.Y, 0), requestId);
+        var scale = interactionTracker.SetScale(requestedScale, new Vector3D(_scaleOrigin.X, _scaleOrigin.Y, 0), requestId);
 
         if (!MathUtilities.AreClose(scale, requestedScale))
             ScaleVelocity = 0;
@@ -257,7 +282,7 @@ internal sealed class CombinedInertiaHandler(
     }
 
     private static double GetFrameDecay(double rate, double elapsed) =>
-        Math.Pow(Math.Clamp(rate, 0.01, 0.9999), elapsed * 60);
+        Math.Pow(InteractionTracker.ClampInertiaDecayRate(rate), elapsed * 60);
 
     // Integrate exponential decay over the entire compositor interval so travel is frame-rate independent.
     private static double GetDecayedDisplacement(double velocity, double rate, double elapsed)
@@ -273,7 +298,7 @@ internal sealed class CombinedInertiaHandler(
             GetDecayConstant(rate.Z));
 
     private static double GetDecayConstant(double rate) =>
-        -Math.Log(Math.Clamp(rate, 0.01, 0.9999)) * 60;
+        -Math.Log(InteractionTracker.ClampInertiaDecayRate(rate)) * 60;
 
     private static double GetNaturalRestingValue(double value, double velocity, double decay) =>
         decay > 0 ? value + (velocity / decay) : value;

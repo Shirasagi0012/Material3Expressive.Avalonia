@@ -168,9 +168,7 @@ public sealed class SecureTextFieldCases
         public void Theme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse(dark ? "#36343B" : "#E6E0E9");
-            host.Window.Resources[Sys.Color.Error] = Color.Parse(dark ? "#F2B8B5" : "#B3261E");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest, Sys.Color.Error);
         }
         public ProbePoint[] Measure()
         {

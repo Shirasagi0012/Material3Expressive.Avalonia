@@ -23,9 +23,7 @@ class DatePickerStateCases {
         val c = writer.readConfig<DateStateConfig>()
         fun utc(year: Int, month: Int, day: Int) = LocalDate.of(year, month, day).toEpochDay() * 86400000L
         fun day(value: Long?) = value?.let { it / 86400000L + 719162 }?.toDouble() ?: -1.0
-        val previous = Locale.getDefault()
-        Locale.setDefault(Locale.forLanguageTag(c.culture))
-        try {
+        withReferenceLocale(Locale.forLanguageTag(c.culture)) {
             ComposeHost(writer, 400, 640).use { host ->
                 val start = utc(2024, 2, 29)
                 val initial = utc(2024, 5, 7)
@@ -90,6 +88,6 @@ class DatePickerStateCases {
                 change("calendar") { switch(DisplayMode.Picker) }
                 change("restored-calendar") { restore() }
             }
-        } finally { Locale.setDefault(previous) }
+        }
     }
 }

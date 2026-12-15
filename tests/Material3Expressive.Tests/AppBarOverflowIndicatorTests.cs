@@ -77,6 +77,8 @@ public class AppBarOverflowIndicatorTests
             Assert.True(tooltip.State.IsVisible);
             window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left);
             Assert.False(indicator.MenuState!.IsShowing);
+            Assert.False(tooltip.State.Transition.TargetState);
+            Assert.True(tooltip.State.IsVisible);
             window.MouseMove(new Point(500, 280)); Frames(clock, window, 35);
             Assert.False(tooltip.State.IsVisible);
         }

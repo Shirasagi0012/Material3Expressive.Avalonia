@@ -8,12 +8,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using System.Windows.Input;
 using Xunit;
@@ -498,7 +498,7 @@ public class WideNavigationRailTests
     static MotionTestWindow Show(Control content)
     {
         var window = new MotionTestWindow { Width = 520, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { content } };
         window.Show(); window.UpdateLayout();
         return window;

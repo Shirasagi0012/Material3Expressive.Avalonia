@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
@@ -11,6 +10,7 @@ using Material3Expressive.Baseline;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -23,10 +23,6 @@ namespace Material3Expressive.Tests;
 /// </summary>
 public class MaterialSurfaceTests
 {
-    private static Avalonia.Styling.Styles LoadStyles(string name) =>
-        Assert.IsAssignableFrom<Avalonia.Styling.Styles>(
-            AvaloniaXamlLoader.Load(new Uri($"avares://Material3Expressive/{name}")));
-
     private static Color BrushColor(IBrush? brush) => Assert.IsType<ImmutableSolidColorBrush>(brush).Color;
 
     private static Window ShowSurface(out MaterialSurface surface, out TextBlock text)
@@ -43,7 +39,7 @@ public class MaterialSurfaceTests
             Resources = resources,
             RequestedThemeVariant = ThemeVariant.Light,
         };
-        window.Styles.Add(LoadStyles("Components/Surface/Surface.axaml"));
+        window.Styles.Add(ComponentStyles.Load("Components/Surface/Surface.axaml"));
 
         text = new TextBlock { Text = "Hello" };
         surface = new MaterialSurface { Child = text };
@@ -121,7 +117,7 @@ public class MaterialSurfaceTests
         // MaterialSurface theme also applies to PART_Container inside the Button template; the
         // template's own bindings (Template priority) must still win over the theme frame.
         var window = new MotionTestWindow() { RequestedThemeVariant = ThemeVariant.Light };
-        window.Styles.Add(LoadStyles("MaterialTheme.axaml"));
+        window.Styles.Add(new MaterialTheme());
 
         var button = new Button { Content = "OK" };
         var text = new TextBlock { Text = "Hello" };
@@ -161,7 +157,7 @@ public class MaterialSurfaceTests
             Resources = resources,
             RequestedThemeVariant = ThemeVariant.Light,
         };
-        window.Styles.Add(LoadStyles("Components/Surface/Surface.axaml"));
+        window.Styles.Add(ComponentStyles.Load("Components/Surface/Surface.axaml"));
 
         inner = new MaterialSurface { TonalElevation = 3, Child = new TextBlock { Text = "Inner" } };
         outer = new MaterialSurface { TonalElevation = 1, Child = inner };
@@ -220,6 +216,28 @@ public class MaterialSurfaceTests
         // The styled property itself stays the raw token brush; only the chrome's paint changes.
         Assert.Equal(ButtonThemeFixture.SchemeColor(false, static s => s.Surface),
             BrushColor(surface.Background));
+    }
+
+    [AvaloniaFact]
+    public void TonalElevation_ReevaluatesMutableBrushAndPreservesOpacity()
+    {
+        ShowSurface(out var surface, out _);
+        var raw = ButtonThemeFixture.SchemeColor(false, static s => s.Surface);
+        var brush = new SolidColorBrush(raw);
+        surface.Background = brush;
+        surface.TonalElevation = 3;
+        Assert.Equal(ExpectedTonalColor(false, 3), BrushColor(surface.EffectiveBackground));
+        brush.Color = Colors.Lime;
+        Assert.Same(brush, surface.EffectiveBackground);
+        brush.Opacity = 0.25;
+        brush.Color = raw;
+        Assert.Equal(ExpectedTonalColor(false, 3), BrushColor(surface.EffectiveBackground));
+        Assert.Equal(0.25, surface.EffectiveBackground!.Opacity);
+        brush.Opacity = 0.5;
+        Assert.Equal(0.5, surface.EffectiveBackground.Opacity);
+        surface.Background = Brushes.Red;
+        brush.Color = Colors.Green;
+        Assert.Same(Brushes.Red, surface.EffectiveBackground);
     }
 
     [AvaloniaFact]

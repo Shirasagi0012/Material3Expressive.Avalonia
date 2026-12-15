@@ -179,7 +179,7 @@ public class StyledOutputExportTests
             Assert.Equal("sentinel", await clipboard.TryGetTextAsync());
             Assert.Equal("ABC123", field.EditingState.Text);
             var value = ControlAutomationPeer.CreatePeerForElement(field)!.GetProvider<IValueProvider>()!;
-            Assert.Equal(reveal ? "ABC123" : "******", value.Value);
+            Assert.Equal("******", value.Value);
         }
         finally { window.Close(); }
     }

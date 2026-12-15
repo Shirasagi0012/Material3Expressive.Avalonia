@@ -22,14 +22,12 @@ import java.time.ZoneOffset
 class DateHeaderCases {
     @ParityScenario("capture") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<DateHeaderConfig>()
-        val previous=Locale.getDefault()
         var input by mutableStateOf(c.input)
         var selection by mutableStateOf(c.selection)
         var formatter by mutableStateOf<DatePickerFormatter>(Formatter("F",c.selection))
         var culture by mutableStateOf(c.culture)
         val probe=Probe()
-        try {
-            Locale.setDefault(Locale.forLanguageTag(c.culture))
+        withReferenceLocale(Locale.forLanguageTag(c.culture)) {
             ComposeHost(writer,400,200).use { host ->
                 host.mount {
                     val font=remember{CaseDefaults.font(writer)}
@@ -57,14 +55,9 @@ class DateHeaderCases {
                         }
                     }
                 };host.frame(0)
-                fun semantics(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap{semantics(checkNotNull(it))}
-                }
                 fun sample(id:String) {
                     val coordinates=checkNotNull(probe.coordinates)
-                    val all=semantics(checkNotNull(field(coordinates,"layoutNode")))
+                    val all=semanticsUnder(coordinates)
                     val strings=all.mapNotNull{it.getOrNull(SemanticsProperties.Text)?.joinToString(""){value->value.text}}
                     val headline=all.first{it.getOrNull(SemanticsProperties.LiveRegion)==LiveRegionMode.Polite}
                     writer.submit(host.snapshot(id,id,listOf(ProbePoint("header","date-header",null,listOf(
@@ -84,7 +77,7 @@ class DateHeaderCases {
                     }
                 }
             }
-        } finally {Locale.setDefault(previous)}
+        }
     }
     private class Formatter(val prefix:String,val selection:String):DatePickerFormatter {
         override fun formatMonthYear(monthMillis:Long?,locale:CalendarLocale):String?=null

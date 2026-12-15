@@ -27,16 +27,7 @@ class BottomSheetScrollCases {
             positionalThreshold={56f*ComposeHost.RenderScale},velocityThreshold={125f*ComposeHost.RenderScale},confirmValueChange={true})
         val scroll=ScrollState(if(c.action=="fling-down")80*ComposeHost.RenderScale else 0)
         var present by mutableStateOf(true)
-        val context=object:PlatformContext by PlatformContext.Empty() {
-            override val windowInfo=object:WindowInfo by PlatformContext.Empty().windowInfo {
-                override val containerSize=IntSize(240*ComposeHost.RenderScale,480*ComposeHost.RenderScale)
-                override val isWindowFocused=true
-            }
-            override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,240,480,context).use { host ->
+        ComposeHost(writer,240,480).use { host ->
             val enabled=c.action!="disabled"
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
@@ -80,7 +71,7 @@ class BottomSheetScrollCases {
                 }
                 if(y!=null) {
                     val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                    host.scene.sendPointerEvent(type,Offset(60*d,y*d),timeMillis=1000+time/1000,type=PointerType.Touch)
+                    host.sendTouchPx(type, Offset(60*d,y*d))
                     host.scheduler.runCurrent();writer.record(time,"input","touch $type (60,$y)")
                 }
                 if(time==208000L && c.action=="detach"){present=false;writer.record(time,"mutation","detach sheet")}

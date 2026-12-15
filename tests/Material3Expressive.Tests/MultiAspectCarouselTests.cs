@@ -1,15 +1,19 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
+using SmoothScroll.Avalonia.Controls;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -125,6 +129,147 @@ public class MultiAspectCarouselTests
         }.RegisterInNameScope(scope)),
     };
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VisibleRangeIncludesTrailingSpacingUntilTheNextItemStarts(bool grid)
+    {
+        var item = new MultiAspectCarouselItem { Width = 100, Height = 100, UseItemCrossAxisSize = grid };
+        var rest = new Border { Width = 420, Height = 100 };
+        Grid.SetColumn(rest, 1);
+        Panel panel = grid
+            ? new Grid { ColumnDefinitions = new ColumnDefinitions("100,420"), ColumnSpacing = 8 }
+            : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        panel.Children.Add(item);
+        panel.Children.Add(rest);
+        var viewer = Viewer(panel, false);
+        var window = Show(viewer);
+        try
+        {
+            viewer.Offset = new(107, 0);
+            Flush(window);
+            Assert.Equal(75, item.ActualDrawInfo.MaskStart);
+            Assert.Equal(25, item.ActualDrawInfo.Size);
+            Assert.Equal(25, item.ActualDrawInfo.Parallax);
+            viewer.Offset = new(108, 0);
+            Flush(window);
+            Assert.Equal(0, item.ActualDrawInfo.Size);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false, "plain")]
+    [InlineData(true, false, "plain")]
+    [InlineData(false, true, "cut")]
+    [InlineData(true, true, "polygon")]
+    [InlineData(true, true, "polygon-flat")]
+    [InlineData(false, false, "rounded")]
+    [InlineData(false, false, "gradient")]
+    [InlineData(false, false, "nonuniform")]
+    [InlineData(true, false, "custom")]
+    public void SmoothScrollingMatchesNativeMaskContentAndBorder(bool vertical, bool rtl, string shape)
+    {
+        var marker = new Border
+        {
+            Background = Brushes.Navy, Width = 20, Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        };
+        var item = new MultiAspectCarouselItem
+        {
+            Width = 100, Height = 100, Background = Brushes.Coral, Content = marker,
+            BorderBrush = shape == "gradient"
+                ? new LinearGradientBrush { GradientStops = [new(Colors.Black, 0), new(Colors.Blue, 1)] }
+                : Brushes.Black,
+            BorderThickness = shape == "nonuniform" ? new(2, 5) : new(shape == "polygon-flat" ? 0 : 2),
+            CornerRadius = new(12),
+            Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal,
+            Shape = shape switch
+            {
+                "custom" => new ExternalShape(),
+                "cut" => new CutCornerShape(12) { TopStart = new(.35, RelativeUnit.Relative) },
+                "polygon" or "polygon-flat" => new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan),
+                "rounded" => new RoundedCornerShape(new RelativeScalar(.35, RelativeUnit.Relative)),
+                _ => null
+            }
+        };
+        var panel = new StackPanel
+        {
+            Orientation = item.Orientation, Children = { item, new Border { Width = 450, Height = 450 } }
+        };
+        var viewer = Viewer(panel, vertical);
+        viewer.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var window = Show(viewer);
+        try
+        {
+            var offset = vertical ? new Vector(0, 40) : new Vector(40, 0);
+            // BorderCache reuses an earlier larger bitmap. Give each presenter
+            // the same unmasked first draw, including after the detach below.
+            viewer.Offset = default;
+            Pixels();
+            viewer.Offset = offset;
+            var expected = Pixels();
+            var info = item.ActualDrawInfo;
+            Assert.Equal(30, info.MaskStart);
+            // The fixture's native template directly owns the panel. Release
+            // that visual before allowing the theme presenter to attach it.
+            Assert.IsType<ScrollContentPresenter>(viewer.Presenter).Content = null;
+            Flush(window);
+            viewer.ClearValue(ScrollViewer.TemplateProperty);
+            Flush(window);
+            Assert.IsType<ScrollViewerPresenter>(viewer.Presenter);
+            viewer.Offset = default;
+            Pixels();
+            viewer.Offset = offset;
+            var actual = Pixels();
+            Assert.Equal(info, item.ActualDrawInfo);
+            var content = item.GetVisualDescendants().OfType<ContentPresenter>().First();
+            var translation = Assert.IsType<TranslateTransform>(content.RenderTransform);
+            var uiOnly = shape is "gradient" or "nonuniform" or "custom";
+            Assert.Equal(uiOnly && !vertical ? info.Parallax : 0, translation.X);
+            Assert.Equal(uiOnly && vertical ? info.Parallax : 0, translation.Y);
+            Assert.Equal(expected, actual);
+
+            item.DrawInfo = new(0, 70, 75, 100, -10, item.Orientation);
+            Pixels();
+            Assert.Equal(-10, vertical ? translation.Y : translation.X);
+            item.DrawInfo = null;
+            Assert.Equal(actual, Pixels());
+            viewer.Offset = default;
+            Pixels();
+            window.Content = null;
+            Flush(window);
+            window.Content = viewer;
+            Pixels();
+            viewer.Offset = offset;
+            Assert.Equal(actual, Pixels());
+        }
+        finally { window.Close(); }
+
+        byte[] Pixels()
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                Flush(window);
+                using var capture = window.CaptureRenderedFrame();
+            }
+            using var frame = window.GetLastRenderedFrame()!;
+            using var buffer = frame.Lock();
+            var pixels = new byte[buffer.RowBytes * buffer.Size.Height];
+            Marshal.Copy(buffer.Address, pixels, 0, pixels.Length);
+            return pixels;
+        }
+    }
+
+    private sealed class ExternalShape : MaterialShape
+    {
+        public override PathGeometry CreateOutline(Size size, FlowDirection layoutDirection, double density)
+        {
+            Dispatcher.UIThread.VerifyAccess();
+            return new CutCornerShape(10).CreateOutline(size, layoutDirection, density);
+        }
+    }
+
     [AvaloniaFact]
     public void GridItems_UseTheirOwnCrossAxisAndPublishChangingDrawInfo()
     {
@@ -175,7 +320,7 @@ public class MultiAspectCarouselTests
     {
         content.HorizontalAlignment = HorizontalAlignment.Left; content.VerticalAlignment = VerticalAlignment.Top;
         var window = new MotionTestWindow { Width = 500, Height = 500 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content; window.Show(); Flush(window); return window;
     }
     private static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }

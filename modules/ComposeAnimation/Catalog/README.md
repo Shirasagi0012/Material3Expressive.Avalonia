@@ -49,3 +49,16 @@ Use a fresh output directory for each run. The exit codes are 0 for success, 1 f
 3. Supply diagnostics with `AddDiagnostic("宽度", () => current, () => target, "DIP")` or `AddBoundsDiagnostics`. The frame handles sampling.
 4. Use the inherited `Motion` scope for engine factories, subscriptions and launches. The shell supplies the frame source and duration scale. In `popup/flyout` the real popup and owner share the same probe clock.
 5. Mark public parameterless `void` or `Task` methods with `[DemoAction]`. Use `AdvanceAsync`, `CaptureAsync`, `Assert` and `Click` for the same scenario in interactive and automated modes. Use `AssertEventuallyAsync` to wait for a layout milestone across display refresh rates. `Click` raises the routed event only. Execute a bound button command separately when the action needs both.
+
+`DemoFrame` 负责实例生命周期与展开栏，`CatalogWindow` 负责导航与主题，`CatalogTheme.axaml` 维护统一的视觉样式。已有 demo ID 与动作名称保持稳定，可继续使用原来的调用方式。
+
+`engine/spec-gallery` 使用 `BindAnimatedValue(..., project)` 将七条 Point 动画投影为 TranslateTransform 的 X/Y，
+不逐帧覆盖普通属性。该页显式保留 720 DIP 的舞台最小宽度，因为 Canvas 子项不提供自然宽度；
+`PlayAndCompare` 也检查途中小球及弹簧过冲位于截图范围，避免仅捕获行标题却将动作判为通过。
+2026-11-05 当前动作产生 initial/mid/settled 三张实际截图，50 项断言通过。
+
+## 弹层与新增页面
+
+- `popup/flyout`（显隐过渡）：`Flyout` 中的 `AnimatedVisibility`。`--run` 使用真实桌面平台，弹层是真实的 `PopupRoot`，与窗口共用 `ProbeFrameSource`，因此动作是确定性的。页面只做公开可见的检查（推进、途中关闭后重新打开、所有者上的 `DurationScale` 继承到弹层内容）；内容 Scope 的父级身份与 `AnimationFailed` 计数需要内部 API，由单元测试覆盖（`AnimationScopeRebuildTest.FlyoutContent_ParentsToTheOwnerControlsScope` 等）。
+- `lookahead/size-position`（预测布局）：`LookaheadSize` 与 `LookaheadPosition` 的重排、途中改尺寸与运行中换栏。蓝色块内的富文本显示目标宽高，外框按当前动画样本扣除底部间距。
+- `engine/infinite-transition`（时间控制）：`InfiniteTransition` 与 `Transition` 在 0.5×/1×/3× 速度下；改速时 `InfiniteTransition` 从初值重新开始，`Transition` 按新缩放从起点重算播放时间（与上游一致）。

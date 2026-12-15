@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -12,6 +13,7 @@ using Material3Expressive.Foundation.Interaction;
 using NativeSlider = Avalonia.Controls.Slider;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -101,6 +103,8 @@ public sealed class SliderCases
         yield return Data("focus.horizontal.custom", new(CustomThumbs: true, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.vertical.custom", new("vertical", CustomThumbs: true, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.range.custom", new("range", CustomThumbs: true, Action: "focus-ring", FocusRing: true));
+        yield return Data("focus.range.tight", new("range", CrossSize: 48, Action: "focus-ring", FocusRing: true));
+        yield return Data("focus.range.tight-custom", new("range", CrossSize: 48, CustomThumbs: true, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.range.zero-gap", new("range", Gap: 0, Steps: 3, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.horizontal.centered", new(Centered: true, Value: .25f, Action: "focus-ring", FocusRing: true));
         yield return Data("focus.vertical.reverse", new("vertical", TopToBottom: false, Action: "focus-ring", FocusRing: true));
@@ -119,10 +123,9 @@ public sealed class SliderCases
         host.Window.RequestedThemeVariant = c.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
         // Pair the stock Compose scheme explicitly. The product's seed-generated MCU
         // default has a different Primary; that is independent of Slider's color consumption.
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Primary] = Color.Parse(c.Dark ? "#D0BCFF" : "#6750A4");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SecondaryContainer] = Color.Parse(c.Dark ? "#4A4458" : "#E8DEF8");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse(c.Dark ? "#E6E0E9" : "#1D1B20");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
+        CaseDefaults.SetColorRoles(host, c.Dark,
+            Sys.Color.Primary, Sys.Color.SecondaryContainer, Sys.Color.OnSurface,
+            Sys.Color.Surface);
         var range = new RangeSliderState(c.Value, c.End, c.Steps, c.Minimum, c.Maximum);
         range.ActiveRangeStart = c.Value; range.ActiveRangeEnd = c.End;
         var changes = 0; var finished = 0;
@@ -177,8 +180,7 @@ public sealed class SliderCases
         if (c.FocusRing)
         {
             MaterialInteraction.SetFocusFeedback(control, FocusFeedback.InsetRing);
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Secondary] = Color.Parse("#625B71");
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSecondary] = Colors.White;
+            CaseDefaults.SetColorRoles(host, false, Sys.Color.Secondary, Sys.Color.OnSecondary);
         }
         control.IsEnabled = c.Enabled;
         control.HorizontalAlignment = HorizontalAlignment.Left; control.VerticalAlignment = VerticalAlignment.Top;
@@ -201,8 +203,18 @@ public sealed class SliderCases
             };
             var points = new List<ProbePoint> { new("slider", "slider", null, facts.ToArray()), new("track", "track", "slider", AvaloniaMeasurements.Geometry(track, host.Window)) };
             foreach (var name in c.Kind == "range" ? new[] { "PART_StartThumb", "PART_EndThumb" } : new[] { "PART_Thumb" })
-                points.Add(new(name == "PART_EndThumb" ? "end-thumb" : "thumb", "thumb", "slider", AvaloniaMeasurements.Geometry(control is NativeSlider
-                    ? control.GetVisualDescendants().OfType<SliderThumb>().Single() : Part(name).Child!, host.Window)));
+            {
+                var bounds = AvaloniaMeasurements.Geometry(control is NativeSlider
+                    ? control.GetVisualDescendants().OfType<SliderThumb>().Single() : Part(name).Child!, host.Window).ToList();
+                if (control is RangeSlider && c.FocusRing)
+                {
+                    var rect = ControlAutomationPeer.CreatePeerForElement(Part(name))!.GetBoundingRectangle();
+                    bounds.Add(Measurement.Vector("semanticsBox", "rect", [rect.X, rect.Y, rect.Width, rect.Height],
+                        "dip", "scene", "geometry", "slider.thumb-semantics.unclipped",
+                        source: "AutomationPeer.GetBoundingRectangle"));
+                }
+                points.Add(new(name == "PART_EndThumb" ? "end-thumb" : "thumb", "thumb", "slider", bounds.ToArray()));
+            }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         void Event(long time, string action, Point p) { host.AdvanceTo(time); host.Input(action, p); host.Draw(); host.Frame(time); }
@@ -222,10 +234,9 @@ public sealed class SliderCases
             else
             {
                 host.Window.RequestedThemeVariant = ThemeVariant.Dark;
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Primary] = Color.Parse("#D0BCFF");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.SecondaryContainer] = Color.Parse("#4A4458");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse("#E6E0E9");
-                host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse("#141218");
+                CaseDefaults.SetColorRoles(host, true,
+                    Sys.Color.Primary, Sys.Color.SecondaryContainer, Sys.Color.OnSurface,
+                    Sys.Color.Surface);
             }
             host.Draw(); host.Frame(16000); Sample("changed"); host.Frame(32000); Sample("late"); return;
         }

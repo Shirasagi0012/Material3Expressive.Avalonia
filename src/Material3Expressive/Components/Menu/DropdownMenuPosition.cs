@@ -1,6 +1,9 @@
 /* Menu.kt / internal/MenuPosition.kt at docs/upstream-baseline.json.
  * Copyright 2023-2026 The Android Open Source Project; Apache-2.0. */
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
+using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
@@ -102,5 +105,22 @@ public sealed class DropdownMenuPositionProvider : IDropdownMenuPositionProvider
                 : ((Math.Max(start, menuStart) + Math.Min(end, menuEnd)) / 2 - menuStart) / (float)extent;
         return new(Pivot(anchor.X, anchor.Right, menu.X, menu.Right, menu.Width),
             Pivot(anchor.Y, anchor.Bottom, menu.Y, menu.Bottom, menu.Height), RelativeUnit.Relative);
+    }
+}
+
+internal static class MenuPlacement
+{
+    internal static void Place(CustomPopupPlacement placement, PopupLayout layout, Rect anchor,
+        IDropdownMenuPositionProvider provider, Control? layer, bool rtl, bool clip)
+    {
+        var point = provider.CalculatePosition(layout.AnchorBounds(anchor), layout.WindowSize, rtl,
+            layout.ToPixels(placement.PopupSize));
+        // The pivot belongs to the provider's unclipped candidate. It is physical,
+        // so compensate for the reflected RTL content independently of placement.
+        if (layer is not null)
+            layer.RenderTransformOrigin = rtl
+                ? new RelativePoint(1 - provider.TransformOrigin.Point.X, provider.TransformOrigin.Point.Y, RelativeUnit.Relative)
+                : provider.TransformOrigin;
+        layout.Place(placement, point, rtl, clip);
     }
 }

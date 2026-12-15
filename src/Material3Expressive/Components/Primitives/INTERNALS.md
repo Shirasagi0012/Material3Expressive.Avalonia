@@ -3,6 +3,8 @@
 使用入口见 [README](README.md)。本组以 Avalonia 的默认模板作为通用控件的结构基线。
 文本选区手柄的颜色和轮廓另见下方的 Compose 源码对照。
 
+[Infrastructure.axaml](Infrastructure.axaml) 在宿主 TopLevel 上启动[窗口边距观察](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。PopupRoot 沿用弹层自己的定位与消费规则。
+
 ## 来源与固定版本
 
 Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Packages.props)。
@@ -39,7 +41,7 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 | `FlyoutPresenter.xaml` | [FlyoutPresenter.axaml](FlyoutPresenter.axaml) | 12.1.5 的普通弹层视口，使用 Material 表面 |
 | `Window.xaml` | [Window.axaml](Window.axaml) | 画刷改 Token，去掉字体设置 |
 | `WindowDrawnDecorations.xaml` | [WindowDrawnDecorations.axaml](WindowDrawnDecorations.axaml) | 12.1.5 的客户端装饰部件，使用 Material 配色和状态层 |
-| `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单改字面量 |
+| `SelectableTextBlock.xaml` | [TextSelection.axaml](TextSelection.axaml) | 选择色改 Token，复制菜单使用 [Core Desktop 平台译表](../Text/ContextMenuStrings.json) |
 | `TextSelectionHandle.xaml` | [TextSelection.axaml](TextSelection.axaml) | 12.1.5 的锚点部件，手柄采用 Compose Android 轮廓 |
 | `GridSplitter.xaml` | [Splitter.axaml](Splitter.axaml) | 画刷改 Token |
 | `TableView.xaml`、`TableViewRow.xaml`、`TableViewColumnHeader.xaml`、`TableViewCell.xaml` | [TableView.axaml](TableView.axaml) | 表格视口、行和列头部件，单元格保持 6,0 内边距 |
@@ -57,16 +59,14 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 - 颜色、尺寸和排版基于固定 Compose 的 `Tab.kt`、`TabRow.kt` 及既有
   [TabRow Token 和模板](../TabRow/INTERNALS.md)。TabStripItem 使用全宽下划线，在纵向面板中仍位于
   每项底边。隐式 TabItem 复用命名标题模板，默认使用短指示器，位于横栏标签底边或竖栏标签的
-  对应逻辑侧。Material TabControl 继续由栏统一绘制指示器。
-- `TabStripIndicator` reads the selected container's bottom edge after native layout.
+  对应逻辑侧。Material TabControl 在水平栏统一绘制指示器，侧栏复用单项样式。
+  本轮授权后，侧栏及独立项可以用 `IndicatorTemplate` 替换短线，见 [TabRow](../TabRow/README.md)。
+- TabStrip 在布局完成后使用实际选中容器的底边。首次定位、水平折行、已选项随布局变更以及
+  虚拟化容器重新生成时直接就位。同一行和纵向单列的选择切换使用 Material 空间弹簧，重定向时保留速度。
   [`BoundsMotion`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#animate-a-computed-rectangle)
-  drives only the overlay transform. Selection changes within a row or a single vertical column
-  use the Material spatial spring and preserve velocity when redirected. Repeated layouts with
-  the same destination leave the run intact. First placement, cross-row moves, resize and
-  re-realization snap to the selected slot.
-- The overlay suppresses the matching item indicator's opacity while preserving its measure
-  contribution. Losing the selected container, using a custom item theme or removing the overlay
-  releases the opacity override and resets the motion.
+  只更新覆盖层变换。相同目标的重复布局保持当前进度。覆盖层接管默认下划线时以透明度抑制绘制，仍保留测量贡献。
+
+  选中容器缺失、显式自定义主题或移除覆盖层时恢复项主题的绘制。
 
 ### 分页导航模板契约
 
@@ -282,6 +282,8 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
 
 ### 窗口通知模板契约
 
+- 本轮授权将关闭按钮的默认辅助名称移入 [NotificationAutomation.json](NotificationAutomation.json)。按 `CloseButton` 找部件，保持原生点击关闭，应用可覆盖名称。
+
 - 对照 Avalonia tag `12.1.5` 的 Fluent、Simple 模板及 `src/Avalonia.Controls/Notifications/` 下的
   `WindowNotificationManager.cs` 与 `NotificationCard.cs`。管理器仍安装在窗口的 `AdornerLayer`，
   用 `PART_Items` 持有原生卡片实例。底部位置反向排列，管理器和堆叠面板的空白区域透传输入。
@@ -300,9 +302,9 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   这让原生列表在打开时完整显示远离初始视口的预选行，与 12.1.5 的 Fluent 对照一致。
 - 路径、筛选器、隐藏文件、文件名和确认动作绑定原生 ViewModel。列头和列表行共用列宽，
   由 Material 列表、输入框、选择框及按钮主题呈现。文件大小复用 Avalonia 的格式转换器。
-  `StringManagedFileChooser…` 使用动态资源，应用可以替换默认英文。
-- Avalonia 可自行创建选择器窗口。选择器位于窗口的 `Content` 槽时，模板在子控件挂载前为该窗口建立
-  `AnimationScope`，或沿用已有作用域。作用域随该窗口关闭结束。
+  本轮授权将 `StringManagedFileChooser…` 的默认英文迁入 [FileChooserAutomation.json](FileChooserAutomation.json)。
+  原有资源键保持动态查找。应用仍可替换，文件名仅传入格式参数，不能成为格式模板。
+- Avalonia 创建的选择器窗口与应用窗口一样按需取得动画环境。模板使用普通 Border，不负责探测或初始化时钟。
 - 托管提供者创建居中的原生 `Flyout`。它提供 Material 浮层表面，确认控件呈现实际文件名，
   通过原生确认和取消命令完成交互，并保留 `IsDefault` 与 `IsCancel`。
 

@@ -16,35 +16,74 @@ namespace Material3Expressive.Tests;
 
 public class TextFieldInteractionTests
 {
-    [AvaloniaFact]
-    public void LabelTemplateDescendantsReadProgressWhileOtherSlotsRemainOutsideItsScope()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LabelTemplateDescendantsReadProgressWhileOtherSlotsRemainOutsideItsScope(bool move)
     {
         using var clock = new MotionTestClockScope();
         var source = new MaterialInteractionSource();
         var field = new TextBox();
         var supporting = new Border { Height = 10 };
-        var labelChild = new Border { Width = 38, Height = 12 };
+        Border LabelChild() => Assert.Single(field.GetVisualDescendants().OfType<Border>(), b => b.Name == "LabelChild");
         MaterialTextField.SetSupportingText(field, supporting);
         MaterialTextField.SetLabel(field, "Title");
         MaterialTextField.SetLabelTemplate(field,
-            new Avalonia.Controls.Templates.FuncDataTemplate<string>((_, _) => new Border { Child = labelChild }));
+            new Avalonia.Controls.Templates.FuncDataTemplate<string>((_, _) => new Border
+            {
+                Child = new Border { Name = "LabelChild", Width = 38, Height = 12 }
+            }));
         MaterialTextField.SetInteractionSource(field, source);
-        var window = DialogTests.Show(field, fluent: true);
+        var window = move ? clock.ShowAfterMove(field) : DialogTests.Show(field, fluent: true);
         try
         {
-            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(labelChild));
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(LabelChild()));
             Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(supporting));
             Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(field));
             var focus = new MaterialInteractionEvent.Focus();
             source.Emit(focus);
             for (var i = 0; i < 4; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); }
-            Assert.InRange(MaterialTextField.GetLabelMinimizedProgress(labelChild), .001f, .999f);
+            Assert.InRange(MaterialTextField.GetLabelMinimizedProgress(LabelChild()), .001f, .999f);
             source.Emit(new MaterialInteractionEvent.Unfocus(focus));
             Advance(clock, window);
-            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(labelChild));
+            Assert.Equal(0, MaterialTextField.GetLabelMinimizedProgress(LabelChild()));
             MaterialTextField.SetLabelPosition(field, TextFieldLabelPosition.Above);
             Advance(clock, window);
-            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(labelChild));
+            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(LabelChild()));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void LabelRetainsTransitionVelocityAfterInterruptedFocusHasSettled()
+    {
+        // text-field-label-scope.inside.reverse, measured at the pinned Core revision.
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var window = Show(source, "MaterialFilledTextFieldTheme", out var box, out _);
+        try
+        {
+            var label = Assert.IsType<Border>(MaterialTextField.GetLabel(box));
+            void Frame(int ms)
+            {
+                clock.SendFrame(TimeSpan.FromMilliseconds(1000 + ms));
+                window.UpdateLayout();
+            }
+            var first = new MaterialInteractionEvent.Focus();
+            var second = new MaterialInteractionEvent.Focus();
+            Frame(-1); Frame(0);
+            source.Emit(first); Frame(1);
+            for (var ms = 16; ms <= 64; ms += 16) Frame(ms);
+            source.Emit(new MaterialInteractionEvent.Unfocus(first)); Frame(65);
+            Frame(80); Frame(96);
+            source.Emit(second); Frame(97);
+            for (var ms = 112; ms <= 800; ms += 16) Frame(ms);
+            Assert.Equal(1, MaterialTextField.GetLabelMinimizedProgress(label));
+            source.Emit(new MaterialInteractionEvent.Unfocus(second)); Frame(801);
+            for (var ms = 816; ms <= 864; ms += 16) Frame(ms);
+            Assert.Equal(.4959704f, MaterialTextField.GetLabelMinimizedProgress(label), 6);
+            for (var ms = 880; ms <= 960; ms += 16) Frame(ms);
+            Assert.Equal(-.09372006f, MaterialTextField.GetLabelMinimizedProgress(label), 6);
         }
         finally { window.Close(); }
     }

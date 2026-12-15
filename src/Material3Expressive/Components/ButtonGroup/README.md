@@ -5,7 +5,7 @@
 
 ## 基本使用
 
-在已加载 Material 主题、初始化窗口动画作用域的应用中：
+在已加载 Material 主题的应用中：
 
 ```xml
 <UserControl xmlns="https://github.com/avaloniaui"
@@ -82,13 +82,24 @@ Alignment 的 Left/Right 表示逻辑起点/终点；Mirror=False 保留物理�
 
 `MinWidth` 可在运行中绑定或修改，排列和权重分配随之重算；例如
 `<m3:ButtonGroup MinWidth="{Binding MinimumActionsWidth}" HorizontalArrangement="End">…</m3:ButtonGroup>`。
-Catalog 的 **Minimum width** 示例提供滑杆。`Height` / `MinHeight` 约束可见项目的最小高度；内置动作按钮的表面随之延伸。自定义内容可以显式设置高度和垂直对齐以保留自然尺寸。
+Catalog 的 **Minimum width** 示例提供滑杆。
 
-To give a custom item's content the group's minimum during measurement, use a
-[`ConstraintBox`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#pass-minimum-constraints)
-as the content root. The box consumes the minimum and lays out ordinary Avalonia children inside it.
-Set `PropagateMinConstraints="True"` only when its children also accept minimum constraints.
-This works in a native layout without a `LookaheadRoot`.
+**尺寸迁移（本轮授权）** `Height` / `MinHeight` 约束可见项目的最小高度。内置动作按钮和自定义内容的
+根控件都使用组分配的宽度和高度范围，包括按压和权重变化时。根控件的显式尺寸和绑定仍保留。
+若原先用 `Height="18" VerticalAlignment="Center"` 保留较小的可见内容，在它外面加一层 `Grid`：
+
+```xml
+<m3:ButtonGroupCustomItem>
+  <Grid>
+    <Border Width="24" Height="18" VerticalAlignment="Center" Background="Blue" />
+  </Grid>
+</m3:ButtonGroupCustomItem>
+```
+
+嵌套布局若需在测量阶段接收上下限，使用 ComposeAnimation 的
+[`ConstraintBox`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#pass-minimum-constraints)。
+它可直接容纳原生控件。子项也实现 `IConstrainedLayout` 时，可设置 `PropagateMinConstraints="True"`
+继续向内传递最小值。普通布局无须创建预测树或时钟。
 
 `Weight` 默认为 NaN，表示按固有宽度分配；正值按权重分享剩余空间。没有有限宽度时，权重项以最小宽度
 为目标分配，和上游相同。`CompressionLimit` 限制该项被邻项压缩的最大 DIP，默认来自 Token（24 DIP）。
@@ -118,6 +129,7 @@ group.Items.Add(new ButtonGroupCustomItem
 组内可以在溢出模板中设置按钮的轮廓、四种状态颜色和交互源，也可将独立按钮的
 `MenuState` 绑定到已有组的同名属性。点击会打开或关闭该状态对应的菜单。
 `Description` 同时设置工具提示和按钮的无障碍名称，默认使用当前 UI 语言的桌面译文。
+本轮授权修复含脚本标签的地区回退，`zh-Hant-TW` 也使用「更多選項」。需要固定名称时请显式设置 `Description`。
 禁用按钮后仍可悬停阅读提示。
 
 ```xml

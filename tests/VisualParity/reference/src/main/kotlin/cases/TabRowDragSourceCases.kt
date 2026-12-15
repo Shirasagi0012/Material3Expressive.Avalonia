@@ -12,22 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 
 @ParitySuite("tab-row-drag-source")
 class TabRowDragSourceCases {
     @ParityScenario("gesture")
     suspend fun gesture(writer: CaptureWriter) {
         val c = writer.readConfig<TabRowConfig>()
-        val empty = PlatformContext.Empty()
-        val desktop = object : PlatformContext by empty {
-            override val viewConfiguration = object : ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop = 18f * ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,384,180,desktop).use { host ->
+        ComposeHost(writer,384,180).use { host ->
             val scene = TabRowCases.TabScene(c)
             val state = ScrollState(0)
             scene.externalScrollState = state
@@ -53,7 +44,7 @@ class TabRowDragSourceCases {
                 host.advanceTo(time)
                 val point = Offset(170f + (if(c.rtl) distance else -distance),40f) * ComposeHost.RenderScale.toFloat()
                 if(id == "end" && c.action == "cancel") host.scene.cancelPointerInput()
-                else host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                else host.sendTouchPx(type, point)
                 writer.record(time,"input",id)
                 host.frame(time); sample(id)
             }

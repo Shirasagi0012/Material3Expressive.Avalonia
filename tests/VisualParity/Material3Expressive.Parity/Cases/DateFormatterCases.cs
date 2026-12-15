@@ -35,7 +35,7 @@ public sealed class DateFormatterCases
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<DateFormatterConfig>();
-        await using var host = new AvaloniaHost(writer, 440, 680);
+        await using var host = new AvaloniaHost(writer, 440, 680, useDispatcherClock: c.Input);
         CaseDefaults.SetThemeColors(host, false);
         TemplatedControl picker = c.Range ? new DateRangePicker() : new DatePicker();
         picker.SetValue(DatePicker.CultureProperty, CultureInfo.GetCultureInfo(c.Culture));

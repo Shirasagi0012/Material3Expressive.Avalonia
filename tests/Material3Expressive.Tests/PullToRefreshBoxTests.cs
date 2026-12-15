@@ -9,8 +9,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Styles;
 using Xunit;
+using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Tests;
 
@@ -23,16 +25,16 @@ public class PullToRefreshBoxTests
     {
         using var clock = new MotionTestClockScope();
         var (window, box, viewer) = Show();
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         var requests = 0;
         box.RefreshRequested += (_, _) => requests++;
         try
         {
             clock.SendFrame(TimeSpan.Zero);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 30);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, endY); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 30));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, endY)); Render(window);
             Assert.True(box.ActualState.DistanceFraction > 0);
-            Send(window, touch, 132, RawPointerEventType.TouchCancel, endY); Render(window);
+            touch.Send(132, RawPointerEventType.TouchCancel, new(60, endY)); Render(window);
             Assert.Equal(expectedRequests, requests);
             Frames(clock, window, 16, 1008);
             Assert.Equal(0, box.ActualState.DistanceFraction);
@@ -50,17 +52,17 @@ public class PullToRefreshBoxTests
     {
         using var clock = new MotionTestClockScope();
         var (window, box, viewer) = Show(density);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
             Assert.Equal(18d, presenter.VerticalTouchSlop);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 30);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 100); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 30));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 100)); Render(window);
             // Core vertical touch slop: (70 - 18) * dragMultiplier(.5) / threshold(80).
             Assert.Equal(.325f, box.ActualState.DistanceFraction);
             Assert.Equal(0, viewer.Offset.Y);
-            Send(window, touch, 132, RawPointerEventType.TouchCancel, 100); Render(window);
+            touch.Send(132, RawPointerEventType.TouchCancel, new(60, 100)); Render(window);
             box.Content = null; Render(window);
             Assert.False(box.IsScrollConnected);
             Assert.Null(presenter.VerticalTouchSlop);
@@ -75,23 +77,23 @@ public class PullToRefreshBoxTests
     {
         using var clock = new MotionTestClockScope();
         var (window, box, viewer) = Show(density);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         var requests = 0;
         box.RefreshRequested += (_, _) => { requests++; box.IsRefreshing = true; };
         try
         {
             Assert.True(box.IsScrollConnected, $"template={box.Template}, presenter={viewer.Presenter}, visuals={string.Join(';', box.GetVisualDescendants().Select(v => v.GetType().Name))}");
             clock.SendFrame(TimeSpan.Zero);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 30);
-            Send(window, touch, 108, RawPointerEventType.TouchUpdate, 40);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 100);
-            Send(window, touch, 132, RawPointerEventType.TouchUpdate, 170);
-            Send(window, touch, 148, RawPointerEventType.TouchUpdate, 230);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 30));
+            touch.Send(108, RawPointerEventType.TouchUpdate, new(60, 40));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 100));
+            touch.Send(132, RawPointerEventType.TouchUpdate, new(60, 170));
+            touch.Send(148, RawPointerEventType.TouchUpdate, new(60, 230));
             Render(window);
             Assert.Equal(0, viewer.Offset.Y);
             Assert.True(box.ActualState.DistanceFraction > 1);
             Assert.Equal(0, requests);
-            Send(window, touch, 164, RawPointerEventType.TouchEnd, 230);
+            touch.Send(164, RawPointerEventType.TouchEnd, new(60, 230));
             Render(window);
             Assert.Equal(1, requests);
             Frames(clock, window, 16, 1008);
@@ -111,24 +113,24 @@ public class PullToRefreshBoxTests
     {
         using var clock = new MotionTestClockScope();
         var (window, box, viewer) = Show();
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             viewer.Offset = new Vector(0, 60); Render(window);
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 40);
-            Send(window, touch, 108, RawPointerEventType.TouchUpdate, 52);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 80); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 40));
+            touch.Send(108, RawPointerEventType.TouchUpdate, new(60, 52));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 80)); Render(window);
             Assert.True(viewer.Offset.Y < 60);
             Assert.Equal(0, box.ActualState.DistanceFraction);
-            Send(window, touch, 132, RawPointerEventType.TouchUpdate, 200); Render(window);
+            touch.Send(132, RawPointerEventType.TouchUpdate, new(60, 200)); Render(window);
             Assert.Equal(0, viewer.Offset.Y);
             Assert.True(box.ActualState.DistanceFraction > 0);
-            Send(window, touch, 148, RawPointerEventType.TouchUpdate, 160); Render(window);
+            touch.Send(148, RawPointerEventType.TouchUpdate, new(60, 160)); Render(window);
             Assert.Equal(0, viewer.Offset.Y);
-            Send(window, touch, 164, RawPointerEventType.TouchUpdate, 40); Render(window);
+            touch.Send(164, RawPointerEventType.TouchUpdate, new(60, 40)); Render(window);
             Assert.Equal(0, box.ActualState.DistanceFraction);
             Assert.True(viewer.Offset.Y > 0);
-            Send(window, touch, 180, RawPointerEventType.TouchCancel, 40); Render(window);
+            touch.Send(180, RawPointerEventType.TouchCancel, new(60, 40)); Render(window);
         }
         finally { window.Close(); }
     }
@@ -138,15 +140,15 @@ public class PullToRefreshBoxTests
     {
         using var clock = new MotionTestClockScope();
         var (window, box, viewer) = Show();
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             box.RefreshEnabled = false;
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 30);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 230); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 30));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 230)); Render(window);
             Assert.Equal(0, box.ActualState.DistanceFraction);
             Assert.True(viewer.IsEffectivelyEnabled);
-            Send(window, touch, 132, RawPointerEventType.TouchEnd, 230); Render(window);
+            touch.Send(132, RawPointerEventType.TouchEnd, new(60, 230)); Render(window);
             box.RefreshEnabled = true;
             var previous = box.ActualState;
             box.State = new PullToRefreshState(); Render(window);
@@ -187,8 +189,9 @@ public class PullToRefreshBoxTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ScaffoldAppBarAndPullShareThePhysicalViewport()
+    [AvaloniaTheory]
+    [InlineData(false)] [InlineData(true)]
+    public void ScaffoldAppBarAndPullShareThePhysicalViewport(bool zoom)
     {
         using var clock = new MotionTestClockScope();
         var viewer = Viewer();
@@ -204,19 +207,49 @@ public class PullToRefreshBoxTests
         scaffold.Content = body;
         var window = new MotionTestWindow { Width = 240, Height = 320 };
         window.Styles.Add(new MaterialTheme()); window.Content = scaffold; window.Show(); Render(window);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             Assert.True(box.IsScrollConnected);
+            if (zoom)
+            {
+                var presenter = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+                presenter.IsZoomEnabled = true;
+                var point = viewer.TranslatePoint(new Point(60, 80), window)!.Value;
+                window.MouseWheel(point, new Vector(0, 1), RawInputModifiers.Control);
+                Render(window);
+                Assert.True(presenter.ZoomFactor > 1);
+                Assert.True(viewer.Offset.Y > 0);
+                Assert.Equal(0, topState.HeightOffset);
+                Assert.Equal(0, box.ActualState.DistanceFraction);
+                viewer.Offset = default;
+                Render(window);
+            }
             var start = viewer.TranslatePoint(new Point(60, 160), window)!.Value.Y;
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, start);
-            Send(window, touch, 108, RawPointerEventType.TouchUpdate, start - 12);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, start - 60);
-            Send(window, touch, 132, RawPointerEventType.TouchUpdate, start - 120); Render(window);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, start));
+            touch.Send(108, RawPointerEventType.TouchUpdate, new(60, start - 12));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, start - 60));
+            touch.Send(132, RawPointerEventType.TouchUpdate, new(60, start - 120)); Render(window);
             Assert.True(topState.HeightOffset < 0);
             Assert.True(viewer.Offset.Y > 0);
             Assert.Equal(0, box.ActualState.DistanceFraction);
-            Send(window, touch, 148, RawPointerEventType.TouchCancel, start - 120); Render(window);
+            touch.Send(148, RawPointerEventType.TouchCancel, new(60, start - 120)); Render(window);
+
+            var physical = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+            MaterialScrollInput.SetNestedScrollEnabled(viewer, false);
+            Render(window);
+            Assert.False(box.IsScrollConnected);
+            Assert.Null(physical.VerticalTouchSlop);
+            viewer.ClearValue(MaterialScrollInput.NestedScrollEnabledProperty);
+            Render(window);
+            Assert.True(box.IsScrollConnected);
+
+            // Removing just the AppBar must not reset the shared gesture policy.
+            bar.ScrollBehavior = null; Render(window);
+            Assert.True(box.IsScrollConnected);
+            Assert.Equal(18d, physical.VerticalTouchSlop);
+            box.Content = null; Render(window);
+            Assert.Null(physical.VerticalTouchSlop);
         }
         finally { window.Close(); }
     }
@@ -233,7 +266,7 @@ public class PullToRefreshBoxTests
         window.Content = outer;
         window.Show();
         window.SetRenderScaling(1);
-        using var touch = new TouchDevice();
+        using var touch = new HeadlessTouchInput(window);
         try
         {
             Render(window);
@@ -242,13 +275,13 @@ public class PullToRefreshBoxTests
             Assert.Empty(inner.GetVisualDescendants().OfType<PullToRefreshIndicatorBox>());
             var requests = 0;
             inner.RefreshRequested += (_, _) => requests++;
-            Send(window, touch, 100, RawPointerEventType.TouchBegin, 30);
-            Send(window, touch, 116, RawPointerEventType.TouchUpdate, 95);
-            Send(window, touch, 132, RawPointerEventType.TouchUpdate, 155);
+            touch.Send(100, RawPointerEventType.TouchBegin, new(60, 30));
+            touch.Send(116, RawPointerEventType.TouchUpdate, new(60, 95));
+            touch.Send(132, RawPointerEventType.TouchUpdate, new(60, 155));
             Render(window);
             Assert.True(inner.ActualState.DistanceFraction > 1);
             Assert.Equal(0, outer.ActualState.DistanceFraction);
-            Send(window, touch, 148, RawPointerEventType.TouchEnd, 155);
+            touch.Send(148, RawPointerEventType.TouchEnd, new(60, 155));
             Render(window);
             Assert.Equal(1, requests);
             inner.Content = null;
@@ -276,11 +309,6 @@ public class PullToRefreshBoxTests
         window.Styles.Add(new MaterialTheme()); window.Content = box; window.Show(); window.SetRenderScaling(density); Render(window);
         return (window, box, viewer);
     }
-
-    private static void Send(Window window, TouchDevice device, ulong time, RawPointerEventType type, double y) =>
-        window.PlatformImpl!.Input!(new RawTouchEventArgs(device, time,
-            (IInputRoot)window.PlatformImpl.GetType().GetProperty("InputRoot")!.GetValue(window.PlatformImpl)!,
-            type, new Point(60, y), RawInputModifiers.None, 1));
 
     private static void Render(Window window)
     {

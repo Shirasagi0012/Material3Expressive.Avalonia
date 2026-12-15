@@ -186,7 +186,11 @@ public sealed class SegmentedButtonCases
                     TopEnd = Corner(end, 8, .25), BottomEnd = Corner(end, 16, .5) };
             }
         }
-        public void SetTheme(bool dark) { CaseDefaults.SetThemeColors(host, dark); host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E"); }
+        public void SetTheme(bool dark)
+        {
+            CaseDefaults.SetThemeColors(host, dark);
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline);
+        }
         public ProbePoint[] Measure() => [new("row", "row", null, Layout(Row)), .. Items.SelectMany((item, i) => new[]
         {
             new ProbePoint($"item-{i}", "button", "row", [.. Layout(item),

@@ -1,4 +1,5 @@
 using Avalonia;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -20,14 +21,8 @@ public sealed record ChipShapes(MaterialShape Shape, MaterialShape SelectedShape
     public ChipShapes(MaterialShape shape, MaterialShape selectedShape) : this(shape, selectedShape, selectedShape) { }
     /// <summary>Compatibility constructor. The legacy full corner value 1000 means 50%.</summary>
     public ChipShapes(CornerRadius shape, CornerRadius selectedShape, CornerRadius pressedShape)
-        : this(FromCorners(shape), FromCorners(selectedShape), FromCorners(pressedShape)) { }
-    private static RoundedCornerShape FromCorners(CornerRadius corners)
-    {
-        static RelativeScalar Corner(double value) => value == 1000
-            ? new(.5, RelativeUnit.Relative) : new(value, RelativeUnit.Absolute);
-        return new() { TopStart = Corner(corners.TopLeft), TopEnd = Corner(corners.TopRight),
-            BottomEnd = Corner(corners.BottomRight), BottomStart = Corner(corners.BottomLeft) };
-    }
+        : this(CornerShape.ToRoundedShape(shape), CornerShape.ToRoundedShape(selectedShape),
+            CornerShape.ToRoundedShape(pressedShape)) { }
 }
 
 /// <summary>Complete ChipArrangement logical leading/trailing gaps.</summary>

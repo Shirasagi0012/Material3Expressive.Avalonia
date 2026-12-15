@@ -5,11 +5,11 @@ using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -204,7 +204,7 @@ public sealed class NonInteractiveScrollBarTests
         public Host(Control control, double width = 160)
         {
             Window = new(Clock, Time) { Width = width, Height = 120 };
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Root.Children.Add(control); Window.Content = Root; Window.Show(); Draw();
         }
         public void Draw()

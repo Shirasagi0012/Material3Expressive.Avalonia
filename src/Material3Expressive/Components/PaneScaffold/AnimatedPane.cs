@@ -36,7 +36,13 @@ public sealed class AnimatedPane : Control
     public IFiniteAnimationSpec<Rect> BoundsAnimationSpec { get => GetValue(BoundsAnimationSpecProperty); set => SetValue(BoundsAnimationSpecProperty, value); }
 
     internal AnimatedVisibility Visibility { get; } = new() { Enter = ComposeAnimation.EnterTransition.None, Exit = ComposeAnimation.ExitTransition.None };
-    private readonly MaterialSurface _surface = new() { Background = Avalonia.Media.Brushes.Transparent, ApplyTonalElevation = false };
+    // Pane.kt clips at both the levitated shadow and the inner content.
+    // Keep both clips inside the shadow. Visibility is the pane's own child.
+    private readonly MaterialSurface _surface = new()
+    {
+        Background = Avalonia.Media.Brushes.Transparent, ApplyTonalElevation = false, ClipChildToShadow = true
+    };
+    private static readonly SpringSpec VisibilitySpec = new(.8f, 380f);
     private readonly Decorator _content = new();
     private AnimatedVisibility? _scrim;
     private readonly Decorator _scrimContent = new();
@@ -76,6 +82,7 @@ public sealed class AnimatedPane : Control
 
     public AnimatedPane()
     {
+        AutomationProperties.SetAccessibilityView(_surface, AccessibilityView.Raw);
         _surface.Child = Visibility;
         Visibility.Content = _content;
         LogicalChildren.Add(_surface);
@@ -102,6 +109,10 @@ public sealed class AnimatedPane : Control
 
     internal void ConfigureMotion(PaneMotion motion, double dx, double density)
     {
+        // Reversing a slide can exchange the slots' ZIndex without moving either
+        // one this frame. The slot is a drawless Decorator, so invalidate the
+        // painted bounds too or Avalonia 12.1.5 can leave the old overlap visible.
+        if (Motion != motion) _surface.InvalidateVisual();
         Motion = motion;
         var delayed = motion is PaneMotion.EnterFromLeftDelayed or PaneMotion.EnterFromRightDelayed;
         var offset = new PixelSpring<Vector>(density, delayed);
@@ -112,14 +123,14 @@ public sealed class AnimatedPane : Control
         {
             PaneMotion.EnterFromLeft or PaneMotion.EnterFromRight or PaneMotion.EnterFromLeftDelayed or PaneMotion.EnterFromRightDelayed => slideIn,
             PaneMotion.EnterWithExpand => new ExpandHorizontally { ExpandFrom = VisibilityHorizontalAlignment.Center, Spec = size } + slideIn,
-            PaneMotion.EnterAsModal => new FadeIn { Spec = new SpringSpec<double>(.8f, 380f) },
+            PaneMotion.EnterAsModal => new FadeIn { Spec = VisibilitySpec.ToAnimationSpec(useFloatPrecision: true) },
             _ => ComposeAnimation.EnterTransition.None
         };
         _exit = motion switch
         {
             PaneMotion.ExitToLeft or PaneMotion.ExitToRight => slideOut,
             PaneMotion.ExitWithShrink => new ShrinkHorizontally { ShrinkTowards = VisibilityHorizontalAlignment.Center, Spec = size } + slideOut,
-            PaneMotion.ExitAsModal => new FadeOut { Spec = new SpringSpec<double>(.8f, 380f) },
+            PaneMotion.ExitAsModal => new FadeOut { Spec = VisibilitySpec.ToAnimationSpec(useFloatPrecision: true) },
             _ => ComposeAnimation.ExitTransition.None
         };
         Visibility.Enter = EnterTransition ?? _enter;
@@ -129,7 +140,6 @@ public sealed class AnimatedPane : Control
             _scrim.Enter = Visibility.Enter;
             _scrim.Exit = Visibility.Exit;
         }
-        ClipToBounds = motion != PaneMotion.AnimateBounds;
     }
 
     internal PixelRect Approach(PixelRect target, float fraction)
