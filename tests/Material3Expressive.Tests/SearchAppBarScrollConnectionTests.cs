@@ -8,6 +8,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
@@ -133,6 +134,47 @@ public class SearchAppBarScrollConnectionTests
             Assert.Null(Connection(scene.Screen));
         }
         finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("finish")]
+    [InlineData("interrupt")]
+    [InlineData("replace")]
+    [InlineData("disable")]
+    public void ConnectedPostFlingUsesTheSearchSpecAndCancelsStaleFrames(string action)
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show();
+        using var touch = new HeadlessTouchInput(scene.Window);
+        try
+        {
+            var behavior = new SearchBarScrollBehavior(new(), new TweenSpec<float>(TimeSpan.FromMilliseconds(160),
+                easing: new Avalonia.Animation.Easings.LinearEasing()));
+            scene.Bar.ScrollBehavior = behavior; Render(scene.Window);
+            Assert.True(Connection(scene.Screen)!.IsConnected);
+            touch.Send(16, RawPointerEventType.TouchBegin, new(200, 250));
+            touch.Send(32, RawPointerEventType.TouchUpdate, new(200, 212)); Render(scene.Window);
+            touch.Send(160, RawPointerEventType.TouchEnd, new(200, 212)); Render(scene.Window);
+            clock.SendFrame(TimeSpan.FromMilliseconds(160)); Render(scene.Window);
+            Assert.Equal(-20, behavior.State.ScrollOffset);
+            clock.SendFrame(TimeSpan.FromMilliseconds(240)); Render(scene.Window);
+            Assert.Equal(-10, behavior.State.ScrollOffset);
+            Assert.Equal(54, scene.Screen.ContentPadding.Top);
+            switch (action)
+            {
+                case "interrupt": touch.Send(245, RawPointerEventType.TouchBegin, new(200, 250)); break;
+                case "replace": scene.Bar.ScrollBehavior = new SearchBarScrollBehavior(); break;
+                case "disable": behavior.CanScroll = false; break;
+            }
+            Render(scene.Window);
+            clock.SendFrame(TimeSpan.FromMilliseconds(320)); Render(scene.Window);
+            Assert.Equal(action is "interrupt" or "replace" ? -10 : 0, behavior.State.ScrollOffset);
+            Assert.Equal(action == "interrupt" ? 54 : 64, scene.Screen.ContentPadding.Top);
+            Assert.Equal(0, scene.Viewer.Offset.Y);
+            Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { scene.Window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
     }
 
     [AvaloniaFact]

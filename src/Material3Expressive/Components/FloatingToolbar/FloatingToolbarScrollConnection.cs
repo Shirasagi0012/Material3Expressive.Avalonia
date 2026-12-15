@@ -43,11 +43,10 @@ internal sealed class FloatingToolbarScrollConnection : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             if (!_attached || _generation != generation) return 0;
-            var offered = (float)-available;
-            var consumed = await _behavior.OnPostFlingAsync(offered, ct);
+            var consumed = await _behavior.OnPostFlingAsync((float)-available, ct);
             // The fixed upstream returns settleFloatingToolbar's remaining velocity
             // as the nested connection's consumption. Preserve that exact contract.
-            return consumed == offered ? available : Math.Clamp(-(double)consumed, Math.Min(0, available), Math.Max(0, available));
+            return MaterialScrollCoordinator.ConsumedVelocity(available, consumed);
         });
         _owner.ScrollConnectionChanged(true);
         return new Attachment(this);

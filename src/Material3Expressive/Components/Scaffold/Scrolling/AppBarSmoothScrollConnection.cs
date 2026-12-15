@@ -107,8 +107,9 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
                 return false;
         }
 
+        // Search settles on the UI thread in post-fling. Its custom spec does
+        // not need to be reconstructed by the composition participant.
         return AppBarSpring.TryRead(scope.TopScrollBehavior?.GetSnapAnimationSpec(), out _) &&
-               AppBarSpring.TryRead(scope.SearchScrollBehavior?.GetSnapAnimationSpec(), out _) &&
                AppBarSpring.TryRead(scope.BottomScrollBehavior?.GetSnapAnimationSpec(), out _);
     }
 
@@ -161,9 +162,20 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         });
         registration.Configure(
             new ParticipantFactory(config, initial, _offsets.Writer, _appearance.Writer, _color.Writer, Publish),
-            CanConsumeAtBoundary);
+            CanConsumeAtBoundary,
+            postFling: _searchBehavior is null ? null : SettleSearchAsync);
         Update();
         return new DetachRegistration(this);
+    }
+
+    private async Task<double> SettleSearchAsync(double _, double available, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (_disposed || !IsConnected) return 0;
+        // SearchBar.kt returns settleSearchBar's remaining velocity as the
+        // nested connection's consumption, after the last body snapshot.
+        var consumed = await _searchBehavior!.OnPostFlingAsync((float)-available, token);
+        return MaterialScrollCoordinator.ConsumedVelocity(available, consumed);
     }
 
     private sealed record ParticipantFactory(

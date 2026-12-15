@@ -73,6 +73,15 @@ internal sealed class MaterialScrollCoordinator
         _tracker?.RunOnScrollParticipant(item => ((Participants)item).FlingSettings = (clock, density, true));
     }
 
+    // The tracker uses positive offset in double DIP/s. Material callbacks take
+    // downward Float velocity. Preserve exact whole consumption across the cast.
+    internal static double ConsumedVelocity(double available, float consumedY)
+    {
+        if (consumedY == 0) return 0;
+        return consumedY == (float)-available ? available :
+            Math.Clamp(-(double)consumedY, Math.Min(0, available), Math.Max(0, available));
+    }
+
     private void UpdateRelease() => _tracker?.ConfigureVerticalScrollRelease(
         _registrations.Any(item => item.PreFling is not null) ? _preFling : null,
         _registrations.Any(item => item.PostFling is not null) ? _postFling : null);

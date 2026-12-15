@@ -85,7 +85,9 @@
 
 固定 AndroidX/Core `EnterAlwaysSearchBarScrollBehavior` 相同。参与器保留搜索的整笔 pre 消费、reverse pre=0、reverse 向下剩余量 post 消费、普通 post 累积，以及 idle 不清空 contentOffset。普通 AppBar 的既有实际位移消费规则不迁移到搜索。搜索公开状态为 DIP，普通栏状态为物理像素，仅在连接边界换算；尺寸量化使用同一 density。搜索全高 Surface 在缩高裁剪盒内平移，主视口尺寸和位置共享合成输出；UI mirror 保留颜色动画与公开状态。
 
-主正文沿既有 SmoothScroll 所有权处理触摸/滚轮惯性，idle 使用搜索 spring 吸附；直接拖动和显式 post-fling 仍调用固定上游的 decay→snap 流程。自定义 FlingAnimationSpec 不替换原生正文惯性，非 spring snap 不自动连接；这些是明确的接入范围，不是任意 Compose scrollable 的完整替代。新输入取消旧吸附，禁用只门控新输入，换 behavior / 模板 / 主视口和卸载释放连接。源码/行为/双端依据见 `SearchAppBarScrollConnectionTests`、`search-app-bar-scroll`；原生惯性全轨迹与真实设备仍未经双端验证。共享范围见 DECISIONS §18。
+本轮授权修订。原接入只在合成端 idle 时运行 spring，以便正文与栏的几何同步。短拖 38 DIP、停住 128 ms 后松手，旧路径会在同一个窗口时间戳内不断推进，双端捕获曾超过 20 次绘制仍未稳定。现在正文先按 [共享样条与窗口时间](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放) 滚动，再通过已排序的 post-fling 把余速交给 behavior。默认、显式 spring 与自定义规格都在窗口时钟执行，`FlingAnimationSpec` 不替换正文惯性。新输入取消旧吸附，禁用只门控新输入，换 behavior、模板、主视口和卸载释放连接。普通滚轮在固定 Core 的默认 `Scrollable.onScrollStopped` 跳过 fling，本地保留 §18 的合成 spring 适配，不在合成线程求值自定义规格。
+
+`SearchAppBarScrollConnectionTests` 覆盖换绑、中断和禁用。`search-app-bar-scroll.touch.{fling,reverse,snap,tween}` 用原始触摸、4 倍密度逐帧验证正文、栏偏移和内容累计量。真实笔、触控驱动和跨屏切换仍需设备。回退可恢复 spring 连接限制并移除搜索的 post-fling 回调，同时恢复自定义宿主的显式分发。
 
 换滚动策略的立即采样仍可能早于 Core 重组。固定宽度的原生子项也不一定接收 Compose 的 minimum constraints。`search-app-bar-scroll` 分别覆盖固定宽度及测量时消费可用宽度的输入。
 

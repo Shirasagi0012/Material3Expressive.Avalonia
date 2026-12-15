@@ -113,6 +113,19 @@ public class MaterialScrollCoordinatorTests
         Assert.InRange(fast.Sample(TimeSpan.FromMilliseconds(16)).Distance, 23.96, 23.97);
     }
 
+    [Theory]
+    [InlineData(100.123456789)]
+    [InlineData(-100.123456789)]
+    public void FloatFlingConsumptionPreservesExactOffsetsAndDirection(double available)
+    {
+        var offered = (float)-available;
+        Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, offered));
+        Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, offered * 2));
+        Assert.Equal(-offered / 2, MaterialScrollCoordinator.ConsumedVelocity(available, offered / 2));
+        Assert.Equal(0, MaterialScrollCoordinator.ConsumedVelocity(available, -offered));
+        Assert.Equal(0, MaterialScrollCoordinator.ConsumedVelocity(double.Epsilon, 0));
+    }
+
     [Fact]
     public void NestedDispatchUsesAncestorOrderAndIncludesInnerPostConsumption()
     {

@@ -235,12 +235,8 @@ internal sealed class PullToRefreshScrollConnection : IDisposable
 
     internal async Task<double> ConsumeReleaseAsync(double velocity, CancellationToken cancellationToken)
     {
-        var offered = (float)-velocity;
-        var consumed = await _behavior.OnPreFlingAsync(offered, cancellationToken);
-        // Pull consumes either zero or the whole offered velocity. Preserve that
-        // relation across Float conversion instead of returning its rounded magnitude.
-        return consumed == offered && offered != 0 ? velocity :
-            Math.Clamp(-(double)consumed, Math.Min(0, velocity), Math.Max(0, velocity));
+        var consumed = await _behavior.OnPreFlingAsync((float)-velocity, cancellationToken);
+        return MaterialScrollCoordinator.ConsumedVelocity(velocity, consumed);
     }
 
     private PullScrollConfiguration ReadConfiguration()
