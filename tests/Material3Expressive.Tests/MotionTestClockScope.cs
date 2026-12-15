@@ -103,9 +103,11 @@ internal sealed class MotionTestClockScope : IDisposable
 internal sealed class MotionTestWindow : Window
 {
     internal AnimationScope MotionRoot { get; }
-    public MotionTestWindow()
+    public MotionTestWindow() : this(TimeProvider.System) { }
+
+    internal MotionTestWindow(TimeProvider delays)
     {
-        MotionRoot = AnimationScope.Initialize(this, MotionTestClockScope.CurrentFrameSource);
+        MotionRoot = AnimationScope.Initialize(this, MotionTestClockScope.CurrentFrameSource, delays);
         MotionTestClockScope.Register(this);
     }
 }

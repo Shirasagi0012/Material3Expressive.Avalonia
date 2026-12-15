@@ -49,6 +49,8 @@ Core 鼠标 slop 为 0.125dp，触摸为 18dp；计算在物理像素 Float 坐�
 
 `ClockFace` 只在挂载期间监听窗口模式，按帧取末值。自动切换条件改变时重新测量表盘，与 Core 的布局感知节点一致。参考端 48ms 的待测量节点确为 ClockDialNode。布局后静止鼠标的悬停由[共享控制器](../../../../docs/DECISIONS.md#首次鼠标按下的悬停顺序本轮授权)复查，时段按钮不计时。宿主的 `TouchExplorationEnabled` 继续即时限制新手势，已开始的旋转沿用捕获值。回退可撤销输入模式订阅，在手势结束时直接读窗口模式，会重新引入上述误选。见 `time-picker-pointer.dynamic.quick-tap.12h` 和 `quick-drag.12h`。
 
+旧集成测试在窗口显示后立即按下并松开，仍按首个输入模式帧已提交来等待自动切换。保留这条 24 小时制路径，验证它完成旋转后没有延迟任务。另在按下后提交一帧，单独推进普通计时器，验证 99 ms 仍为小时、100 ms 进入分钟，切换期间拒绝按键，切换后可确认 55 分。卸载分别覆盖首帧前与延迟已开始的情况。见 `DateTimeEntryTests.Dial_TapAdvancesToMinute` 及 `Dial_DetachCancelsPendingAdvanceToMinute`。
+
 ### 时间输入的自动化替换（本轮授权）
 
 原生 TextBox 保留平台撤销和读值事件。Avalonia 12.1.5 的 TextBoxAutomationPeer.SetValue 直接赋 Text，既能改写禁用或只读字段，也保留旧光标。CoreTextFieldSemanticsModifier.handleTextUpdateFromSemantics 在可编辑时提交整串文字并将选区收至串尾。两份固定 TimePicker.kt 均由 timeInputOnChange 先解析完整提案，三字符且光标在 1 时使用首位，最后才缩短显示。MaxTextLength 只供辅助技术读取。

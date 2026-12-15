@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
+using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
@@ -246,35 +247,68 @@ public class DateTimeEntryTests
         finally {window.Close();}
     }
 
-    [AvaloniaFact]
-    public async Task Dial_TapAdvancesToMinute_KeyboardSelectsTick_AndDetachCancelsMotion()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dial_TapAdvancesToMinute_KeyboardSelectsTick_AndDetachCancelsMotion(bool commitPress)
     {
-        using var clock=new MotionTestClockScope();
-        var picker=new TimePicker {SelectedTime=new(0,0),Is24Hour=true,Layout=TimePickerLayout.Vertical};
-        var window=Show(picker);
-        var dial=picker.GetVisualDescendants().OfType<ClockFace>().Single();
-        var point=dial.TranslatePoint(new Point(229,128),window)!.Value;
-        window.MouseDown(point,MouseButton.Left); window.MouseUp(point,MouseButton.Left); Flush(window);
-        Assert.Equal(3,picker.SelectedTime.Hour);
-        // ClockDialNode waits for rotateTo to finish before starting the 100ms delay.
+        using var clock = new MotionTestClockScope();
+        var delays = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
+        var picker = new TimePicker { SelectedTime = new(0, 0), Is24Hour = true, Layout = TimePickerLayout.Vertical };
+        var window = Show(picker, delays);
+        var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
+        var point = dial.TranslatePoint(new Point(229, 128), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        if (commitPress) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        window.MouseUp(point, MouseButton.Left);
+        Flush(window);
+        Assert.Equal(3, picker.SelectedTime.Hour);
+
+        // ClockDialNode uses the input mode from the last composition at release.
         clock.SendFrame(clock.Now);
         for (var i = 0; i < 40; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
         Assert.Equal(TimeSelection.Hour, picker.Selection);
-        await Task.Delay(150); Flush(window);
-        Assert.Equal(TimeSelection.Minute,picker.Selection);
-        clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); Flush(window); // Commit ClockDialNode's field change.
-        dial.Activate();window.KeyPress(Key.Left,Avalonia.Input.RawInputModifiers.None,PhysicalKey.None,null); Flush(window);
-        Assert.Equal(0,picker.SelectedTime.Minute);
-        window.KeyPress(Key.Enter,Avalonia.Input.RawInputModifiers.None,PhysicalKey.None,null);
-        window.KeyRelease(Key.Enter,Avalonia.Input.RawInputModifiers.None,PhysicalKey.None,null); Flush(window);
-        Assert.Equal(0,picker.SelectedTime.Minute); // Switching fields owns PreventUserInput.
-        clock.SendFrame(clock.Now); clock.AdvanceBy(TimeSpan.FromSeconds(1)); Flush(window);
-        window.KeyPress(Key.Enter,Avalonia.Input.RawInputModifiers.None,PhysicalKey.None,null);
-        window.KeyRelease(Key.Enter,Avalonia.Input.RawInputModifiers.None,PhysicalKey.None,null); Flush(window);
-        Assert.Equal(55,picker.SelectedTime.Minute);
-        window.Content=null; clock.AdvanceBy(TimeSpan.FromSeconds(1));
+        Assert.InRange(MathF.Abs(dial.CurrentAngle), 0, .001f);
+        Assert.Equal(commitPress ? 1 : 0, delays.ActiveTimerCount);
+        if (!commitPress)
+        {
+            delays.AdvanceBy(TimeSpan.FromMilliseconds(150));
+            Flush(window);
+            Assert.Equal(TimeSelection.Hour, picker.Selection);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+            return;
+        }
+
+        delays.AdvanceBy(TimeSpan.FromMilliseconds(99));
+        Flush(window);
+        Assert.Equal(TimeSelection.Hour, picker.Selection);
+        delays.AdvanceBy(TimeSpan.FromMilliseconds(1));
+        Flush(window);
+        Assert.Equal(TimeSelection.Minute, picker.Selection);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        Flush(window);
+        dial.Activate();
+        window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.None, null);
+        Flush(window);
+        Assert.Equal(0, picker.SelectedTime.Minute);
+        PressEnter();
+        Assert.Equal(0, picker.SelectedTime.Minute); // Switching fields owns PreventUserInput.
+        clock.SendFrame(clock.Now);
+        clock.AdvanceBy(TimeSpan.FromSeconds(1));
+        Flush(window);
+        PressEnter();
+        Assert.Equal(55, picker.SelectedTime.Minute);
+        window.Content = null;
+        clock.AdvanceBy(TimeSpan.FromSeconds(1));
+        Assert.Equal(0, delays.ActiveTimerCount);
         Assert.Null(window.MotionRoot.Diagnostics.LastError);
-        window.Close();
+
+        void PressEnter()
+        {
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            Flush(window);
+        }
     }
 
     [AvaloniaFact]
@@ -314,22 +348,33 @@ public class DateTimeEntryTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public async Task Dial_DetachCancelsPendingAdvanceToMinute()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dial_DetachCancelsPendingAdvanceToMinute(bool duringDelay)
     {
         using var clock = new MotionTestClockScope();
+        var delays = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         var picker = new TimePicker { SelectedTime = new(0, 0), Is24Hour = true, Layout = TimePickerLayout.Vertical };
-        var window = Show(picker);
+        var window = Show(picker, delays);
         try
         {
             var dial = picker.GetVisualDescendants().OfType<ClockFace>().Single();
             var point = dial.TranslatePoint(new Point(229, 128), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
+            if (duringDelay) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
             window.MouseUp(point, MouseButton.Left);
             Assert.Equal(3, picker.SelectedTime.Hour);
+            if (duringDelay)
+            {
+                clock.SendFrame(clock.Now);
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(640));
+                Assert.Equal(1, delays.ActiveTimerCount);
+            }
             window.Content = null;
             Flush(window);
-            await Task.Delay(150);
+            Assert.Equal(0, delays.ActiveTimerCount);
+            delays.AdvanceBy(TimeSpan.FromMilliseconds(150));
             clock.AdvanceBy(TimeSpan.FromMilliseconds(150));
             Assert.Equal(TimeSelection.Hour, picker.Selection);
             Assert.Equal(0, clock.PendingFrameCount);
@@ -385,9 +430,9 @@ public class DateTimeEntryTests
     private static T Part<T>(Control root,string name) where T:Control=>root.GetVisualDescendants().OfType<T>().Single(c=>c.Name==name);
     private static void Invoke(Button button)=>Assert.IsAssignableFrom<IInvokeProvider>(ControlAutomationPeer.CreatePeerForElement(button)).Invoke();
     private static void Flush(Window window){Dispatcher.UIThread.RunJobs();window.UpdateLayout();}
-    private static MotionTestWindow Show(Control control)
+    private static MotionTestWindow Show(Control control, TimeProvider? delays = null)
     {
-        var window=new MotionTestWindow {Width=700,Height=700};
+        var window = new MotionTestWindow(delays ?? TimeProvider.System) { Width = 700, Height = 700 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
         window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment=HorizontalAlignment.Left; control.VerticalAlignment=VerticalAlignment.Top;
