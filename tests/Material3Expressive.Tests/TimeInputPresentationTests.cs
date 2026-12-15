@@ -9,9 +9,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Typography;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -65,14 +67,21 @@ public sealed class TimeInputPresentationTests
             Flush(window);
             var minimum = Math.Round(2 * 16 * scale);
             var first = label.ParagraphHeight * scale;
+            var primary = new Typeface(label.FontFamily).GlyphTypeface;
+            var actual = Assert.Single(label.TextLayout.TextLines.Single().TextRuns.OfType<ShapedTextRun>())
+                .ShapedBuffer.GlyphTypeface;
+            // Missing or unreadable fallback faces keep native, unrounded line metrics.
+            var native = primary == actual || SkiaTypefaceMetrics.For(primary).Ascent <= 0 ||
+                SkiaTypefaceMetrics.For(actual).Ascent <= 0;
+            var digits = native ? 16 * scale : Math.Round(16 * scale);
             Assert.Equal(minimum, label.Bounds.Height * scale, 5);
             foreach (var text in new[] { "س 01234", "01234 س" })
             {
                 label.Text = text;
                 Flush(window);
                 Assert.Equal(2, label.TextLayout.TextLines.Count);
-                Assert.Equal(first + Math.Round(16 * scale), label.ParagraphHeight * scale, 5);
-                Assert.Equal(Math.Max(minimum, first + Math.Round(16 * scale)), label.Bounds.Height * scale, 5);
+                Assert.Equal(first + digits, label.ParagraphHeight * scale, 5);
+                Assert.Equal(Math.Max(minimum, first + digits), label.Bounds.Height * scale, 5);
             }
             label.Text = "01234";
             Flush(window);
