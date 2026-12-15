@@ -296,9 +296,10 @@ Avalonia 12.1.5 的 `PointerOverPreProcessor` 会在按下前从命中元素向�
 - **适用范围与影响**：物理主视口、内置滚动行为与标准栏目模板。
 - **确认依据**：2026-10-04 维护者明确授权实现；2026-10-05 维护者批准完成公开协议与辅助接口的命名规范化。
 
+- **手动接管（本轮授权）** 原 `NestedScrollEnabled` 只影响直接调用 Input 入口的子控件。标准布局使用自定义吸附也能接入后，应用原有的手动转发可能与自动连接重复。协调器现在也遵循同一开关。关闭后主视口保留原生滚动，释放自动参与者。父级设 false 仅为排除某个子控件的应用，可改为只在该子控件设置，或显式给主视口设 true。回退可恢复首次注册时无条件附加。[迁移与接入](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)
 - **物理正文越界（本轮授权）** 固定 Core 桌面默认工厂为空，继续默认关闭。物理主视口可[显式开启](../src/Material3Expressive/Components/AppBar/README.md#验证边界)，所有参与者须同意。只把触摸和笔的剩余距离交给 SmoothScroll，保持业务状态与视觉拉伸独立。关闭开关回退，不改变自定义正文的消耗协议。[边界与验证](../src/Material3Expressive/Components/AppBar/INTERNALS.md#触摸越界和正文范围本轮授权)
 - **物理正文缩放（本轮授权）** 旧参与者不能在 UI 更新前取得缩放后高度，故拒绝了缩放。现在合成器在同一请求内提供长度，视口高度由唯一的动态范围所有者计算。协调器只在所有已接入参与者同意时允许缩放，独立跟踪器默认不变。应用栏、下拉刷新、底部面板和浮动工具栏已接入。后三种只观察视口中的实际位移，不把缩放中心变化记成手势消费。[用法与回退](../src/Material3Expressive/Components/AppBar/README.md#验证边界) · [扩展契约](../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)
-- **搜索顶栏**：Scaffold 选择实际呈现的顶栏。`AppBarScrollScope.SearchScrollBehavior` 复用相同连接和物理正文，但搜索状态以 DIP 表示，按整笔 pre 消费、reverse post 剩余量和 contentOffset 生命周期计算。搜索自定义 fling 用于直接拖动或显式 post-fling，自动吸附支持 spring。[搜索栏用法](../src/Material3Expressive/Components/SearchBar/README.md)
+- **搜索顶栏**：Scaffold 选择实际呈现的顶栏。`AppBarScrollScope.SearchScrollBehavior` 复用相同连接和物理正文，但搜索状态以 DIP 表示，按整笔 pre 消费、reverse post 剩余量和 contentOffset 生命周期计算。本轮授权将搜索的正文松手接入同一个 post-fling。正文先完成自己的衰减，搜索的自定义 fling 只处理余速。自定义 snap 在窗口时钟执行，合成端仍仅接收 spring。[搜索栏用法](../src/Material3Expressive/Components/SearchBar/README.md)
 
 ---
 

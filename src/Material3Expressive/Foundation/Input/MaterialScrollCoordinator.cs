@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -40,11 +41,33 @@ internal sealed class MaterialScrollCoordinator
             throw new InvalidOperationException("A physical viewport can have only one dynamic bounds owner.");
         var registration = new Registration(coordinator, owner, attach, ownsBounds);
         coordinator._registrations.Add(registration);
-        if (coordinator._attachment is null)
-            coordinator._attachment = presenter.AttachVerticalScroll(coordinator.Attach);
+        if (coordinator._registrations.Count == 1)
+        {
+            presenter.PropertyChanged += coordinator.PresenterChanged;
+            coordinator.UpdateAttachment();
+        }
         else if (coordinator._tracker is not null)
             registration.Attach();
         return registration;
+    }
+
+    private void PresenterChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == MaterialScrollInput.NestedScrollEnabledProperty)
+            UpdateAttachment();
+    }
+
+    // Keep the owners registered while the host opts out. The viewport should
+    // release its actual tracker slot, gesture policy and any pending fling.
+    private void UpdateAttachment()
+    {
+        if (MaterialScrollInput.GetNestedScrollEnabled(_presenter))
+            _attachment ??= _presenter.AttachVerticalScroll(Attach);
+        else
+        {
+            _attachment?.Dispose();
+            _attachment = null;
+        }
     }
 
     private IDisposable Attach(InteractionTracker tracker)
@@ -193,6 +216,7 @@ internal sealed class MaterialScrollCoordinator
             Detach();
             _coordinator._registrations.Remove(this);
             if (_coordinator._registrations.Count != 0) return;
+            _coordinator._presenter.PropertyChanged -= _coordinator.PresenterChanged;
             _coordinator._attachment?.Dispose();
             _coordinator._attachment = null;
             Coordinators.Remove(_coordinator._presenter);

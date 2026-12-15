@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
 using Material3Expressive.TestSupport;
@@ -141,6 +142,7 @@ public class SearchAppBarScrollConnectionTests
     [InlineData("interrupt")]
     [InlineData("replace")]
     [InlineData("disable")]
+    [InlineData("manual")]
     public void ConnectedPostFlingUsesTheSearchSpecAndCancelsStaleFrames(string action)
     {
         using var clock = new MotionTestClockScope();
@@ -165,16 +167,47 @@ public class SearchAppBarScrollConnectionTests
                 case "interrupt": touch.Send(245, RawPointerEventType.TouchBegin, new(200, 250)); break;
                 case "replace": scene.Bar.ScrollBehavior = new SearchBarScrollBehavior(); break;
                 case "disable": behavior.CanScroll = false; break;
+                case "manual": MaterialScrollInput.SetNestedScrollEnabled(scene.Viewer, false); break;
             }
             Render(scene.Window);
             clock.SendFrame(TimeSpan.FromMilliseconds(320)); Render(scene.Window);
-            Assert.Equal(action is "interrupt" or "replace" ? -10 : 0, behavior.State.ScrollOffset);
-            Assert.Equal(action == "interrupt" ? 54 : 64, scene.Screen.ContentPadding.Top);
+            Assert.Equal(action is "interrupt" or "replace" or "manual" ? -10 : 0, behavior.State.ScrollOffset);
+            Assert.Equal(action is "interrupt" or "manual" ? 54 : 64, scene.Screen.ContentPadding.Top);
             Assert.Equal(0, scene.Viewer.Offset.Y);
             Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
         }
         finally { scene.Window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void NestedScrollOptOutLeavesNativeInputAndResumesOnlyOnce()
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show();
+        try
+        {
+            var presenter = Assert.IsType<ScrollViewerPresenter>(scene.Viewer.Presenter);
+            MaterialScrollInput.SetNestedScrollEnabled(scene.Screen, false);
+            Render(scene.Window);
+            Assert.False(Connection(scene.Screen)!.IsConnected);
+            Assert.Null(presenter.VerticalTouchSlop);
+            scene.Window.MouseWheel(new Point(200, 200), new Vector(0, -1)); Render(scene.Window);
+            Assert.True(scene.Viewer.Offset.Y > 0);
+            Assert.Equal(0, scene.Behavior.State.ScrollOffset);
+            MaterialScrollInput.SetNestedScrollEnabled(scene.Viewer, true);
+            Render(scene.Window);
+            var connection = Connection(scene.Screen)!;
+            Assert.True(connection.IsConnected);
+            Assert.Equal(18, presenter.VerticalTouchSlop);
+            connection.Tracker!.ApplyVerticalScrollDelta(12); Render(scene.Window);
+            Assert.Equal(-12, scene.Behavior.State.ScrollOffset);
+            scene.Viewer.ClearValue(MaterialScrollInput.NestedScrollEnabledProperty); Render(scene.Window);
+            Assert.False(connection.IsConnected);
+            Assert.Null(presenter.VerticalTouchSlop);
+            Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { scene.Window.Close(); }
     }
 
     [AvaloniaFact]

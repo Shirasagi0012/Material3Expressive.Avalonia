@@ -197,6 +197,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
 
     private void BeforeInput(object? sender, PointerEventArgs e)
     {
+        if (!IsConnected) return;
         if (e is PointerPressedEventArgs)
             _scope.Interrupt();
         else if (e is PointerWheelEventArgs)

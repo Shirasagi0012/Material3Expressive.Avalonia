@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Styles;
 using Xunit;
 using Material3Expressive.TestSupport;
@@ -234,8 +235,16 @@ public class PullToRefreshBoxTests
             Assert.Equal(0, box.ActualState.DistanceFraction);
             touch.Send(148, RawPointerEventType.TouchCancel, new(60, start - 120)); Render(window);
 
-            // Removing just the AppBar must not reset the shared gesture policy.
             var physical = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+            MaterialScrollInput.SetNestedScrollEnabled(viewer, false);
+            Render(window);
+            Assert.False(box.IsScrollConnected);
+            Assert.Null(physical.VerticalTouchSlop);
+            viewer.ClearValue(MaterialScrollInput.NestedScrollEnabledProperty);
+            Render(window);
+            Assert.True(box.IsScrollConnected);
+
+            // Removing just the AppBar must not reset the shared gesture policy.
             bar.ScrollBehavior = null; Render(window);
             Assert.True(box.IsScrollConnected);
             Assert.Equal(18d, physical.VerticalTouchSlop);

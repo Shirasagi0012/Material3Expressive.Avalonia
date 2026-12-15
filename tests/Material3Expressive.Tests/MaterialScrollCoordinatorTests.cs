@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Material3Expressive.Components;
 using Material3Expressive.Foundation.Input;
 using Material3Expressive.Styles;
 using SmoothScroll.Avalonia.Controls;
@@ -14,6 +15,35 @@ namespace Material3Expressive.Tests;
 
 public class MaterialScrollCoordinatorTests
 {
+    [AvaloniaFact]
+    public void DisabledViewerDoesNotOccupyTheManualAttachmentSlot()
+    {
+        using var clock = new MotionTestClockScope();
+        var viewer = new ScrollViewer { Content = new Border { Height = 1000 },
+            HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        MaterialScrollInput.SetNestedScrollEnabled(viewer, false);
+        var box = new PullToRefreshBox { Content = viewer };
+        var window = new MotionTestWindow { Width = 240, Height = 320 };
+        window.Styles.Add(new MaterialTheme());
+        window.Content = box;
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            using (window.CaptureRenderedFrame()) { }
+            var presenter = Assert.IsType<ScrollViewerPresenter>(viewer.Presenter);
+            Assert.False(box.IsScrollConnected);
+            Assert.Null(presenter.VerticalTouchSlop);
+            var attached = 0;
+            using (presenter.AttachVerticalScroll(_ => { attached++; return new EmptyDisposable(); }))
+                Assert.Equal(1, attached);
+            viewer.ClearValue(MaterialScrollInput.NestedScrollEnabledProperty);
+            Assert.True(box.IsScrollConnected);
+            Assert.Equal(18d, presenter.VerticalTouchSlop);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void ReleaseUsesAncestorPreAndDescendantPostOrderWithCumulativeConsumption()
     {
