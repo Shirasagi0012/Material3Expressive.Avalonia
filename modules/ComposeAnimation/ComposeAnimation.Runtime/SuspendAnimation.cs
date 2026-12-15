@@ -11,6 +11,43 @@ namespace ComposeAnimation.Runtime;
 public static class SuspendAnimation
 {
     /// <summary>
+    /// Runs an infinite effect through the scope policy. Returns false when the policy skips the
+    /// operation or the request is canceled. The callback must use the scope for its own work.
+    /// </summary>
+    public static async Task<bool> RunInfiniteOperationAsync(
+        FrameScope scope, Func<Task> operation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(operation);
+        scope.VerifyAccess();
+        if (cancellationToken.IsCancellationRequested) return false;
+        if (scope.EffectiveInfiniteAnimationPolicy is not { } policy)
+        {
+            await operation();
+            return true;
+        }
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
+        var token = stop.Token;
+        var open = true;
+        var invoked = false;
+        try
+        {
+            await policy(() =>
+            {
+                if (!open || invoked) throw new InvalidOperationException("An infinite operation can only run once within its policy.");
+                token.ThrowIfCancellationRequested();
+                scope.VerifyAccess();
+                invoked = true;
+                return operation();
+            }, token);
+            return invoked && !token.IsCancellationRequested;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        finally { open = false; }
+    }
+
+    /// <summary>
     /// Animates the given <paramref name="state"/> from its current value to
     /// <paramref name="targetValue"/>, updating the state with the up-to-date value/velocity on
     /// every frame. The state's current velocity vector is used as the initial velocity at full

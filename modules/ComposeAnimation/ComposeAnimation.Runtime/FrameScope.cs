@@ -10,8 +10,8 @@ public delegate Task InfiniteAnimationPolicy(Func<Task> operation, CancellationT
 /// <summary>
 /// Where an animation run executes: the scope supplies its frames, lifetime and duration scale.
 /// Runtime state objects (<see cref="Animatable{T}"/>, transitions) hold state only; each
-/// run names the scope it runs in. The only implementation is ComposeAnimation's
-/// <c>AnimationScope</c>; the constructor is internal so user code cannot derive from it.
+/// run names the scope it runs in. An Avalonia application supplies an <c>AnimationScope</c>.
+/// The constructor is internal so user code cannot derive from it.
 /// </summary>
 public abstract class FrameScope : IFrameWaitProvider
 {
@@ -26,44 +26,6 @@ public abstract class FrameScope : IFrameWaitProvider
     /// snaps runs to their end.
     /// </summary>
     public abstract double DurationScale { get; set; }
-
-    /// <summary>Optional policy inherited by child scopes. Set to null to inherit again.</summary>
-    public abstract InfiniteAnimationPolicy? InfiniteAnimationPolicy { get; set; }
-
-    /// <summary>
-    /// Runs an infinite effect through the scope policy. Returns false when the policy skips the
-    /// operation or the request is canceled. The callback must use the scope for its own work.
-    /// </summary>
-    public async Task<bool> RunInfiniteOperationAsync(Func<Task> operation, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(operation);
-        VerifyAccess();
-        if (cancellationToken.IsCancellationRequested) return false;
-        if (InfiniteAnimationPolicy is not { } policy)
-        {
-            await operation();
-            return true;
-        }
-
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Lifetime, cancellationToken);
-        var token = stop.Token;
-        var open = true;
-        var invoked = false;
-        try
-        {
-            await policy(() =>
-            {
-                if (!open || invoked) throw new InvalidOperationException("An infinite operation can only run once within its policy.");
-                token.ThrowIfCancellationRequested();
-                VerifyAccess();
-                invoked = true;
-                return operation();
-            }, token);
-            return invoked && !token.IsCancellationRequested;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
-        finally { open = false; }
-    }
 
     /// <summary>
     /// Waits for the window's next frame. Cancelled by <paramref name="cancellationToken"/> or when
@@ -116,6 +78,7 @@ public abstract class FrameScope : IFrameWaitProvider
 
     /// <summary>The scale runs apply: the chain value times the host's attached value.</summary>
     internal abstract double EffectiveDurationScale { get; }
+    internal abstract InfiniteAnimationPolicy? EffectiveInfiniteAnimationPolicy { get; }
 
     /// <summary>Thread check plus "the scope has not ended" (<see cref="ObjectDisposedException"/>).</summary>
     internal abstract void VerifyAccess();

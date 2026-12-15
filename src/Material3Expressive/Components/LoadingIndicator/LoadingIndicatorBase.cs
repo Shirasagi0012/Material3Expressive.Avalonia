@@ -124,7 +124,7 @@ public abstract class LoadingIndicatorBase : Control
         {
             try
             {
-                await scope.RunInfiniteOperationAsync(() =>
+                await SuspendAnimation.RunInfiniteOperationAsync(scope, () =>
                 {
                     StartIndeterminateAnimations(scope);
                     return Task.CompletedTask;

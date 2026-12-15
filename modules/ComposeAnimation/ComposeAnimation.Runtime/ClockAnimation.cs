@@ -68,7 +68,7 @@ internal sealed class ClockAnimation
     {
         if (IsStopping) { RequestStop(); return; }
         if (_inPolicy) _requestAfterPolicy = true;
-        else if (_infinite && _scope.InfiniteAnimationPolicy is not null) _ = RequestPolicyFrameAsync();
+        else if (_infinite && _scope.EffectiveInfiniteAnimationPolicy is not null) _ = RequestPolicyFrameAsync();
         else _frames.Request();
     }
 
@@ -82,12 +82,12 @@ internal sealed class ClockAnimation
             do
             {
                 _requestAfterPolicy = false;
-                if (!await _scope.RunInfiniteOperationAsync(SampleNextFrameAsync, _stopToken))
+                if (!await SuspendAnimation.RunInfiniteOperationAsync(_scope, SampleNextFrameAsync, _stopToken))
                 {
                     RequestStop();
                     return;
                 }
-            } while (_requestAfterPolicy && !IsStopping && _scope.InfiniteAnimationPolicy is not null);
+            } while (_requestAfterPolicy && !IsStopping && _scope.EffectiveInfiniteAnimationPolicy is not null);
         }
         catch (OperationCanceledException) { RequestStop(); return; }
         catch (Exception error) { End(AnimationEndReason.Interrupted, error); return; }
