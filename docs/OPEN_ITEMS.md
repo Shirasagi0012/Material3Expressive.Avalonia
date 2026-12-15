@@ -224,6 +224,7 @@
 | 自动化整段替换 | `38288c5a` 修复普通状态框在 MaxLength 为 1 时仍整段写入两个 UTF-16 单元的问题。复用密码框的拒绝、完整前缀与主动清空规则。1 项先失败，修复后 11 项通过。 |
 | 最大长度辅助信息 | `0a73453d` 取顺序组合中最后一个明确声明的长度，提示尊重原生截断与应用覆盖。16 项通过，双端 `state-text-field.dynamic.{filled,outlined}.filter.roboto` 共 28 个样本稳定、原门限内，语义从 4 变为未设置。[验证范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#最大长度语义本轮授权) |
 | 密码显示与导出 | `ef858bd9` 用合成输入复现旧安全主题自动化读取及状态框复制、剪切问题，6 项先失败。旧安全主题固定原生遮蔽，专用编辑器控制显示。58 项定向检查、18 项含重新挂载的复查（两组有重叠）及 2 项 Catalog 检查通过。[迁移旧模板](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权) · [状态框与派生 peer](../src/Material3Expressive/Components/TextField/README.md) |
+| 设置密码时绑定又切换保护 | `028f834a` 先复现两项错误，关闭时遗留敏感键盘和单行属性，立即再开则重复登记。14 项绑定、输入法客户端、跨框和导出回归通过。用起点程序集编译的旧应用在新库上重新挂载派生密码框、解析旧主题并通过 IValueProvider 读取遮蔽值，卡片槽和滚动作用域调用也通过。[迁移](GETTING_STARTED.md#从-1d9bdc0c-升级本轮授权) |
 
 ### 排版、日期时间交互与测量
 

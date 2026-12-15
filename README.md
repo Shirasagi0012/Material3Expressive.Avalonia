@@ -18,8 +18,9 @@
 
 当前源码的依赖准备、最小桌面应用、主题/字体/动画初始化见[接入指南](docs/GETTING_STARTED.md)。
 
+- [从旧源码升级](docs/GETTING_STARTED.md#从-1d9bdc0c-升级本轮授权)，按应用的使用方式检查兼容性
 - [全部组件](docs/COMPONENTS.md)：按用途浏览组件用法与维护说明
-- [待处理清单](docs/OPEN_ITEMS.md)：查找仍有差异的场景、待决设计和实机验证入口
+- [待处理清单](docs/OPEN_ITEMS.md)：查找已核验的修复、保留差异和实机验证入口
 - [Button](src/Material3Expressive/Components/Button/README.md)：主题、尺寸、命令与内容
 - [TextField](src/Material3Expressive/Components/TextField/README.md)：文本绑定、标签、内容槽与输入边界
 - 维护组件时先看[移植指南](docs/PORTING.md)；文档分工见[组件文档与维护规约](docs/COMPONENT_DOCS.md)
