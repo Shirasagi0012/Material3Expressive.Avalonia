@@ -35,7 +35,7 @@ public sealed class TimeInputPresentationCases
             yield return new($"external.{(vibrant ? "vibrant" : "standard")}.{(clock24 ? "24h" : "12h")}",
                 "external field changes preserve independent invalid drafts", new(vibrant, clock24, Dynamic: true, Action: "external"));
         }
-        foreach (var culture in new[] { "zh-CN", "zh-TW", "de-DE", "pt-PT", "id-ID", "is-IS", "as-IN" })
+        foreach (var culture in new[] { "zh-CN", "zh-TW", "de-DE", "pt-PT", "id-ID", "is-IS", "as-IN", "ar-EG", "fa-IR", "ur-PK", "he-IL" })
         foreach (var vibrant in new[] { false, true })
         foreach (var clock24 in new[] { false, true })
             yield return new($"localized.{culture.ToLowerInvariant()}.{(vibrant ? "vibrant" : "standard")}.{(clock24 ? "24h" : "12h")}",
@@ -75,14 +75,16 @@ public sealed class TimeInputPresentationCases
             void Sample(string id)
             {
                 var editor = Editor();
+                var errors = picker.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(t => t.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite)
+                    .Cast<TimeInputSupportingText>().ToArray();
                 var points = new List<ProbePoint> { new("picker", "time-input", null,
                     AvaloniaMeasurements.Geometry(picker, host.Window).Concat([
                         Measurement.Text("selection", picker.Selection.ToString().ToLowerInvariant(), definition: "time-picker.selection"),
                         Measurement.Numeric("hour", picker.SelectedTime.Hour, "hour", definition: "time-picker.selected-hour"),
                         Measurement.Numeric("minute", picker.SelectedTime.Minute, "minute", definition: "time-picker.selected-minute"),
                         Measurement.Flag("valid", picker.IsInputValid, definition: "time-input.valid"),
-                        Measurement.Numeric("liveErrors", picker.GetVisualDescendants().OfType<TextBlock>().Count(t =>
-                            t.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite), "count", definition: "time-input.visible-polite-errors")]).ToArray()),
+                        Measurement.Numeric("liveErrors", errors.Length, "count", definition: "time-input.visible-polite-errors")]).ToArray()),
                     new("editor", "time-editor", "picker", [
                         Measurement.Flag("focused", editor.IsFocused, definition: "time-input.editor-focused"),
                         Measurement.Text("text", editor.Text ?? "", definition: "time-input.editor-text")]) };
@@ -95,14 +97,15 @@ public sealed class TimeInputPresentationCases
                     points.Add(new("selector", "time-selector", "picker", [Measurement.Text("text", (string)selector.Content!),
                         Measurement.Text("action", peer.GetName() ?? ""), Measurement.Text("valueDescription", peer.GetItemStatus() ?? "")]));
                 }
-                points.AddRange(picker.GetVisualDescendants().OfType<TextBlock>()
-                    .Where(t => t.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite)
-                    .Select((label, index) => new ProbePoint($"error-{index}", "supporting-error", "picker", [
+                points.AddRange(errors.Select((label, index) => new ProbePoint($"error-{index}", "supporting-error", "picker", [
                         Measurement.Text("content", label.Text ?? "", "text"),
                         Measurement.Numeric("fontSize", label.FontSize, "sp", category: "text"),
                         Measurement.Numeric("lineHeight", label.LineHeight, "sp", category: "text"),
                         Measurement.Numeric("lineCount", label.TextLayout.TextLines.Count, "count", category: "text"),
-                        Measurement.Numeric("layoutHeight", label.TextLayout.Height, "dip", category: "text"),
+                        Measurement.Numeric("layoutHeight", label.Bounds.Height, "dip", category: "text",
+                            definition: "time-input.supporting-text.layout-height", source: "TextBlock.Bounds.Height with MinLines, excluding Margin"),
+                        Measurement.Numeric("paragraphHeight", label.ParagraphHeight, "dip", category: "text",
+                            definition: "time-input.supporting-text.paragraph-height", source: "TimeInputSupportingText.ParagraphHeight before MinLines"),
                         Measurement.Text("requestedFont", label.FontFamily.Name, "text", definition: "avalonia.requested-font-family")])));
                 // Native caret clocks are not virtualized. Keep full static images; dynamic cases
                 // compare the actual state, focus, live error count and component layout.

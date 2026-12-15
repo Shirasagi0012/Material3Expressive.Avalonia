@@ -212,5 +212,22 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 
 固定 Core 的字段选择按钮提供选择操作和数值说明。原生按钮分别用 UIA Name 和 ItemStatus 表达，应用可覆盖两者。重新选中编辑器会刷新名称并保留草稿及选区。
 JVM 的 `Locale.current` 变化不会自动触发重组，切换区域前已显示的错误可保留原语言。这里在字段更新时让可见提示与 `ErrorMessage` 同步读取当前 UI 语言。
-在 Linux 的 `digits.ar-eg` 中，分钟错误框宽 96 DIP，主字体为 Roboto。阿拉伯字母回退到 Segoe UI 时单行需约 96.075 DIP，
-原生排版换为两行，Core 为一行。两端都保留 32 DIP 的两行下限。换行和区域切换后的文案分别核对，不改列宽或缩小字号。
+
+### 提示文字的字距与行高
+
+[TimeInputSupportingText](TimeInputSupportingText.cs) 保留 `TimeInputImpl` 数字行的 LTR 方向。固定 JetBrains/skia
+[`ParagraphImpl::applySpacingAndBuildClusterTable`](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/ParagraphImpl.cpp#L498-L507)
+按 [`Run::isCursiveScript`](https://github.com/JetBrains/skia/blob/6416302ae5e66d164eb51100efb06c9eee332b99/modules/skparagraph/src/Run.cpp#L208-L222) 跳过连写文字的字距。
+Avalonia 12.1.5 默认对所有字形加字距。这里先让原生引擎完成双向排版和字体回退，在标点边界重新尝试主字体。
+同一方向级别内的通用字符和组合标记跟随相邻文字系统，再按字形簇的来源补入字距，交回原生引擎折行。
+阿拉伯语错误提示中的 ASCII 数字仍有字距，波斯数字沿用阿拉伯文字的规则。
+
+单一字号的回退行与 [ScrollFieldNumber](../ScrollField/INTERNALS.md) 复用同一个 SkParagraph 居中度量。
+每行分别合并主字体和该行实际字体的上下界，按物理像素给出行高和绘制基线，再由 `MinLines` 独立保留两行。
+自动行高、不可读取的字体度量和折叠行保留原生行高。带内联内容、显式换行、内边距或额外行距时使用原生排版。
+此处理只用于时间输入的提示，不改变编辑框、选择器或普通 TextBlock 的字距。
+
+Linux 的 `time-input-presentation.digits.ar-eg` 使用 96 DIP 宽的字段，Roboto 回退到 Segoe UI。
+修正字距与冒号选字后，分钟错误文案从约 96.075 DIP 减为 90.380 DIP。两端均为一行，段落高 17 DIP，占位 32 DIP。
+波斯语的分钟错误文案为两行，段落与占位均为 34 DIP。切换语言后已有的错误文案会影响这两个高度和整个控件的外框。
+`digits.fa-ir` 从相反方向覆盖同一分支。真实文案、行数与两种高度的读数见[测量定义](../../../../tests/VisualParity/MEASUREMENTS.md#通用读数与组件专用读数)。

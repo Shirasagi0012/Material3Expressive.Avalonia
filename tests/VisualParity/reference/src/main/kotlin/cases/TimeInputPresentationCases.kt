@@ -9,7 +9,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.Paragraph
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
@@ -37,29 +38,47 @@ class TimeInputPresentationCases {
                     }
                 };host.frame(0)
                 // Read the actual fixed Core layout-node semantics, including its editor action.
-                fun semantics(node:Any):List<SemanticsConfiguration> {
+                fun semantics(node:Any):List<Pair<Any,SemanticsConfiguration>> {
                     val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
                     val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                    return listOfNotNull(own)+children.flatMap { semantics(checkNotNull(it)) }
+                    return listOfNotNull(own?.let { node to it })+children.flatMap { semantics(checkNotNull(it)) }
                 }
                 fun all()=semantics(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode")))
-                fun editor()=all().single { it.getOrElse(SemanticsProperties.Focused){false}&&it.contains(SemanticsProperties.EditableText) }
+                fun editor(nodes:List<Pair<Any,SemanticsConfiguration>> = all())=nodes.single { (_, config) ->
+                    config.getOrElse(SemanticsProperties.Focused){false}&&config.contains(SemanticsProperties.EditableText)
+                }.second
                 fun sample(id:String) {
-                    val edit=editor()
-                    val errors=all().filter { it.getOrElseNullable(SemanticsProperties.LiveRegion){null}==LiveRegionMode.Polite }.mapIndexed { index, config ->
-                        val layouts=mutableListOf<TextLayoutResult>()
-                        check(checkNotNull(config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts))
-                        val layout=layouts.single();val style=layout.layoutInput.style
+                    val layouts=all()
+                    val edit=editor(layouts)
+                    val errors=layouts.filter { (_, config) ->
+                        config.getOrNull(SemanticsProperties.LiveRegion)==LiveRegionMode.Polite
+                    }.mapIndexed { index, (layout, config) ->
+                        // GetTextLayoutResult rebuilds a MultiParagraph without resolving the field's
+                        // LTR direction. Read the paragraph TextStringSimpleNode actually painted.
+                        val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
+                        val node=generateSequence(head){field(it,"child")}.single { it.javaClass.simpleName=="TextStringSimpleNode" }
+                        check(field(node,"textSubstitution")==null) { "Unexpected supporting text substitution" }
+                        val cache=checkNotNull(field(node,"_layoutCache"))
+                        val paragraph=field(cache,"paragraph") as Paragraph
+                        val size=IntSize(field(cache,"layoutSize") as Long)
+                        val style=field(node,"style") as TextStyle
+                        val content=field(node,"text") as String
+                        check(content==field(cache,"text") && content==config[SemanticsProperties.Text].single().text) {
+                            "Supporting text differs between the node, layout cache and semantics"
+                        }
                         ProbePoint("error-$index","supporting-error","picker",listOf(
-                            text("content",layout.layoutInput.text.text,"text"),
+                            text("content",content,"text"),
                             number("fontSize",style.fontSize.value.toDouble(),"sp",category="text"),
                             number("lineHeight",style.lineHeight.value.toDouble(),"sp",category="text"),
-                            number("lineCount",layout.lineCount.toDouble(),"count",category="text"),
-                            number("layoutHeight",layout.size.height.toDouble()/ComposeHost.RenderScale,"dip",category="text"),
+                            number("lineCount",paragraph.lineCount.toDouble(),"count",category="text"),
+                            number("layoutHeight",size.height.toDouble()/ComposeHost.RenderScale,"dip",category="text",
+                                definition="time-input.supporting-text.layout-height",source="ParagraphLayoutCache.layoutSize.height with minLines / density"),
+                            number("paragraphHeight",paragraph.height.toDouble()/ComposeHost.RenderScale,"dip",category="text",
+                                definition="time-input.supporting-text.paragraph-height",source="ParagraphLayoutCache.paragraph.height / density"),
                             text("requestedFont",style.fontFamily.toString(),"text",definition="compose.requested-font-family")))
                     }
                     val selector = if (c.action == "digits") {
-                        val nodes = all()
+                        val nodes = layouts.map { it.second }
                         val number = nodes.single { node -> node.getOrNull(SemanticsProperties.Text).orEmpty()
                             .any { value -> value.text.any(Char::isDigit) && value.text.none(Char::isLetter) } }
                         val button = nodes.single { it.getOrNull(SemanticsProperties.Role) == Role.RadioButton &&
@@ -77,7 +96,7 @@ class TimeInputPresentationCases {
                             number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                             number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
                             flag("valid",state.isHourInputValid&&state.isMinuteInputValid,definition="time-input.valid"),
-                            number("liveErrors",all().count { it.getOrElseNullable(SemanticsProperties.LiveRegion){null}==LiveRegionMode.Polite }.toDouble(),"count",definition="time-input.visible-polite-errors"))),
+                            number("liveErrors",errors.size.toDouble(),"count",definition="time-input.visible-polite-errors"))),
                         ProbePoint("editor","time-editor","picker",listOf(
                             flag("focused",edit[SemanticsProperties.Focused],definition="time-input.editor-focused"),
                             text("text",edit[SemanticsProperties.EditableText].text,definition="time-input.editor-text"))))+selector+errors,image=!c.dynamic))

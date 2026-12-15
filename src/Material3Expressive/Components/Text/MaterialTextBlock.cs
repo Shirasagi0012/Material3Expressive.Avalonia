@@ -203,7 +203,7 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
                 SetFittedSize(autoSize.Fit((float)LayoutHelper.GetLayoutScale(this), Fits, (float)referenceSize));
             }
         }
-        var measured = ApplyMinLines(availableSize, base.MeasureOverride(availableSize));
+        var measured = ApplyMinLines(availableSize, MeasureParagraph(availableSize));
         _fittedPolicy = AutoSize;
         _fittedConstraint = availableSize;
         _fittedLayout = AutoSize is null ? null : TextLayout;
@@ -243,12 +243,16 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
         base.OnDetachedFromVisualTree(e);
     }
 
+    // A component that positions its own lines supplies their total extent before
+    // the common MinLines constraint, auto-size trials and layout notification.
+    private protected virtual Size MeasureParagraph(Size availableSize) => base.MeasureOverride(availableSize);
+
     internal TextAutoSizeLayoutResult MeasureAtFontSize(Size availableSize, double fontSize)
     {
         SetFittedSize(fontSize);
         // Like the final draw, each trial uses the real styled runs and measures embedded controls.
         // Clip needs unrestricted natural height to distinguish overflow from a constrained box.
-        var measured = base.MeasureOverride(TextTrimming == TextTrimming.None
+        var measured = MeasureParagraph(TextTrimming == TextTrimming.None
             ? availableSize.WithHeight(double.PositiveInfinity) : availableSize);
         var lines = TextLayout.TextLines;
         var sourceLength = _textRuns?.Sum(run => run.Length) ?? Text?.Length ?? 0;

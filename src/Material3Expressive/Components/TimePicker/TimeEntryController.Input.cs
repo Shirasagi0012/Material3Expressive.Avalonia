@@ -145,7 +145,7 @@ internal sealed partial class TimeEntryController
         _inputSelectors[index] = selector;
         column.Children.Add(new Grid { Children = { field, selector } });
 
-        var label = new MaterialTextBlock {
+        var label = new TimeInputSupportingText {
             MinLines = 2,
             Text = DateTimeStrings.Get(index == 0 ? "TimePickerHour" : "TimePickerMinute"),
             Name = index == 0 ? "PART_HourSupportingText" : "PART_MinuteSupportingText",

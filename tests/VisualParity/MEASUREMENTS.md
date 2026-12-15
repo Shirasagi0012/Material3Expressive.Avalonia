@@ -70,6 +70,19 @@ Compose 的 RTL 排列则改变节点的位置。在相同的外接矩形中，�
 显式旋转、缩放和位移仍由 `TranslatePoint` 施加，四角仍逐分量精确比较。旧定义的结果保留原意。
 见 [PhysicalLayoutTests](Material3Expressive.Parity.Tests/Cases/PhysicalLayoutTests.cs)。
 
+`time-input-presentation` 的错误提示按可见的 polite live region 配对。固定 Core 的
+`GetTextLayoutResult` 会另行构造 MultiParagraph，此时段落方向可能与数字行实际绘制的 LTR 不同。
+参考端从该节点的 `TextStringSimpleNode` 读取正在使用的 `ParagraphLayoutCache`，校验节点、缓存与语义中的文本相同。
+节点结构改变、出现替换文本或校验失败都会报错。行数来自实际段落，两种高度都按 DIP 比较。
+
+| 字段 | Compose | Avalonia |
+| --- | --- | --- |
+| `paragraphHeight` | `paragraph.height` 除以渲染倍率 | `TimeInputSupportingText.ParagraphHeight`，已合并实际字体行高 |
+| `layoutHeight` | `layoutSize.height` 除以渲染倍率 | 提示节点的 `Bounds.Height`，含两行下限，不含上方间距 |
+
+此前单一的 `layoutHeight` 在两端分别取带下限的布局高度和原生文字段落高度。新字段使用独立的
+`time-input.supporting-text.paragraph-height` 与 `time-input.supporting-text.layout-height` 定义，旧记录不重新解释。
+
 Compose 的 onTextLayout 结果可能保留颜色更新前的 style；颜色读数从固定 Core 的
 TextAnnotatedStringNode 当前绘制状态取得，按 brush、overrideColor、style.color 的实际绘制分支读取。
 使用 brush 绘制、非 sRGB 纯色或不支持的文字节点明确记为 unsupported；固定内部字段变化时报错，不回退到旧布局颜色。

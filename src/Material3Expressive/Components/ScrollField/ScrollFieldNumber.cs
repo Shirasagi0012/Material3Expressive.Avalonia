@@ -115,36 +115,16 @@ public sealed class ScrollFieldNumber : TextBlock
         if (Text is not { Length: > 0 } text || Padding != default || LineSpacing != 0 ||
             MaterialText.GetStyle(this) is not { } style || style.LineHeight != LineHeight ||
             style.FontSize != FontSize || !Equals(style.FontFamily, FontFamily) ||
-            !double.IsFinite(LineHeight) || LineHeight <= FontSize ||
-            TextLayout.TextLines is not [{ HasCollapsed: false, TextRuns: [ShapedTextRun run, ..] }] ||
+            TextLayout.TextLines is not [{ TextRuns: [ShapedTextRun run, ..] } line] ||
             run.Length != text.Length) return measured;
         foreach (var ch in text)
             if (!char.IsDigit(ch)) return measured;
 
         var face = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch).GlyphTypeface;
-        var primary = SkiaTypefaceMetrics.For(face);
-        var shaped = SkiaTypefaceMetrics.For(run.ShapedBuffer.GlyphTypeface);
-        if (primary.Ascent <= 0 || shaped.Ascent <= 0) return measured;
-
-        // SkParagraph combines an empty line in the requested face with the actual run.
-        // Only the former rounds its intrinsic height before distributing extra leading.
-        // Use Compose's Float inputs for shaping, then use the original Avalonia
-        // scale to return whole pixels to layout without a second ceiling at e.g. 130%.
-        var scale = LayoutHelper.GetLayoutScale(this);
-        var size = (float)FontSize * (float)scale;
-        var target = (float)LineHeight * (float)scale / size * size;
-        var ascent = (float)primary.Ascent * size;
-        var descent = (float)primary.Descent * size;
-        var leading = (float)primary.Leading * size;
-        var extra = (target - (float)Math.Round((double)descent + ascent + leading, MidpointRounding.AwayFromZero)) / 2;
-        var runAscent = (float)shaped.Ascent * size + (float)shaped.Leading * size / 2;
-        var runDescent = (float)shaped.Descent * size + (float)shaped.Leading * size / 2;
-        var runExtra = (target - (runDescent + runAscent)) / 2;
-        ascent = MathF.Max(ascent + extra, runAscent + runExtra);
-        descent = MathF.Max(descent + extra, runDescent + runExtra);
-        leading = MathF.Max(leading, 0);
-        NumberBaseline = MathF.Floor(leading / 2 + ascent + .5f) / scale;
-        return new Size(measured.Width, Math.Round((double)descent + ascent + leading, MidpointRounding.AwayFromZero) / scale);
+        if (!SkiaTypefaceMetrics.For(face).TryMeasureCenteredLine(line, FontSize, LineHeight,
+            LayoutHelper.GetLayoutScale(this), out var height, out var baseline)) return measured;
+        NumberBaseline = baseline;
+        return new Size(measured.Width, height);
     }
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)

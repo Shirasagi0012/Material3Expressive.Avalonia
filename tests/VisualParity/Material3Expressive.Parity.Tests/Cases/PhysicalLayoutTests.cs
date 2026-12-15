@@ -9,6 +9,20 @@ namespace Material3Expressive.Parity.Tests;
 
 public partial class ParityTests
 {
+    [AvaloniaFact]
+    public async Task TimeInputSeparatesTheFormattedParagraphFromItsTwoLineAllocation()
+    {
+        var metadata = CaseMetadata.Create("time-input-presentation.fixture", "Localized supporting text",
+            "time-input-presentation", "presentation",
+            new TimeInputPresentationConfig(Clock24: true, Dynamic: true, Action: "digits", Culture: "ar-EG"));
+        var (capture, _) = await Actual(new TimeInputPresentationCases().Capture, metadata: metadata);
+        Assert.Empty(capture.Errors);
+        var error = capture.Samples.Single(s => s.Id == "invalid-draft").Points.Single(p => p.Id == "error-0");
+        double Value(string name) => error.Measurements.Single(m => m.Name == name).Numbers!.Single();
+        Assert.True(Value("paragraphHeight") > 0);
+        Assert.Equal(Math.Max(2 * Value("lineHeight"), Value("paragraphHeight")), Value("layoutHeight"));
+    }
+
     [AvaloniaTheory]
     [InlineData("edge", true)]
     [InlineData("touch-edge", true)]

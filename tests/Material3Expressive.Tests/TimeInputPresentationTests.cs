@@ -18,6 +18,115 @@ namespace Material3Expressive.Tests;
 
 public sealed class TimeInputPresentationTests
 {
+    [AvaloniaTheory]
+    [InlineData("he-IL")]
+    [InlineData("ar-EG")]
+    [InlineData("fa-IR")]
+    [InlineData("ur-PK")]
+    public void LocalizedHintsUseTheNumericRowDirectionAndHonorExplicitAlignment(string locale)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+        try
+        {
+            var picker = new TimeInput { Is24Hour = true };
+            var window = Show(picker);
+            try
+            {
+                var label = Part<MaterialTextBlock>(picker, "HourSupportingText");
+                Assert.Equal(FlowDirection.LeftToRight, label.FlowDirection);
+                Assert.Equal(0, Assert.Single(label.TextLayout.TextLines).Start, 5);
+                label.TextAlignment = TextAlignment.Right;
+                Flush(window);
+                var line = Assert.Single(label.TextLayout.TextLines);
+                Assert.Equal(label.Bounds.Width, line.Start + line.Width, 5);
+            }
+            finally { window.Close(); }
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.3)]
+    [InlineData(4)]
+    public void SupportingTextMeasuresEachWrappedLineBeforeReservingTheTwoLineMinimum(double scale)
+    {
+        var label = new TimeInputSupportingText
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 12, LineHeight = 16, MinLines = 2, Width = 40,
+            TextWrapping = TextWrapping.Wrap, Text = "س"
+        };
+        var window = new Window { Width = 160, Height = 120, Content = new StackPanel { Children = { label } } };
+        window.SetRenderScaling(scale);
+        try
+        {
+            window.Show();
+            Flush(window);
+            var minimum = Math.Round(2 * 16 * scale);
+            var first = label.ParagraphHeight * scale;
+            Assert.Equal(minimum, label.Bounds.Height * scale, 5);
+            foreach (var text in new[] { "س 01234", "01234 س" })
+            {
+                label.Text = text;
+                Flush(window);
+                Assert.Equal(2, label.TextLayout.TextLines.Count);
+                Assert.Equal(first + Math.Round(16 * scale), label.ParagraphHeight * scale, 5);
+                Assert.Equal(Math.Max(minimum, first + Math.Round(16 * scale)), label.Bounds.Height * scale, 5);
+            }
+            label.Text = "01234";
+            Flush(window);
+            Assert.Equal(16, label.ParagraphHeight);
+            Assert.Equal(minimum, label.Bounds.Height * scale, 5);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ar-EG", 3)]
+    [InlineData("fa-IR", 0)]
+    public void SupportingTextSpacesOnlyTheNonCursiveGlyphs(string locale, int spacedGlyphs)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+        try
+        {
+            var picker = new TimeInput { Selection = TimeSelection.Minute, SelectedTime = new(2, 30), Is24Hour = true };
+            var width = Tokens.MaterialTokens.Comp.TimeInput.TimeFieldContainerWidth;
+            picker.Resources[width] = 240d;
+            var window = Show(picker);
+            try
+            {
+                var editor = Part<TextBox>(picker, "MinuteInput");
+                editor.Text = "٧٥";
+                Flush(window);
+                var label = Part<MaterialTextBlock>(picker, "MinuteSupportingText");
+                Assert.Equal(MaterialTextField.GetErrorMessage(editor), label.Text);
+                label.LetterSpacing = 0;
+                Flush(window);
+                var natural = Assert.Single(label.TextLayout.TextLines).Width;
+                label.LetterSpacing = 1;
+                Flush(window);
+                var line = Assert.Single(label.TextLayout.TextLines);
+                // Arabic uses three ASCII digits in separate BiDi regions. Persian
+                // digits share the Arabic script, including in an even-level region.
+                Assert.Equal(natural + spacedGlyphs, line.Width, 5);
+                Assert.Equal(0, line.Start, 5);
+                Assert.Equal(2 * label.LineHeight, label.Bounds.Height);
+
+                picker.Resources[width] = Math.Ceiling(natural + spacedGlyphs);
+                Flush(window);
+                Assert.Single(label.TextLayout.TextLines);
+                picker.Resources[width] = Math.Floor(natural * .75);
+                Flush(window);
+                Assert.True(label.TextLayout.TextLines.Count > 1);
+                Assert.Equal(MaterialTextField.GetErrorMessage(editor), label.Text);
+            }
+            finally { window.Close(); }
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
     [AvaloniaFact]
     public void VibrantFocusBorderFadesFromTransparentBlack()
     {
