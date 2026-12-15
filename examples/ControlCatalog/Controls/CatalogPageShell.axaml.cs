@@ -3,21 +3,26 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ControlCatalog.Models;
 using Material3Expressive.Components;
-using Material3Expressive.Tokens;
+using SmoothScroll.Avalonia.Composition;
+using SmoothScroll.Avalonia.Controls;
+using SmoothScroll.Avalonia.Interaction;
 
 namespace ControlCatalog.Controls;
 
 public partial class CatalogPageShell : UserControl
 {
     private const double HeroArtworkBreakpointWidth = 880;
+    private const double TocTopInset = 24;
 
     private readonly Dictionary<string, Control> _anchors = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<TocEntry> _tocEntries = [];
     private readonly TranslateTransform _tocStickyTransform = new();
+    private IDisposable? _tocRegistration;
     private string? _activeAnchorId;
     private double? _anchorJumpOffset;
 
@@ -27,6 +32,12 @@ public partial class CatalogPageShell : UserControl
     {
         InitializeComponent();
         TocContainer.RenderTransform = _tocStickyTransform;
+        PageScrollViewer.TemplateApplied += (_, _) =>
+        {
+            _tocRegistration?.Dispose();
+            _tocRegistration = (PageScrollViewer.Presenter as ScrollViewerPresenter)?.AttachVerticalScroll(AttachStickyToc);
+        };
+        PageScrollViewer.LayoutUpdated += OnPageLayoutUpdated;
         SizeChanged += OnShellSizeChanged;
         PageScrollViewer.ScrollChanged += OnPageScrollChanged;
     }
@@ -50,7 +61,6 @@ public partial class CatalogPageShell : UserControl
             DualEntryBanner.IsVisible = false;
         }
 
-        _tocStickyTransform.Y = 0;
         _anchorJumpOffset = null;
         BodyPresenter.Content = body;
 
@@ -66,26 +76,25 @@ public partial class CatalogPageShell : UserControl
             else
                 PageScrollViewer.Offset = Vector.Zero;
 
-            UpdateStickyTocAndActiveItem();
+            UpdateActiveTocItem();
         }, DispatcherPriority.Loaded);
     }
 
     public void ScrollToAnchor(string anchorId)
     {
-        if (!_anchors.TryGetValue(anchorId, out var target))
+        if (!_anchors.TryGetValue(anchorId, out var target) || GetPageY(target) is not { } pageY)
             return;
 
-        var transform = target.TransformToVisual(PageScrollViewer);
-        if (transform is null)
-            return;
-
-        var point = transform.Value.Transform(new Point(0, 0));
-        var targetY = Math.Max(0, PageScrollViewer.Offset.Y + point.Y - 24);
+        var targetY = Math.Max(0, pageY - 24);
         PageScrollViewer.Offset = new Vector(PageScrollViewer.Offset.X, targetY);
         // Near the end, several anchors can scroll to the same clamped offset.
         _anchorJumpOffset = PageScrollViewer.Offset.Y;
         SetActiveTocAnchor(anchorId);
     }
+
+    // The stack's arranged offset can be rounded or several scroll updates behind.
+    private double? GetPageY(Control target) =>
+        target.TranslatePoint(default, PageRootStack)?.Y + PageRootStack.Margin.Top;
 
     private void CollectAnchorsAndBuildToc(Control body)
     {
@@ -169,41 +178,60 @@ public partial class CatalogPageShell : UserControl
             return _tocEntries.FirstOrDefault()?.AnchorId;
         }
 
-        var sectionTransform = sectionTarget.TransformToVisual(PageRootStack);
-        if (sectionTransform is null)
+        if (GetPageY(sectionTarget) is not { } sectionY)
             return _tocEntries.FirstOrDefault()?.AnchorId;
 
-        var sectionY = sectionTransform.Value.Transform(new Point(0, 0)).Y;
         foreach (var entry in _tocEntries)
         {
-            var t = entry.Target.TransformToVisual(PageRootStack);
-            if (t is not null && t.Value.Transform(new Point(0, 0)).Y >= sectionY - 8)
+            if (GetPageY(entry.Target) >= sectionY - 8)
                 return entry.AnchorId;
         }
 
         return _tocEntries.FirstOrDefault()?.AnchorId;
     }
 
-    private void OnPageScrollChanged(object? sender, ScrollChangedEventArgs e) =>
-        UpdateStickyTocAndActiveItem();
-
-    private void UpdateStickyTocAndActiveItem()
+    private void OnPageLayoutUpdated(object? sender, EventArgs e)
     {
         if (!TocContainer.IsVisible)
             return;
 
-        // Keep TOC pinned 24 DIP below top of viewport once user scrolls past HeroBannerGrid.
-        var columnsTransform = ContentColumnsGrid.TransformToVisual(PageRootStack);
-        if (columnsTransform is not null)
-        {
-            var columnsTop = columnsTransform.Value.Transform(new Point(0, 0)).Y;
-            var desiredY = Math.Max(0, PageScrollViewer.Offset.Y - columnsTop + 24);
-            var maxY = Math.Max(0, ContentColumnsGrid.Bounds.Height - TocContainer.Bounds.Height);
-            _tocStickyTransform.Y = Math.Min(desiredY, maxY);
-        }
+        // Pointer coordinates use the arranged page position, which can lag the scroll tracker.
+        var pin = PageRootStack.Margin.Top + TocTopInset;
+        var columnsTop = PageRootStack.Bounds.Y + ContentColumnsGrid.Bounds.Y;
+        var limit = Math.Max(0, ContentColumnsGrid.Bounds.Height - TocContainer.Bounds.Height);
+        _tocStickyTransform.Y = Math.Clamp(pin - columnsTop, 0, limit);
+    }
 
+    private IDisposable AttachStickyToc(InteractionTracker tracker)
+    {
+        // Add only the difference between the live and arranged positions. Both clamps
+        // follow the current hero and column sizes, including when the page changes.
+        var toc = ElementComposition.GetElementVisual(TocContainer)!;
+        const string limit = "Max(0, Columns.Size.Y - this.Target.Size.Y)";
+        const string live = $"Clamp((Tracker.Position.Y + Inset) - Columns.Offset.Y, 0, {limit})";
+        const string arranged = $"Clamp(Pin - (Page.Offset.Y + Columns.Offset.Y), 0, {limit})";
+        var animation = toc.Compositor.CreateExpressionAnimation($"Vector3(0, {live} - {arranged}, 0)");
+        animation.SetReferenceParameter("Tracker", tracker);
+        animation.SetReferenceParameter("Page", ElementComposition.GetElementVisual(PageRootStack)!);
+        animation.SetReferenceParameter("Columns", ElementComposition.GetElementVisual(ContentColumnsGrid)!);
+        animation.SetScalarParameter("Inset", (float)TocTopInset);
+        animation.SetScalarParameter("Pin", (float)(PageRootStack.Margin.Top + TocTopInset));
+        toc.StartAndEvaluateAnimation(nameof(CompositionVisual.Translation), animation);
+        return new StickyTocAnimation(toc);
+    }
+
+    private sealed class StickyTocAnimation(CompositionVisual visual) : IDisposable
+    {
+        public void Dispose() => visual.StopAnimation(nameof(CompositionVisual.Translation));
+    }
+
+    private void OnPageScrollChanged(object? sender, ScrollChangedEventArgs e) =>
+        UpdateActiveTocItem();
+
+    private void UpdateActiveTocItem()
+    {
         // Scroll spy: highlight the last card whose top is near or above the upper reading threshold.
-        if (_tocEntries.Count == 0)
+        if (!TocContainer.IsVisible || _tocEntries.Count == 0)
             return;
 
         if (_anchorJumpOffset is { } jumpOffset && Math.Abs(PageScrollViewer.Offset.Y - jumpOffset) < 0.5)
@@ -218,14 +246,13 @@ public partial class CatalogPageShell : UserControl
         }
 
         var activeId = _tocEntries[0].AnchorId;
+        var threshold = PageScrollViewer.Offset.Y + 140;
         foreach (var entry in _tocEntries)
         {
-            var t = entry.Target.TransformToVisual(PageScrollViewer);
-            if (t is null)
+            if (GetPageY(entry.Target) is not { } pageY)
                 continue;
 
-            var viewportY = t.Value.Transform(new Point(0, 0)).Y;
-            if (viewportY <= 140)
+            if (pageY <= threshold)
                 activeId = entry.AnchorId;
             else
                 break;
@@ -237,7 +264,7 @@ public partial class CatalogPageShell : UserControl
     private void OnShellSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         UpdateResponsiveLayout();
-        UpdateStickyTocAndActiveItem();
+        UpdateActiveTocItem();
     }
 
     private void UpdateResponsiveLayout()
@@ -269,6 +296,6 @@ public partial class CatalogPageShell : UserControl
     {
         _anchorJumpOffset = null;
         PageScrollViewer.Offset = Vector.Zero;
-        UpdateStickyTocAndActiveItem();
+        UpdateActiveTocItem();
     }
 }
