@@ -1024,3 +1024,9 @@ AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正
 [LazyLayoutFocus](../src/Material3Expressive/Foundation/Input/LazyLayoutFocus.cs) 持有一次搜索的初始矩形，
 共享候选比较和额外项数上限。每个控件仍然拥有自己的视口与临时项，不引入共享列表基类。
 不改变外部调用签名。若回退，先撤销日历接入，再把算法移回轮播。按行跳转与越界查找的差异将重新出现。
+
+## 82. 线形进度和范围滑块的语义边界（本轮授权）
+
+原来两处都按本地 10 DIP 扩展可读区域，适用于每侧可以表示为整数像素的缩放比例。固定两仓 `internal/AccessibilityUtil.kt` 在扩展前用 `roundToPx` 取整一侧，再把两倍的像素值让给语义节点。125% 下每侧是 13 px。原写法两侧合计少 1 px。
+
+[SemanticsBounds.Expand](../src/Material3Expressive/Foundation/SemanticsBounds.cs) 在控件局部沿指定轴扩展，再转换到视觉根。线形进度条沿纵轴，范围滑块的两个独立节点沿横轴。焦点环额外空间在上游语义修饰符之外。圆形进度、原生单值 Slider、原生 ProgressBar 均保留原有节点。若需回退，仅将共享函数的单侧距离恢复为 10 DIP。系统读屏软件的最终展示需另验。

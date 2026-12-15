@@ -219,6 +219,8 @@ Label 响应 hover、press、drag，Focus 本身不显示 Label。Catalog 的 To
 
 ## 迁移与边界
 
+本轮授权修正 `RangeSlider` 两端的自动化边界。依赖确切数值的工具，请用自动化节点返回的矩形。125% 缩放时各侧水平扩展 13 个物理像素。点击区域和单值 Slider 不变。
+
 - 旧 `m3:Slider` / `m3:VerticalSlider` 改为原生 Slider / `Orientation`；单值 SliderState、`State`、`ActualState` 已移除，状态交给 ViewModel
 - 旧单值 `Steps` 可换为 `TickFrequency=(Maximum-Minimum)/(Steps+1)`，按需打开吸附；TopToBottom 改为 `IsDirectionReversed`
 - 单值 ShouldAutoSnap、只读 Interaction 和统一完成回调已移除；Thumb/`Track` 内容槽改为原生主题定制。`RangeSlider` 已有的 `State`、完成回调、双端反馈和内容槽不随此迁移删除

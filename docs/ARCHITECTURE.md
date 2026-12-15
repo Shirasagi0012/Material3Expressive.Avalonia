@@ -115,6 +115,8 @@ ModalWideNavigationRail 的内联栏继承声明祖先消费，独立 Dialog 弹
 普通反馈仍用 TranslatePoint 直接跨控件映射。只有需要固定 Compose 的物理坐标时才转换。Tooltip 等需要跳过锚点自身变换的场景从父级选起点。
 窗口切换、FlowDirection 变更及原生坐标策略的例外不能通过读取一个 RTL 标志推断，见[决定 63](DECISIONS.md#63-镜像与滚动退出位置本轮授权)。
 
+[SemanticsBounds](../src/Material3Expressive/Foundation/SemanticsBounds.cs) 供对应上游 `IncreaseHorizontalSemanticsBounds` 或 `IncreaseVerticalSemanticsBounds` 的自动化节点使用。传入实际语义主体和扩展轴，不改变布局、输入或焦点环的范围。[决定 §82](DECISIONS.md#82-线形进度和范围滑块的语义边界本轮授权)
+
 ## 横向内容排列
 
 `MaterialHorizontalArrangement` 提供固定 Foundation Horizontal 的物理像素排列，当前由 Chip、ButtonGroup、BottomAppBar、独立及原生 Expressive 菜单项、DateRangePickerHeadline 消费。
