@@ -89,6 +89,12 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 | `LookaheadRoot.TargetFor`、`InvalidateApproachPlacement`、`TargetLayoutUpdated` | 改用 `Lookahead.TargetFor(control)`、`root.InvalidateApproachArrange()` 及 `EventHandler<LookaheadTargetLayoutEventArgs>`。只读取已提交且未失效的目标。 |
 | 未指定 `TryGetTargetBounds` 或 `TryGetActualBounds` 的最后一个参数 | 两个固定版本的 `LookaheadScope.kt` 默认计入运动坐标系的偏移，现与位置查询一致。仅比较结构位置时传 `includeMotionFrameOfReference: false`。C# 可选参数写入调用方，升级后要重新编译才能应用新默认值。 |
 
+**兼容入口（本轮授权）** 已有显式根的 XAML 可继续使用 `LookaheadBox` 和 `ReferenceScope`。
+旧名称与新名称共用布局实现和注册属性。已有读取方可继续使用 `Entry`、`CoordinateReference`、
+`MeasureConstraints` 的 getter、`LookaheadRoot.TargetFor` 和 `InvalidateApproachPlacement`。
+根外使用旧盒子仍遵循原生布局，不会启动隐式预测。旧策略接口、旧结果构造器和非泛型事件订阅方需迁移。
+这些兼容入口保留整个 0.5 系列，后续仅在宣布破坏性版本、检查已知调用和 XAML 消费者完成迁移后移除。
+
 以同一版本升级 Runtime、Avalonia 和测试支持，验证首次布局、滚动中重定向、换父及模板回收。
 若仍依赖隐式局部树，回退调用方与三项动画依赖至原来配套的版本。仓内可从合并前的 `1012633e`
 取得配套实现，不能单独替换一个 DLL。此迁移不修改用户持久化数据。设计依据见[决定 83](DECISIONS.md#83-原生布局动效与显式预测本轮授权整合-050)。

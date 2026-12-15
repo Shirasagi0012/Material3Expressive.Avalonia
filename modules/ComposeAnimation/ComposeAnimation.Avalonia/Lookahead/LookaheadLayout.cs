@@ -17,6 +17,10 @@ public sealed record LookaheadLayoutResult(
     /// </summary>
     public Rect Slot { get; init; }
 
+    /// <summary>Compatibility view of the effective maximum. Use <see cref="Constraints"/> for both limits.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public Size MeasureConstraints => Constraints.MaxSize;
+
     /// <summary>Optional immutable policy data belonging to this target generation, never actual samples.</summary>
     public object? LayoutData { get; init; }
     internal bool HasLayoutFootprint { get; init; } = true;
@@ -38,6 +42,14 @@ public sealed class LookaheadLayoutSnapshot
     public Size Viewport { get; }
     /// <summary>The owner and coordinate origin of every result in this generation.</summary>
     public LookaheadRoot Root { get; }
+
+    /// <summary>For an explicit prediction tree the entry is always <see cref="Root"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public Control Entry => Root;
+    /// <summary>The root is also the origin of every published rectangle.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public Visual CoordinateReference => Root;
+
     /// <summary>
     /// Visible participants placed in this generation, including zero-size placements.
     /// Hidden and measured-only candidates have no published result.
