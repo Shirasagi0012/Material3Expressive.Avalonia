@@ -233,6 +233,14 @@ public class PullToRefreshBoxTests
             Assert.True(viewer.Offset.Y > 0);
             Assert.Equal(0, box.ActualState.DistanceFraction);
             touch.Send(148, RawPointerEventType.TouchCancel, new(60, start - 120)); Render(window);
+
+            // Removing just the AppBar must not reset the shared gesture policy.
+            var physical = Assert.IsType<SmoothScroll.Avalonia.Controls.ScrollViewerPresenter>(viewer.Presenter);
+            bar.ScrollBehavior = null; Render(window);
+            Assert.True(box.IsScrollConnected);
+            Assert.Equal(18d, physical.VerticalTouchSlop);
+            box.Content = null; Render(window);
+            Assert.Null(physical.VerticalTouchSlop);
         }
         finally { window.Close(); }
     }

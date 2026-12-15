@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -11,6 +12,7 @@ using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Styles;
 using Material3Expressive.TestSupport;
+using SmoothScroll.Avalonia.Controls;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -46,6 +48,37 @@ public class SearchAppBarScrollConnectionTests
             Assert.Equal(388, scene.Viewer.Viewport.Height);
             Assert.Equal(-52, connection.LastSnapshot.TopCollapsed * -1);
             Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { scene.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void FirstTouchMoveDispatchesTheRemainderAndRestoresTheOriginalSlop(double density)
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show();
+        using var touch = new HeadlessTouchInput(scene.Window);
+        try
+        {
+            scene.Window.SetRenderScaling(density); Render(scene.Window);
+            var presenter = Assert.IsType<ScrollViewerPresenter>(scene.Viewer.Presenter);
+            Assert.Equal(18d, presenter.VerticalTouchSlop);
+            touch.Send(16, RawPointerEventType.TouchBegin, new(200, 250));
+            touch.Send(32, RawPointerEventType.TouchUpdate, new(200, 226)); Render(scene.Window);
+            Assert.Equal(-6, scene.Behavior.State.ScrollOffset);
+            Assert.Equal(0, scene.Viewer.Offset.Y);
+            touch.Send(48, RawPointerEventType.TouchEnd, new(200, 226)); Render(scene.Window);
+            scene.Bar.ScrollBehavior = null; Render(scene.Window);
+            Assert.Null(presenter.VerticalTouchSlop);
+
+            presenter.VerticalTouchSlop = 12;
+            scene.Bar.ScrollBehavior = new SearchBarScrollBehavior(); Render(scene.Window);
+            Assert.True(Connection(scene.Screen)!.IsConnected);
+            Assert.Equal(12d, presenter.VerticalTouchSlop);
+            scene.Bar.ScrollBehavior = null; Render(scene.Window);
+            Assert.Equal(12d, presenter.VerticalTouchSlop);
         }
         finally { scene.Window.Close(); }
     }

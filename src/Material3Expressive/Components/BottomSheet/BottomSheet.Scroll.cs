@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -98,7 +97,6 @@ internal sealed class BottomSheetScrollConnection : IDisposable
     private readonly ScrollViewer _viewer;
     private readonly ScrollViewerPresenter _presenter;
     private readonly IDisposable _registration;
-    private readonly IDisposable? _touchSlop;
     private MaterialScrollCoordinator.Registration? _participant;
     private SheetScrollConfiguration? _configuration;
     private long _generation, _lastSequence;
@@ -107,7 +105,6 @@ internal sealed class BottomSheetScrollConnection : IDisposable
     internal BottomSheetScrollConnection(BottomSheet owner, ScrollViewer viewer, ScrollViewerPresenter presenter)
     {
         _owner = owner; _state = owner.State; _viewer = viewer; _presenter = presenter;
-        _touchSlop = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, (double)PointerSlop.Touch, BindingPriority.Template);
         viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerMovedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
@@ -186,6 +183,6 @@ internal sealed class BottomSheetScrollConnection : IDisposable
         _viewer.RemoveHandler(InputElement.PointerPressedEvent, BeforeInput);
         _viewer.RemoveHandler(InputElement.PointerMovedEvent, BeforeInput);
         _viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, BeforeInput);
-        _registration.Dispose(); _touchSlop?.Dispose();
+        _registration.Dispose();
     }
 }

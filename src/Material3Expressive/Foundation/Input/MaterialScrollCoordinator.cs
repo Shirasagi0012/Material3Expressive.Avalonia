@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -19,6 +20,7 @@ internal sealed class MaterialScrollCoordinator
     private readonly ScrollViewerPresenter _presenter;
     private readonly List<Registration> _registrations = [];
     private IDisposable? _attachment;
+    private IDisposable? _touchSlop;
     private InteractionTracker? _tracker;
     private readonly Func<double, CancellationToken, Task<double>> _preFling;
     private readonly Func<double, double, CancellationToken, Task<double>> _postFling;
@@ -48,6 +50,10 @@ internal sealed class MaterialScrollCoordinator
     private IDisposable Attach(InteractionTracker tracker)
     {
         _tracker = tracker;
+        // The viewport recognizes a single drag, regardless of how many nested
+        // participants share it. Keep an explicit presenter setting in control.
+        _touchSlop = _presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty,
+            (double)PointerSlop.Touch, BindingPriority.Template);
         _presenter.AddHandler(InputElement.PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         tracker.ConfigureVerticalScroll(new Factory(),
             delta => _registrations.Any(item => item.CanConsumeAtBoundary?.Invoke(delta) == true));
@@ -100,6 +106,8 @@ internal sealed class MaterialScrollCoordinator
         _presenter.RemoveHandler(InputElement.PointerPressedEvent, OnPressed);
         foreach (var registration in _registrations.ToArray()) registration.Detach();
         _tracker?.ConfigureVerticalScroll(null);
+        _touchSlop?.Dispose();
+        _touchSlop = null;
         _tracker = null;
     }
 
