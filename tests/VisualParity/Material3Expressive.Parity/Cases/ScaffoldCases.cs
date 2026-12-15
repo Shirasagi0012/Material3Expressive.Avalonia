@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Tokens;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -194,7 +195,7 @@ public sealed class ScaffoldCases
         {
             CaseDefaults.SetThemeColors(host, dark);
             host.Window.Resources[MaterialTokens.Sys.Color.Background] = Color.Parse(dark ? "#141218" : "#FFF7FF");
-            host.Window.Resources[MaterialTokens.Sys.Color.OnBackground] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.OnBackground);
         }
         public ProbePoint[] Measure()
         {

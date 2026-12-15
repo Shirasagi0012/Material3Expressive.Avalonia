@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -109,7 +110,16 @@ public class CardTests
             var one = new MaterialInteractionEvent.DragStart(); var two = new MaterialInteractionEvent.DragStart();
             first.Emit(one); first.Emit(two); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
             first.Emit(new MaterialInteractionEvent.DragStop(one)); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
+            var drop = new MaterialInteractionEvent.DragAndDropEnter();
+            first.Emit(drop);
+            Settle();
+            Assert.Equal(9, Surface(card).ShadowElevation);
+            first.Emit(new MaterialInteractionEvent.DragAndDropExit(drop));
+            Settle();
+            Assert.Equal(9, Surface(card).ShadowElevation);
+            Assert.Equal(InteractionState.Dragged, MaterialInteraction.GetOrCreate(card).LastInteraction);
             card.InteractionSource = second;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
             first.Emit(new MaterialInteractionEvent.DragCancel(two)); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
             var hover = new MaterialInteractionEvent.HoverEnter(); second.Emit(hover); Settle(); Assert.Equal(5, Surface(card).ShadowElevation);
             second.Emit(new MaterialInteractionEvent.HoverExit(hover)); Settle(); Assert.Equal(9, Surface(card).ShadowElevation);
@@ -443,7 +453,7 @@ public class CardTests
     {
         card.HorizontalAlignment = HorizontalAlignment.Center; card.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 320, Height = 160 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { card } }; window.Show(); window.UpdateLayout(); return window;
     }
     sealed class CountingCommand : ICommand

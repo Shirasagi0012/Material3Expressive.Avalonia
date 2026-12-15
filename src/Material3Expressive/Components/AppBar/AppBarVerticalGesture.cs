@@ -20,11 +20,9 @@ internal sealed class AppBarVerticalGesture(
 
     private IPointer? _pointer;
     private Point _start, _previous;
-    private Control? _layoutTarget;
     private TopLevel? _root;
+    private MouseDragObserver? _mouse;
     private Visual? _pressedVisual;
-    private (Point? Owner, Point? Source) _lastLocalPosition;
-    private ulong _lastMoveTime;
     private bool _dragging;
     private int _id;
     private readonly VelocityTracker _velocity = new();
@@ -54,53 +52,39 @@ internal sealed class AppBarVerticalGesture(
         _velocity.Move(e.Timestamp, (float)(point.Y * root.RenderScaling), root.PointToScreen(default).Y);
         if (!_dragging)
         {
-            var distance = directDrag
-                ? e.Pointer.Type == PointerType.Mouse ? .125 : 18
-                : (Application.Current?.PlatformSettings?.GetTapSize(e.Pointer.Type).Height ?? 10) / 2;
             var delta = point - _start;
-            if (Math.Abs(delta.Y) <= distance || Math.Abs(delta.Y) < Math.Abs(delta.X))
-                return;
+            double slop;
+            if (directDrag)
+            {
+                if (!PointerSlop.TryCross(e.Pointer.Type, delta.Y, out slop)) return;
+            }
+            else
+            {
+                var distance = (Application.Current?.PlatformSettings?.GetTapSize(e.Pointer.Type).Height ?? 10) / 2;
+                if (Math.Abs(delta.Y) <= distance || Math.Abs(delta.Y) < Math.Abs(delta.X)) return;
+                slop = Math.CopySign(distance, delta.Y);
+            }
 
             _dragging = true;
-            _previous = new Point(_previous.X, _previous.Y + Math.Sign(delta.Y) * distance);
+            _previous = new Point(_previous.X, _previous.Y + slop);
             Capture(e.Pointer);
             if (directDrag && e.Pointer.Type == PointerType.Mouse && Target is Control target)
-            {
-                _layoutTarget = target;
-                target.LayoutUpdated += LayoutUpdated;
-            }
+                _mouse = new(target, _pressedVisual, _velocity.RepeatLast);
         }
 
         var movement = (float)(point.Y - _previous.Y);
         _previous = point;
-        _lastMoveTime = e.Timestamp;
-        if (_layoutTarget is not null) _lastLocalPosition = LocalPosition();
+        _mouse?.Moved(e);
         Scroll(movement, _id);
         e.Handled = true;
     }
 
-    // Core's scene reprocesses the last mouse position after layout. An already
-    // captured drag receives no displacement, but this is an input to its LSQ2 fit.
-    // HitPathTracker suppresses a redundant Move when the last position in both
-    // the recognizer and its hit child stayed the same, even if the bar resized.
-    private (Point? Owner, Point? Source) LocalPosition() =>
-        (_layoutTarget is null ? null : _root?.TranslatePoint(_previous, _layoutTarget),
-         _pressedVisual is null ? null : _root?.TranslatePoint(_previous, _pressedVisual));
-
-    private void LayoutUpdated(object? sender, EventArgs args)
-    {
-        var local = LocalPosition();
-        if (local == _lastLocalPosition || _root is not { } root) return;
-        _lastLocalPosition = local;
-        _velocity.Move(_lastMoveTime, (float)(_previous.Y * root.RenderScaling), root.PointToScreen(default).Y);
-    }
-
     private void StopTrackingLayout()
     {
-        if (_layoutTarget is { } target) target.LayoutUpdated -= LayoutUpdated;
-        _layoutTarget = null;
-        _root = null;
+        _mouse?.Dispose();
+        _mouse = null;
         _pressedVisual = null;
+        _root = null;
     }
 
     protected override void PointerReleased(PointerReleasedEventArgs e)
@@ -134,6 +118,5 @@ internal sealed class AppBarVerticalGesture(
             stopped(0, _id, true);
         }
 
-        _velocity.Reset();
     }
 }

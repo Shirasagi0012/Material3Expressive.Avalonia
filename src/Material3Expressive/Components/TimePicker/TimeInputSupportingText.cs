@@ -14,8 +14,11 @@ namespace Material3Expressive.Components;
 // while Avalonia's HarfBuzz shaper adds the paragraph spacing to every glyph.
 internal sealed class TimeInputSupportingText : MaterialTextBlock
 {
+    // BodySmall reserves two whole lines regardless of the fallback runs in the hint.
+    public TimeInputSupportingText() => MaterialText.SetLineHeightStyle(this, LineHeightStyle.Material);
+
     private (double Height, double[] Origins)? _paragraph;
-    internal double ParagraphHeight
+    internal new double ParagraphHeight
     {
         get
         {

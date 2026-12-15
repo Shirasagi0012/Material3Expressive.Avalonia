@@ -109,7 +109,7 @@ public sealed class SheetState : AvaloniaObject
         if (_owner == owner) return;
         if (_owner is not null) throw new InvalidOperationException("A SheetState can be attached to only one BottomSheet at a time.");
         _owner = owner;
-        _scope = AnimationScope.Get(owner).CreateChild("Bottom sheet state");
+        _scope = AnimationScope.CreateAttachment(owner, "Bottom sheet state");
     }
     internal void Detach(BottomSheet owner)
     {
@@ -241,7 +241,7 @@ public sealed class SheetState : AvaloniaObject
         var scope = _scope ?? throw new InvalidOperationException("Mount a BottomSheet before animating its measured state.");
         var owner = _owner!;
         var configured = show ? owner.ShowAnimation : owner.HideAnimation;
-        if (configured is not { Stiffness: > 0 } motion) throw new InvalidOperationException("The bottom sheet motion theme is not ready.");
+        if (configured is not { IsReady: true } motion) throw new InvalidOperationException("The bottom sheet motion theme is not ready.");
         var spec = new SpringSpec<float>(motion.DampingRatio, motion.Stiffness);
         CancelMutation(); _dragging = false;
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);

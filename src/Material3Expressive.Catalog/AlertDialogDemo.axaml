@@ -26,7 +26,14 @@
         <StackPanel Spacing="16">
           <TextBlock Text="Custom content" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
           <TextBox PlaceholderText="Name" />
-          <Button Content="Done" Click="OnCloseBasic" Theme="{StaticResource MaterialTextButtonTheme}" HorizontalAlignment="Right" />
+          <TextBlock Text="Preview the back gesture" />
+          <Slider x:Name="BackProgress" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.2"
+                  AutomationProperties.Name="Back gesture progress" ValueChanged="OnBackProgressChanged" />
+          <WrapPanel HorizontalAlignment="Right">
+            <Button Content="Reset" Click="OnResetPreview" Theme="{StaticResource MaterialTextButtonTheme}" />
+            <Button Content="Go back" Click="OnCommitPreview" Theme="{StaticResource MaterialTextButtonTheme}" />
+            <Button Content="Done" Click="OnCloseBasic" Theme="{StaticResource MaterialTextButtonTheme}" />
+          </WrapPanel>
         </StackPanel>
       </m3:MaterialSurface>
     </m3:BasicAlertDialog>

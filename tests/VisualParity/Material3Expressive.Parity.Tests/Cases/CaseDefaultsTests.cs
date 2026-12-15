@@ -1,3 +1,4 @@
+using static Material3Expressive.Parity.Tests.ParityFixture;
 using System.Reflection;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -9,7 +10,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class CaseDefaultsTests
 {
     [AvaloniaFact]
     public async Task CaseDefaultsSupplyAllComposeRolesWithoutFallingThroughToMcu()

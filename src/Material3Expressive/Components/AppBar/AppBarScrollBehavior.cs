@@ -238,7 +238,7 @@ internal static class AppBarSettle
         FrameScope scope,
         CancellationToken cancellationToken)
     {
-        if (state.CollapsedFraction is < .01f or 1)
+        if (AppBarFractions.IsSettled(state.CollapsedFraction))
             return default;
 
         var remainingVelocity = velocity;
@@ -269,7 +269,7 @@ internal static class AppBarSettle
             await SuspendAnimation.AnimateToAsync(
                 scope,
                 animation,
-                state.CollapsedFraction < .5f ? 0 : state.HeightOffsetLimit,
+                AppBarFractions.SnapTarget(state.CollapsedFraction, state.HeightOffsetLimit),
                 snap,
                 block: frame => state.HeightOffset = frame.Value,
                 cancellationToken: cancellationToken);

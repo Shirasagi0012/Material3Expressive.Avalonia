@@ -3,22 +3,20 @@ using Avalonia.Threading;
 using System.Reflection;
 using ComposeAnimation.Runtime;
 using ComposeAnimation.TestSupport;
+using Xunit.Abstractions;
 using static ComposeAnimation.Test.Ui;
 
 namespace ComposeAnimation.Test;
 
 /// <summary>
-/// Stage 5a allocation guard for the whole frame path (ManualFrameSource -> FrameClock hop ->
-/// batch -> Animatable runs). Per running animation a steady frame allocates nothing; what is left
-/// is a constant per frame: the manual source's own wait (TestSupport) plus the D4 dispatcher hop
-/// (ContinueWith's continuation task and Avalonia's DispatcherOperation), which can only go with
-/// an ordering change.
+/// Steady-state allocation guard for ManualFrameSource -> dispatcher -> batch -> Animatable.
+/// Both the source and dispatcher may allocate per frame, independent of the animation count.
 /// </summary>
-public class FrameClockAllocationTest
+public class FrameClockAllocationTest(ITestOutputHelper output)
 {
     private const int Warm = 200, Frames = 200;
-    // Source wait (~312 B) + hop (~356 B) measured at stage 5a, with headroom for runtime noise.
-    private const double MaxBytesPerFrame = 1024;
+    // 528 B with .NET 10 / Avalonia 12.1.5 on x64. Leave room for runtime noise.
+    private const double MaxBytesPerFrame = 640;
 
     private static double SteadyBytesPerFrame(int animations)
     {
@@ -71,6 +69,7 @@ public class FrameClockAllocationTest
         SteadyBytesPerFrame(10);
         var few = SteadyBytesPerFrame(10);
         var many = SteadyBytesPerFrame(200);
+        output.WriteLine($"Allocated per frame: 10 animations = {few:F1} B, 200 animations = {many:F1} B.");
         Assert.True(many - few < 8, $"190 extra animations cost {many - few:F1} B per frame (few={few:F1}, many={many:F1}).");
         Assert.True(many <= MaxBytesPerFrame, $"steady frame allocated {many:F1} B (limit {MaxBytesPerFrame}).");
     });

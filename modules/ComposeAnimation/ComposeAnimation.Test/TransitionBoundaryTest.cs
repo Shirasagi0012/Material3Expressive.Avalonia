@@ -9,6 +9,27 @@ public class TransitionBoundaryTest
     private static TweenSpec<double> Tween(double duration = 100) => new(Ms(duration), easing: new LinearEasing());
 
     [Fact]
+    public void SeekPlayback_UsesNearestTickWithinTheSampledMillisecond()
+    {
+        // Transition.kt rounds to nanoseconds. At .378 the single-precision fraction
+        // maps to 47,250,000 ns on a 125 ms segment, up to a few ns of conversion noise.
+        Assert.Equal(TimeSpan.FromTicks(472500), SeekPlayback.ToPlayTime(Ms(125), .378f));
+        Assert.Equal(TimeSpan.FromTicks(9999), SeekPlayback.ToPlayTime(Ms(1), .999999));
+        Assert.Equal(Ms(1), SeekPlayback.ToPlayTime(Ms(2), .5));
+        Assert.Equal(TimeSpan.MaxValue, SeekPlayback.ToPlayTime(TimeSpan.MaxValue, 1));
+    }
+
+    [Fact]
+    public void StartDelay_SaturatesAtTheLastRepresentableInstant()
+    {
+        var spec = new StartDelayAnimationSpec<double>(Tween(), TimeSpan.MaxValue - Ms(1));
+        var animation = new TargetBasedAnimation<double>(spec, new DoubleConverter(), 0, 1);
+        Assert.Equal(TimeSpan.MaxValue, animation.Duration);
+        Assert.Equal(0, animation.GetValue(TimeSpan.MaxValue - Ms(2)));
+        Assert.Equal(1, animation.GetValue(TimeSpan.MaxValue));
+    }
+
+    [Fact]
     public void StartDelay_PreservesInitialVelocityBeforeOffsetAndComposesWithTweenDelay()
     {
         var spec = new StartDelayAnimationSpec<double>(
@@ -24,6 +45,22 @@ public class TransitionBoundaryTest
         Assert.True(animation.IsFinished(Ms(170)));
         Assert.Equal(12, animation.GetValue(Ms(170)));
         Assert.Equal(100, animation.GetVelocity(Ms(170)), 8);
+    }
+
+    [Fact]
+    public void StartDelay_SamplesTerminalVelocityAtDurationInsteadOfSnappingTheWrappedSpring()
+    {
+        var spring = new SpringSpec<float>(.6f, 800, .01f);
+        var direct = new TargetBasedAnimation<float>(spring, new FloatConverter(), 0, 1, 0);
+        var delayed = new TargetBasedAnimation<float>(
+            new StartDelayAnimationSpec<float>(spring, Ms(49)), new FloatConverter(), 0, 1, 0);
+
+        // Fixed Core StartDelayVectorizedAnimationSpec inherits the vector default.
+        // The underlying FloatSpringSpec separately overrides its end velocity to zero.
+        Assert.Equal(Ms(333), delayed.Duration);
+        Assert.Equal(0, direct.GetVelocity(direct.Duration));
+        Assert.Equal(.040660225f, delayed.GetVelocity(delayed.Duration), 6);
+        Assert.Equal(delayed.GetVelocity(delayed.Duration), delayed.GetVelocity(Ms(800)));
     }
 
     [Fact]
@@ -88,6 +125,52 @@ public class TransitionBoundaryTest
     }
 
     [Fact]
+    public void IdleFrameDoesNotStartATimelineBeforeAChildArrives()
+    {
+        using var root = new Transition<bool>(false);
+        root.OnFrame(Ms(0));
+        var value = root.AnimateDouble(s => s ? 1 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        root.OnFrame(Ms(250));
+        Assert.Equal(0, value.Value);
+        root.OnFrame(Ms(300));
+        Assert.Equal(.5, value.Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task DeferredCancellationWakesAnIdleDriverAfterComposition(bool immediatelyConfirm) => OnUi(async () =>
+    {
+        using var frames = new ManualFrameSource();
+        var window = new AnimationTestWindow(frames);
+        using var stop = new CancellationTokenSource();
+        var state = new DeferredTransitionState<bool>(false);
+        using var parent = new DeferredTransition<bool>(state);
+        try
+        {
+            window.Show();
+            using var deferred = parent.CreateDeferredAnimation(new DoubleConverter());
+            var channel = deferred.Animate(_ => Tween(), s => s ? 1 : 0);
+            var loop = parent.RunAsync(window.AnimationRoot, stop.Token);
+            state.Defer(true);
+            frames.Pump(Ms(16));
+            frames.Pump(Ms(16));
+            state.AnimateTo(false);
+            if (immediatelyConfirm) state.AnimateTo(true);
+            deferred.Animate(_ => Tween(), .6, null, s => s ? 1 : 0);
+            if (!immediatelyConfirm) frames.Pump(Ms(16)); // The composition that observes the cancellation.
+            frames.Pump(Ms(16)); // The new effect's initial frame.
+            Assert.Equal(.6, channel.Value, 6);
+            frames.Pump(Ms(50));
+            Assert.Equal(immediatelyConfirm ? .8 : .3, channel.Value, 6);
+            stop.Cancel();
+            await loop;
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public void EmptyTransitionAndRemovalOfLastChild_CanComplete()
     {
         using var root = new Transition<int>(0);
@@ -147,6 +230,48 @@ public class TransitionBoundaryTest
         await AnimationStopAssert.StoppedAsync(run);
         window.Close();
     });
+
+    [Theory]
+    [InlineData(.000001)]
+    [InlineData(double.MaxValue)]
+    public Task ResumingAtADifferentScalePreservesTheFirstSample(double scale) => OnUi(async () =>
+    {
+        var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        using var root = new Transition<bool>(false);
+        var value = root.AnimateDouble(s => s ? 100 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        using var firstCancellation = new CancellationTokenSource();
+        var first = root.RunAsync(window.AnimationRoot, firstCancellation.Token);
+        clock.Pump(Ms(0));
+        clock.Pump(Ms(50));
+        firstCancellation.Cancel();
+        await AnimationStopAssert.StoppedAsync(first);
+
+        try
+        {
+            root.DurationScale = scale;
+            root.OnFrame(Ms(1000));
+            Assert.Equal(Ms(50), root.PlayTime);
+            Assert.Equal(50, value.Value, 8);
+            root.OnFrame(Ms(1001));
+            Assert.Equal(scale < 1 ? 100 : 50, value.Value, 8);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public void TinyPositiveScaleCompletesFiniteWorkOnTheFirstPositiveDelta()
+    {
+        using var root = new Transition<bool>(false) { DurationScale = double.Epsilon };
+        var value = root.AnimateDouble(s => s ? 100 : 0, _ => Tween());
+        root.UpdateTarget(true);
+        root.OnFrame(Ms(0));
+        Assert.Equal(0, value.Value);
+        root.OnFrame(Ms(1));
+        Assert.Equal(100, value.Value);
+        Assert.False(root.IsRunning);
+    }
 
     [Fact]
     public Task CancelledLoop_CanResumeWithoutCountingInactiveTime() => OnUi(async () =>

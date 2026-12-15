@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Platform;
 using Avalonia.Utilities;
 using Avalonia.VisualTree;
@@ -29,19 +30,36 @@ public sealed class InputElementInteractionSource : IDisposable
 
     public ScrollGestureBindings GestureBindings { get; set; } = ScrollGestureBindings.CreateDefault();
 
-    public double ScrollInputMultiplier { get; set; } = 1;
+    public double ScrollInputMultiplier
+    {
+        get;
+        set => field = NonNegative(value, nameof(ScrollInputMultiplier));
+    } = 1;
 
-    public double ZoomInputMultiplier { get; set; } = 1;
+    public double ZoomInputMultiplier
+    {
+        get;
+        set => field = NonNegative(value, nameof(ZoomInputMultiplier));
+    } = 1;
 
     /// <summary>Optional vertical touch/pen slop in DIP. With the horizontal axis disabled,
     /// the first recognized movement consumes only this slop and dispatches its remainder.
     /// Null retains the native manipulation threshold and first-move behavior.</summary>
-    public double? VerticalTouchSlop { get; set; }
+    public double? VerticalTouchSlop
+    {
+        get;
+        set => field = value is { } slop ? NonNegative(slop, nameof(VerticalTouchSlop)) : null;
+    }
+
+    private static double NonNegative(double value, string name) =>
+        double.IsFinite(value) && value >= 0
+            ? value : throw new ArgumentOutOfRangeException(name, value, "Must be finite and non-negative.");
 
     private readonly InteractionTracker _tracker;
     private readonly InputElement _inputElement;
     private readonly double _manipulationStartDistance;
     private IPointer? _firstContact;
+    private bool _reservedX, _reservedY;
     private Point _firstPosition;
     private IPointer? _secondContact;
     private Point _secondPosition;
@@ -311,6 +329,10 @@ public sealed class InputElementInteractionSource : IDisposable
         }
 
         _firstContact = e.Pointer;
+        // A child can have a larger touch slop than this presenter. Remember
+        // the hit path before either recognizer decides to capture.
+        _reservedX = IScrollGestureSource.IsReserved(_inputElement, e.Source, Orientation.Horizontal);
+        _reservedY = IScrollGestureSource.IsReserved(_inputElement, e.Source, Orientation.Vertical);
         _activeDragAction = action;
         _activeModifiers = e.KeyModifiers;
         _pressedPosition = position;
@@ -318,8 +340,10 @@ public sealed class InputElementInteractionSource : IDisposable
         _translationRoot = _inputElement.GetVisualRoot() as Visual;
         _firstRootPosition = _pressedRootPosition = e.GetPosition(_translationRoot);
         _trackedTranslation = default;
-        _velocityTracker = new VelocityTracker();
-        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(e.Timestamp), default);
+        var estimator = UsesVerticalTouchSlop(e.Pointer.Type) ? _tracker.VerticalTouchVelocity : null;
+        _velocityTracker = estimator is null ? new VelocityTracker()
+            : new VelocityTracker(estimator, LayoutHelper.GetLayoutScale(_inputElement));
+        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(e.Timestamp), default, _pressedRootPosition.Y);
     }
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
@@ -408,7 +432,7 @@ public sealed class InputElementInteractionSource : IDisposable
                 var accumulated = _trackedTranslation;
                 var overSlop = accumulated.Y - Math.Sign(accumulated.Y) * VerticalTouchSlop!.Value;
                 ApplyTranslation(new Vector(0, overSlop));
-                TrackVelocity(e.Timestamp, accumulated);
+                TrackVelocity(e.Timestamp, accumulated, _firstRootPosition.Y);
             }
             return;
         }
@@ -430,13 +454,13 @@ public sealed class InputElementInteractionSource : IDisposable
         {
             if (!ApplyTranslation(delta))
                 return;
-            // Core's velocity tracker accumulates pointer-change deltas for moving targets.
             _trackedTranslation += delta;
-            TrackVelocity(e.Timestamp, _trackedTranslation);
         }
 
         _firstPosition = position;
         _firstRootPosition = e.GetPosition(_translationRoot);
+        if (_activeDragAction != ScrollGestureAction.Zoom)
+            TrackVelocity(e.Timestamp, _trackedTranslation, _firstRootPosition.Y);
         e.Handled = true;
     }
 
@@ -474,12 +498,12 @@ public sealed class InputElementInteractionSource : IDisposable
             PositionXSourceMode == mode ? translation.X : 0,
             PositionYSourceMode == mode ? translation.Y : 0);
 
-    private void TrackVelocity(ulong timestamp, Vector position)
+    private void TrackVelocity(ulong timestamp, Vector position, double rootY = 0)
     {
         if (_velocityTracker is null)
             return;
 
-        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(timestamp), position);
+        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(timestamp), position, rootY);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -628,8 +652,8 @@ public sealed class InputElementInteractionSource : IDisposable
             return true;
 
         UpdateChainingTarget();
-        var xDistance = PositionXSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.X);
-        var yDistance = PositionYSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.Y);
+        var xDistance = _reservedX || PositionXSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.X);
+        var yDistance = _reservedY || PositionYSourceMode is InteractionSourceMode.Disabled ? 0 : Math.Abs(delta.Y);
 
         if (xDistance > 0
             && IsAtBoundaryForChaining(
@@ -662,7 +686,7 @@ public sealed class InputElementInteractionSource : IDisposable
     }
 
     private bool UsesVerticalTouchSlop(PointerType pointerType) =>
-        VerticalTouchSlop is { } slop && double.IsFinite(slop) && slop >= 0 &&
+        VerticalTouchSlop.HasValue &&
         pointerType is PointerType.Touch or PointerType.Pen &&
         PositionXSourceMode == InteractionSourceMode.Disabled &&
         PositionYSourceMode != InteractionSourceMode.Disabled && _activeDragAction != ScrollGestureAction.Zoom;
@@ -814,7 +838,7 @@ public sealed class InputElementInteractionSource : IDisposable
 
     private bool IsClaimedByDescendantScrollable(IPointer pointer) =>
         pointer.Captured is Visual captured
-        && captured is IScrollable
+        && captured is IScrollable or IScrollGestureSource
         && _inputElement is Visual input
         && !ReferenceEquals(captured, input)
         && input.IsVisualAncestorOf(captured);

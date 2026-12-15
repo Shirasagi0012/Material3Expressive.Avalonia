@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
@@ -314,6 +315,47 @@ public sealed class MenuBarThemeTests
     }
 
     [AvaloniaFact]
+    public void ContainedBarSharesNativeItemsAndTracksContainerTokensWithoutChangingTheDefault()
+    {
+        using var clock = new MotionTestClockScope();
+        var (menu, file, _, _, _, edit) = Bar();
+        var window = Show(menu);
+        try
+        {
+            var itemTheme = window.FindResource("MaterialMenuBarItemTheme");
+            var defaultHeight = menu.Bounds.Height;
+            menu.Theme = (ControlTheme)window.FindResource("MaterialContainedMenuBarTheme")!;
+            Flush(window);
+            Assert.Equal(Color(window, MaterialTokens.Sys.Color.SurfaceContainer), Brush(menu.Background));
+            Assert.Equal(new CornerRadius(12), menu.CornerRadius);
+            Assert.Equal(new Thickness(4, 0), menu.Padding);
+            Assert.Equal(defaultHeight, menu.Bounds.Height);
+            Assert.Same(itemTheme, file.Theme);
+            Assert.Same(itemTheme, edit.Theme);
+            Assert.Equal(4, Left(file, window));
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarContainer] = Colors.Orange;
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarShape] = new CornerRadius(16);
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarPadding] = new Thickness(9, 2);
+            Flush(window);
+            Assert.Equal(Colors.Orange, Brush(menu.Background));
+            Assert.Equal(new CornerRadius(16), menu.CornerRadius);
+            Assert.Equal(9, Left(file, window));
+            Assert.Equal(defaultHeight + 4, menu.Bounds.Height);
+            menu.Background = Brushes.Blue;
+            menu.Resources[MaterialTokens.Comp.Menu.ContainedBarContainer] = Colors.Green;
+            Flush(window);
+            Assert.Same(Brushes.Blue, menu.Background);
+            menu.ClearValue(Menu.BackgroundProperty);
+            menu.ClearValue(Menu.ThemeProperty);
+            Flush(window);
+            Assert.Equal(Colors.Transparent, Brush(menu.Background));
+            Assert.Equal(0, Left(file, window));
+            Assert.Equal(defaultHeight, menu.Bounds.Height);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void TopLevelItem_IsLabelLargeOnSurface_With40ContainerIn48TouchTarget()
     {
         using var clock = new MotionTestClockScope();
@@ -538,11 +580,99 @@ public sealed class MenuBarThemeTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(Key.F10, PhysicalKey.F10)]
+    [InlineData(Key.Escape, PhysicalKey.Escape)]
+    public void F10OptInUsesNativeNavigationAndReturnsFocus(Key closeKey, PhysicalKey physical)
+    {
+        using var clock = new MotionTestClockScope();
+        var (menu, file, _, _, _, edit) = Bar();
+        var field = new Border { Focusable = true };
+        var root = new StackPanel { Children = { menu, field } };
+        var window = Show(root);
+        try
+        {
+            field.Focus();
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.False(menu.IsOpen);
+            MenuAppearance.SetActivateOnF10(menu, true);
+            window.KeyPress(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+            window.KeyPress(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+            Assert.False(menu.IsOpen);
+            window.KeyRelease(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+            Settle(clock, window);
+            Assert.True(menu.IsOpen);
+            Assert.True(file.IsFocused);
+            Assert.True(Header(file) is AccessText { ShowAccessKey: true });
+            Press(window, Key.Right, PhysicalKey.ArrowRight);
+            Assert.True(edit.IsFocused);
+            Press(window, closeKey, physical);
+            Assert.False(menu.IsOpen);
+            Assert.True(field.IsFocused);
+            Assert.True(Header(file) is AccessText { ShowAccessKey: false });
+
+            root.Children.Remove(menu);
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.False(menu.IsOpen);
+            root.Children.Insert(0, menu);
+            Flush(window);
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.True(file.IsFocused);
+            Press(window, Key.Escape, PhysicalKey.Escape);
+            MenuAppearance.SetActivateOnF10(menu, false);
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.False(menu.IsOpen);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void F10LeavesModifiedHandledDisabledAndPopupInputAlone()
+    {
+        using var clock = new MotionTestClockScope();
+        var (menu, _, _, _, _, _) = Bar();
+        MenuAppearance.SetActivateOnF10(menu, true);
+        var target = new Border { Focusable = true };
+        var popupTarget = new Border { Width = 40, Height = 24, Focusable = true };
+        var popup = new Popup { Child = popupTarget, PlacementTarget = target, ShouldUseOverlayLayer = true };
+        var window = Show(new StackPanel { Children = { menu, target, popup } });
+        try
+        {
+            target.Focus();
+            window.KeyPress(Key.F10, RawInputModifiers.Shift, PhysicalKey.F10, null);
+            window.KeyRelease(Key.F10, RawInputModifiers.None, PhysicalKey.F10, null);
+            Assert.False(menu.IsOpen);
+            target.KeyDown += Handled;
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.False(menu.IsOpen);
+            target.KeyDown -= Handled;
+            var commands = 0;
+            var shortcut = new KeyBinding { Gesture = new KeyGesture(Key.F10), Command = new RelayCommand(() => commands++) };
+            window.KeyBindings.Add(shortcut);
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.Equal(1, commands);
+            Assert.False(menu.IsOpen);
+            window.KeyBindings.Remove(shortcut);
+            menu.IsEnabled = false;
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.False(menu.IsOpen);
+            menu.IsEnabled = true;
+            popup.Open();
+            Flush(window);
+            Assert.True(popupTarget.Focus());
+            Press(window, Key.F10, PhysicalKey.F10);
+            Assert.False(menu.IsOpen);
+            Assert.True(popupTarget.IsFocused);
+        }
+        finally { popup.Close(); window.Close(); }
+
+        static void Handled(object? sender, KeyEventArgs e) => e.Handled = true;
+    }
+
     [AvaloniaFact]
     public void AltTap_ActivatesTheBar_WithTheFirstItemHighlighted()
     {
-        // Avalonia 12.1.2's AccessKeyHandler opens the main menu on an Alt tap; F10 is not wired
-        // natively (IMainMenu mentions it, nothing handles it), and the theme does not add it.
+        // Avalonia 12.1.5 handles Alt natively. Optional F10 activation must not replace it.
         using var clock = new MotionTestClockScope();
         var (menu, file, _, _, _, edit) = Bar();
         var window = Show(menu);

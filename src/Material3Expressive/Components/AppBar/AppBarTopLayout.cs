@@ -42,12 +42,9 @@ internal sealed class AppBarTopChrome : Panel
     private Animatable<Color>? _container;
     private bool _pending;
     private readonly Dictionary<Control, (Color Color, Style Style)> _actionDefaults = [];
-    private readonly Dictionary<Control, (Control Parent, IDisposable Binding)> _insetSlots = [];
     private int _left, _right, _top, _bottom, _smallHeight, _expandedHeight;
     private int _lastLimitHeight = int.MinValue;
     private int _limitHeight;
-    private static readonly CubicBezierEasing TitleAlpha = new(.8f, 0, .8f, .15f);
-    private static readonly ColorConverter ColorConverter = new();
     private AppBarCompositionVisuals? _composition;
     private Control? _compositionBackground;
     private CompositionSolidColorVisual? _compositionBackgroundVisual;
@@ -97,7 +94,7 @@ internal sealed class AppBarTopChrome : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("Top app bar");
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "Top app bar");
         _drag = new AppBarDirectDrag(
             this,
             () => Owner.ScrollBehavior is { IsPinned: false } behavior ? behavior.State : null,
@@ -132,8 +129,6 @@ internal sealed class AppBarTopChrome : Panel
         foreach (var (control, entry) in _actionDefaults)
             control.Styles.Remove(entry.Style);
         _actionDefaults.Clear();
-        foreach (var entry in _insetSlots.Values) entry.Binding.Dispose();
-        _insetSlots.Clear();
         _attachScope?.Dispose(); _attachScope = null;
         _container = null;
         _pending = false;
@@ -232,28 +227,11 @@ internal sealed class AppBarTopChrome : Panel
             owner.TitleHorizontalAlignment);
     }
 
-    private Color ContainerTarget =>
-        Owner.HasTwoRows
-            ? Interpolate(
-                BaseContainer,
-                Owner.ScrolledContainerColor,
-                (float)ComposeEasings.FastOutLinearIn.Ease(_state?.CollapsedFraction ?? 0))
-            : (_state?.OverlappedFraction ?? 0) > .01
-                ? Owner.ScrolledContainerColor
-                : BaseContainer;
+    private Color ContainerTarget => TopAppBarAppearance.ContainerColor(
+        Owner.HasTwoRows, _state?.CollapsedFraction ?? 0, _state?.OverlappedFraction ?? 0,
+        BaseContainer, Owner.ScrolledContainerColor);
 
     private Color BaseContainer => (Owner.Background as ISolidColorBrush)?.Color ?? default;
-
-    private static Color Interpolate(Color a, Color b, float fraction)
-    {
-        Span<double> first = stackalloc double[4];
-        Span<double> last = stackalloc double[4];
-        ColorConverter.To(a, first);
-        ColorConverter.To(b, last);
-        for (var i = 0; i < 4; i++)
-            first[i] = MathUtils.Lerp((float)first[i], (float)last[i], Math.Clamp(fraction, 0, 1));
-        return ColorConverter.From(first);
-    }
 
     private void Paint(Color color)
     {
@@ -277,8 +255,10 @@ internal sealed class AppBarTopChrome : Panel
         var fraction = _state?.CollapsedFraction ?? 0;
         if (updateTitles)
         {
-            Small.Title.SetLayerAlpha(CompositionEnabled ? 1 : owner.HasTwoRows ? (float)TitleAlpha.Ease(fraction) : 1);
-            Expanded.Title.SetLayerAlpha(CompositionEnabled ? 1 : 1 - fraction);
+            var (small, expanded) = CompositionEnabled
+                ? (1f, 1f) : TopAppBarAppearance.TitleOpacities(owner.HasTwoRows, fraction);
+            Small.Title.Opacity = small;
+            Expanded.Title.Opacity = expanded;
             Small.Title.HiddenSemantics = owner.HasTwoRows && fraction < .5;
             Expanded.Title.HiddenSemantics = fraction >= .5;
         }
@@ -341,36 +321,6 @@ internal sealed class AppBarTopChrome : Panel
         Small.SetValue(MaterialWindowInsets.AppliedInsetsProperty, insets);
         Expanded.SetValue(MaterialWindowInsets.AppliedInsetsProperty, new Thickness(insets.Left, 0, insets.Right, 0));
         MaterialWindowInsets.Refresh(Small); MaterialWindowInsets.Refresh(Expanded);
-        var slotParents = new Dictionary<Control, Control>();
-        foreach (var row in owner.HasTwoRows ? new[] { Small, Expanded } : new[] { Small })
-        {
-            // Realize templates before measuring children that read consumed insets.
-            var slots = row.Title.Children.OfType<ContentPresenter>();
-            if (row.Children[0] is Border { Child: ContentPresenter navigation }) slots = slots.Prepend(navigation);
-            foreach (var slot in slots)
-            {
-                // ApplyTemplate only realizes a changed slot. UpdateChild would rebuild
-                // a non-recycling template on every measure and replace the bound root.
-                slot.ApplyTemplate();
-                if (slot.Child is { } child) slotParents.TryAdd(child, row);
-            }
-        }
-        // Direct actions are logically parented to the TopAppBar and do not pass
-        // through ContentPresenter; generated data containers do pass through it.
-        foreach (var item in owner.Items.OfType<Control>()) slotParents[item] = Small;
-        var actionsPresenter = Small.Children[2].GetVisualDescendants().OfType<ItemsPresenter>().FirstOrDefault();
-        foreach (var container in actionsPresenter?.Panel?.Children.ToArray() ?? []) slotParents[container] = Small;
-        foreach (var removed in _insetSlots.Keys.Except(slotParents.Keys).ToArray())
-        { _insetSlots[removed].Binding.Dispose(); _insetSlots.Remove(removed); }
-        foreach (var (child, parent) in slotParents)
-        {
-            if (_insetSlots.TryGetValue(child, out var previous))
-            {
-                if (ReferenceEquals(previous.Parent, parent)) continue;
-                previous.Binding.Dispose();
-            }
-            _insetSlots[child] = (parent, MaterialWindowInsets.BindConsumptionParent(child, parent));
-        }
         var width = Math.Max(0, Px(availableSize.Width) - _left - _right);
         var constraint = new Size(
             width / scale,
@@ -383,19 +333,8 @@ internal sealed class AppBarTopChrome : Panel
         // the action-row's inherited color. Project the same default at style priority.
         // A local foreground or an application style remains authoritative.
         var color = Owner.ActionIconContentColor;
+        var actionsPresenter = Small.Children[2].GetVisualDescendants().OfType<ItemsPresenter>().FirstOrDefault();
         var controls = actionsPresenter?.Panel?.Children.ToArray() ?? [];
-        var realizedInsets = false;
-        foreach (var control in controls)
-        {
-            if (_insetSlots.ContainsKey(control)) continue;
-            _insetSlots[control] = (Small, MaterialWindowInsets.BindConsumptionParent(control, Small));
-            realizedInsets = true;
-        }
-        if (realizedInsets)
-        {
-            Small.InvalidateMeasure(); Small.Measure(constraint);
-            _smallHeight = Px(Small.DesiredSize.Height);
-        }
         foreach (var removed in _actionDefaults.Keys.Except(controls).ToArray())
         {
             removed.Styles.Remove(_actionDefaults[removed].Style);
@@ -526,6 +465,7 @@ internal sealed class AppBarTopRow : Panel
     internal AppBarTitle Title => (AppBarTitle)Children[1];
 
     private int _height, _maxHeight, _width, _navWidth, _actionsWidth, _titleWidth, _titleHeight, _navHeight, _actionsHeight;
+    private int _titleBottomPadding;
     internal int MaximumHeight => _maxHeight;
 
     internal string CompositionHeight(double scale) =>
@@ -551,13 +491,9 @@ internal sealed class AppBarTopRow : Panel
             string liveY;
             if (Lower && i == 1)
             {
-                var titleBottom = MathUtils.DipToPx(Chrome.Owner.TitleBottomPadding, scale);
-                var pad = titleBottom - (_titleHeight - Title.LastBaseline(scale));
-                if (pad + _titleHeight > _maxHeight)
-                    pad -= pad + _titleHeight - _maxHeight;
                 // Avalonia's expression parser associates consecutive subtraction to
                 // the right. Group the original layout's left-to-right arithmetic.
-                liveY = $"({liveContentHeight} - {_titleHeight}) - {(titleBottom == 0 ? 0 : Math.Max(0, pad))}";
+                liveY = $"({liveContentHeight} - {_titleHeight}) - {_titleBottomPadding}";
             }
             else
             {
@@ -601,6 +537,9 @@ internal sealed class AppBarTopRow : Panel
                 ? owner.EffectiveCollapsedHeight
                 : owner.EffectiveExpandedHeight;
         _maxHeight = Math.Max(Px(height), _titleHeight) + Px(Padding.Top) + Px(Padding.Bottom);
+        var bottom = Lower ? Px(owner.TitleBottomPadding) : 0;
+        _titleBottomPadding = bottom == 0 ? 0
+            : Math.Clamp(bottom - (_titleHeight - Title.LastBaseline(scale)), 0, _maxHeight - _titleHeight);
         var offset = Lower || !owner.HasTwoRows ? owner.ScrollBehavior?.State.HeightOffset ?? 0 : 0;
         _height = double.IsFinite(availableSize.Height)
             ? Math.Max(0, _maxHeight + (float.IsNaN(offset) ? 0 : MathUtils.RoundToInt(offset)))
@@ -631,16 +570,7 @@ internal sealed class AppBarTopRow : Panel
             x += Px(Padding.Left) + start - x;
         else if (x + _titleWidth > _width - _actionsWidth)
             x += Px(Padding.Left) + _width - _actionsWidth - x - _titleWidth;
-        var y = (contentHeight - _titleHeight) / 2;
-        if (Lower)
-        {
-            var bottom = Px(owner.TitleBottomPadding);
-            var pad = bottom - (_titleHeight - Title.LastBaseline(scale));
-            if (pad + _titleHeight > _maxHeight)
-                pad -= pad + _titleHeight - _maxHeight;
-            y = contentHeight - _titleHeight - (bottom == 0 ? 0 : Math.Max(0, pad));
-        }
-
+        var y = Lower ? contentHeight - _titleHeight - _titleBottomPadding : (contentHeight - _titleHeight) / 2;
         Title.Arrange(new Rect(x / scale, y / scale, _titleWidth / scale, _titleHeight / scale));
         Children[2].Arrange(
             new Rect(
@@ -663,45 +593,6 @@ internal sealed class AppBarTitle : Panel
     }
 
     static AppBarTitle() => AffectsMeasure<AppBarTitle>(HorizontalPaddingProperty);
-
-    internal void SetLayerAlpha(float alpha)
-    {
-        // Avalonia 12.1.2 culls composition visuals at effective opacity <= .003.
-        // A mask composites the original nonzero layer alpha without that cull.
-        // Keep the ordinary group-opacity path outside this small-alpha boundary.
-        if (alpha is > 0 and <= .003f)
-        {
-            var mask = new AlphaMaskVisual(alpha)
-            {
-                Width = 1,
-                Height = 1
-            };
-            RenderOptions.SetRequiresFullOpacityHandling(mask, true);
-            mask.Measure(new Size(1, 1));
-            mask.Arrange(new Rect(0, 0, 1, 1));
-            Opacity = 1;
-            OpacityMask = new VisualBrush(mask)
-            {
-                Stretch = Stretch.Fill
-            };
-        }
-        else
-        {
-            OpacityMask = null;
-            Opacity = alpha;
-        }
-    }
-
-    private sealed class AlphaMaskVisual(float alpha) : Control
-    {
-        public override void Render(DrawingContext context)
-        {
-            // Group opacity uses SKPaint.ColorF; SolidColorBrush.Opacity would truncate
-            // sub-byte alpha to zero in Avalonia's solid-paint conversion.
-            using (context.PushOpacity(alpha))
-                context.DrawRectangle(Brushes.Black, null, new Rect(Bounds.Size));
-        }
-    }
 
     public static readonly StyledProperty<TextStyle?> TitleStyleProperty =
         AvaloniaProperty.Register<AppBarTitle, TextStyle?>(nameof(TitleStyle));
@@ -840,26 +731,14 @@ internal sealed class AppBarTitle : Panel
     internal int LastBaseline(double scale)
     {
         var y = 0;
-        var last = 0;
-        foreach (var presenter in Children.OfType<ContentPresenter>())
+        var last = int.MinValue;
+        foreach (var presenter in Children)
         {
-            var descendants = presenter.GetVisualDescendants()
-                .OfType<Control>()
-                .ToArray();
-            if (descendants.FirstOrDefault(c => c.IsSet(TextBlock.BaselineOffsetProperty)) is { } supplied)
-                last = y + MathUtils.DipToPx(TextBlock.GetBaselineOffset(supplied), scale);
-            else if (descendants.OfType<TextBlock>().FirstOrDefault() is { TextLayout: { } layout } &&
-                     layout.TextLines.Count > 0)
-                last = y + MathUtils.DipToPx(
-                    layout.TextLines
-                        .Take(layout.TextLines.Count - 1)
-                        .Sum(line => line.Height) + layout.TextLines[^1].Baseline,
-                    scale);
-
+            var line = MaterialTextBaseline.Read(presenter, scale).Last;
+            if (line != int.MinValue) last = Math.Max(last, y + line);
             y += MathUtils.DipToPx(presenter.DesiredSize.Height, scale);
         }
-
-        return last;
+        return last == int.MinValue ? 0 : last;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

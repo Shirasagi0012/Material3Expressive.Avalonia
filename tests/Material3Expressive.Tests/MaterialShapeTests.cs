@@ -5,7 +5,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -13,12 +12,45 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Interaction;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
 
 public class MaterialShapeTests
 {
+    [AvaloniaTheory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void CapturedShapeKeepsItsLogicalUnitsAndCurvesWhenTheSourceChanges(FlowDirection direction)
+    {
+        var percent = new RelativeScalar(.42, RelativeUnit.Relative);
+        var cut = new CutCornerShape(12) { TopStart = percent };
+        var round = new RoundedCornerShape(12) { TopEnd = percent };
+        var polygon = new RoundedPolygonShape(MaterialShapes.MaterialShapeCatalog.Fan, 16);
+        foreach (var shape in new MaterialShape[] { cut, round, polygon })
+        {
+            var smaller = new Size(40.75, 31);
+            var larger = new Size(140.5, 83);
+            var before = shape.CreateOutline(smaller, direction, 1.25);
+            var after = shape.CreateOutline(larger, direction, 1.25);
+            var writer = shape.CaptureOutline(direction, 1.25)!;
+            switch (shape)
+            {
+                case CutCornerShape: cut.TopStart = new(0, RelativeUnit.Absolute); break;
+                case RoundedCornerShape: round.TopEnd = new(0, RelativeUnit.Absolute); break;
+                case RoundedPolygonShape: polygon.StartAngle = 90; break;
+            }
+            Assert.NotEqual(before.ToString(), shape.CreateOutline(smaller, direction, 1.25).ToString());
+            foreach (var (size, expected) in new[] { (smaller, before), (larger, after) })
+            {
+                var outline = new PathGeometry { FillRule = expected.FillRule };
+                using (var path = outline.Open()) writer(path, new Rect(size));
+                Assert.Equal(expected.ToString(), outline.ToString());
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void PolygonOutlineCentersWithoutNormalizingOrMirroringItsSource()
     {
@@ -246,7 +278,7 @@ public class MaterialShapeTests
         MaterialButton.SetPressedShape(button, new CutCornerShape(4));
 
         var window = new MotionTestWindow { Width = 320, Height = 200 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         button.Theme = (ControlTheme)window.FindResource("MaterialOutlinedToggleButtonTheme")!;
         window.Content = new StackPanel { Background = Brushes.Transparent, Children = { button } };
         window.Show();
@@ -311,7 +343,7 @@ public class MaterialShapeTests
 
         var backdrop = new StackPanel { Background = Brushes.Transparent, Children = { button } };
         var window = new MotionTestWindow { Width = 320, Height = 200 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = backdrop;
         window.Show();
         window.UpdateLayout();

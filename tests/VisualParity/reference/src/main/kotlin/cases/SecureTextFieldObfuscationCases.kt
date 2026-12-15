@@ -33,7 +33,9 @@ class SecureTextFieldObfuscationCases {
             })
             var enabled by mutableStateOf(true)
             var layout:TextLayoutResult?=null
-            val filter = if (c.action == "pin") InputTransformation.maxLength(6).then(InputTransformation {
+            // Both native and state-backed Avalonia cases share this TextFieldState reference.
+            val pin = c.action == "pin" || c.action == "state-pin"
+            val filter = if (pin) InputTransformation.maxLength(6).then(InputTransformation {
                 if (!asCharSequence().all { it in '0'..'9' }) revertAllChanges()
             }) else null
             host.mount {
@@ -54,18 +56,9 @@ class SecureTextFieldObfuscationCases {
                 }
             };host.frame(0);requester.requestFocus();host.draw();host.frame(0)
             val frameGrid = FrameGrid(host)
-            fun semantics(node:Any):List<SemanticsConfiguration> {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                return listOfNotNull(own)+children.flatMap{semantics(checkNotNull(it))}
-            }
-            fun all()=semantics(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
-            fun type(character:Char) {
-                // Fixed desktop Foundation recognizes text only from AWT KEY_TYPED;
-                // a generic codePoint KeyDown is a navigation event, not text input.
-                val native=java.awt.event.KeyEvent(java.awt.Canvas(),java.awt.event.KeyEvent.KEY_TYPED,
-                    1000+host.timeUs/1000,0,java.awt.event.KeyEvent.VK_UNDEFINED,character)
-                host.scene.sendKeyEvent(KeyEvent(Key.Unknown,KeyEventType.Unknown,codePoint=character.code,nativeEvent=native))
+            fun all()=semanticsUnder(probe.coordinates)
+            fun type(character: Char) {
+                host.typeCharacter(character)
                 host.scheduler.runCurrent()
             }
             fun insert(value:String) {
@@ -78,7 +71,7 @@ class SecureTextFieldObfuscationCases {
                     number("length",state.text.length.toDouble(),"utf16",definition="secure-field.input-length"),
                     flag("focused",all().any{it.getOrElse(SemanticsProperties.Focused){false}},definition="secure-field.focused"))))))
             }
-            if(c.action=="pin"){
+            if(pin){
                 var time=0L
                 for((name,input) in listOf("one" to "1","reject-letter" to "x","two" to "2",
                     "insert-four" to "3456","reject-seventh" to "7","replace-selection" to "9")){
@@ -90,7 +83,12 @@ class SecureTextFieldObfuscationCases {
                 frameGrid.advanceTo(time+1500000);host.draw();sample("hidden")
                 return@use
             }
-            frameGrid.advanceTo(16000);type('a');host.draw();host.frame(16000);sample("first-input")
+            frameGrid.advanceTo(16000)
+            if (c.action == "after-surrogate") state.edit {
+                replace(0, length, "😀ab")
+                selection = TextRange(2)
+            } else type('a')
+            host.draw();host.frame(16000);sample("first-input")
             frameGrid.advanceTo(516000)
             when(c.action) {
                 "replacement"->{state.edit{selection=TextRange(0,length)};type('b')}
@@ -99,6 +97,7 @@ class SecureTextFieldObfuscationCases {
                 "blur"->focus.clearFocus()
                 "hidden"->mode=TextObfuscationMode.Hidden
                 "supplementary"->insert("😀")
+                "after-surrogate"->type('x')
                 "disable"->enabled=false
                 else->type('b')
             }

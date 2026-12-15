@@ -1,0 +1,49 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.SegmentedButtonSamples" Spacing="16">
+    <TextBlock Text="Segmented button" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <m3:SingleChoiceSegmentedButtonRow>
+        <m3:SegmentedButton Content="Day" IsSelected="True" Click="OnSingleSegmentClick" />
+        <m3:SegmentedButton Content="Week" Click="OnSingleSegmentClick" />
+        <m3:SegmentedButton Content="Month" Click="OnSingleSegmentClick" />
+    </m3:SingleChoiceSegmentedButtonRow>
+    <m3:MultiChoiceSegmentedButtonRow>
+        <m3:SegmentedButton Content="Unread" Click="OnMultiSegmentClick" />
+        <m3:SegmentedButton Content="Starred" IsSelected="True" Click="OnMultiSegmentClick" />
+        <m3:SegmentedButton Content="Archived" IsEnabled="False" />
+    </m3:MultiChoiceSegmentedButtonRow>
+    <m3:SingleChoiceSegmentedButtonRow BaseShape="8">
+        <m3:SegmentedButton Content="List" Click="OnSingleSegmentClick" InactiveIcon="{m3:Symbol List}" />
+        <m3:SegmentedButton Content="Grid" IsSelected="True" Click="OnSingleSegmentClick" InactiveIcon="{m3:Symbol GridView}" />
+    </m3:SingleChoiceSegmentedButtonRow>
+    <m3:SingleChoiceSegmentedButtonRow>
+        <m3:SegmentedButton Content="Cut start" IsSelected="True" Click="OnSingleSegmentClick">
+            <m3:SegmentedButton.Shape><m3:CutCornerShape TopStart="16" BottomStart="16" /></m3:SegmentedButton.Shape>
+        </m3:SegmentedButton>
+        <m3:SegmentedButton Content="Middle" Click="OnSingleSegmentClick" />
+        <m3:SegmentedButton Content="Cut end" Click="OnSingleSegmentClick">
+            <m3:SegmentedButton.Shape><m3:CutCornerShape TopEnd="16" BottomEnd="16" /></m3:SegmentedButton.Shape>
+        </m3:SegmentedButton>
+    </m3:SingleChoiceSegmentedButtonRow>
+    <TextBlock Text="Reusable selection icons" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <CheckBox x:Name="StandaloneIconSelection" Content="Selected" IsChecked="True" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <Border Width="40" Height="32">
+            <m3:SegmentedButtonIcon IsActive="{Binding IsChecked, ElementName=StandaloneIconSelection}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <m3:SegmentedButtonIcon IsActive="{Binding IsChecked, ElementName=StandaloneIconSelection}"
+                                InactiveContent="{m3:Symbol StarBorder}" ActiveContent="{m3:Symbol Star}"
+                                Foreground="#6750A4" HorizontalAlignment="Left" VerticalAlignment="Center" />
+        <m3:SegmentedButtonIcon IsActive="{Binding IsChecked, ElementName=StandaloneIconSelection}"
+                                HorizontalAlignment="Left" VerticalAlignment="Center">
+            <m3:SegmentedButtonIcon.ActiveContent>
+                <Border Width="28" Height="12" Background="#146C4C" CornerRadius="4" />
+            </m3:SegmentedButtonIcon.ActiveContent>
+            <m3:SegmentedButtonIcon.InactiveContent>
+                <Border Width="12" Height="20" Background="#79747E" CornerRadius="4" />
+            </m3:SegmentedButtonIcon.InactiveContent>
+        </m3:SegmentedButtonIcon>
+    </StackPanel>
+</StackPanel>

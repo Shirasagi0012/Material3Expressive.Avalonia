@@ -4,11 +4,8 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <IsPackable>false</IsPackable>
-        <!-- Exercise the pinned platform raw-touch route, not synthetic scroll notifications. -->
-        <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
-        <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);AVA3001</MSBuildWarningsNotAsErrors>
     </PropertyGroup>
+    <Import Project="../Shared/HeadlessPlatform.props" />
 
     <ItemGroup>
         <PackageReference Include="Avalonia.Headless.XUnit"/>
@@ -16,6 +13,7 @@
         <ProjectReference Include="../../modules/ComposeAnimation/ComposeAnimation.TestSupport/ComposeAnimation.TestSupport.csproj" />
         <ProjectReference Include="../../modules/MaterialTypography.Roboto/MaterialTypography.Roboto.csproj" />
         <PackageReference Include="coverlet.collector"/>
+        <PackageReference Include="Mono.Cecil" PrivateAssets="all"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk"/>
         <PackageReference Include="xunit.v3"/>
         <PackageReference Include="xunit.runner.visualstudio">
@@ -26,7 +24,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Material3Expressive\Material3Expressive.csproj"/>
-        <Compile Include="../Shared/Input/*.cs" Link="TestSupport/Input/%(Filename)%(Extension)" />
     </ItemGroup>
 
     <!-- Compiled style includes lose their source paths. Keep the entry point and

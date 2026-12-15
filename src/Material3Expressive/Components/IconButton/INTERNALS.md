@@ -188,6 +188,16 @@ Avalonia Window 默认提供 OnSurface；用例在未指定 AmbientColor 时给 
 
 `icon-button` 的 content-ink 用例对照运行中替换、禁用及清除 Foreground，分别采集修改当帧与下一帧。`icon-button-source` 对照换源、取消和形状重建后的呈现；字体图标与 OS 辅助技术需另行验证。
 
+### 原生颜色刷新的事件帧（本轮授权复核）
+
+两份固定 `IconButton.kt` 在组合时读取可用状态、容器与内容色。Avalonia 的主题属性、外部可变画刷和伪类同步更新，
+`IconButtonAmbientTests.FeedbackInkTracksItsLiveColorProviderThroughInputDisableAndReparent` 也直接读取更新后的反馈色。
+保留这一契约，避免短暂遮盖调用方设置或在已禁用时仍显示可按压的原生控件。
+对同一时刻尚未送帧的桌面参考，`content-ink` 修改、清除或禁用时可读到旧色。Filled、Vibrant Standard
+的后续 192、336、416、576 和 800 ms 样本均在原容差内。最后两处原有的错误悬停已修复。
+`icon-button-source.filled.fixed.disable` 的两处即时变化也在下一帧恢复一致。
+这不改变应用接口。需要比较组合结果时，应同时保留即时与送帧后的两个读数。
+
 ## 外部交互源与形变生命周期
 
 `InteractionSource` 为空时使用每实例内部源。原生 Button 拥有激活；源负责观察和反馈，不写 IsChecked。
@@ -204,8 +214,10 @@ preserveSurfaceMotion，仅 IconButton 使用：结束旧 ripple/state-layer 动
 固定 AndroidX/Core 的 ripple 工厂都将 focusRingShape 纳入节点身份；key(shapes) 重建形状或
 切回静态形状时，Surface 同步重建 indication、清除旧波纹，保留形状 collector 的独立状态。
 首次形状配置不属于节点替换，不能清除挂载后刚收到的交互；重挂载会重置该初始化标记。
-原生按住时换源与禁用一样，在 Clickable 的组合更新期间取消 Press；复用控制器已有的下一次
-组合提交路径，使形状取消保留旧帧姿态和速度，不对普通源事件或外部 Press 换源统一增加延迟。
+本轮授权按[交互源换绑决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)处理按压与悬停。
+原生按压的取消发生在换绑提交中，因此形状已有的一次目标提交就够了。再单独延迟会让
+Tonal 的 128 ms 半径从 Core 的 12.478718 变成约 10.054415 DIP。外部按压采用独立记忆的
+collectIsPressedAsState。换源后不重放旧按压，直到新来源首次发出事件才更新记忆值。
 测试入口为 IconButtonInteractionSourceTests、双端 `icon-button-source`；Catalog TooltipDemo 展示与 Label 共享源。
 
 反馈颜色取决于上游 `IconButton.kt` 中 indication 相对于内容色 provider 的位置：普通/Vibrant Standard 使用父级 ambient，Filled、Tonal 和 Outlined（含 Vibrant）使用实际 Foreground。自定义模板可将旧状态层 Token 绑定到 `Surface.StateLayerBrush` 以指定独立反馈色。

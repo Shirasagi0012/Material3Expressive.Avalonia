@@ -126,9 +126,10 @@ internal sealed class SharedTransitionCoordinator : IDisposable
             if (result.NeedsLayout && !allowFallback) return false;
             var committed = _scope.TryCommitSessions(request.Generation, batch =>
             {
-                foreach (var pair in result.Pairs)
+                foreach (var match in result.Pairs)
                 {
-                    if (!_backend.Accepts(pair)) continue;
+                    if (!_backend.Accepts(match)) continue;
+                    var pair = _backend.PreviewHandoff(match) is { } preview ? match with { Preview = preview } : match;
                     var existing = _motions.SingleOrDefault(m => !m.Session.IsClosed && m.Session.Uses(pair.Source) && m.Session.Uses(pair.Target));
                     var spec = _boundsSpec(pair);
                     if (existing is not null)

@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Material3Expressive.Components;
@@ -40,14 +38,7 @@ public sealed class TooltipContainerShapeCases
     {
         var c = writer.Metadata.ReadConfig<TooltipContainerShapeConfig>();
         await using var host = new AvaloniaHost(writer, 256, 192);
-        host.Window.Template = new FuncControlTemplate<Window>((owner, names) =>
-        {
-            var presenter = new ContentPresenter();
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            names.Register(layers.Name, layers); return layers;
-        });
+        host.UsePopupLayer(registerPresenter: false, bindBackground: true);
         CaseDefaults.SetThemeColors(host, false);
         var cut = new CutCornerShape { TopStart = new(18, RelativeUnit.Absolute), TopEnd = new(4, RelativeUnit.Absolute),
             BottomEnd = new(14, RelativeUnit.Absolute), BottomStart = new(2, RelativeUnit.Absolute) };

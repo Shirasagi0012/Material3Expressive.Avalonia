@@ -34,7 +34,7 @@ public sealed class LookaheadPosition : Decorator, ILookaheadLayoutNode, ILookah
 
     public LookaheadPosition()
     {
-        _scopeBinding = new ScopeResumeBinding(this, () => _attached, Reset);
+        _scopeBinding = new ScopeResumeBinding(this, () => _attached, Reset, binding => binding.Preserve(_position));
     }
 
     // D17: a rebuild while attached keeps the animatable (value and velocity where the cancelled
@@ -155,19 +155,18 @@ public sealed class LookaheadPosition : Decorator, ILookaheadLayoutNode, ILookah
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
+        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(ConstrainedMeasure.Padding(this)));
         return finalSize;
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         CheckPlacement();
-        return Child is { } child ? ConstrainedMeasure.Measure(child, availableSize) : default;
+        return ConstrainedMeasure.MeasureContent(this, availableSize);
     }
 
     private void CheckPlacement()
     {
-        CheckPadding();
         var context = LookaheadScope.FindParticipatingContext(this);
         if (_context is not null && _context != context)
         {
@@ -180,28 +179,19 @@ public sealed class LookaheadPosition : Decorator, ILookaheadLayoutNode, ILookah
         }
     }
 
-    private void CheckPadding()
-    {
-        if (Padding != default)
-        {
-            throw new NotSupportedException("LookaheadPosition does not support Padding. Use child Margin.");
-        }
-    }
-
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
     Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
-        CheckPadding();
-        return Child is { } child ? builder.MeasureChild(child, constraints) : constraints.MinSize;
+        return ConstrainedMeasure.MeasureContent(this, constraints, builder.MeasureChild);
     }
     Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
     {
         CheckPlacement();
-        return Child is { } child ? ConstrainedMeasure.MeasureChild(child, constraints) : constraints.MinSize;
+        return ConstrainedMeasure.MeasureContent(this, constraints, ConstrainedMeasure.MeasureChild);
     }
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
-        if (Child is { } child) builder.Place(child, bounds);
+        if (Child is { } child) builder.Place(child, bounds.Deflate(ConstrainedMeasure.Padding(this)));
     }
 
     protected override Size MeasureCore(Size availableSize)

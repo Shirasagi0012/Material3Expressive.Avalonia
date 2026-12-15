@@ -3,9 +3,7 @@
   <Styles.Resources>
     <!-- Reuse IconButton's interaction and sizing; only the icon slot differs. -->
     <ControlTemplate x:Key="AppBarIconTemplate" TargetType="m3:IconButton">
-      <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
-                       MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-                       ContainerMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.ContainerHeight}}"
+      <m3:ButtonLayout ContainerMinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.ContainerHeight}}"
                        ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.ContainerHeight}}"
                        HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}">
         <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}"

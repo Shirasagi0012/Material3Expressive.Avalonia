@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Xunit;
@@ -17,6 +18,47 @@ namespace Material3Expressive.Tests;
 
 public class TooltipLabelTests
 {
+    [AvaloniaFact]
+    public async Task PresentationWaitsForCompositionAndSurvivesScopeReplacement()
+    {
+        using var clock = new MotionTestClockScope();
+        var old = new MaterialInteractionSource();
+        var next = new MaterialInteractionSource();
+        var label = Create(old);
+        var root = new Grid { Background = Brushes.White, Children = { label } };
+        var window = DialogTests.Show(root);
+        old.Emit(new MaterialInteractionEvent.HoverEnter());
+        Flush(window);
+        Assert.False(label.IsPresented);
+        window.MouseDown(new Point(5, 5), MouseButton.Left);
+        window.MouseUp(new Point(5, 5), MouseButton.Left);
+        var scope = AnimationScope.Get(label);
+        await scope.Diagnostics.EndAsync();
+        Assert.NotSame(scope, AnimationScope.Get(label));
+        Frame(window, clock);
+        Assert.True(label.IsPresented);
+        label.InteractionSource = next;
+        next.Emit(new MaterialInteractionEvent.DragStart());
+        Flush(window);
+        Assert.True(label.IsPresented);
+        Frame(window, clock);
+        Assert.False(label.IsPresented);
+        var press = new MaterialInteractionEvent.Press(default);
+        next.Emit(press);
+        Frame(window, clock);
+        Assert.True(label.IsPresented);
+        next.Emit(new MaterialInteractionEvent.CancelPress(press));
+        Flush(window);
+        Assert.True(label.IsPresented);
+        Frame(window, clock);
+        Assert.False(label.IsPresented);
+        next.Emit(press);
+        root.Children.Remove(label);
+        Flush(window);
+        Assert.False(label.IsPresented);
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
     [AvaloniaFact]
     public void OverlappingInteractions_RemoveByIdentity_AndOnlyHideAfterLastEnd()
     {
@@ -28,21 +70,21 @@ public class TooltipLabelTests
         var drag = new MaterialInteractionEvent.DragStart();
         var press = new MaterialInteractionEvent.Press(default);
         Assert.False(label.IsPresented);
-        source.Emit(hover); Frame(clock, window); Assert.True(label.IsPresented);
+        source.Emit(hover); Frame(window, clock); Assert.True(label.IsPresented);
         source.Emit(drag); source.Emit(press);
         source.Emit(new MaterialInteractionEvent.HoverExit(hover));
         source.Emit(new MaterialInteractionEvent.CancelPress(new(default)));
         source.Emit(new MaterialInteractionEvent.DragStop(drag));
-        Frame(clock, window); Assert.True(label.IsPresented);
+        Frame(window, clock); Assert.True(label.IsPresented);
         source.Emit(new MaterialInteractionEvent.Release(press));
-        Frame(clock, window); Assert.False(label.IsPresented);
+        Frame(window, clock); Assert.False(label.IsPresented);
         source.Emit(new MaterialInteractionEvent.Focus());
-        Frame(clock, window); Assert.False(label.IsPresented);
-        source.Emit(drag); Frame(clock, window); Assert.True(label.IsPresented);
+        Frame(window, clock); Assert.False(label.IsPresented);
+        source.Emit(drag); Frame(window, clock); Assert.True(label.IsPresented);
         source.Emit(new MaterialInteractionEvent.DragCancel(drag));
-        Frame(clock, window); Assert.False(label.IsPresented);
+        Frame(window, clock); Assert.False(label.IsPresented);
         source.Emit(press); source.Emit(new MaterialInteractionEvent.CancelPress(press));
-        Flush(window); Assert.False(label.IsPresented);
+        Frame(window, clock); Assert.False(label.IsPresented);
         Assert.Equal(0, clock.PendingFrameCount);
     }
 
@@ -123,17 +165,17 @@ public class TooltipLabelTests
         var window = DialogTests.Show(new Grid { Background = Brushes.White, Children = { label } });
         var hover = new MaterialInteractionEvent.HoverEnter();
         var drag = new MaterialInteractionEvent.DragStart();
-        source.Emit(hover); Frame(clock, window); Assert.True(label.IsPresented);
+        source.Emit(hover); Frame(window, clock); Assert.True(label.IsPresented);
         window.MouseDown(new Point(10, 10), MouseButton.Left);
         window.MouseUp(new Point(10, 10), MouseButton.Left);
-        Frame(clock, window); Assert.Equal(persistent, label.IsPresented);
-        source.Emit(drag); Frame(clock, window); Assert.Equal(persistent, label.IsPresented);
+        Frame(window, clock); Assert.Equal(persistent, label.IsPresented);
+        source.Emit(drag); Frame(window, clock); Assert.Equal(persistent, label.IsPresented);
         source.Emit(new MaterialInteractionEvent.HoverExit(hover));
-        source.Emit(new MaterialInteractionEvent.DragStop(drag)); Frame(clock, window);
+        source.Emit(new MaterialInteractionEvent.DragStop(drag)); Frame(window, clock);
         Assert.Equal(persistent, label.IsPresented);
-        source.Emit(hover); Frame(clock, window); Assert.True(label.IsPresented);
+        source.Emit(hover); Frame(window, clock); Assert.True(label.IsPresented);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, "Escape");
-        Flush(window); Assert.True(label.IsPresented);
+        Frame(window, clock); Assert.True(label.IsPresented);
     }
 
     [AvaloniaFact]
@@ -143,16 +185,16 @@ public class TooltipLabelTests
         var old = new MaterialInteractionSource(); var next = new MaterialInteractionSource();
         var label = Create(old); var root = new Grid { Children = { label } };
         var window = DialogTests.Show(root);
-        old.Emit(new MaterialInteractionEvent.DragStart()); Frame(clock, window); Assert.True(label.IsPresented);
-        label.InteractionSource = next; Flush(window); Assert.False(label.IsPresented);
-        old.Emit(new MaterialInteractionEvent.HoverEnter()); Frame(clock, window); Assert.False(label.IsPresented);
-        next.Emit(new MaterialInteractionEvent.HoverEnter()); Frame(clock, window); Assert.True(label.IsPresented);
-        root.Children.Remove(label); Flush(window); Assert.False(label.IsPresented);
+        old.Emit(new MaterialInteractionEvent.DragStart()); Frame(window, clock); Assert.True(label.IsPresented);
+        label.InteractionSource = next; Frame(window, clock); Assert.False(label.IsPresented);
+        old.Emit(new MaterialInteractionEvent.HoverEnter()); Frame(window, clock); Assert.False(label.IsPresented);
+        next.Emit(new MaterialInteractionEvent.HoverEnter()); Frame(window, clock); Assert.True(label.IsPresented);
+        root.Children.Remove(label); Frame(window, clock); Assert.False(label.IsPresented);
         next.Emit(new MaterialInteractionEvent.DragStart());
-        root.Children.Add(label); Frame(clock, window); Assert.False(label.IsPresented);
-        next.Emit(new MaterialInteractionEvent.Press(default)); Frame(clock, window); Assert.True(label.IsPresented);
-        label.IsPersistent = true; Flush(window); Assert.True(label.IsPresented);
-        label.IsPersistent = false; Flush(window); Assert.False(label.IsPresented);
+        root.Children.Add(label); Frame(window, clock); Assert.False(label.IsPresented);
+        next.Emit(new MaterialInteractionEvent.Press(default)); Frame(window, clock); Assert.True(label.IsPresented);
+        label.IsPersistent = true; Frame(window, clock); Assert.True(label.IsPresented);
+        label.IsPersistent = false; Frame(window, clock); Assert.False(label.IsPresented);
         Assert.Equal(0, clock.PendingFrameCount);
         Assert.Null(window.MotionRoot.Diagnostics.LastError);
     }
@@ -190,11 +232,11 @@ public class TooltipLabelTests
         int clicks = 0; chip.Click += (_, _) => clicks++;
         var window = DialogTests.Show(new Grid { Children = { label } });
         var center = chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(center); Frame(clock, window); Assert.True(label.IsPresented);
-        window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left); Frame(clock, window);
+        window.MouseMove(center); Frame(window, clock); Assert.True(label.IsPresented);
+        window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left); Frame(window, clock);
         Assert.Equal(1, clicks);
         Assert.Same(chip, window.FocusManager!.GetFocusedElement());
-        window.MouseMove(new Point(10, 10)); Frame(clock, window); Assert.False(label.IsPresented);
+        window.MouseMove(new Point(10, 10)); Frame(window, clock); Assert.False(label.IsPresented);
     }
 
     [AvaloniaFact]
@@ -223,6 +265,11 @@ public class TooltipLabelTests
         var first = control.TranslatePoint(default, window)!.Value;
         var last = control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value;
         return new Point(Math.Min(first.X, last.X), first.Y);
+    }
+    static void Frame(Window window, MotionTestClockScope clock)
+    {
+        clock.SendFrame(clock.Now);
+        Flush(window);
     }
     static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
     static void Frame(MotionTestClockScope clock, Window window)

@@ -30,7 +30,7 @@ var strategy = new PaneSceneStrategy(PaneSceneLayout.ListDetail)
 Display.Scene = strategy.CalculateScene(stack);
 ```
 
-当窗口配置或返回栈改变时重新计算场景。准备动画的窗口需在初始化时调用 `AnimationScope.Initialize(this)`。
+当窗口配置或返回栈改变时重新计算场景。
 
 ## 变体与属性
 
@@ -44,7 +44,11 @@ Display.Scene = strategy.CalculateScene(stack);
 
 ## 使用限制与注意事项
 
-内容工厂应返回可由宿主独占的控件，需跨页面卸载保留的编辑数据由应用按内容键保存。Catalog 的 **Adaptive navigation scenes** 可打开邮件、查看发件人、返回及切换主辅布局。[维护说明](INTERNALS.md)
+内容工厂应返回可由宿主独占的控件，需跨页面卸载保留的编辑数据由应用按内容键保存。
+
+本轮授权调整了隐藏窗格随场景切换而入场时的创建时机。宿主在提交新目标的下一帧调用内容工厂。
+在此之前移除页面会取消创建。应用应在更新返回栈时写入业务状态，在工厂或控件挂载时获取页面引用。
+初次显示的内容以及已显示窗格的内容替换仍立即创建。Catalog 的 **Adaptive navigation scenes** 可打开邮件、查看发件人、返回及切换主辅布局。[维护说明](INTERNALS.md)
 ## 场景内返回
 
 应用订阅每条记录的弹栈请求。一次返回可能跨过多个相同内容键的条目。没有场景内返回目标时，宿主将事件留给外层导航。

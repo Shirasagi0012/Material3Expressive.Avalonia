@@ -12,7 +12,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Avalonia.Utilities;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
@@ -24,7 +23,7 @@ using Material3Expressive.Foundation.Rendering;
 namespace Material3Expressive.Components;
 
 /// <summary>A wide rail which expands over the current TopLevel, with a dismissible scrim.</summary>
-public class ModalWideNavigationRail : WideNavigationRail
+public partial class ModalWideNavigationRail : WideNavigationRail, IOverlayBackTarget
 {
     internal static readonly StyledProperty<Foundation.Motion.SpringSpec> EffectsAnimationProperty = AvaloniaProperty.Register<ModalWideNavigationRail, Foundation.Motion.SpringSpec>(nameof(EffectsAnimation));
     internal Foundation.Motion.SpringSpec EffectsAnimation { get => GetValue(EffectsAnimationProperty); set => SetValue(EffectsAnimationProperty, value); }
@@ -43,6 +42,10 @@ public class ModalWideNavigationRail : WideNavigationRail
     public static readonly StyledProperty<IBrush?> ScrimBrushProperty = AvaloniaProperty.Register<ModalWideNavigationRail, IBrush?>(nameof(ScrimBrush));
     public static readonly StyledProperty<CornerRadius> CollapsedCornerRadiusProperty = AvaloniaProperty.Register<ModalWideNavigationRail, CornerRadius>(nameof(CollapsedCornerRadius));
     public static readonly StyledProperty<CornerRadius> ExpandedCornerRadiusProperty = AvaloniaProperty.Register<ModalWideNavigationRail, CornerRadius>(nameof(ExpandedCornerRadius));
+    public static readonly StyledProperty<bool> UseSoftwareKeyboardInsetProperty =
+        Dialog.UseSoftwareKeyboardInsetProperty.AddOwner<ModalWideNavigationRail>();
+    /// <summary>Keep the modal surface and scrim above the docked keyboard. Defaults to true.</summary>
+    public bool UseSoftwareKeyboardInset { get => GetValue(UseSoftwareKeyboardInsetProperty); set => SetValue(UseSoftwareKeyboardInsetProperty, value); }
     public static readonly StyledProperty<bool> ShouldDismissOnBackPressProperty = AvaloniaProperty.Register<ModalWideNavigationRail, bool>(nameof(ShouldDismissOnBackPress), true);
     public bool HideOnCollapse { get => GetValue(HideOnCollapseProperty); set => SetValue(HideOnCollapseProperty, value); }
     public object? ExpandedHeader { get => GetValue(ExpandedHeaderProperty); set => SetValue(ExpandedHeaderProperty, value); }
@@ -60,11 +63,9 @@ public class ModalWideNavigationRail : WideNavigationRail
     private ModalWideNavigationRailOverlay? _overlay;
     private WideNavigationRailLayout? _modalLayout;
     private ItemsPresenter? _presenter;
-    private ContentPresenter? _expandedHeader;
-    private ContentPresenter? _inlineHeader;
+    private ContentPresenter? _inlineHeader, _expandedHeader;
     private MaterialWindowInsetsPadding? _inlineInsets, _modalInsets;
-    private IDisposable? _inlineInsetsParent, _modalInsetsParent;
-    private readonly Dictionary<Control, (Control Parent, IDisposable Insets, bool UsesModalColor)> _slotBindings = new();
+    private readonly HashSet<Control> _modalColorItems = [];
     private readonly StyledElement _modalSlotColors = new();
     private Border? _expandedHeaderPadding, _scrim;
     private Control? _surface;
@@ -73,7 +74,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private AnimationChildScope? _attachScope;
     private AnimatedState<float>? _position, _alpha;
     private Animatable<float>? _offset;
-    private IDisposable? _offsetSubscription, _hiddenScrimCommit;
+    private IDisposable? _offsetSubscription, _anchorCommit;
     private CancellationTokenSource? _flingCancellation;
     private bool _replacingState, _closingOverlay, _dragging, _moving;
     private float _width;
@@ -91,12 +92,12 @@ public class ModalWideNavigationRail : WideNavigationRail
     // Its inset scopes must be ported at those hosts, not on the declaration owner.
     internal override bool ConsumesInlineInsets => false;
     internal override bool ComputeLayoutExpanded => false;
-    internal override IEnumerable<WideNavigationRailItem> NavigationItems =>
-        (_topLevel is null ? (Visual)this : _overlay!).GetVisualDescendants().OfType<WideNavigationRailItem>();
     protected override Type StyleKeyOverride => typeof(ModalWideNavigationRail);
 
     public ModalWideNavigationRail()
     {
+        ContainerPrepared += MaterialWindowInsets.PrepareItemScope;
+        _popup.SetValue(OverlayBack.TargetProperty, this);
         LogicalChildren.Add(_popup);
         // Direct control items remain logical children of this rail even in the dialog.
         // Supply only the modal surface's content color. Fonts, data and other inherited
@@ -113,14 +114,23 @@ public class ModalWideNavigationRail : WideNavigationRail
         return HideOnCollapse ? default : base.MeasureCore(availableSize);
     }
 
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    private void OnRootChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property != TemplatedParentProperty || e.NewValue is not null || _templateRoot is null) return;
+        _templateRoot.PropertyChanged -= OnRootChanged;
         CloseOverlay(false);
-        ClearInsetBindings();
+        RestoreItemColors();
         // The expanded header is assigned in code, so removing a TemplateBinding
         // does not detach a caller-owned control from the retired presenter.
         if (_expandedHeader is { Content: Control, ContentTemplate: null }) _expandedHeader.Content = null;
-        _templateRoot?.Children.Remove(_popup);
+        if (_inline is { Parent: null })
+        {
+            // Avalonia's template walk cannot reset a detached ItemsPresenter.
+            // Replacing its panel disposes the old generator and releases its controls.
+            if (_presenter is not null) _presenter.ItemsPanel = new FuncTemplate<Panel?>(() => null);
+            if (_inlineHeader is { Content: Control, ContentTemplate: null }) _inlineHeader.Content = null;
+        }
+        _templateRoot.Children.Remove(_popup);
         if (_overlay is not null)
         {
             _overlay.Owner = null;
@@ -136,27 +146,46 @@ public class ModalWideNavigationRail : WideNavigationRail
             _scrim.PointerReleased -= OnScrimReleased;
             if (_scrim is ModalWideNavigationRailScrim oldScrim) oldScrim.Owner = null;
         }
+        _templateRoot = null;
+        _overlay = null;
+        _presenter = null;
+        _inline = _surface = _backContent = null;
+        _inlineInsets = _modalInsets = null;
+        _inlineHeader = _expandedHeader = null;
+        _modalLayout = null;
+        _expandedHeaderPadding = _scrim = null;
+    }
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
         base.OnApplyTemplate(e);
         _templateRoot = e.NameScope.Find<Grid>("PART_Root");
-        _templateRoot?.Children.Add(_popup);
+        if (_templateRoot is not null)
+        {
+            _templateRoot.PropertyChanged += OnRootChanged;
+            _templateRoot.Children.Add(_popup);
+        }
         _inline = e.NameScope.Find<Control>("PART_Inline");
         _overlay = e.NameScope.Find<ModalWideNavigationRailOverlay>("PART_Overlay");
         _modalLayout = e.NameScope.Find<WideNavigationRailLayout>("PART_ModalLayout");
         _presenter = e.NameScope.Find<ItemsPresenter>("PART_ItemsPresenter");
-        _expandedHeader = e.NameScope.Find<ContentPresenter>("PART_ExpandedHeader");
         _inlineHeader = e.NameScope.Find<ContentPresenter>("PART_Header");
+        _expandedHeader = e.NameScope.Find<ContentPresenter>("PART_ExpandedHeader");
         _inlineInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_InlineInsets");
         _modalInsets = e.NameScope.Find<MaterialWindowInsetsPadding>("PART_ModalInsets");
         _expandedHeaderPadding = e.NameScope.Find<Border>("PART_ExpandedHeaderPadding");
         _surface = e.NameScope.Find<Control>("PART_ModalSurface");
+        _backContent = e.NameScope.Find<Control>("PART_BackContent");
         _scrim = e.NameScope.Find<Border>("PART_Scrim");
         if (_overlay is not null)
         {
+            // Do not park an inactive presentation under a hidden grid.
+            // Its expanded header can itself contain an open overlay.
+            _templateRoot?.Children.Remove(_overlay);
             // Core Dialog has a new LayoutNode root. Preserve theme/data inheritance,
             // but not the declaring layout's consumed insets.
-            _overlay.SetValue(MaterialWindowInsets.ConsumedPaddingProperty, default(Thickness));
-            if (_modalInsets is not null)
-                _modalInsetsParent = MaterialWindowInsets.BindConsumptionParent(_modalInsets, _overlay);
+            MaterialWindowInsets.SetSceneInsets(_overlay, default(Thickness));
+            _overlay.SetKeyboardInset(KeyboardInset);
             _overlay.Owner = this;
             _overlay.DismissRequested += OnModalDismissRequested;
             _overlay.Closed += OnModalClosed;
@@ -165,8 +194,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             _overlay.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel, true);
             _overlay.PointerCaptureLost += OnPointerCaptureLost;
         }
-        if (_inlineInsets is not null)
-            _inlineInsetsParent = MaterialWindowInsets.BindConsumptionParent(_inlineInsets, this);
         UpdateOwnInsets();
         if (_scrim is not null)
         {
@@ -180,15 +207,13 @@ public class ModalWideNavigationRail : WideNavigationRail
     {
         _restoreAfterDetach?.Invoke(); _restoreAfterDetach = null;
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Modal wide rail");
+        _attachScope = AnimationScope.CreateAttachment(this, "Modal wide rail");
         InitializeMotion();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         CloseOverlay(false);
-        ClearInsetContentBindings();
-        _pendingDragSettle = null;
-        _pendingDismiss = false;
+        RestoreItemColors();
         _position?.Dispose(); _alpha?.Dispose();
         _position = _alpha = null; _offset = null; _width = 0;
         _offsetSubscription = null;
@@ -207,36 +232,49 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (change.Property == HeaderProperty || change.Property == HeaderTemplateProperty || change.Property == ExpandedHeaderProperty
             || change.Property == ExpandedHeaderTemplateProperty || change.Property == ExpandedHeaderTopPaddingProperty)
             UpdateHeader();
-        if (change.Property == HideOnCollapseProperty) RefreshPresentation();
+        if (change.Property == StateProperty || change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress)
+            ReleaseBackPreview();
+        if (change.Property == HideOnCollapseProperty)
+        {
+            if (!HideOnCollapse)
+            {
+                CancelAnchorInput();
+                if (_offset is not null) _ = _offset.SnapToAsync(0);
+            }
+            else if (IsModalVisible) QueueAnchorUpdate();
+            RefreshPresentation();
+        }
+        if (change.Property == WindowInsetsDefaults.KeyboardProperty || change.Property == UseSoftwareKeyboardInsetProperty)
+            _overlay?.SetKeyboardInset(KeyboardInset);
         if (change.Property == ScrimBrushProperty && _scrim is ModalWideNavigationRailScrim) DrawScrim(ScrimAlpha);
         if (change.Property == MaterialWindowInsets.ConsumeInsetsProperty || change.Property == MaterialWindowInsets.ConsumePaddingProperty)
             UpdateOwnInsets();
-        if (change.Property == EffectsAnimationProperty && EffectsAnimation.Stiffness > 0)
+        if (change.Property == EffectsAnimationProperty && EffectsAnimation.IsReady)
         {
             if (_position is { } position && position.TargetValue != (State.TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f)) UpdateExpansion();
             UpdateScrim();
         }
-        if (change.Property == OffsetAnimationProperty && OffsetAnimation.Stiffness > 0)
+        if (change.Property == OffsetAnimationProperty && OffsetAnimation.IsReady)
         {
-            if (_pendingDismiss) { _pendingDismiss = false; DismissFromScrim(); }
+            if (_dismissAtAnchor) DismissFromScrim();
             else if (_pendingDragSettle is { } pending && pending.StateTarget == State.TargetValue && !_dragging)
                 SettleDrag(pending.Target, pending.Velocity);
             else if (!_dragging && HideOnCollapse && _offset is { } offset
                 && offset.TargetValue != (State.TargetValue == WideNavigationRailValue.Collapsed ? -_width : 0))
-            { _pendingDragSettle = null; _ = AnimateOffset(State.TargetValue); }
+            { _pendingDragSettle = null; AnimateOffset(State.TargetValue); }
         }
         if (change.Property == StateProperty)
         {
-            _pendingDismiss = false;
-            _pendingDragSettle = null;
             // Upstream remember(state) recreates the anchored state for a new hoisted state.
-            _flingCancellation?.Cancel();
+            CancelAnchorInput();
             if (_offset is not null) _ = _offset.StopAsync();
             _offsetSubscription?.Dispose(); _offsetSubscription = null;
             _offset = null; _width = 0; _anchorTarget = State.TargetValue;
             _overlay?.InvalidateMeasure();
         }
     }
+    private Thickness KeyboardInset => UseSoftwareKeyboardInset ? GetValue(WindowInsetsDefaults.KeyboardProperty) : default;
+
     private void UpdateOwnInsets()
     {
         // The caller's modifier is applied in both upstream branches. Only its own
@@ -245,71 +283,56 @@ public class ModalWideNavigationRail : WideNavigationRail
         MaterialWindowInsets.SetConsumePadding(_modalInsets, MaterialWindowInsets.GetConsumePadding(this));
         MaterialWindowInsets.SetConsumeInsets(_modalInsets, MaterialWindowInsets.GetConsumeInsets(this));
     }
-    private void ClearInsetBindings()
+    private void RestoreItemColors()
     {
-        ClearInsetContentBindings();
-        _inlineInsetsParent?.Dispose(); _inlineInsetsParent = null;
-        _modalInsetsParent?.Dispose(); _modalInsetsParent = null;
+        foreach (var item in _modalColorItems.ToArray()) RestoreItemColor(item);
     }
-    private void ClearInsetContentBindings()
+    private void OnModalItemDetached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        foreach (var child in _slotBindings.Keys.ToArray()) ReleaseInsetContent(child);
+        if (sender is Control item) RestoreItemColor(item);
     }
-    private void OnInsetContentDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    private void RestoreItemColor(Control item)
     {
-        if (sender is Control child) ReleaseInsetContent(child);
-    }
-    private void ReleaseInsetContent(Control child)
-    {
-        if (!_slotBindings.Remove(child, out var entry)) return;
-        child.DetachedFromVisualTree -= OnInsetContentDetached;
-        entry.Insets.Dispose();
-        if (entry.UsesModalColor) ((ISetInheritanceParent)child).SetParent(child.Parent);
+        if (!_modalColorItems.Remove(item)) return;
+        item.DetachedFromVisualTree -= OnModalItemDetached;
+        ((ISetInheritanceParent)item).SetParent(item.Parent);
     }
     internal Thickness RemainingInsets(bool modal) =>
         (modal ? _modalInsets : _inlineInsets)?.GetValue(MaterialWindowInsets.UnconsumedInsetsProperty) ?? WindowInsets;
 
-    internal void UpdateInsetContentScopes()
+    internal void UpdateModalItemColors(WideNavigationRailItemsPanel? panel)
     {
-        // Deferred popup restoration can move the presenter after owner detach.
-        // Do not recreate leases on content that can already belong to a new tree.
-        if (!this.IsAttachedToVisualTree()) { ClearInsetContentBindings(); return; }
-        if (_inlineInsets is null || _modalInsets is null) return;
-        var desired = new Dictionary<Control, Control>();
-        // ApplyTemplate respects ContentPresenter's existing child identity. An
-        // unconditional UpdateChild would recreate non-recycling data templates.
-        _inlineHeader?.ApplyTemplate(); _expandedHeader?.ApplyTemplate();
-        if (_inlineHeader?.Child is { } inlineHeader) desired[inlineHeader] = _inlineInsets;
-        if (_expandedHeader?.Child is { } modalHeader) desired[modalHeader] = _modalInsets;
-        var layout = _presenter?.GetVisualParent() as WideNavigationRailLayout;
-        var panel = _presenter?.GetVisualDescendants().OfType<WideNavigationRailItemsPanel>().FirstOrDefault();
-        if (layout is not null && panel is not null)
-            foreach (var child in panel.Children) desired[child] = layout.IsModal ? _modalInsets : _inlineInsets;
-        foreach (var child in _slotBindings.Keys.Where(child => !desired.TryGetValue(child, out var parent)
-                     || !ReferenceEquals(parent, _slotBindings[child].Parent)).ToArray())
-            ReleaseInsetContent(child);
-        foreach (var (child, parent) in desired)
-            if (!_slotBindings.ContainsKey(child))
-            {
-                var usesModalColor = parent == _modalInsets && child.Parent == this && child.GetVisualParent() == panel;
-                if (usesModalColor) ((ISetInheritanceParent)child).SetParent(_modalSlotColors);
-                _slotBindings.Add(child, (parent, MaterialWindowInsets.BindConsumptionParent(child, parent), usesModalColor));
-                child.DetachedFromVisualTree += OnInsetContentDetached;
-            }
+        if (!this.IsAttachedToVisualTree() || _presenter?.GetVisualParent() is not WideNavigationRailLayout { IsModal: true })
+        {
+            RestoreItemColors();
+            return;
+        }
+        if (panel is null) return;
+        foreach (var item in panel.Children)
+        {
+            if (item.Parent != this || !_modalColorItems.Add(item)) continue;
+            ((ISetInheritanceParent)item).SetParent(_modalSlotColors);
+            item.DetachedFromVisualTree += OnModalItemDetached;
+        }
     }
     internal override void UpdateExpansion()
     {
         base.UpdateExpansion();
+        if (_backCommitted && State.TargetValue == WideNavigationRailValue.Expanded) ReleaseBackPreview();
         // The channel's anchoredDrag mutation replaces the entire fling, including
         // its finally block awaiting the hoisted state animation.
-        if (HideOnCollapse && !_dragging) _flingCancellation?.Cancel();
+        if (HideOnCollapse && !_dragging)
+        {
+            _dismissAtAnchor = false;
+            _flingCancellation?.Cancel();
+        }
         if (!this.IsAttachedToVisualTree() || _position is null) return;
         var target = State.TargetValue == WideNavigationRailValue.Expanded ? 1f : 0f;
         var effects = EffectsAnimation;
-        if (effects.Stiffness <= 0 || _position.TargetValue == target) return;
+        if (!effects.IsReady || _position.TargetValue == target) return;
         _position.UpdateTarget(target, Spring(effects));
         // Replacing State discards the previous offset after this notification.
-        if (!_replacingState && IsModalVisible && HideOnCollapse && !_dragging) _ = AnimateOffset(State.TargetValue);
+        if (!_replacingState && IsModalVisible && HideOnCollapse && !_dragging) QueueAnchorUpdate();
     }
     private static SpringSpec<float> Spring(Foundation.Motion.SpringSpec spec)
     {
@@ -336,7 +359,11 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void RefreshPresentation()
     {
-        if (_inline is not null) _inline.IsVisible = !HideOnCollapse;
+        if (_inline is not null && _templateRoot is not null)
+        {
+            if (HideOnCollapse && _inline.Parent == _templateRoot) _templateRoot.Children.Remove(_inline);
+            else if (!HideOnCollapse && _inline.Parent is null) _templateRoot.Children.Insert(0, _inline);
+        }
         if (_overlay is null || _modalLayout is null || !this.IsAttachedToVisualTree()) return;
         var visible = PositionProgress != 0;
         _modalLayout.Expanded = HideOnCollapse || PositionProgress >= 0.3f;
@@ -347,6 +374,7 @@ public class ModalWideNavigationRail : WideNavigationRail
     private void OpenOverlay()
     {
         if (_templateRoot is null || _overlay is null || _presenter is null || RailLayout is null || _modalLayout is null) return;
+        if (OverlayMount.DeferNestedOpen(this, RefreshPresentation)) return;
         if (Header is Control && HeaderTemplate is null && ExpandedHeader is null && ExpandedHeaderTemplate is null)
             throw new InvalidOperationException("A Control header needs a separate ExpandedHeader. Use HeaderTemplate to create both instances from data.");
         if (Header is Control && ReferenceEquals(Header, ExpandedHeader))
@@ -355,7 +383,6 @@ public class ModalWideNavigationRail : WideNavigationRail
         var initialAnchor = _anchorTarget;
         _anchorTarget = State.TargetValue;
         _topLevel = TopLevel.GetTopLevel(this)!;
-        _templateRoot.Children.Remove(_overlay);
         _overlay.IsVisible = true;
         _overlay.Open(_popup, this, focusContent: false);
         ((ISetInheritanceParent)_overlay).SetParent(this);
@@ -371,7 +398,7 @@ public class ModalWideNavigationRail : WideNavigationRail
         // ModalWideNavigationRailState remains remembered while hidden content is absent.
         // Keep its anchors/offset across closes so reopening slides from the collapsed anchor.
         if (!HideOnCollapse) { _width = 0; _offset = null; }
-        else if (_offset is not null) _ = AnimateOffset(State.TargetValue);
+        else if (_offset is not null) AnimateOffset(State.TargetValue);
         _overlay.InvalidateMeasure();
     }
     private void MoveItems(WideNavigationRailLayout from, WideNavigationRailLayout to, bool preserveMotion)
@@ -384,17 +411,25 @@ public class ModalWideNavigationRail : WideNavigationRail
             from.Children.Add(new Panel());
             to.Children.RemoveAt(1);
             to.Children.Add(_presenter);
-            UpdateInsetContentScopes();
+            UpdateModalItemColors(ItemsPanelRoot as WideNavigationRailItemsPanel);
         }
         finally { _moving = false; }
+    }
+    private void CancelAnchorInput()
+    {
+        _anchorCommit?.Dispose(); _anchorCommit = null;
+        _dismissAtAnchor = false;
+        _pendingDragSettle = null;
+        _flingCancellation?.Cancel();
+        var captured = _dragging ? _pointer : null;
+        _pointer = null; _dragging = false;
+        captured?.Capture(null);
     }
     private void CloseOverlay(bool restoreFocus)
     {
         if (_topLevel is null || _overlay is null) return;
-        _flingCancellation?.Cancel();
-        var pointer = _pointer;
-        _pointer = null; _dragging = false;
-        pointer?.Capture(null);
+        ReleaseBackPreview();
+        CancelAnchorInput();
         _closingOverlay = true;
         if (!restoreFocus && TopLevel.GetTopLevel(this) is null)
         {
@@ -405,7 +440,6 @@ public class ModalWideNavigationRail : WideNavigationRail
             _restoreAfterDetach = () =>
             {
                 if (_modalLayout is not null && RailLayout is not null) MoveItems(_modalLayout, RailLayout, false);
-                if (_overlay.Parent is null) _templateRoot?.Children.Add(_overlay);
             };
             Dispatcher.UIThread.Post(() => { _restoreAfterDetach?.Invoke(); _restoreAfterDetach = null; });
         }
@@ -414,10 +448,8 @@ public class ModalWideNavigationRail : WideNavigationRail
             if (_modalLayout is not null && RailLayout is not null) MoveItems(_modalLayout, RailLayout, restoreFocus && !HideOnCollapse);
             _overlay.Close(restoreFocus);
             _overlay.IsVisible = false;
-            _templateRoot?.Children.Add(_overlay);
         }
         _topLevel = null; _closingOverlay = false;
-        _hiddenScrimCommit?.Dispose(); _hiddenScrimCommit = null;
         _alpha?.Dispose(); _alpha = null;
         if (!HideOnCollapse)
         {
@@ -428,28 +460,34 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void UpdateScrim(bool directAnchor = false)
     {
-        if (!this.IsAttachedToVisualTree() || _alpha is null || EffectsAnimation.Stiffness <= 0) return;
+        if (!this.IsAttachedToVisualTree() || _alpha is null || !EffectsAnimation.IsReady) return;
         if (!HideOnCollapse || directAnchor)
         {
             // Pointer drag, fling and scrim dismissal mutate the anchored state directly.
-            _hiddenScrimCommit?.Dispose(); _hiddenScrimCommit = null;
+            _anchorCommit?.Dispose(); _anchorCommit = null;
             SetScrimTarget(HideOnCollapse ? _anchorTarget == WideNavigationRailValue.Expanded : PositionProgress >= .3f);
         }
-        else if (_attachScope is { } scope && _alpha.TargetValue != (_anchorTarget == WideNavigationRailValue.Expanded ? 1f : 0f))
+        else if (_alpha.TargetValue != (_anchorTarget == WideNavigationRailValue.Expanded ? 1f : 0f))
+            QueueAnchorUpdate();
+    }
+    private void QueueAnchorUpdate()
+    {
+        // SideEffect sends the latest hoisted target through a conflated channel
+        // after composition. Both the offset and the scrim observe that same write.
+        if (_attachScope is not { } scope || scope.Lifetime.IsCancellationRequested) return;
+        _anchorCommit ??= scope.ScheduleFrameCommit(() =>
         {
-            // The modal state's anchored target is forwarded by a SideEffect/channel. The
-            // scrim observes the resulting target in the following composition.
-            _hiddenScrimCommit ??= scope.ScheduleFrameCommit(() =>
-            {
-                _hiddenScrimCommit = null;
-                SetScrimTarget(_anchorTarget == WideNavigationRailValue.Expanded);
-            });
-        }
+            _anchorCommit = null;
+            if (!HideOnCollapse || _dragging || !IsModalVisible) return;
+            if (_offset is not null && _anchorTarget != State.TargetValue)
+                AnimateOffset(State.TargetValue, directAnchor: true);
+            else SetScrimTarget(_anchorTarget == WideNavigationRailValue.Expanded);
+        });
     }
     private void SetScrimTarget(bool visible)
     {
         var target = visible ? 1f : 0f;
-        if (_alpha is { } alpha && alpha.TargetValue != target && EffectsAnimation.Stiffness > 0)
+        if (_alpha is { } alpha && alpha.TargetValue != target && EffectsAnimation.IsReady)
             alpha.UpdateTarget(target, Spring(EffectsAnimation));
     }
     private void DrawScrim(float alpha)
@@ -469,54 +507,59 @@ public class ModalWideNavigationRail : WideNavigationRail
         {
             _offset = new Animatable<float>(new FloatConverter(), HideOnCollapse && _anchorTarget == WideNavigationRailValue.Collapsed ? -width : 0, VisibilityThresholds.Float);
             _offsetSubscription = scope.SubscribeValue(_offset, _ => _overlay?.InvalidateArrange());
-            if (HideOnCollapse) _ = AnimateOffset(State.TargetValue);
+            if (HideOnCollapse) AnimateOffset(State.TargetValue);
         }
         else if (!_dragging)
         {
-            if (_offset.IsRunning) _ = AnimateOffset(_anchorTarget);
+            if (_offset.IsRunning) AnimateOffset(_anchorTarget);
             else _ = _offset.SnapToAsync(HideOnCollapse && _anchorTarget == WideNavigationRailValue.Collapsed ? -width : 0);
         }
     }
-    private Task AnimateOffset(WideNavigationRailValue target, bool directAnchor = false)
+    private void AnimateOffset(WideNavigationRailValue target, bool directAnchor = false)
     {
-        if (!this.IsAttachedToVisualTree() || _offset is null || _attachScope is not { } scope
-            || scope.Lifetime.IsCancellationRequested) return Task.CompletedTask;
+        if (!this.IsAttachedToVisualTree() || _offset is not { } track || _attachScope is not { } scope
+            || scope.Lifetime.IsCancellationRequested) return;
         _flingCancellation?.Cancel();
         _anchorTarget = target;
         UpdateScrim(directAnchor);
         var offsetAnimation = OffsetAnimation;
-        if (offsetAnimation.Stiffness <= 0) return Task.CompletedTask;
-        var track = _offset;
+        if (!offsetAnimation.IsReady) return;
         // Programmatic AnchoredDraggable.animateTo deliberately retains overshoot.
         track.UpdateBounds(default);
-        return scope.Launch(async ct => await track.AnimateToAsync(scope, HideOnCollapse && target == WideNavigationRailValue.Collapsed ? -_width : 0,
-            Spring(offsetAnimation), initialVelocity: track.Velocity, cancellationToken: ct), "Modal rail offset");
+        _ = scope.Launch(async ct =>
+        {
+            Task? collapse = null;
+            await track.AnimateToAsync(scope, HideOnCollapse && target == WideNavigationRailValue.Collapsed ? -_width : 0,
+                Spring(offsetAnimation), initialVelocity: track.Velocity, cancellationToken: ct,
+                block: _dismissAtAnchor ? frame =>
+                {
+                    // A Task continuation can run after frame commit. Only the final
+                    // sample of the current anchor owns the handoff, never an interrupted run.
+                    if (frame.IsRunning || !_dismissAtAnchor) return;
+                    _dismissAtAnchor = false;
+                    collapse = State.CollapseAsync(ct);
+                } : null);
+            if (collapse is not null) await collapse;
+        }, "Modal rail offset");
     }
     private void OnScrimReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, _scrim) || e.InitialPressMouseButton != MouseButton.Left || ((Vector)(_down - e.GetPosition(_topLevel))).Length > 18) return;
+        if (!ReferenceEquals(e.Source, _scrim) || e.InitialPressMouseButton != MouseButton.Left || ((Vector)(_down - e.GetPosition(_topLevel))).Length > PointerSlop.Touch) return;
         e.Handled = true;
         DismissFromScrim();
     }
-    private bool _pendingDismiss;
+    private bool _dismissAtAnchor;
     internal void DismissFromScrim()
     {
         if (!this.IsAttachedToVisualTree() || _attachScope is not { } scope
             || scope.Lifetime.IsCancellationRequested) return;
-        if (HideOnCollapse && OffsetAnimation.Stiffness <= 0) { _pendingDismiss = true; return; }
-        _pendingDismiss = false;
-        _ = scope.Launch(async ct =>
+        if (HideOnCollapse)
         {
-            if (HideOnCollapse)
-            {
-                await AnimateOffset(WideNavigationRailValue.Collapsed, directAnchor: true);
-                await CollapseStateFromAnimationAsync(ct);
-            }
-            else await State.CollapseAsync(ct);
-        }, "Modal rail dismiss");
+            _dismissAtAnchor = true;
+            if (OffsetAnimation.IsReady) AnimateOffset(WideNavigationRailValue.Collapsed, directAnchor: true);
+        }
+        else _ = scope.Launch(State.CollapseAsync, "Modal rail dismiss");
     }
-    private Task CollapseStateFromAnimationAsync(CancellationToken cancellationToken) =>
-        State.CollapseAsync(cancellationToken);
     private void OnModalDismissRequested(object? sender, DismissRequestedEventArgs e)
     {
         // Rail's common Escape path remains independent of its platform Back setting.
@@ -538,9 +581,12 @@ public class ModalWideNavigationRail : WideNavigationRail
     }
     private void StartDrag(PointerEventArgs e)
     {
+        ReleaseBackPreview();
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         _dragging = true;
+        _dismissAtAnchor = false;
+        _anchorCommit?.Dispose(); _anchorCommit = null;
         if (_offset is not null) _ = _offset.StopAsync();
         e.Pointer.Capture(_surface); e.Handled = true;
     }
@@ -549,11 +595,13 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (_pointer != e.Pointer || _offset is null || _topLevel is not { } root) return;
         var point = e.GetPosition(root);
         _velocity.Move(e.Timestamp, (float)(point.X * root.RenderScaling), root.PointToScreen(default).X);
+        if (!_dragging)
+        {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.X - _down.X, out var slop)) return;
+            StartDrag(e);
+            _last = new Point(_down.X + slop, _down.Y);
+        }
         var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
-        var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-        var total = point.X - _down.X;
-        if (!_dragging && Math.Abs(total) <= slop) return;
-        if (!_dragging) { StartDrag(e); _last = new Point(_down.X + Math.Sign(total) * slop, _down.Y); }
         var value = Math.Clamp(ModalOffset + (float)((point.X - _last.X) * direction * LayoutHelper.GetLayoutScale(this)), -_width, 0);
         _ = _offset.SnapToAsync(value);
         _anchorTarget = Math.Abs(value + _width) < Math.Abs(value) ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded;
@@ -582,12 +630,12 @@ public class ModalWideNavigationRail : WideNavigationRail
         if (!this.IsAttachedToVisualTree() || _offset is not { } track || _attachScope is not { } scope
             || scope.Lifetime.IsCancellationRequested) return;
         var offsetAnimation = OffsetAnimation;
-        if (offsetAnimation.Stiffness <= 0) { _pendingDragSettle = (target, velocity, State.TargetValue); return; }
+        if (!offsetAnimation.IsReady) { _pendingDragSettle = (target, velocity, State.TargetValue); return; }
         _pendingDragSettle = null;
         _flingCancellation?.Cancel();
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
         _flingCancellation = cancellation;
-        _ = scope.Launch(async ct =>
+        _ = scope.Launch(async lifetime =>
         {
             try
             {
@@ -596,28 +644,25 @@ public class ModalWideNavigationRail : WideNavigationRail
                 var distance = (target == WideNavigationRailValue.Collapsed ? -_width : 0) - track.Value;
                 var consumedUpToNow = 0f;
                 var animation = new AnimationState<float>(new FloatConverter(), 0f, AnimationVector.From([velocity]));
-                try
-                {
-                    await SuspendAnimation.AnimateToAsync(scope, animation, distance,
-                        Spring(offsetAnimation),
-                        sequentialAnimation: velocity != 0, block: frame =>
-                        {
-                            var realValue = distance == 0 ? 0 : distance > 0 ? Math.Min(frame.Value, distance) : Math.Max(frame.Value, distance);
-                            var delta = realValue - consumedUpToNow;
-                            var value = Math.Clamp(track.Value + delta, -_width, 0);
-                            var consumed = value - track.Value;
-                            _ = track.SnapToAsync(value);
-                            _anchorTarget = Math.Abs(value + _width) < Math.Abs(value) ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded;
-                            UpdateScrim(directAnchor: true);
-                            if (Math.Abs(delta - consumed) > .5f || realValue != frame.Value) frame.CancelAnimation();
-                            consumedUpToNow += consumed;
-                        }, cancellationToken: cancellation.Token);
-                }
-                finally
-                {
-                    if (!cancellation.IsCancellationRequested && _anchorTarget == WideNavigationRailValue.Collapsed)
-                        await CollapseStateFromAnimationAsync(cancellation.Token);
-                }
+                var ct = cancellation.Token;
+                Task? collapse = null;
+                await SuspendAnimation.AnimateToAsync(scope, animation, distance,
+                    Spring(offsetAnimation),
+                    sequentialAnimation: velocity != 0, block: frame =>
+                    {
+                        var realValue = distance == 0 ? 0 : distance > 0 ? Math.Min(frame.Value, distance) : Math.Max(frame.Value, distance);
+                        var delta = realValue - consumedUpToNow;
+                        var value = Math.Clamp(track.Value + delta, -_width, 0);
+                        var consumed = value - track.Value;
+                        _ = track.SnapToAsync(value);
+                        _anchorTarget = Math.Abs(value + _width) < Math.Abs(value) ? WideNavigationRailValue.Collapsed : WideNavigationRailValue.Expanded;
+                        UpdateScrim(directAnchor: true);
+                        if (Math.Abs(delta - consumed) > .5f || realValue != frame.Value) frame.CancelAnimation();
+                        consumedUpToNow += consumed;
+                        if (!frame.IsRunning && !ct.IsCancellationRequested && _anchorTarget == WideNavigationRailValue.Collapsed)
+                            collapse = State.CollapseAsync(ct);
+                    }, cancellationToken: ct);
+                if (collapse is not null) await collapse;
             }
             finally
             {
@@ -651,9 +696,23 @@ internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Pane;
         protected override string GetNameCore() => OverlayStrings.PaneName(base.GetNameCore(), owner.DeclarationName, "WideNavigationRailPaneTitle");
     }
+    private Thickness _keyboard;
+
+    internal void SetKeyboardInset(Thickness value)
+    {
+        // WideNavigationRail.skiko.kt disables Dialog's system bars only.
+        // Exclude the keyboard here so child safeDrawing does not reserve it again.
+        if (_keyboard == value) return;
+        _keyboard = value;
+        if (value == default) ClearValue(WindowInsetsDefaults.KeyboardProperty);
+        else SetValue(WindowInsetsDefaults.KeyboardProperty, default(Thickness));
+        InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        foreach (var child in Children) child.Measure(availableSize);
+        var viewport = availableSize.Deflate(_keyboard);
+        foreach (var child in Children) child.Measure(viewport);
         Owner?.UpdateAnchors(Children[1].DesiredSize.Width);
         // Canvas may measure a newly inserted child once with unbounded constraints.
         // The overlay always occupies the current client area, independent of its rail width.
@@ -662,21 +721,23 @@ internal sealed class ModalWideNavigationRailOverlay : ModalPresenter
     }
     protected override Size ArrangeOverride(Size finalSize)
     {
-        Children[0].Arrange(new Rect(finalSize));
+        var viewport = new Rect(finalSize).Deflate(_keyboard);
+        var start = FlowDirection == FlowDirection.RightToLeft ? _keyboard.Right : _keyboard.Left;
+        Children[0].Arrange(new Rect(start, viewport.Y, viewport.Width, viewport.Height));
         var surface = Children[1];
         var density = (float)LayoutHelper.GetLayoutScale(this);
         // draggableAnchors reverses RTL before roundToInt; Avalonia mirrors afterwards.
         var direction = FlowDirection == FlowDirection.RightToLeft ? -1 : 1;
         var x = direction * (double)MathUtils.RoundToInt(direction * (Owner?.ModalOffset ?? 0));
-        surface.Arrange(new Rect(x / density, 0, surface.DesiredSize.Width, finalSize.Height));
+        surface.Arrange(new Rect(start + x / density, viewport.Y, surface.DesiredSize.Width, viewport.Height));
+        Owner?.ArrangeBackPreview(density);
         return finalSize;
     }
 }
 
-internal sealed class ModalWideNavigationRailScrim : Border, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>
+internal sealed class ModalWideNavigationRailScrim : Border
 {
     internal ModalWideNavigationRail? Owner;
-    private SolidColorBrush? _mutableBrush;
 
     internal void UpdatePaint(DialogScrim paint, IBrush? brush, float alpha)
     {
@@ -684,19 +745,6 @@ internal sealed class ModalWideNavigationRailScrim : Border, IWeakEventSubscribe
         // A null background must keep the same hit geometry as an unpainted Border.
         Background = brush is null ? null : Brushes.Transparent;
         paint.PaintOpacity = alpha;
-
-        // DialogScrim records a modulated color. In-place edits to a mutable solid brush
-        // must redraw even when the modal's spring has already settled.
-        var mutable = brush as SolidColorBrush;
-        if (ReferenceEquals(_mutableBrush, mutable)) return;
-        if (_mutableBrush is not null) WeakEvents.AvaloniaPropertyChanged.Unsubscribe(_mutableBrush, this);
-        _mutableBrush = mutable;
-        if (mutable is not null) WeakEvents.AvaloniaPropertyChanged.Subscribe(mutable, this);
-    }
-    void IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>.OnEvent(object? sender, WeakEvent ev, AvaloniaPropertyChangedEventArgs e)
-    {
-        if ((e.Property == SolidColorBrush.ColorProperty || e.Property == Brush.OpacityProperty) && Child is DialogScrim paint)
-            paint.InvalidateVisual();
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

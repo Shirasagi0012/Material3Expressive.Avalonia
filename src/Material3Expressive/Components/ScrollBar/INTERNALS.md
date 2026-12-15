@@ -9,9 +9,8 @@
 [Scrollbar.skiko.kt](https://github.com/JetBrains/compose-multiplatform-core/blob/81dc27113bb08670ce8db88a70bdb2bff2328c06/compose/foundation/foundation/src/skikoMain/kotlin/androidx/compose/foundation/Scrollbar.skiko.kt)
 的 `ScrollbarStyle`、`defaultScrollbarStyle` 和 `OldOrNewScrollbar`；它属于 Foundation，
 不是 AndroidX Material3 `nonInteractiveScrollbar`。
-原生范围、几何、输入与 automation 按 Avalonia 12.1.2，源码 tag 提交
-`d3c867a9e2de379249b03dbeb3495bd7f076a81a` 核对。
-右键菜单的命令、分组和默认文案按 Avalonia 12.1.5（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）
+本轮在仓库使用的 Avalonia 12.1.5（`5825bf8c66fba0c11e67c980d8ece6444576bffa`）复查原生范围、几何、输入与 automation。`ScrollBar.cs`、`Track.cs`、`Thumb.cs` 和 `ScrollBarAutomationPeer.cs` 与原 12.1.2（`d3c867a9e2de379249b03dbeb3495bd7f076a81a`）内容相同。
+右键菜单的命令、分组和默认文案按 Avalonia 12.1.5
 的 `ScrollBar.cs`、`Avalonia.Themes.Fluent/Controls/ScrollBar.xaml` 和 `Strings/InvariantResources.xaml` 核对。
 
 - [ScrollBar.axaml](ScrollBar.axaml)：水平/垂直模板与原生命名部件、菜单资源引用
@@ -43,6 +42,8 @@ hover 检查 owner 而非仅 Thumb；拖动离轨保持高亮，到原生释放�
 颜色中断从当前值继续，模板替换、卸载、配置改变必须清理或更新作用域和订阅，不能影响原生绑定。
 两轴各自共享 Material 的 MenuFlyout。原生命令绑定到当前打开目标的 ScrollBar，重开或切换目标时重新解析。
 `StringScrollBar*` 动态资源同样从当前目标解析，应用可按作用域覆盖文案。
+本轮授权将原来重复的翻页辅助名称与菜单条目指向同一资源。英文大小写沿用菜单，方向由原生横竖模板选择。
+[ScrollBarAutomation.json](ScrollBarAutomation.json) 的键沿用 Avalonia 12.1.5 名称，并为滑块位置补充 `StringScrollBarPosition`。
 
 ### Material3 只读指示
 

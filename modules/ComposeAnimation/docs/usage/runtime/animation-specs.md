@@ -42,10 +42,22 @@ await animatable.AnimateToAsync(motion, 0,
 
 | 成员 | 类型/签名 | 默认值 | 说明 |
 |---|---|---|---|
-| 构造 | `SpringSpec(double dampingRatio = Spring.DampingRatioNoBouncy, double stiffness = Spring.StiffnessMedium, T? visibilityThreshold = default)` | 见左 | `dampingRatio < 0`、`stiffness <= 0` 抛 `ArgumentOutOfRangeException` |
+| 构造 | `SpringSpec(double dampingRatio = Spring.DampingRatioNoBouncy, double stiffness = Spring.StiffnessMedium, T? visibilityThreshold = default)` | 见左 | 阻尼比须为非负有限数，刚度须为正有限数。无效值抛 `ArgumentOutOfRangeException` |
 | `DampingRatio` | `double`（get/set） | 1 | 阻尼比：< 1 欠阻尼（回弹过冲），= 1 临界阻尼（不过冲） |
 | `Stiffness` | `double`（get/set） | 1500 | 刚度：越大越快 |
 | `VisibilityThreshold` | `T?`（get） | `default`（视为未设置） | 各分量距离与速度低于该阈值时判定结束；阈值越松结束越早 |
+| `UseFloatPrecision` | `bool`，初始化时指定 | `false` | 在 Double 属性上按 Compose Float 参数、整数毫秒、位移和速度取样。FloatConverter 始终使用此路径 |
+
+**弹簧参数迁移（本轮授权）**
+
+以前只比较符号，正无穷及部分 NaN 可传到求解器，修改属性还可绕开初始检查。现在构造和属性写入遵循同一范围。
+赋值失败保留原值。零阻尼仍可表示不衰减的弹簧。默认阈值约定不变，显式给出的向量阈值每一维都须有限且大于零。
+向量化时检查选定的精度。转换成 Float 后刚度或显式阈值变为零，或者转换出现无穷都会失败。
+
+应用在接收外部配置时可先用 `Spring.IsValid(dampingRatio, stiffness, effectiveThreshold, singlePrecision: true)`
+检查每个标量。对 `default(T)` 先代入实际默认阈值。禁用动画用 `SnapSpec<T>`，延后初始化可推迟创建规格。
+检查只覆盖输入范围，不保证极端参数在每个时间点的数值稳定性。
+若回退到旧版，先在调用方保留等价检查，再移除对该方法的引用。
 
 `Spring` 静态常量：
 
@@ -179,6 +191,14 @@ await positionAnimatable.AnimateToAsync(motion, new Point(200, 200), spec);
 ### RepeatableSpec\<T\> 与 InfiniteRepeatableSpec\<T\>：重复
 
 把一个 `IDurationBasedAnimationSpec<T>`（补间、关键帧、弧线等）重复播放固定次数或无限次。
+
+**本轮授权决定**　原实现为共用计算，在越过首轮后直接向子规格取速度。固定 AndroidX/Core
+`VectorizedAnimationSpec.kt` 及桌面制品表明，仅无限重复走这条路径。有限重复在首轮结束时回到自身时间轴，
+把原始初速度作为目标、原始目标作为初速度求值（含上游实参顺序）。首轮边界恰好相等时仍传原初速度。
+依赖起速的自定义规格可能从第二轮起改变结果。公开签名不变，需要旧行为的调用方可暂时固定到升级前版本，
+或显式按旧规则启动每一轮。有限的零时长 Snap 没有下一轮时钟，直接取零时刻并保留初速度，避免直接求值时整除零。
+
+本轮授权修正时间边界。默认 `GetEndVelocity()` 会以无限规格的 `TimeSpan.MaxValue` 取样。旧算法加快进偏移会溢出，周期乘法也可能经浮点取整丢失刻度。现在按整数刻度先计算偏移和周期内的时刻，正反向与首轮速度规则保持不变。有限规格仅在扣除偏移后的总长仍超出 `TimeSpan` 时拒绝该总长。无需迁移普通调用。与旧版本共用代码时，查询无限重复的末端样本可先减去完整的周期对，并保留至少两个周期，使速度仍使用后续轮的规则。
 
 | 成员 | 类型/签名 | 默认值 | 说明 |
 |---|---|---|---|

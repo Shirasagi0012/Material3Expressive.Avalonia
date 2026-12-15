@@ -2,7 +2,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.VisualTree;
 
 namespace Material3Expressive.Foundation.Interaction;
@@ -34,6 +33,7 @@ public sealed class MinimumInteractiveComponent : Decorator, IMinimumInteractive
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        ChildConstraints.Apply(Child, availableSize, padding: Padding);
         var childSize = base.MeasureOverride(availableSize);
         var scale = LayoutHelper.GetLayoutScale(this);
         var width = MathUtils.DipToPx(childSize.Width, scale);
@@ -67,12 +67,7 @@ public sealed class MinimumInteractiveComponent : Decorator, IMinimumInteractive
         var scale = LayoutHelper.GetLayoutScale(this);
         var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, scale) : Padding;
         var size = child.DesiredSize.Inflate(padding);
-        double Center(double actual, double measured, double inner) =>
-            (MathUtils.RoundToInt((measured - inner) * scale / 2) + Math.Truncate((actual - measured) * scale / 2)) / scale;
-        var left = Center(finalSize.Width, _measured.Width, size.Width);
-        var x = FlowDirection == FlowDirection.RightToLeft ? finalSize.Width - size.Width - left : left;
-        var top = Center(finalSize.Height, _measured.Height, size.Height);
-        child.Arrange(new Rect(new Point(x, top), size).Deflate(padding));
+        child.Arrange(MaterialInteractiveSize.ContentBounds(this, finalSize, _measured, size, scale).Deflate(padding));
         return finalSize;
     }
 }

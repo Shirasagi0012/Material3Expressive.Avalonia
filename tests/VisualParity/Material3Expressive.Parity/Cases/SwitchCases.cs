@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -181,11 +182,7 @@ public sealed class SwitchCases
         {
             this.host = host; SetTheme(config.Dark);
             if (config.Rtl) host.Window.FlowDirection = FlowDirection.RightToLeft;
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Tokens.MaterialTokens.Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             Switch = new ToggleSwitch { IsChecked = config.State == "on", IsEnabled = config.Enabled };
             if (config.Width is { } width) Switch.Width = width;
             if (config.Height is { } height) Switch.Height = height;
@@ -211,10 +208,9 @@ public sealed class SwitchCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.SurfaceContainerHighest] = Color.Parse(dark ? "#36343B" : "#E6E0E9");
-            host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnPrimaryContainer] = Color.Parse(dark ? "#EADDFF" : "#21005D");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.Surface, Sys.Color.Outline, Sys.Color.SurfaceContainerHighest,
+                Sys.Color.OnPrimaryContainer);
         }
         public ProbePoint[] Measure()
         {

@@ -48,9 +48,9 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <m3:DateRangeHeadlinePanel>
-                        <TextBlock Name="PART_Start" Text="{TemplateBinding StartText}" TextWrapping="Wrap" />
-                        <TextBlock Name="PART_Delimiter" Text="-" TextWrapping="Wrap" />
-                        <TextBlock Name="PART_End" Text="{TemplateBinding EndText}" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock Name="PART_Start" Text="{TemplateBinding StartText}" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock Name="PART_Delimiter" Text="-" TextWrapping="Wrap" />
+                        <m3:MaterialTextBlock Name="PART_End" Text="{TemplateBinding EndText}" TextWrapping="Wrap" />
                     </m3:DateRangeHeadlinePanel>
                 </ControlTemplate>
             </Setter>
@@ -59,6 +59,12 @@
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="Effects" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}" />
             <Setter Property="m3:MaterialInteraction.IsInteractive" Value="True" />
+            <!-- Day and Year set the Text color independently of Surface.contentColorFor.
+                 Observe the animated solid brush itself, including changes in-place. -->
+            <Style Selector="^ /template/ m3|MaterialSurface">
+                <Setter Property="StateLayerBrush"
+                        Value="{m3:ContentColorFor BackgroundProperty=Background.Color, AmbientContentColor={Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type m3:DateCellButton}}}}" />
+            </Style>
             <Setter Property="ContainerColor" Value="#00000000" />
             <Setter Property="LabelColor"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateUnselectedLabelTextColor}}" />
@@ -71,9 +77,10 @@
                                         CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.DateContainerShape}}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}">
-                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <m3:MaterialLabelPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                                   Foreground="{TemplateBinding Foreground}"
+                                                   TextBlock.TextAlignment="Center"
+                                                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
                     </m3:MaterialSurface>
                 </ControlTemplate>
             </Setter>
@@ -123,14 +130,16 @@
                                         Background="{TemplateBinding Background}" CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.SelectionYearStateLayerShape}}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}">
-                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <m3:MaterialLabelPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                                   TextBlock.TextAlignment="Center"
+                                                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
                     </m3:MaterialSurface>
                 </ControlTemplate>
             </Setter>
         </ControlTheme>
         <ControlTemplate x:Key="MaterialDateEntryTemplate" TargetType="TemplatedControl">
-            <Border Background="{TemplateBinding Background}">
+            <m3:DateEntryContainer Background="{TemplateBinding Background}"
+                                   ContainerWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerWidth}}">
                 <Grid RowDefinitions="Auto,*">
                     <Grid Name="PART_Header" RowDefinitions="Auto,*,Auto">
                         <Grid.MinHeight>
@@ -148,7 +157,7 @@
                             <Grid ColumnDefinitions="*,Auto">
                                 <ContentPresenter Name="PART_Headline" VerticalAlignment="Center"
                                                   Foreground="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.HeaderHeadlineColor}}" />
-                                <m3:TooltipBox Name="PART_ModeTooltip" Grid.Column="1" AnchorPosition="Above"
+                                <m3:TooltipBox Name="PART_ModeTooltip" Grid.Column="1" VerticalAlignment="Center" AnchorPosition="Above"
                                                Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeTogglePadding}}"
                                                Width="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ModeToggleSize}}">
                                     <m3:TooltipBox.Tooltip><m3:PlainTooltip /></m3:TooltipBox.Tooltip>
@@ -175,11 +184,9 @@
                                          Effects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsDefault}}"
                                          FastEffects="{m3:Token {x:Static m3:MaterialTokens+Sys+Motion+Spring.EffectsFast}}" />
                 </Grid>
-            </Border>
+            </m3:DateEntryContainer>
         </ControlTemplate>
         <ControlTheme x:Key="{x:Type m3:DatePicker}" TargetType="m3:DatePicker">
-            <Setter Property="MinWidth"
-                    Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerWidth}}" />
             <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Background"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerColor}}" />
@@ -191,8 +198,6 @@
             </Style>
         </ControlTheme>
         <ControlTheme x:Key="{x:Type m3:DateRangePicker}" TargetType="m3:DateRangePicker">
-            <Setter Property="MinWidth"
-                    Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerWidth}}" />
             <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Background"
                     Value="{m3:Token {x:Static m3:MaterialTokens+Comp+DatePickerModal.ContainerColor}}" />

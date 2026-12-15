@@ -1,10 +1,17 @@
 namespace ComposeAnimation.Runtime;
 
 /// <summary>
+/// Intercepts one infinite effect or frame request. Await <paramref name="operation"/> once on the
+/// owning UI thread to proceed, or return without invoking it to stop this operation. A delayed
+/// policy should observe <paramref name="cancellationToken"/> when waiting.
+/// </summary>
+public delegate Task InfiniteAnimationPolicy(Func<Task> operation, CancellationToken cancellationToken);
+
+/// <summary>
 /// Where an animation run executes: the scope supplies its frames, lifetime and duration scale.
 /// Runtime state objects (<see cref="Animatable{T}"/>, transitions) hold state only; each
-/// run names the scope it runs in. The only implementation is ComposeAnimation's
-/// <c>AnimationScope</c>; the constructor is internal so user code cannot derive from it.
+/// run names the scope it runs in. An Avalonia application supplies an <c>AnimationScope</c>.
+/// The constructor is internal so user code cannot derive from it.
 /// </summary>
 public abstract class FrameScope : IFrameWaitProvider
 {
@@ -71,6 +78,7 @@ public abstract class FrameScope : IFrameWaitProvider
 
     /// <summary>The scale runs apply: the chain value times the host's attached value.</summary>
     internal abstract double EffectiveDurationScale { get; }
+    internal abstract InfiniteAnimationPolicy? EffectiveInfiniteAnimationPolicy { get; }
 
     /// <summary>Thread check plus "the scope has not ended" (<see cref="ObjectDisposedException"/>).</summary>
     internal abstract void VerifyAccess();

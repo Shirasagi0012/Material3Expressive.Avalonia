@@ -1,7 +1,7 @@
 # SwipeToDismissBox
 
 横向拖动前景以露出固定背景。组件只报告消除完成，不自动从集合移除内容。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，每个窗口需有动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 实现及验证边界见 [INTERNALS](INTERNALS.md)。
 
 ## 基础用法
@@ -47,7 +47,8 @@ await swipe.State.ResetAsync();
 `FlowDirection` 将逻辑方向映射到物理方向。`GesturesEnabled="False"` 只禁用手势，仍可程序化消除。
 完成消除后手势暂停，调用 `ResetAsync()` 后恢复。方向开关不否决程序化写入不存在锚点的状态。
 前景可包含 Button 等交互内容；关闭父级手势不会取消子按钮已开始的点击，子内容仍可独立操作。
-原生 Slider / Thumb 开始拖动后由子控件持有手势，不同时消除容器。
+普通行按钮仍支持点按和起拖消除。本轮授权修复原生 Slider 轨道、Thumb、文本选区和已消费移动的内容被整行抢走捕获的问题。
+需要从内容起拖整行时，让未使用的按下和移动继续冒泡。子控件消费一次移动后，本次按压不再启动消除。
 
 `Dismissed` 在已提交状态不是 Settled 时通知；初始已消除状态也会通知，首次布局前方向可能为 Settled，
 处理器可更新业务集合，也可调用复位。
@@ -70,6 +71,11 @@ box.State = new SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled,
 需要限制可见范围时在外层容器设置 `ClipToBounds="True"`。颜色、圆角和背景动作由应用提供。
 
 ## 使用限制与注意事项
+
+本轮授权后，同一 UI 线程共用状态时，当前窗口仍有消费者就保持动画。最后一个离开时旧操作结束，
+剩余窗口可继续发起操作。每个视图独立派发自己的 Dismissed。
+不同宽度共用状态时，`CurrentOffset` 以先完成布局的视图为准。拖动后以被操作的视图为准，其他视图显示相同进度。
+跨窗口换时钟会撤销未完成的移动。删除业务数据的处理器只应挂在一个视图上。不同记录务必使用不同的状态。
 
 动画操作应在控件挂载和布局后调用。首次布局前 CurrentOffset 为 NaN，RequireOffset 会报告未初始化。
 消除动画进行中关闭目标方向会从当前位置回到 `Settled`，不会发出 `Dismissed`。

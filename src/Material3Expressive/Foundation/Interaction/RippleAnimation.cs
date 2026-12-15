@@ -101,15 +101,12 @@ public sealed class RippleAnimation : IDisposable
     /// <summary>The fully expanded radius, including an explicit per-call-site override.</summary>
     public double TargetRadius => _endRadius / _density;
 
-    public double Radius => Lerp(_startRadius, _endRadius, _radiusFraction.Value) / _density;
+    public double Radius => MathUtils.Lerp(_startRadius, _endRadius, _radiusFraction.Value) / _density;
 
     public Point Center => new(
-        Lerp((float)_origin.X, (float)_center.X, _centerFraction.Value) / _density,
-        Lerp((float)_origin.Y, (float)_center.Y, _centerFraction.Value) / _density);
+        MathUtils.Lerp((float)_origin.X, (float)_center.X, _centerFraction.Value) / _density,
+        MathUtils.Lerp((float)_origin.Y, (float)_center.Y, _centerFraction.Value) / _density);
 
-    // ui-util lerp(Float), including its rounding boundaries. Geometry is evaluated in
-    // physical pixels like DrawScope; only the Avalonia drawing boundary converts to DIP.
-    private static float Lerp(float start, float stop, float fraction) => (1f - fraction) * start + fraction * stop;
     private Size PixelSize(Size size) => new((float)(size.Width * _density), (float)(size.Height * _density));
 
     /// <summary>

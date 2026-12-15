@@ -29,7 +29,7 @@ public sealed class TimeInputTokenSource : ITokenSource
         [Comp.TimeInput.FocusIndicatorColor] = new TokenRef(Sys.Color.Secondary),
         [Comp.TimeInput.HeadlineColor] = new TokenRef(Sys.Color.OnSurfaceVariant),
         [Comp.TimeInput.HeadlineFont] = new TokenRef(Sys.TypeScale.LabelMedium.Style),
-        [Comp.TimeInput.PeriodSelectorContainerHeight] = 72.0d,
+        [Comp.TimeInput.PeriodSelectorContainerHeight] = new TokenRef(Comp.TimeInput.TimeFieldContainerHeight),
         [Comp.TimeInput.PeriodSelectorContainerShape] = new TokenRef(Sys.Shape.Small),
         [Comp.TimeInput.PeriodSelectorContainerWidth] = 52.0d,
         [Comp.TimeInput.PeriodSelectorLabelTextFont] = new TokenRef(Sys.TypeScale.TitleMedium.Style),

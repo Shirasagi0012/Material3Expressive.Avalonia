@@ -30,7 +30,7 @@
 
     <ControlTheme x:Key="DrawerSheetTheme" TargetType="m3:DrawerSheet">
       <Setter Property="ContainerWidth" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.ContainerWidth}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.WindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+NavigationDrawer.WindowInsets}, VerticalStart}" />
       <Setter Property="TonalElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.TonalElevation}}" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.StandardContainerShape}}" />
       <Setter Property="ClipToBounds" Value="False" />
@@ -76,6 +76,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <m3:MaterialSurface x:Name="PART_Surface" CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}" TextElement.Foreground="{TemplateBinding Foreground}"
+              ResetIndicationOnShapeChange="{TemplateBinding IsFocused, Converter={x:Static BoolConverters.Not}}"
               StateLayerBrush="{m3:ContentColorFor AmbientContentColor={Binding Parent.(TextElement.Foreground), RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type m3:NavigationDrawerItem}}}}">
             <m3:NavigationDrawerItemLayout
                 ItemHorizontalPadding="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.ItemHorizontalPadding}}"
@@ -84,7 +85,7 @@
                 ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.ActiveIndicatorHeight}}">
               <ContentPresenter x:Name="PART_Icon" Content="{TemplateBinding Icon}" ContentTemplate="{TemplateBinding IconTemplate}"
                   m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+NavigationDrawer.IconSize}}" />
-              <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+              <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
                   ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Left" VerticalContentAlignment="Center"
                   />
               <ContentPresenter x:Name="PART_Badge" Content="{TemplateBinding Badge}" ContentTemplate="{TemplateBinding BadgeTemplate}"

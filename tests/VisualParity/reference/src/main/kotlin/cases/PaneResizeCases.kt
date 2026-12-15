@@ -1,4 +1,5 @@
 @file:OptIn(androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+@file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package parity
 
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ class PaneResizeCases {
         val c=writer.readConfig<PaneResizeConfig>()
         val edge=DockedEdge.valueOf(c.edge)
         val probe=Probe()
+        lateinit var state: DragToResizeState
         // ComposeSceneMediator.DesktopViewConfiguration scales the 18.dp touch slop.
         val empty = PlatformContext.Empty()
         val desktop = object : PlatformContext by empty {
@@ -34,7 +36,7 @@ class PaneResizeCases {
         ComposeHost(writer,240,180,desktop).use { host ->
             host.mount {
                 CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    val state=rememberDragToResizeState(edge,54.dp,150.dp)
+                    state=rememberDragToResizeState(edge,54.dp,150.dp)
                     val strategies=ListDetailPaneScaffoldDefaults.adaptStrategies(
                         detailPaneAdaptStrategy=AdaptStrategy.Levitate(alignment=Alignment.Center,dragToResizeState=state))
                     val directive=PaneScaffoldDirective.Default.copy(defaultPanePreferredWidth=100.dp,defaultPanePreferredHeight=100.dp)
@@ -61,7 +63,9 @@ class PaneResizeCases {
                 if(i in listOf(6,14,44,77,112)) host.input("up",p)
                 host.frame(time)
                 if(i !in listOf(0,4,5,6,14,16,20,35,44,49,69,77,84,110,113,138)) continue
-                writer.submit(host.snapshot("frame-$i","frame-$i",listOf(ProbePoint("content","pane",null,probe.geometry().filter { it.name=="box" || it.name=="size" }))))
+                val values = probe.geometry().filter { it.name=="box" || it.name=="size" } + listOf(
+                    number("rawSize", state.size.toDouble(), "px"), text("mode", state.state.name))
+                writer.submit(host.snapshot("frame-$i","frame-$i",listOf(ProbePoint("content","pane",null,values))))
             }
         }
     }

@@ -29,6 +29,7 @@ internal sealed class AppBarWithSearchLayout : Decorator
     private SearchBarState? _search;
     private SearchBarScrollBehavior? _behavior;
     private AnimationChildScope? _scope;
+    private IDisposable? _visibilityCommit;
     private AnimatedState<Color>? _color;
     private AppBarVerticalGesture? _gesture;
     private IDisposable? _background, _searchBackground, _searchOpacity, _surfaceTonal, _surfaceShadow, _searchTonal, _searchShadow;
@@ -39,14 +40,14 @@ internal sealed class AppBarWithSearchLayout : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _scope = AnimationScope.Get(this).CreateChild("Search app bar appearance");
+        _scope = AnimationScope.CreateAttachment(this, "Search app bar appearance");
         Observe();
         _color = AnimatedState.Create(this, ContainerTarget, AnimationCommitPhase.AfterFrame,
             AnimationInterruptionMode.Restart, label: "Search app bar container color");
         _color.ValueChanged += Paint;
         Paint(_color.Value);
         _gesture = new AppBarVerticalGesture(() => _behavior?.DirectDragEnabled == true,
-            () => { _behavior?.Interrupt(); this.FindAncestorOfType<AppBarScrollScope>()?.Interrupt(); },
+            () => { _behavior?.Interrupt(); this.GetVisualAncestors().OfType<IAppBarDragScope>().FirstOrDefault()?.Interrupt(); },
             (delta, _) => { if (_behavior is not { } behavior) return default; var before = behavior.State.ScrollOffset; behavior.State.ScrollOffset += delta; return new Vector(0, behavior.State.ScrollOffset - before); },
             (velocity, gestureId, cancelled) => { if (_behavior is { } behavior && _scope is { } scope) _ = scope.Launch(ct => behavior.SettleAsync(cancelled ? 0 : velocity, ct), "Search app bar drag settle"); }, directDrag: true);
         GestureRecognizers.Add(_gesture);
@@ -63,6 +64,7 @@ internal sealed class AppBarWithSearchLayout : Decorator
         }
         if (_gesture is not null) { _gesture.Cancel(); GestureRecognizers.Remove(_gesture); _gesture = null; }
         _color?.Dispose(); _color = null;
+        _visibilityCommit?.Dispose(); _visibilityCommit = null;
         _scope?.Dispose(); _scope = null;
         foreach (var (control, entry) in _actionDefaults) control.Styles.Remove(entry.Style);
         _actionDefaults.Clear();
@@ -117,13 +119,24 @@ internal sealed class AppBarWithSearchLayout : Decorator
     {
         _background?.Dispose(); _background = Surface.SetValue(MaterialSurface.BackgroundProperty, new SolidColorBrush(color), BindingPriority.Animation);
     }
+    private double RequestedOpacity => _search?.IsCollapsedBarVisible == false ? 0 : 1;
+    private void CommitVisibility()
+    {
+        _visibilityCommit = null;
+        if (Bar is not { } bar) return;
+        _searchOpacity?.Dispose();
+        _searchOpacity = bar.SetValue(OpacityProperty, RequestedOpacity, BindingPriority.Animation);
+    }
+
     private void UpdateAppearance()
     {
         if (TemplatedParent is not AppBarWithSearch owner || Child is null || Bar is not { } bar) return;
         var searchColor = _behavior?.State.OverlappedFraction > .01f && owner.ScrolledSearchBarContainerColor is { } scrolled ? scrolled : owner.SearchBarContainerColor;
         _searchBackground?.Dispose(); _searchBackground = bar.SetValue(SearchBar.BackgroundProperty, new SolidColorBrush(searchColor), BindingPriority.Animation);
-        var visible = _search is null || !_search.ExpandsToFullScreen || _search.CurrentValue == SearchBarValue.Collapsed || _search.TargetValue == SearchBarValue.Expanded;
-        _searchOpacity?.Dispose(); _searchOpacity = bar.SetValue(OpacityProperty, visible ? 1d : 0d, BindingPriority.Animation);
+        // Modifier.alpha is installed during composition. The target can already be visible
+        // to a state observer while the prior frame's layer is still on screen.
+        if (_searchOpacity is null || _scope is null) CommitVisibility();
+        else if (bar.Opacity != RequestedOpacity) _visibilityCommit ??= _scope.ScheduleFrameCommit(CommitVisibility);
         // Transparency is determined by the base color, not the current animated color.
         var transparent = BaseContainer == Colors.Transparent;
         _surfaceTonal?.Dispose(); _surfaceTonal = Surface.SetValue(MaterialSurface.TonalElevationProperty, transparent ? 0 : owner.TonalElevation, BindingPriority.Animation);

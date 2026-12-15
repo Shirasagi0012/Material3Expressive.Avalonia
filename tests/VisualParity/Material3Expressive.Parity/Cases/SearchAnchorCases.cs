@@ -33,8 +33,7 @@ public sealed class SearchAnchorCases
         var c = writer.Metadata.ReadConfig<SearchAnchorConfig>();
         await using var host = new AvaloniaHost(writer, c.Width, 160);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.Surface, Sys.Color.SurfaceContainerHigh);
         var state = new SearchBarState();
         var field = new SearchBarInputField { State = state, Text = c.Query, PlaceholderText = "Search", IsEnabled = c.Enabled,
             FontFamily = new FontFamily("fonts:Roboto#Roboto") };

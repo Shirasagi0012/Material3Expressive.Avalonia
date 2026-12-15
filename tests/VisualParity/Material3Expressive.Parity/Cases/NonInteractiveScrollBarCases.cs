@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -63,7 +64,7 @@ public sealed class NonInteractiveScrollBarCases
         await using var host = new AvaloniaHost(writer, 200, 160, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, config.Dark);
         // CaseDefaults does not provide Outline; supply the same ColorScheme role as the reference.
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Outline] = Color.Parse(config.Dark ? "#938F99" : "#79747E");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.Outline);
         var bar = new NonInteractiveScrollBar {
             ContentSize = config.Content, ViewportSize = config.Viewport, ScrollOffset = config.Offset,
             Orientation = config.Horizontal ? Orientation.Horizontal : Orientation.Vertical,

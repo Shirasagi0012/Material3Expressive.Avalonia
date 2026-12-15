@@ -18,12 +18,22 @@ public readonly record struct SpringSpec(
     double VisibilityThreshold = SpringSpec.DefaultVisibilityThreshold
 )
 {
-    public const double DefaultVisibilityThreshold = 0.01;
+    public const double DefaultVisibilityThreshold = ComposeAnimation.Runtime.Spring.DefaultDisplacementThreshold;
+
+    // A theme spec may drive Float, Color or layout properties. Validate once against
+    // the Float domain of MotionScheme, retaining SpringSpec<T>'s default(T) convention.
+    internal bool IsReady => ComposeAnimation.Runtime.Spring.IsValid(
+        DampingRatio, Stiffness, VisibilityThreshold == 0 ? DefaultVisibilityThreshold : VisibilityThreshold,
+        singlePrecision: true);
 
     /// <summary>True when the spring cannot overshoot its target.</summary>
     public bool IsCriticallyDamped => DampingRatio >= 1.0;
 
     /// <summary>Creates an execution spec for a scalar in this specification's units.</summary>
     public ComposeAnimation.Runtime.SpringSpec<double> ToAnimationSpec() =>
-        new(DampingRatio, Stiffness, VisibilityThreshold);
+        ToAnimationSpec(useFloatPrecision: false);
+
+    // Some Avalonia animation hosts expose only Double specs for Compose Float properties.
+    internal ComposeAnimation.Runtime.SpringSpec<double> ToAnimationSpec(bool useFloatPrecision) =>
+        new(DampingRatio, Stiffness, VisibilityThreshold) { UseFloatPrecision = useFloatPrecision };
 }

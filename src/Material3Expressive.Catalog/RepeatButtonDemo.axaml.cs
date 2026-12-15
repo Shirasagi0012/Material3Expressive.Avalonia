@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 
 namespace Material3Expressive.Catalog;
 
@@ -10,7 +9,6 @@ public partial class RepeatButtonDemo : Window
 
     public RepeatButtonDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
 

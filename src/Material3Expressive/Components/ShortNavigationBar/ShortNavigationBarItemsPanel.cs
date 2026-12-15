@@ -4,6 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
@@ -28,10 +29,8 @@ internal sealed class ShortNavigationBarItemsPanel : Panel
     {
         var scale = LayoutHelper.GetLayoutScale(this);
         var maximumHeight = double.IsFinite(availableSize.Height) ? MathUtils.DipToPx(availableSize.Height, scale) : int.MaxValue;
-        var owner = this.GetVisualAncestors().OfType<ShortNavigationBar>().FirstOrDefault();
-        // defaultMinSize only supplies its 64dp minimum when the incoming minimum is zero.
-        var minimumHeight = owner is { Height: var explicitHeight } && double.IsFinite(explicitHeight)
-            ? maximumHeight : Math.Min(MathUtils.DipToPx((float)(owner?.MinHeight > 0 ? owner.MinHeight : ContainerMinHeight), (float)scale), maximumHeight);
+        var minimumHeight = MaterialWindowInsets.DefaultMinHeightPx(
+            this.FindAncestorOfType<ShortNavigationBar>(), ContainerMinHeight, maximumHeight, scale);
         _height = minimumHeight; _padding = 0; _widths = new int[Children.Count];
         if (Arrangement is not (ShortNavigationBarArrangement.EqualWeight or ShortNavigationBarArrangement.Centered))
             throw new ArgumentOutOfRangeException(nameof(Arrangement));

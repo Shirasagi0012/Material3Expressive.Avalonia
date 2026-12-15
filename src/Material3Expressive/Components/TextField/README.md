@@ -3,7 +3,7 @@
 在原生 Avalonia `TextBox` 上提供 Material Filled / Outlined 外观、浮动标签和内容槽。
 文本、选区、撤销重做和输入法仍由 `TextBox` 管理，无需改用新的编辑控件。
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题、字体和窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题和字体。
 实现与移植依据见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
@@ -24,6 +24,10 @@
              Text="128.00" />
 </StackPanel>
 ```
+
+默认上下文菜单提供剪切、复制、粘贴和全选，安全主题只提供粘贴和全选。空文本或已全部选中时禁用全选。
+本轮授权补全“全选”并让默认菜单使用界面语言。依赖英文标题或菜单项数的代码请改用命令或显式设置
+`ContextFlyout`。需要保留原三项布局时可继续使用应用自己的菜单。请在创建主题前指定 `CurrentUICulture`。
 
 未指定 `Theme` 的 `TextBox` 使用 Filled。显式选择主题时：
 
@@ -88,6 +92,14 @@ null 恢复私有源。更换源结束旧源上的原生交互，不向新源补
 `Label`、`Placeholder`、`SupportingText`、`Prefix`、`Suffix` 接受任意内容及对应的
 `*Template`。附加 `Placeholder` 非 null 时优先于原生 `PlaceholderText`。
 复杂标签内容请显式设置 `AutomationProperties.Name`。
+
+本轮授权将默认的字符串标签、辅助文字、占位符和前后缀交给 `MaterialTextBlock`。
+中文等回退字体可能需要更高的行，按内容测量的字段会随之增高。已有控件和数据模板继续优先。
+需要沿用原生度量时，传入 `TextBlock` 或用对应槽位的 `*Template` 创建它。
+使用原生 `TextBox` 时，这项调整只涉及装饰槽。
+
+本轮授权也修正了缩放环境中编辑区的右边界。原来右对齐的文字、选区和光标可能超出编辑区不足一 DIP。
+若已为非整 DIP 的输入宽度手工补了边距，可移除补偿。要恢复整 DIP 约束，可给编辑区分配整 DIP 的宽度。
 
 前后图标使用 `MaterialTextField.LeadingIcon` / `TrailingIcon`，在 Material 布局中分别是逻辑
 leading / trailing，会跟随 RTL。Standard 使用 24 DIP 图标与 48 DIP 槽，Compact 使用 18 DIP 图标与 28 DIP 槽。
@@ -188,7 +200,7 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 - 标签位置保留弹簧过冲，字号、测量和缺口尺寸的插值限制在端点范围内；内容变化仍可改变高度，并不保证任意自定义内容动画时恒高
 - 原生编辑行度量、换行与光标定位遵循 Avalonia/平台语义，自动高度可能与 Compose 不同
 - 标签 LineHeight 为 NaN 时使用原生自动行高，与固定行高的切换在动画中点离散发生；布局预留单独采用 BodySmall.LineHeight 标量，不将它当作自动文字的实际度量
-- 密码输入请阅读 [SecureTextField](../SecureTextField/README.md) 的安全边界；仅设置 `PasswordChar` / `RevealPassword` 不会启用其安全策略
+- 密码输入请阅读 [SecureTextField](../SecureTextField/README.md) 的安全边界；普通原生 `TextBox` 单独设置 `PasswordChar` / `RevealPassword` 不会启用其安全策略
 - 原生 `TextBox` 入口使用 Avalonia 的编辑状态，支持共享草稿及输入、输出转换的入口是 `StateTextField`。完整 semantics 树、真实 Windows IME、系统剪贴板、触控及屏幕阅读器的验收范围见[维护说明](INTERNALS.md#尚未实现与未经验证)
 
 查看运行示例：`dotnet run --project src/Material3Expressive.Catalog -- --text-fields`。
@@ -223,6 +235,8 @@ Shape 只定义容器背景、Filled 底部指示线和 Outlined 描边；不会
 
 ## 单行输入提交
 
+宿主直接收到 IME 动作时可用 `MaterialTextField.PerformKeyboardAction(field, action)` 触发一次提交并取得处理结果。若平台已合成为 Enter，不需要重复调用。
+
 为 Filled 或 Outlined 原生 TextBox 配置 Avalonia 的 `TextInputOptions.ReturnKeyType`。Next 和 Previous 默认移动焦点，Done 在桌面消费 Enter 并保留焦点。订阅 Go、Send 或 Search 可以直接执行应用动作。未配置处理器且没有默认动作时，按键继续冒泡。
 
 ```csharp
@@ -233,6 +247,12 @@ MaterialTextField.SetKeyboardActionHandler(query, (_, action) => Search(query.Te
 处理器取代默认动作，可调用 `action.PerformDefaultAction()` 继续导航。清除时传 null，也可以在 XAML 中将附加属性绑定到 `EventHandler<TextFieldKeyboardActionEventArgs>`。Default 和 Return 跳过处理器。只读字段、槽内按钮和多行文本不触发该字段的提交动作。
 
 ## 使用状态式输入框
+
+本轮授权调整了状态框、搜索框和安全框的默认绘制。选区不再向外取整到整 DIP，光标按物理像素对齐。仍通过编辑器的 `SelectionBrush`、`CaretBrush` 和 `CaretBlinkInterval` 定制。Windows 默认灰度抗锯齿，需要继承上级设置时可用 `TextOptions.SetTextRenderingMode(editor, TextRenderingMode.Unspecified)`。只使用主题的原生 `TextBox` 保留原绘制路径。
+
+本轮授权修正选区背景。程序按 UTF-16 指定范围时，连字内可以只高亮一个字母，组合字符仅选中一部分时不绘制该字素的背景。输出格式化后按显示范围着色，原文、选区方向及剪贴板语义不变。仍可显式设置 `SelectionForegroundBrush`，原生前景依塑形段着色，不会把连字拆开重排。
+
+本轮授权同时修复连字中的点击、方向键和删除。例如使用 Roboto 且字距为零时，点击 `office` 的第二个 f 左半部后按 Delete 只删除一个 f。编辑器保留原字形外观。依赖一次跳过整个连字的应用可按 UTF-16 显式设置目标选区。
 
 `StateTextField` 默认持有独立的 `TextFieldState`，可以用 Filled 或 Outlined 主题。需要跨页面保留输入、和只读预览共用选区，或在一次操作中修改多段文字时，可显式传入状态。
 
@@ -262,6 +282,18 @@ editor.InputTransformation = TextFieldInputTransformation.MaxLengthReject(6)
 
 自定义规则可用 `new TextFieldInputTransformation(buffer => ...)` 修改同一个缓冲区或调用 `RevertAllChanges()`。`Then` 按声明顺序执行后续规则。应用调用 `EditingState.Edit` 可以设置超出输入限制的初始值。更换规则后，已有文本保留到下一次用户编辑。若去掉本次新增内容后仍超限，`MaxLengthTrim` 会截去原文末尾超出的部分。Catalog 的 **Booking reference** 字段演示整次拒绝与转换。
 
+本轮授权调整了 `StateTextField` 和 `SecureTextField` 的键入、粘贴与自动化整段替换。当原生 `MaxLength` 正好切开代理对时，只接受此前完整的前缀。连第一个字符都放不下时，保留原文、选区和重做记录。需要整次拒绝超长提案时，请让原生 `MaxLength` 保持 0，使用上面的输入转换。回退到旧版也可用这种配置避免拆开代理对。此前用自动化绕过普通状态框长度限制的导入逻辑，请改用应用持有的 `EditingState.Edit`。
+
+本轮授权让 `TextFieldInputTransformation.MaxLength(n)` 同时提供无障碍长度提示。0 表示只接受空文本，原生 `TextBox.MaxLength=0` 则不截断输入。
+自定义转换可用 `new TextFieldInputTransformation(CheckCode) { MaxTextLength = 6 }` 单独声明提示，检查仍由 `CheckCode` 完成。
+多个声明按最后一个指定的值报告。原生长度也生效时，默认帮助提示两者中较小的值。
+可设置 `AutomationProperties.HelpText` 完整替换默认提示，旧版可直接用同一属性提供说明。
+
+本轮授权为普通状态式编辑器增加了可选的纯文本拖入。Catalog 的 **Multiline draft** 已设置 `AcceptTextDrops="True"`。
+移动时光标按原始文本定位，放下时走同一条长度检查和过滤路径，成功的复制单独撤销。
+只读、禁用、密码、敏感输入和正在预编辑的字段拒收。仅支持复制，不请求来源删除原文。
+默认关闭，使用宿主自己的拖放逻辑时保持默认或移除此设置。应用显式设置的 `DragDrop.AllowDrop="False"` 优先。
+
 `OutputTransformation` 可以格式化字段的显示文本。例如，下面的纯文本转换把六位预订编号按两组显示。
 
 ```csharp
@@ -274,6 +306,8 @@ editor.OutputTransformation = buffer =>
 输入 `ABC123` 后会显示 `ABC-123`。保存、搜索提交、绑定的 `Text` 和共享草稿使用原文。应用设置选区时使用原文的 UTF-16 下标。点击或移动光标时，整段插入的分隔符只有两个可停留的边缘。这个只插入分隔符的示例会复制选区中的显示分隔符。输出回调的选区修改会被丢弃，修改实际选区可使用 `EditingState.Edit`。多个字段可以共享草稿并分别设置输出格式。
 
 #### 给部分显示文本设置样式
+
+建议按完整 Unicode 标量选择样式范围。只给 emoji 的半个代理对设置样式时，编辑器仍保留完整字符，点击和删除结果可能与桌面 Compose 不同。
 
 在同一个输出回调中调用 `AddStyle`，可以给当前显示文本的 UTF-16 半开区间设置字重和纯色前景。例如，Catalog 的订位码保留原文 `ABC123`，显示为 `ABC-`**`123`**。
 
@@ -311,6 +345,14 @@ var changes = new TextFieldInputTransformation(buffer =>
 
 遍历中要修改缓冲区时，倒序可避免后面的下标随前面的替换移动。Catalog 的 **Booking reference** 用此方式只转换新输入的部分。
 
+### 敏感输入与客户端迁移（本轮授权）
+
+本轮授权收紧状态框的敏感输入。非零 `PasswordChar`、密码或 PIN 键盘类型、`IsSensitive` 任一生效时，阻止复制、剪切和拖入，输入法不能读取周边文字。
+仅设置遮蔽符时自动化返回遮蔽串。敏感和密码键盘模式返回空值。解除保护后恢复普通读写。仅需提示数字键盘时，用普通数字类型。
+派生的自动化实现请重新编译，并通过 `IValueProvider` 读取和提交。`StateFieldPeer` 现在继承 `ControlAutomationPeer`，原生 `TextBoxAutomationPeer` 的非虚成员会绕过保护和过滤。回退时敏感数据改用专用 `SecureTextField`。
+
+本轮授权收紧了输入法会话的生命周期。替换 `EditingState`、切换 `MaterialSecureTextField.IsSecure` 或卸载都会结束旧预编辑。宿主应在重新查询时取得当前客户端。过滤器或 `TextChanging` 回调更新草稿时，新文字和选区优先，旧输入及等待读取的粘贴值失效。需要合并内容时，请在编辑结束后用一次 `EditingState.Edit` 明确修改当前草稿。旧版在切换账号或保护模式时可销毁并重建编辑器，避免复用先前的客户端。
+
 ### 撤销和重做
 
 同一份 `EditingState` 也共享历史。在一个输入框输入，可以在另一个输入框或页面按钮上撤销。恢复的内容包含操作前后的定向选区。
@@ -324,9 +366,66 @@ history.ClearHistory();
 
 连续输入和方向相同的连续删除可以合并。从一组首个操作起达到 5 秒、插入单独换行、剪切或粘贴会划分操作。程序化 `Edit` 的多处修改整体撤销。键盘的系统撤销与重做快捷键、具体 `StateTextField` 的 `Undo()/Redo()` 和 Catalog 的草稿按钮都使用该历史。通过静态类型为原生 `TextBox` 的引用直接调用它的非虚方法时会走 Avalonia 历史；应用共享状态时可直接调用 `EditingState.UndoState`。
 
+### 让多个字段共用字符样式（本轮授权）
+
+只希望当前字段着色时，继续用 `OutputTransformation`。需要把字重或前景保存到草稿时，在
+`Edit` 或普通字段的 `InputTransformation` 中使用相同的 `AddStyle`。
+
+```csharp
+var draft = new TextFieldState("Train itinerary");
+var bold = new TextFieldSpanStyle { FontWeight = FontWeight.Bold };
+draft.Edit(b => b.AddStyle(bold, 0, 5));
+editor.EditingState = preview.EditingState = draft;
+
+draft.Edit(b =>
+{
+    var title = b.GetSpanStyles(new(0, 5)).Single();
+    title.Expansion = TextFieldStyleExpansion.AtBoth;
+    b.Insert(0, "My ");
+});
+```
+
+`draft.TextStyles` 是按添加顺序排列的不可变快照。位置以 UTF-16 计，不包含结束位置。
+默认向末端扩展，也可以选择两端、起点或仅内部。可在回调内修改句柄的 `Range`、
+`Style` 和 `Expansion`，或用 `RemoveStyle` 删除一个区间。离开回调后需重新查询。
+过滤器调用 `RevertAllChanges()` 会一并撤回样式。带有效样式的格式化结果仍按原文复制和导出。
+
+撤销和重做按固定参考重放文字编辑。若替换已完全覆盖一段样式，撤销可还原文字，
+已移除的样式不会复原。需要完整返回之前的样式时使用草稿快照。
+Catalog 的 **Bold selection**、**Save draft** 和 **Restore saved draft** 可连用。
+
+旧版快照缺少 `TextStyles` 时仍可读取。降级前保留原快照副本，旧版重新写出会丢失该字段。
+原来的 `AddStyle(style, start, end)` 签名、快照构造和解构用法均保留。
+
+### 段落样式（本轮授权）
+
+`AddParagraphStyle` 在区间两端各开始一个段落，原文不增加换行。支持
+`Alignment`、`Direction`、以 DIP 表示的 `LineHeight` 和[行距策略](../../Foundation/Typography/README.md#行距策略本轮授权) `LineHeightStyle`。例如将标题居中，
+让正文继续采用输入框的默认对齐方式。
+
+```csharp
+var draft = new TextFieldState("PlanTake a train");
+draft.Edit(b =>
+{
+    b.AddParagraphStyle(new() { Alignment = TextAlignment.Center, LineHeight = 30 }, 0, 4);
+    b.AddStyle(new() { FontWeight = FontWeight.Bold }, 0, 4);
+});
+editor.EditingState = draft;
+```
+
+范围、扩展和撤销规则与字符样式相同。通过 `draft.ParagraphStyles` 或
+`draft.GetParagraphStyles(selection)` 读取。要修改区间，在回调中使用
+`buffer.GetParagraphStyles(selection)` 取得句柄。单行模式只展示第一段。
+输出回调中的段落只影响显示，带段落的转换与带字符样式的转换一样导出原文。
+密码过滤器不接受样式。
+
+Catalog 的 **Center selection** 会把选区单独排成一段。使用 **Save draft**
+和 **Restore saved draft** 可同时恢复段落、字重和选区。旧快照无 `ParagraphStyles`
+时按空集读取。需回退时保留原始快照，停止调用新入口，旧版重写会忽略段落数据。
+
 ### 保存和重建草稿
 
-`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
+`draft.Save()` 返回可由 System.Text.Json 序列化的不可变快照。它保存文本、字符和段落样式、定向选区、当前待合并操作以及撤销和重做栈。重建后，把新实例交给所有需要显示这份草稿的输入框。
 
 ```csharp
 var json = JsonSerializer.Serialize(draft.Save());
@@ -346,3 +445,27 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 ```
 
 单行编辑器水平滚动。粘贴多行文本时，模型保留原文与 UTF-16 选区，显示时 LF 变为空格，CR 变为零宽字符。多行编辑器使用 Enter 插入换行。运行时切换行数会立即改变键盘与布局行为。与固定 Compose 一样，同一个编辑状态已建立的换行显示转换保留到更换编辑状态或重新挂载。Catalog 的草稿和预订编号分别演示两种配置。
+
+### 字距迁移（本轮授权）
+
+连写文字不再逐字加上 `LetterSpacing`。相邻数字仍可有字距，换行、光标与选区会随显示宽度调整。原文及保存的样式范围不变。若应用曾为阿拉伯文整段手动清零字距，可撤去覆盖后检查混排的数字和标点。需保留旧视觉时仍可单独设零。
+
+### 独立行高迁移（本轮授权）
+
+状态式和安全字段默认沿用主题的排版角色。要像独立的 Compose `TextStyle` 一样裁掉第一行上方、末行下方的额外行距，可以调用 `MaterialText.SetStyle(field, null)` 并设置 `field.LineHeight = 24`。以 Roboto 16、4 倍缩放的单行 `ABC123` 为例，编辑行、光标和选区高度均从 24 变为 19.25 DIP，内容槽仍至少 24 DIP。此前自行补了偏移的应用可移除补偿。要恢复完整行距，使用 `MaterialText.SetStyle(field, new TextStyle { LineHeight = 24 })` 或恢复主题角色。类型位于 `Material3Expressive.Foundation.Typography`。
+
+### 单行高度迁移（本轮授权）
+
+自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。
+
+单行的文字和选区裁剪到首行下缘，外层仍保留最小内容高度。自定义主题或自动化若读取模板部件，请按名称 `PART_ScrollViewer` 和基类 `ScrollViewer` 查找。依赖具体运行时类型相等的检查需要改成 `is ScrollViewer`。
+
+### 读屏名称迁移
+
+本轮授权修复校验后模板名称绑定停止更新的问题。继承默认主题的模板无需修改。
+设置 `AutomationProperties.Name` 和 `HelpText` 可覆盖默认字符串，清除覆盖会恢复当前标签或提示。
+自定义主题如未继承 MaterialTextFieldBaseTheme，可直接绑定这两项。回退可撤销自动化绑定提交。
+
+### 渐变光标（本轮授权）
+
+状态式与安全输入框的 `CaretBrush` 若为渐变，色标现在按整个编辑区定位。单行按第一行的可视底部计算，多行移动时沿同一渐变取色。纯色光标保持原样。如果应用为每一行单独修正过渐变长度，可移除这项补偿。

@@ -124,6 +124,37 @@ public class LookaheadConstraintProtocolTest
         public void Dispose() => Window.Close();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public Task SizeKeepsMinimumsInBothPasses(int padding) => OnUi(() =>
+    {
+        var probe = new Probe();
+        var size = new LookaheadSize { Child = probe, UseLayoutRounding = false, Padding = new Thickness(padding),
+            TargetSize = new Size(80, 60), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var input = new LayoutConstraints(70, 120, 40, 100);
+        using var f = new Fixture(new ConstraintHost { Constraints = input, Child = size });
+        var expected = LayoutConstraints.Fixed(new Size(80, 60).Deflate(size.Padding));
+        Assert.Equal(expected, probe.LastTarget);
+        Assert.Equal(expected, probe.LastFull);
+        Assert.Equal(expected.MaxSize, probe.Bounds.Size);
+        Assert.Equal(f.Root.Snapshot!.Results[probe].Bounds, f.Actual(probe));
+    });
+
+    [Fact]
+    public Task WrapperInsetsShiftConstraintsInBothPasses() => OnUi(() =>
+    {
+        var probe = new Probe();
+        var position = new LookaheadPosition { Child = probe, UseLayoutRounding = false, Padding = new Thickness(5, 7, 8, 9) };
+        var input = new LayoutConstraints(70, 120, 40, 100);
+        using var f = new Fixture(new ConstraintHost { Constraints = input, Child = position });
+        var expected = new LayoutConstraints(57, 107, 24, 84);
+        Assert.Equal(expected, probe.LastTarget);
+        Assert.Equal(expected, probe.LastFull);
+        Assert.Equal(input.MinSize, position.DesiredSize);
+        Assert.Equal(f.Root.Snapshot!.Results[probe].Bounds, f.Actual(probe));
+    });
+
     [Fact]
     public Task TargetPass_IsIndependentAndPublishesFullConstraints() => OnUi(() =>
     {
@@ -340,6 +371,45 @@ public class LookaheadConstraintProtocolTest
         var result = builder.Build(1, full.MaxSize).Results[leaf];
         Assert.Equal(LayoutConstraints.Fixed(new Size(50, 30)), result.Constraints);
         Assert.Equal(new Size(50, 30), result.Bounds.Size);
+    });
+
+    [Fact]
+    public Task SameMaximumRemeasurePreservesMinimaUntilANativeRequest() => OnUi(() =>
+    {
+        var entry = new LookaheadSize { Child = new Probe(), UseLayoutRounding = false };
+        var incoming = new LayoutConstraints(100, 160, 80, 120);
+        entry.TargetSize = new Size(20, 10);
+        Assert.Equal(incoming.MinSize, ConstrainedMeasure.Measure(entry, incoming));
+        entry.Arrange(new Rect(incoming.MaxSize));
+        entry.TargetSize = new Size(30, 20);
+        Assert.Equal(incoming.MinSize, ConstrainedMeasure.Measure(entry, incoming));
+        entry.Arrange(new Rect(incoming.MaxSize));
+        Assert.Equal(incoming, ConstrainedMeasure.ActualConstraints(entry));
+        Assert.Null(Lookahead.GetSnapshot(entry));
+
+        // A layout manager can also remeasure the entry directly at the same maximum.
+        entry.TargetSize = new Size(40, 30);
+        entry.Measure(incoming.MaxSize);
+        Assert.Equal(incoming.MinSize, entry.DesiredSize);
+        entry.Measure(new Size(180, 140));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(entry));
+        entry.Measure(incoming.MaxSize);
+        Assert.Equal(new Size(40, 30), entry.DesiredSize);
+        Assert.Equal(incoming.MinSize, ConstrainedMeasure.Measure(entry, incoming));
+        Assert.Equal(new Size(40, 30), ConstrainedMeasure.Measure(entry, incoming.MaxSize));
+    });
+
+    [Fact]
+    public Task RepeatedMeasurementMustStillForwardTheConstraintBridge() => OnUi(() =>
+    {
+        var probe = new Probe();
+        var full = LayoutConstraints.Fixed(new Size(100, 80));
+        Assert.Equal(full.MinSize, ConstrainedMeasure.Measure(probe, full));
+        probe.Bridge = false;
+        probe.InvalidateMeasure();
+        Assert.Throws<InvalidOperationException>(() => ConstrainedMeasure.Measure(probe, full));
+        Assert.False(probe.IsMeasureValid);
+        Assert.Null(ConstrainedMeasure.ActualConstraints(probe));
     });
 
     [Fact]

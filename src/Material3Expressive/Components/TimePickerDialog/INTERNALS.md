@@ -72,7 +72,10 @@ self-test 实际采集双端并验证重复性及额外被动截图；结果按�
 本地宿主默认继承 OnSurface。ContentColorFor 的角色匹配/ambient 回退符合现有共享契约，不能在组件内强制黑色。
 额外场景分别显式设置 `CompositionLocalProvider(LocalContentColor provides Color(0xFF448855))` 与
 外层 `Grid TextElement.Foreground="#448855"`，分别检查同一环境下的回退。
-推荐应用显式提供环境色；是否统一两个平台的根环境默认值影响整个主题，需维护者决定，未获批准、未实施。
+本轮授权保留本地根环境 OnSurface。原来未统一是为了让应用控制可读性，且现有内容继承已覆盖深色主题。
+复验 `vibrant-time-picker-dialog.static.colors.{custom,transparent}` 的四个槽，Core 为黑色，
+本地为 #1D1B20。显式同色的 `static.ambient.custom.dark` 与 `static.ambient.transparent.light` 均完全相同。
+因此不把参考的根默认黑色强加到所有主题。应用可显式覆盖，移除覆盖即恢复。
 
 <a id="defaults-辅助组件2026-11-08-本轮授权"></a>
 

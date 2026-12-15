@@ -122,6 +122,8 @@ Switch 已确认的 ripple 中心跟随决定仍适用，不能为通过双端�
 ## 空回调展示变体
 
 `SwitchDisplay` 独立于原生 ToggleSwitch，使空回调分支同时省去输入、交互槽和 ToggleProvider。SwitchDisplayLayout 保留 requiredSize(52,32) 和居中溢出。
+
+**本轮授权核验。** 旧断言把开关轨道尺寸也当作外框尺寸，依赖父级丢弃最小约束。固定 Core 的 `Surface(Modifier.size(140.dp, 64.dp))` 直接承载无回调开关时，1 倍密度实测外框 140×64，轨道从 (44,16) 起占 52×32。直接子级随 Surface 接收下限，轨道内外点击都归行处理。若宿主需要 52×32 的子级边界，可加一层 Grid 让开关居中，回退旧版本时可去掉该层。
 SwitchTrack 与 SwitchThumbLayout 复用实际绘制、FastSpatial、按压 Snap 及有符号 pressCount。
 
 固定 AndroidX/Core 的 SwitchImpl 在 onCheckedChange=null 时仍订阅 interactionSource，
@@ -132,3 +134,7 @@ SwitchTrack 与 SwitchThumbLayout 复用实际绘制、FastSpatial、按压 Snap
 
 SwitchDisplayTests 验证父级点击、无交互最小槽/ToggleProvider、紧约束、内容尺寸、共享源、换源、
 禁用、重挂及卸载。双端 selection-display 补充静态、图标、RTL、约束、切换/反向、无输入与共享按压。
+
+指示部件的动画随[当前挂载](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)创建。
+同一轮移到另一个容器，旧父级的延迟清理不会取消新挂载的动画。
+`SelectionDisplayTests.SelectionStillAnimatesAfterMovingToAnotherScope` 同时检查中间值、终点和离树后的帧等待。

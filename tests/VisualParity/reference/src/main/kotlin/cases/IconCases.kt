@@ -37,11 +37,12 @@ class IconCases {
             var height by mutableStateOf(c.height)
             var firstColor by mutableStateOf(Color.Red)
             val density=ComposeHost.RenderScale.toFloat()
-            val intrinsic=when(c.intrinsic) {
+            var cropped by mutableStateOf(false)
+            var intrinsic by mutableStateOf(when(c.intrinsic) {
                 "none"->Size.Unspecified;"infinite"->Size(Float.POSITIVE_INFINITY,Float.POSITIVE_INFINITY)
                 "width-only"->Size(32*density,Float.POSITIVE_INFINITY);"height-only"->Size(Float.POSITIVE_INFINITY,16*density)
                 "zero"->Size.Zero;"fractional"->Size(31.3f*density,15.7f*density);else->Size(32*density,16*density)
-            }
+            })
             val bitmap=ImageBitmap(128,64)
             Canvas(bitmap).apply {
                 drawRect(Rect(0f,0f,64f,64f),Paint().apply {this.color=Color.Red})
@@ -58,6 +59,8 @@ class IconCases {
                                 if(height>0)modifier=modifier.height(height.toFloat().dp)
                                 modifier=modifier.sizeIn(minWidth=c.minimumWidth.toFloat().dp,minHeight=c.minimumHeight.toFloat().dp)
                                 val painter=when {
+                                    c.action=="crop" -> if (cropped) BitmapPainter(bitmap, IntOffset(48,16), IntSize(48,32))
+                                        else BitmapPainter(bitmap, IntOffset(16,8), IntSize(96,48))
                                     source=="bitmap" -> BitmapPainter(bitmap)
                                     source=="vector" || c.action=="drawing" -> rememberVectorPainter(
                                         ImageVector.Builder(defaultWidth=32.dp,defaultHeight=16.dp,viewportWidth=32f,viewportHeight=16f,autoMirror=mirror).apply {
@@ -65,7 +68,7 @@ class IconCases {
                                             path(fill=SolidColor(Color(0x800000FF))) {moveTo(16f,0f);lineTo(32f,0f);lineTo(32f,8f);lineTo(16f,8f);close()}
                                         }.build())
                                     else -> object:Painter() {
-                                        override val intrinsicSize=intrinsic
+                                        override val intrinsicSize: Size get() = intrinsic
                                         override fun DrawScope.onDraw() {
                                             fun DrawScope.pattern() {
                                                 drawRect(Color.Red,size=Size(size.width/2,size.height))
@@ -89,6 +92,8 @@ class IconCases {
                 when(c.action) {
                     "tint"->color=Color(0xFF800080);"source"->source="bitmap";"size"->{width=55.25;height=33.75}
                     "direction"->{rtl=true;mirror=true};"drawing"->firstColor=Color(0xFFFFD700)
+                    "crop" -> cropped = true
+                    "intrinsic" -> intrinsic = Size(16*density,24*density)
                 }
                 host.frame(1000);sample("changed")
                 host.advanceTo(2000);tinted=false;host.frame(2000);sample("untinted")

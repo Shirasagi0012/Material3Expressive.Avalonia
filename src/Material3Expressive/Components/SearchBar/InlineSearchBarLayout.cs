@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
 using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
@@ -19,7 +20,7 @@ internal sealed class InlineSearchBarLayout : Panel
         values is [float progress, MaterialShape shape] && progress < 1 ? shape : null);
     public static readonly FuncMultiValueConverter<object?, CornerRadius> SurfaceCorners = new(values =>
         values is [float progress, CornerRadius corners, double fieldHeight] && progress < 1
-            ? corners == new CornerRadius(1000) ? new CornerRadius(fieldHeight / 2 * (1 - progress)) : corners
+            ? corners == CornerShape.Full ? new CornerRadius(fieldHeight / 2 * (1 - progress)) : corners
             : default);
 
     public static readonly FuncValueConverter<float, IControlTemplate?, IControlTemplate?> ResultsTemplate =
@@ -56,8 +57,8 @@ internal sealed class InlineSearchBarLayout : Panel
         var minHeight = double.IsNaN(owner.Height) ? Math.Min(Px(owner.MinHeight), maxHeight) : maxHeight;
         var inputHeight = Math.Clamp(Px(preferredHeight), minHeight, maxHeight);
         var multiplier = owner.BackMultiplier;
-        startWidth = MathUtils.LerpRoundToInt(startWidth, MathUtils.RoundToInt(maxWidth * .9f), multiplier);
-        var startHeight = MathUtils.LerpRoundToInt(top + inputHeight, MathUtils.RoundToInt(maxHeight * .9f), multiplier);
+        startWidth = MathUtils.LerpRoundToInt(startWidth, MathUtils.RoundToInt(maxWidth * SearchBar.PredictiveBackMinScale), multiplier);
+        var startHeight = MathUtils.LerpRoundToInt(top + inputHeight, MathUtils.RoundToInt(maxHeight * SearchBar.PredictiveBackMinScale), multiplier);
         var animatedMinWidth = MathUtils.LerpRoundToInt(startWidth, maxWidth, progress);
         var height = MathUtils.LerpRoundToInt(startHeight, maxHeight, progress);
         var surfaceY = MathUtils.LerpRoundToInt(top, 0, progress);
@@ -72,10 +73,10 @@ internal sealed class InlineSearchBarLayout : Panel
         Children[0].Measure(new Size(width / scale, surfaceHeight / scale));
         var results = Children[2];
         results.Measure(new Size(width / scale, boundedHeight ? Math.Max(0, maxHeight - top - inputHeight - verticalPadding) / scale : double.PositiveInfinity));
-        var minMargin = Px(8);
+        var minMargin = Px(SearchBar.PredictiveBackMinMargin);
         var logicalDirection = (owner.FromLeftEdge ? 1 : -1) * (FlowDirection == Avalonia.Media.FlowDirection.LeftToRight ? 1 : -1);
         var x = MathUtils.RoundToInt((maxWidth * .05f - minMargin) * (1f - progress) * multiplier * logicalDirection);
-        var maxOffsetY = Math.Clamp((maxHeight - height) / 2 - minMargin, 0, Px(24));
+        var maxOffsetY = Math.Clamp((maxHeight - height) / 2 - minMargin, 0, Px(SearchBar.PredictiveBackMaxOffsetY));
         var delta = (float)owner.BackTouchDelta * scale;
         var y = maxHeight == 0 ? 0 : MathUtils.RoundToInt(
             MathUtils.LerpRoundToInt(0, maxOffsetY, Math.Abs(delta) / maxHeight) * multiplier * Math.Sign(delta));

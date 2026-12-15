@@ -102,7 +102,7 @@ Sheet 可使用 `Background`、`Foreground`、`CornerRadius`、`TonalElevation` 
 Modal 的 scrim 用 `ScrimBrush`。Item 可分别覆盖 Selected/Unselected 的 Container、Icon、Text、Badge 颜色。
 这些属性不同于环境 Foreground；统一主题定制见[公共 Token 接入](../../../../docs/GETTING_STARTED.md)。
 
-三种 Sheet 的 `WindowInsets` 都填写完整的物理左、上、右、下安全留白。祖先已消费的部分会自动扣除，
+三种 Sheet 默认取系统栏上下和起始边，RTL 在右。如需原来的零留白，设 `WindowInsets="0"`。自定义 `WindowInsets` 填写完整的物理左、上、右、下安全留白。祖先已消费的部分会自动扣除，
 Sheet 会把完整消费继续传给后代；内部的 Insets 容器或 Scaffold 不会重复添加同一留白。
 `ModalNavigationDrawer` 仍在当前窗口布局树中，因此同样继承声明位置的消费量。
 
@@ -122,6 +122,11 @@ Sheet 会把完整消费继续传给后代；内部的 Insets 容器或 Scaffold
 
 ## 使用边界
 
+本轮授权后，同一 UI 线程共用状态时，当前窗口仍有消费者就保持动画。最后一个离开时旧操作结束，
+剩余窗口可继续发起操作。首个挂载视图的开合规格随时钟选取。
+不同宽度共用状态时，`CurrentOffset` 以先完成布局的视图为准。拖动后以被操作的视图为准，其他视图显示相同进度。
+跨窗口换时钟会撤销未完成的移动。请用各自的状态分别控制互不相关的抽屉。
+
 `NavigationDrawerItem.InteractionSource` 可连接共享交互源，null 使用内部源。例如现有视图中的 item 与 TooltipLabel：
 
 ```csharp
@@ -133,15 +138,25 @@ label.InteractionSource = source;
 外部事件只驱动反馈，不请求导航或改变 IsSelected。结束事件须引用开始对象；更换源清除旧反馈，不重放事件。
 Catalog 的 Tooltip 示例包含此接入。
 
-Modal 和 Dismissible 暂停滑动开合，按住正文、Sheet 或遮罩拖动不会改变抽屉位置。按下正在移动的 Sheet
-也不会接管动画。可以通过按钮调用 `State.OpenAsync()`、`State.CloseAsync()` 等方法开关抽屉。
-Modal 还可点击遮罩关闭。`GesturesEnabled` 默认是 `True`，目前只控制模态遮罩的点击及其无障碍关闭动作。
+本轮授权恢复了 Modal 和 Dismissible 的水平拖动。默认可从正文或 Sheet 的空白处起拖，
+在移动中的 Sheet 上按下可接管动画。Modal 遮罩支持点击和滑动关闭。滑块、文本选区、按钮
+和已消费移动的内容优先处理自己的输入。
+
+升级时如需保持之前仅允许遮罩点击的行为，设置 `IsSwipeEnabled="False"`。
+`GesturesEnabled="False"` 同时关闭滑动和遮罩关闭动作。两者默认都为 `True`。
 程序化开关、键盘关闭和窗格自身的无障碍关闭独立于此设置。
 
 可以在动画中替换 `State`，例如 `Drawer.State = new DrawerState(DrawerValue.Open)`。
 Sheet 应继续绑定同一实例。旧状态失去最后一个容器时取消动画并保留最后位置。
-打开完成后请求抽屉内焦点，关闭时退出命中和 Tab 遍历；当前没有焦点陷阱，也不恢复关闭前焦点。
-抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested。能提供连续返回手势的宿主可在 ModalDrawerSheet 或 DismissibleDrawerSheet 上投递物理起始边和 0–1 的进度。Catalog 的 Modal 页提供进度滑块、右边缘开关以及取消和完成按钮。
+初始打开的模态和可关闭抽屉在加载时即可用 Enter 激活第一个可用目标。本轮授权将首次移焦提前到首帧前。若需要指定另一目标，可在抽屉的 `Loaded` 事件中调用其 `Focus()`。
+打开动画完成的那一帧就会把焦点移到抽屉中第一个可用目标。在两帧之间调用 `SnapToAsync` 打开时，等到下一帧才移焦。
+本轮授权修正了动画结束后多等一帧的问题。自定义选中项若也需移焦，请在抽屉取得焦点后执行，避免依赖原先的空帧。
+关闭后退出命中和 Tab 遍历。当前没有焦点陷阱，也不恢复关闭前焦点。
+
+本轮授权让获得焦点的抽屉项在运行时更换 `Shape` 和恢复默认轮廓后保留焦点反馈。
+键盘仍可激活该项，当前的状态层、内缩焦点环或按压反馈会跟随新轮廓。
+无需修改调用代码。需要阻止激活时禁用该项，或将焦点移交给下一个可用控件。
+抽屉内 Escape KeyUp 可关闭，绑定 State 的 Sheet 响应离散 BackRequested。有可处理返回的上层弹窗时先交给弹窗。能提供连续返回手势的宿主可在 ModalDrawerSheet 或 DismissibleDrawerSheet 上投递物理起始边和 0–1 的进度。Catalog 的 Modal 页提供进度滑块、右边缘开关以及取消和完成按钮。
 
 ```csharp
 sheet.TryUpdateBackProgress(progress, fromLeftEdge: true);
@@ -149,7 +164,7 @@ await sheet.CompleteBackProgressAsync();
 ```
 
 当抽屉尚未挂载或目标位置已关闭时，投递进度返回 false。手势被宿主取消时调用 `await sheet.CancelBackProgressAsync()`。与固定 Core 一致，取消会立即恢复形状，随后关闭抽屉；从抽屉同侧完成手势时，水平拉伸会在关闭过程中以弹簧收回。
-系统 Insets 由应用提供，真实 OS 触摸、文字及屏幕阅读器仍需单独验证。
+真实 OS 触摸、文字及屏幕阅读器仍需单独验证。
 
 Catalog 示例见 [NavigationDrawerDemo.axaml](../../../Material3Expressive.Catalog/NavigationDrawerDemo.axaml)；
 Dismissible 页包含原生 Slider，可独立调节数值。

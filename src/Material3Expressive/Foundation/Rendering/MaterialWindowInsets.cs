@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -9,7 +8,7 @@ using Avalonia.VisualTree;
 namespace Material3Expressive.Foundation.Rendering;
 
 /// <summary>Propagates consumed padding and physical window insets to participating descendant layouts.</summary>
-public sealed class MaterialWindowInsets : AvaloniaObject
+public sealed partial class MaterialWindowInsets : AvaloniaObject
 {
     private MaterialWindowInsets() { }
     /// <summary>Logical start/top/end/bottom padding to add to ancestor consumption; applies no layout padding.</summary>
@@ -25,25 +24,40 @@ public sealed class MaterialWindowInsets : AvaloniaObject
         AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, Thickness>("UnconsumedInsets");
     internal static readonly AttachedProperty<Thickness> ConsumedPaddingProperty =
         AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, Thickness>("ConsumedPadding", inherits: true);
-    private static readonly AttachedProperty<PaddingScope?> ScopeProperty =
-        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, PaddingScope?>("Scope");
-    // A control slot can have a logical owner outside the layout that consumes insets
-    // (for example the two independent rows of a TopAppBar). Bind only that slot root
-    // to its real consumption scope; the caller's own add/union remains untouched.
-    private static readonly AttachedProperty<Control?> ConsumptionParentProperty =
-        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, Control?>("ConsumptionParent");
-    internal static IDisposable BindConsumptionParent(Control child, Control parent)
+    // A popup starts a new layout root. Keep its declaration's own
+    // padding and inset rules, without inheriting the anchor's consumption.
+    private static readonly AttachedProperty<Thickness?> SceneInsetsProperty =
+        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, Thickness?>("SceneInsets");
+    internal static void SetSceneInsets(Control owner, Thickness? insets)
     {
-        EnsureScope(child);
-        return child.SetValue(ConsumptionParentProperty, parent, BindingPriority.Animation)!;
+        if (insets is not null) EnsureScope(owner);
+        owner.SetValue(SceneInsetsProperty, insets);
     }
 
+    // Surface(propagateMinConstraints = true) -> windowInsetsPadding ->
+    // defaultMinSize. The child already receives a deflated maximum from
+    // Avalonia's Border, but Avalonia doesn't forward the outer minimum.
+    internal static int DefaultMinHeightPx(Control? owner, double defaultHeight, int maximum, double scale)
+    {
+        if (owner is not null && double.IsFinite(owner.Height)) return maximum;
+        var padding = owner?.GetValue(UnconsumedInsetsProperty) ?? default;
+        var minimum = MathUtils.DipToPx((float)(owner?.MinHeight ?? 0), (float)scale)
+            - MathUtils.DipToPx(padding.Top, scale) - MathUtils.DipToPx(padding.Bottom, scale);
+        return Math.Min(maximum, minimum > 0 ? minimum : MathUtils.DipToPx((float)defaultHeight, (float)scale));
+    }
+
+    private static readonly AttachedProperty<PaddingScope?> ScopeProperty =
+        AvaloniaProperty.RegisterAttached<MaterialWindowInsets, Control, PaddingScope?>("Scope");
     static MaterialWindowInsets()
     {
         ConsumePaddingProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
         ConsumeInsetsProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
         AppliedInsetsProperty.Changed.AddClassHandler<Control>((owner, _) => EnsureScope(owner));
     }
+    // Both direct and generated items can inherit from the ItemsControl
+    // outside their row. The container is the first layout child in that row.
+    internal static void PrepareItemScope(object? sender, ContainerPreparedEventArgs e) => EnsureScope(e.Container);
+
     internal static void EnsureScope(Control owner)
     {
         if (owner.GetValue(ScopeProperty) is not null) return;
@@ -78,7 +92,12 @@ public sealed class MaterialWindowInsets : AvaloniaObject
         private void VisualDetached(object? sender, VisualTreeAttachmentEventArgs e) { _detached = true; Reparent(); }
         private void Reparent()
         {
-            var parent = _detached ? null : owner.GetValue(ConsumptionParentProperty) ?? owner.Parent ?? owner.GetVisualParent() as StyledElement ?? owner.TemplatedParent as StyledElement;
+            var parent = _detached || owner.GetValue(SceneInsetsProperty) is not null
+                ? null
+                // WindowInsetsPadding.kt walks layout ancestors. A content
+                // control may own its child logically across several layouts.
+                : owner.GetVisualParent() as StyledElement
+                    ?? owner.Parent ?? owner.TemplatedParent as StyledElement;
             if (!ReferenceEquals(parent, _parent))
             {
                 if (_parent is not null) _parent.PropertyChanged -= ParentChanged;
@@ -93,12 +112,12 @@ public sealed class MaterialWindowInsets : AvaloniaObject
         }
         private void Changed(object? sender, AvaloniaPropertyChangedEventArgs e)
         {
-            if (e.Property == ConsumptionParentProperty || e.Property == StyledElement.ParentProperty || e.Property == StyledElement.TemplatedParentProperty) Reparent();
+            if (e.Property == SceneInsetsProperty || e.Property == StyledElement.ParentProperty || e.Property == StyledElement.TemplatedParentProperty) Reparent();
             else if (e.Property == ConsumePaddingProperty || e.Property == ConsumeInsetsProperty || e.Property == AppliedInsetsProperty || e.Property == Visual.FlowDirectionProperty) Update();
         }
         public void Update()
         {
-            var inherited = _parent?.GetValue(ConsumedPaddingProperty) ?? default;
+            var inherited = owner.GetValue(SceneInsetsProperty) ?? _parent?.GetValue(ConsumedPaddingProperty) ?? default;
             var padding = GetConsumePadding(owner);
             var scale = (float)LayoutHelper.GetLayoutScale(owner);
             double Rounded(double value) => MathUtils.DipToPx((float)value, scale) / (double)scale;

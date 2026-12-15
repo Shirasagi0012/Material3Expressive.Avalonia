@@ -119,7 +119,7 @@ internal sealed class TabStripIndicator : Decorator
         if (_bounds.Target != target)
         {
             var animation = IndicatorAnimation;
-            if (_bounds.Target is { } previous && index != _index && animation.Stiffness > 0 &&
+            if (_bounds.Target is { } previous && index != _index && animation.IsReady &&
                 CanSlide(owner, index, previous, target))
             {
                 _bounds.Approach(target,

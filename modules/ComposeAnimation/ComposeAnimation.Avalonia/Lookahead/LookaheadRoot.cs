@@ -36,6 +36,13 @@ public sealed class LookaheadRoot : Decorator, ILookaheadPlacementHost
     public void InvalidateTargetLayout() => Context.InvalidateTargetLayout();
     /// <summary>Invalidates actual placement without invalidating target layout.</summary>
     public void InvalidateApproachArrange() => Context.InvalidateApproachPlacement();
+    /// <summary>Compatibility alias for <see cref="Lookahead.TargetFor"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static LookaheadLayoutResult? TargetFor(Control control) => Lookahead.TargetFor(control);
+    /// <summary>Compatibility alias for <see cref="InvalidateApproachArrange"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public void InvalidateApproachPlacement() => InvalidateApproachArrange();
+
     /// <summary>Synchronously moves existing content within this attached domain, preserving its motion.</summary>
     public void MoveContent(Control content, Action move) => Context.MoveContent(content, move);
 
@@ -53,7 +60,7 @@ public sealed class LookaheadRoot : Decorator, ILookaheadPlacementHost
             Context.Suspend();
         }
         else if (change.Property == ChildProperty || change.Property == PaddingProperty ||
-                 change.Property == IsVisibleProperty)
+                 change.Property == IsVisibleProperty || change.Property == UseLayoutRoundingProperty)
         {
             Context.InvalidateTargetLayout();
         }

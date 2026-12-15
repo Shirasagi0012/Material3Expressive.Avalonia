@@ -102,7 +102,7 @@ public sealed partial class PaneSceneHost : Control
                 pane = null;
                 continue;
             }
-            pane ??= new AnimatedPane { Child = new SceneContent() };
+            pane ??= new AnimatedPane { Child = new SceneContent(role) };
             var content = (SceneContent)pane.Child!;
             content.SetEntry(entry, entry?.CreateContent ?? scene.DetailPlaceholder);
             ThreePaneScaffold.SetPreferredWidth(pane, entry?.PreferredWidth ?? double.NaN);
@@ -146,37 +146,49 @@ public sealed partial class PaneSceneHost : Control
         CancelScheduledTarget();
         if (Scene is not { } scene || ScaffoldState is not { } state || (!resume && state.TargetState == scene.ScaffoldValue)) return;
         if (!this.IsAttachedToVisualTree()) { _ = state.SnapToAsync(scene.ScaffoldValue); return; }
-        _scheduledTarget = AnimationScope.Get(this).ScheduleFrameCommit(() =>
+        _scheduledTarget = this.ScheduleFrameCommit(() =>
         {
             _scheduledTarget = null;
             _ = state.AnimateToAsync(scene.ScaffoldValue);
         });
     }
 
-    private sealed class SceneContent : Decorator
+    private sealed class SceneContent(Role role) : Decorator
     {
         private object? _key;
         private Func<Control>? _create;
-        private bool _attached;
+        private IDisposable? _pending;
 
         public void SetEntry(PaneSceneEntry? entry, Func<Control>? create)
         {
             if (Equals(_key, entry?.ContentKey) && _create == create) return;
             _key = entry?.ContentKey;
             _create = create;
-            if (_attached) Child = _create?.Invoke();
+            if (_pending is null && this.IsAttachedToVisualTree()) Child = _create?.Invoke();
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnAttachedToVisualTree(e);
-            _attached = true;
+            // ThreePaneScaffoldScene.kt changes the target in LaunchedEffect.
+            // The new, previously hidden entry composes on the following frame.
+            // Keep the pane itself measured so its slide duration is available.
+            if (GetSceneHost(this)?.ScaffoldState is { ProgressFraction: 0 } state &&
+                state.CurrentState[role] == PaneAdaptedValue.Hidden && state.TargetState[role] != PaneAdaptedValue.Hidden)
+                _pending = this.ScheduleFrameCommit(Present);
+            else Present();
+        }
+
+        private void Present()
+        {
+            _pending = null;
             Child = _create?.Invoke();
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
-            _attached = false;
+            _pending?.Dispose();
+            _pending = null;
             Child = null;
             base.OnDetachedFromVisualTree(e);
         }

@@ -69,7 +69,7 @@
 完整的选择、切换和禁用示例见 Catalog 的 **Interactive surfaces**。
 
 若描边需要与内容留出距离，请显式加 Padding。阴影绘制在布局边界之外，父容器裁剪可能截断它；
-需要时在外层安排空间。颜色、Token 与主题覆盖规则见[接入指南](../../../../docs/GETTING_STARTED.md#主题与定制)。
+需要时在外层安排空间。本轮授权修正了调整窗口大小后阴影仍沿用旧光源的问题，固定尺寸的表面也会随窗口调整光影。若应用曾为此手动刷新，现在可以移除此操作。颜色、Token 与主题覆盖规则见[接入指南](../../../../docs/GETTING_STARTED.md#主题与定制)。
 
 ## 内容槽与定制
 
@@ -94,14 +94,23 @@ null 使用私有源。外部事件只驱动反馈，不点击、不更改选择
 
 ## 使用限制与注意事项
 
+本轮授权让独立的静态 `MaterialSurface` 作为自动化分组保留子控件。可设置 `AutomationProperties.Name`
+给分组命名。原先仅作装饰、希望在辅助技术的控件视图中继续隐藏的表面可以设置
+`AutomationProperties.AccessibilityView="Raw"`。模板内部的表面默认仍由所属控件表达语义。
+
 静态 `MaterialSurface` 不提供 `Click`、`Command`、选中状态或按钮 automation，也不会因为设置
 `StateLayerBrush` / `PressedCornerRadius` 自动成为交互控件。这两个属性服务于组件模板中的
 共享反馈接入；应用无需为普通面板设置它们。
 
 交互组件提供 Invoke，单选/切换分别提供 SelectionItem/Toggle automation pattern，但不默认指定
-Button/RadioButton/CheckBox 角色；请给自定义内容设置有意义的 `AutomationProperties.Name`。
-应用负责组内互斥，组件不自动寻找或修改相邻项。内容布局沿用 Avalonia 原生尺寸与对齐属性，
-子控件显式 Width/Height 仍按原生约束处理。
+Button/RadioButton/CheckBox 角色。请给自定义内容设置有意义的 `AutomationProperties.Name`，
+需要明确角色时可以设置 `AutomationProperties.ControlTypeOverride`。
+应用负责组内互斥，组件不自动寻找或修改相邻项。
+
+**尺寸迁移（本轮授权）** `MaterialSurface` 的直接内容和交互表面默认 Stretch 轴上的内容遵守表面的尺寸约束。
+例如宽 120、左右各留 8 的表面，直接子元素即使声明 `Width="32"` 也占 104 DIP。想保留较小的内容时，
+可把它放到 `Grid` 中居中，或在交互表面指定 `HorizontalContentAlignment="Center"`。
+收紧上限时，内容也可能变窄。宽高属性和绑定保留，移出容器后重新按自己的值布局。
 
 用于交互模板时，可继承 `MaterialInteraction.FocusFeedback="InsetRing"` 启用内缩焦点环；
 支持四角不等圆角并跟随当前形变，不增加 Padding 或期望尺寸。默认仍为 Opacity。
@@ -135,6 +144,8 @@ Material 预设多边形也可以直接作为表面或按钮的轮廓。例如�
 `new RoundedCornerShape(1000)` 则是真正的 1000 DIP，不使用旧 Full 哨兵。
 
 形状是可共享的 Avalonia 对象，四角可绑定并在运行时修改。清除 `Shape` 恢复 `CornerRadius`。
+
+本轮授权修正了快速弹簧把正半径推到零以下时的绘制。圆角和切角此时会短暂变成直角，随后随弹簧恢复。应用不需要改动，读取 `AnimatedCornerRadius.Current` 仍会得到完整插值。自定义轮廓若直接使用插值，请在绘制时自行限制负半径。
 自定义轮廓可派生 `MaterialShape`，实现 `CreateOutline(Size, FlowDirection, double density)`，
 返回新建的闭合 `PathGeometry`；坐标为物理左上角起算的 DIP，调用方在方法中处理方向。
 支持直线、曲线、凹轮廓与带孔路径。形状参数使用 Avalonia 属性时会自动通知已挂载的消费方。

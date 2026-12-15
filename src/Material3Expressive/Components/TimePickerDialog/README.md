@@ -2,7 +2,7 @@
 
 `TimePickerDialog` 是库提供的时间编辑器对话框容器，继承 Foundation Dialog。
 标题、编辑器与动作由调用方提供。对话框不持有时间状态，也不在钟面和输入之间切换。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括 Window 动画初始化与
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)及
 [Dialog 宿主模板](../../Foundation/Overlays/README.md#接入)。维护说明见 [INTERNALS](INTERNALS.md)。
 
 ## 使用
@@ -128,6 +128,12 @@ private void ChangeMode(object? sender, RoutedEventArgs e)
 将标题与按钮分别放进 Dialog.Title、Dialog.ModeToggleButton 槽。绑定应用模式属性也可；
 两个编辑器用同一 SelectedTime。Catalog 的 Picker dialogs 已使用该组合，Date/time pickers 的
 非包含式输入/滚轮例展示 TimeScrollDisplayModeToggle。替换已有手写标题时去掉重复的底部 Margin。
+
+## 环境内容色
+
+使用自定义或透明容器色时，Vibrant 对话框回退到环境内容色。本轮授权保留主题根 OnSurface。
+要指定与其他宿主一致的环境，可在宿主上设置 `TextElement.Foreground="#448855"`，
+再按实际背景选择文字颜色。移除设置即恢复继承。角色色仍按主题对应的内容色处理。
 
 ## 使用边界
 

@@ -36,7 +36,7 @@ internal sealed class IdleState : InteractionTrackerState
     {
     }
 
-    internal override void StartInertia(Vector linearVelocity, bool includeScaleVelocity)
+    internal override void StartInertia(Vector linearVelocity, double? scaleVelocity)
     {
         _interactionTracker.ChangeState(new InertiaState(
             _interactionTracker,
@@ -44,18 +44,6 @@ internal sealed class IdleState : InteractionTrackerState
             0,
             default,
             requestId: 0));
-    }
-
-    internal override void TryUpdatePositionWithAdditionalVelocity(Vector3D velocityInPixelsPerSecond, int requestId)
-    {
-        // State changes to inertia and inertia modifiers are evaluated with requested velocity as initial velocity
-        // TODO: inertia modifiers not yet implemented.
-        _interactionTracker.ChangeState(new InertiaState(
-            _interactionTracker,
-            velocityInPixelsPerSecond,
-            0,
-            default,
-            requestId));
     }
 
     internal override void TryUpdatePosition(Vector3D value, InteractionTrackerClampingOption option, int requestId)

@@ -9,6 +9,8 @@ public sealed class IconButtonSourceCases
 {
     public static IEnumerable<CaseData<IconButtonConfig>> Configurations()
     {
+        yield return new("standard.fixed.hover-replace", "Replace a hovered source between frames",
+            new(Style: "standard", Action: "source-hover-replace"));
         foreach (var style in new[] { "standard", "filled", "tonal", "outlined" })
         foreach (var morph in new[] { false, true })
         foreach (var action in new[] { "overlap", "replace", "native-replace", "hover", "disable" })
@@ -50,6 +52,15 @@ public sealed class IconButtonSourceCases
             Change(129000, "native-release", () => host.Input("up", pointer)); At(160000); At(400000);
             Change(401000, "new-native-press", () => host.Input("down", pointer)); At(480000);
             Change(481000, "new-native-release", () => host.Input("up", pointer)); At(800000);
+            return;
+        }
+        if (config.Action == "source-hover-replace")
+        {
+            Change(1000, "hover", () => source.Emit(hover)); At(16000); At(64000);
+            Change(65000, "replace", () => scene.Button.InteractionSource = source = new());
+            Change(66000, "early-press", () => source.Emit(first)); At(80000); At(128000);
+            Change(129000, "new-hover", () => source.Emit(new MaterialInteractionEvent.HoverEnter()));
+            At(160000); At(400000);
             return;
         }
         if (config.Action == "source-hover")

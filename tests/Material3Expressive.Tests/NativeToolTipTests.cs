@@ -7,12 +7,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -171,7 +171,7 @@ public class NativeToolTipTests
         {
             _anchor = anchor;
             Window.Styles.Add(new FluentTheme());
-            Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+            Window.Styles.Add(new MaterialTheme());
             Window.Content = new Grid { Children = { anchor } };
             Window.Show();
             Flush();

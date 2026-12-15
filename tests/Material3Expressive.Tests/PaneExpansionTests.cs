@@ -4,6 +4,9 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
+using ComposeAnimation;
+using Material3Expressive.TestSupport;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using Avalonia.Headless.XUnit;
@@ -223,6 +226,89 @@ public class PaneExpansionTests
         Arrange(400);
         Assert.Null(state.CurrentAnchor);
         Assert.Equal(40, detail.Bounds.Width);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MovingTheDividerResamplesOnlyTheCapturedMouseAfterLayout(bool touch)
+    {
+        using var clock = new MotionTestClockScope();
+        var samples = new List<float>();
+        var state = new PaneExpansionState([], consumeDragDelta: delta => { samples.Add(delta); return delta; });
+        state.SetFirstPaneProportion(.5f);
+        var handle = new PaneExpansionDragHandle { Child = new Border { Width = 4, Height = 36 } };
+        var layout = new ListDetailPaneScaffold
+        {
+            ListPane = new Border(), DetailPane = new Border(), PaneExpansionState = state,
+            PaneExpansionDragHandle = handle, Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 }
+        };
+        layout.Width = 320;
+        layout.Height = 160;
+        var window = DialogTests.Show(new Canvas { Children = { layout } }, width: 340);
+        try
+        {
+            using (window.CaptureRenderedFrame()) { }
+            var mouse = new HeadlessMouseInput(window);
+            using var finger = new HeadlessTouchInput(window);
+            var start = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            var end = start + new Vector(33, 0);
+            if (touch)
+            {
+                finger.Send(100, RawPointerEventType.TouchBegin, start);
+                finger.Send(116, RawPointerEventType.TouchUpdate, end);
+            }
+            else
+            {
+                mouse.Send(100, "down", start);
+                mouse.Send(116, "move", end);
+            }
+            window.UpdateLayout();
+            // An ancestor can move the hit target without changing its own Bounds.
+            Canvas.SetLeft(layout, 4);
+            window.UpdateLayout();
+            Assert.Equal<float>(touch ? [15] : [32.875f, 0, 0], samples);
+            if (touch) finger.Send(132, RawPointerEventType.TouchEnd, end);
+            else mouse.Send(132, "up", end);
+            state.SetFirstPaneProportion(.25f);
+            window.UpdateLayout();
+            Assert.Equal(touch ? 1 : 3, samples.Count);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void SplitFlingUsesPhysicalTimeBeforeHandingOffToTheScaledSpring(double scale)
+    {
+        using var clock = new MotionTestClockScope();
+        var deltas = new List<float>();
+        var state = new PaneExpansionState([new PaneExpansionAnchor.Proportion(.5f), PaneExpansionAnchor.FromEnd(40)], 0,
+            consumeDragDelta: delta => { deltas.Add(delta); return delta; });
+        var layout = new ListDetailPaneScaffold
+        {
+            ListPane = new Border(), DetailPane = new Border(), PaneExpansionState = state,
+            PaneExpansionDragHandle = new PaneExpansionDragHandle(),
+            Directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 2 }
+        };
+        var window = DialogTests.Show(layout, width: 320);
+        try
+        {
+            window.SetValue(AnimationScope.DurationScaleProperty, scale);
+            state.BeginDrag();
+            state.DragBy(10);
+            deltas.Clear();
+            clock.Track(state.EndDragAsync(1000, false));
+            clock.SendFrame(TimeSpan.Zero);
+            clock.SendFrame(TimeSpan.FromMilliseconds(16));
+            Assert.Equal(2, deltas.Count);
+            Assert.InRange(deltas[0], 0, .01f);
+            Assert.InRange(deltas[1], 15, 16.1f);
+            layout.PaneExpansionState = null;
+            Assert.False(state.IsDraggingOrSettling);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

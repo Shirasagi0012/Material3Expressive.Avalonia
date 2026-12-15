@@ -124,7 +124,7 @@ public sealed class PickerCompactDensityTests
             var month = picker.GetVisualDescendants().OfType<DateMonthPanel>().Single();
             var viewport = picker.GetVisualDescendants().OfType<DateMonthStrip>().Single();
             var days = month.GetVisualChildren().OfType<DateCellButton>().ToArray();
-            var weekdays = picker.GetVisualDescendants().OfType<UniformGrid>().Single(x => x.Columns == 7);
+            var weekdays = picker.GetVisualDescendants().OfType<DateWeekdayRow>().Single();
             Assert.Equal(336, viewport.Bounds.Width);
             Assert.Equal(new Size(336, 288), month.Bounds.Size);
             Assert.Equal(weekdays.Bounds.Width, month.Bounds.Width);
@@ -172,7 +172,7 @@ public sealed class PickerCompactDensityTests
             var draft = start.Text;
             var selection = (start.SelectionStart, start.SelectionEnd);
             density.Children.Add(new CompactDensityTokenSource()); Flush(window);
-            Assert.Equal(268, picker.MinWidth);
+            Assert.Equal(268, picker.GetVisualDescendants().OfType<DateEntryContainer>().Single().ContainerWidth);
             Assert.Equal(119, start.Bounds.Width);
             Assert.Equal(6, end.Bounds.Left - start.Bounds.Right);
             Assert.Equal(256, end.TranslatePoint(new Point(end.Bounds.Width, 0), picker)!.Value.X);

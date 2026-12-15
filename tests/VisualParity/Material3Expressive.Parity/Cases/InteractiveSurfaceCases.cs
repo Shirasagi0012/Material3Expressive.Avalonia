@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Tokens;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -62,8 +63,7 @@ public sealed class InteractiveSurfaceCases
         var c = writer.Metadata.ReadConfig<InteractiveSurfaceConfig>();
         await using var host = new AvaloniaHost(writer, 240, 160);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[MaterialTokens.Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
-        host.Window.Resources[MaterialTokens.Sys.Color.SurfaceTint] = Color.Parse(c.Dark ? "#D0BCFF" : "#6750A4");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.Surface, Sys.Color.SurfaceTint);
         ClickableSurface surface = c.Kind switch { "select" => new SelectableSurface { IsSelected = c.State },
             "toggle" => new ToggleableSurface { IsChecked = c.State }, _ => new ClickableSurface() };
         surface.IsEnabled = c.Enabled;

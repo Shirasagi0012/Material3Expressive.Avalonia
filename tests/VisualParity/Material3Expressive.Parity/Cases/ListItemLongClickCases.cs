@@ -5,7 +5,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
+using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -23,6 +26,8 @@ public sealed class ListItemLongClickCases
             foreach (var mode in new[] { "click", "single", "multiple" })
             foreach (var action in new[] { "invoke", "disabled" })
                 yield return new($"dynamic.{kind}.{mode}.{action}", "Invoke the named accessibility long-click action", new(segmented, mode, action));
+            yield return new($"dynamic.{kind}.held-mode-change", "Switch to checked selection during a pointer hold",
+                new(segmented, "click", "held-mode-change"));
             foreach (var action in new[] { "lifecycle", "mode-change", "no-label", "no-handler", "passive" })
                 yield return new($"dynamic.{kind}.{action}", "Named long-click availability and callback changes", new(segmented, "click", action));
         }
@@ -32,12 +37,13 @@ public sealed class ListItemLongClickCases
     public async Task Behavior(CaptureWriter writer)
     {
         var config = writer.Metadata.ReadConfig<ListItemLongClickConfig>();
-        await using var host = new AvaloniaHost(writer, 320, 180);
+        await using var host = new AvaloniaHost(writer, 320, 180, config.Action == "held-mode-change"
+            ? new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess) : null);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.Surface] = Color.Parse("#FEF7FF");
-        host.Window.Resources[Sys.Color.TertiaryContainer] = Color.Parse("#FFD8E4");
-        host.Window.Resources[Sys.Color.OnTertiaryContainer] = Color.Parse("#31111D");
+        CaseDefaults.SetColorRoles(host, false,
+            Sys.Color.Surface, Sys.Color.TertiaryContainer, Sys.Color.OnTertiaryContainer);
         ListItem item = config.Segmented ? new SegmentedListItem() : new ListItem();
+        if (config.Action == "held-mode-change") item.InteractionSource = new MaterialInteractionSource();
         item.Width = 280;
         item.HorizontalAlignment = HorizontalAlignment.Center;
         item.VerticalAlignment = VerticalAlignment.Center;
@@ -56,7 +62,7 @@ public sealed class ListItemLongClickCases
         EventHandler callback = (_, _) =>
         {
             longClicks++;
-            if (config.Action == "mode-change")
+            if (config.Action is "mode-change" or "held-mode-change")
             {
                 item.InteractionMode = ListItemInteractionMode.MultipleSelection;
                 item.IsChecked = true;
@@ -75,6 +81,8 @@ public sealed class ListItemLongClickCases
             var action = Action();
             return [new("item", "list-item", null,
             [..AvaloniaMeasurements.Geometry(item, host.Window).Where(m => m.Name is "box" or "size"),
+                ..config.Action == "held-mode-change" ? new[] { Measurement.Flag("hovered",
+                    item.Interactions.HasFlag(InteractionState.Hovered), definition: "list-item.hovered") } : [],
                 Measurement.Flag("hasNamedAction", action is not null, definition: "list-item.named-long-click-present"),
                 Measurement.Flag("actionEnabled", action?.IsEnabled() == true, definition: "list-item.named-long-click-enabled"),
                 Measurement.Text("label", action?.GetName() ?? "", definition: "list-item.named-long-click-label"),
@@ -94,6 +102,21 @@ public sealed class ListItemLongClickCases
         void At(long time) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); }
         void Invoke() { if (Action() is IInvokeProvider action) action.Invoke(); }
         Sample("initial");
+        if (config.Action == "held-mode-change")
+        {
+            void Input(long time, string action)
+            {
+                host.AdvanceWithFrames(time);
+                host.Input(action, new Point(160, 90));
+                host.Draw();
+                host.Frame(time);
+            }
+            Input(1000, "move"); Input(2000, "down");
+            At(16000); At(496000); At(501000); At(502000); At(512000); At(544000);
+            Input(545000, "up"); At(560000); At(720000);
+            Input(721000, "down"); Sample("pressed-again"); At(736000); Input(737000, "up"); Sample("released-again"); At(752000); At(1152000);
+            return;
+        }
         // Invoke the actual provider even for a disabled row. Core's raw semantics callback
         // does not guard Disabled; the native provider does. Keep this difference observable.
         Change(1000, "invoke-long-click", Invoke);

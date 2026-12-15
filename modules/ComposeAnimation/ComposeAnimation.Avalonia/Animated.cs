@@ -13,6 +13,7 @@ namespace ComposeAnimation;
 /// Supports non-inherited styled properties with local/style destinations and default fallbacks.
 /// Use OneWay presentation bindings; TwoWay bindings can write animation samples to their source.
 /// Covered destination changes are coalesced and checked on animation frames.
+/// An Avalonia transition on the same visual and property takes precedence until removed.
 /// </remarks>
 public static class Animated
 {

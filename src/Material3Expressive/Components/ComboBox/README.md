@@ -3,7 +3,7 @@
 在原生 Avalonia `ComboBox` 上提供 Material Filled / Outlined 外观，以及只读 Exposed Dropdown Menu 的单组菜单。
 选择、文本匹配、键盘、滚轮和自动化仍由 `ComboBox` 管理。
 
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题、字体和窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括主题和字体。
 实现与移植依据见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
@@ -105,7 +105,7 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 - `ErrorMessage` 提供错误状态的无障碍 HelpText，不会自动变成可见的错误文字；需要显示时同时设置 `SupportingText`
 - 字符串 `Label` 自动提供无障碍名称，字符串 `SupportingText` 提供普通 HelpText；应用显式设置的 `AutomationProperties.Name` / `HelpText` 优先
 - 可编辑时，完整文本的大小写不敏感匹配会更新选择，没有匹配则清空选择，选择也会写回文本。筛选列表由应用自己维护
-- 打开菜单会把焦点交给当前项。可编辑模式关闭后回到文本框并选中全部文本
+- 打开菜单会尝试聚焦已选项。程序展开无选择的只读框时不会主动聚焦输入框，需要时先调用 `box.Focus()`。可编辑模式关闭后回到文本框并选中全部文本
 - 选择一项会立即更新选择并请求关闭。菜单缩小、淡出后触发 `DropDownClosed`；退出途中再次将 `IsDropDownOpen` 设为 true 可重开。上下键、聚焦时的滚轮和 ComboBox 自动化语义保持原生行为
 
 ## 标签与内容槽
@@ -131,6 +131,9 @@ Filled 和 Outlined 可设置 `MaterialComboBox.Shape`。逻辑切角和百分�
 
 弹出层使用官方只读 Exposed Dropdown 样例的单组外观：Standard 容器、大圆角、可选中项和选中勾。
 可编辑与只读共用这一套菜单。菜单默认与整个控件同宽，长菜单根据字段上方和下方较大的一侧限制高度，并留出 48 DIP 的窗口边距。可用 `MaxDropDownHeight="200"` 保留原先的高度上限；更短的菜单仍按内容测量。
+
+本轮授权让菜单默认避开系统栏。边距变化时自动调整位置和可用尺寸，保留字段宽度、`MatchAnchorWidth` 和 `MaxDropDownHeight` 的绑定。
+应用先前已经自行处理系统栏时，可用 `m3:MaterialComboBox.UsePlatformInsets="False"` 恢复全客户区坐标。
 菜单不能画出窗口之外。
 选中勾使用固定上游向量，宽度与透明度随选择过渡，支持中途反选和 RTL；未选中时仍保留 8 DIP 的前导间距。
 
@@ -169,3 +172,7 @@ Expressive 行支持 `m3:MenuAppearance.HorizontalArrangement`。例如 `<ComboB
 Catalog 入口是主窗口的 ComboBox demo，也可以用 `dotnet run --project src/Material3Expressive.Catalog -- --combo-box` 直接打开。
 
 需要输入与选择解耦时，可使用独立的 [ExposedDropdownMenuBox](../ExposedDropdownMenu/README.md)。
+
+## 菜单透明度（本轮授权）
+
+开合动画期间，整个菜单先绘制再合成。若自定义内容为旧版逐层叠色做过补偿，可去掉额外的半透明背景。要保留旧效果可使用自有模板及逐层透明度。选择、键盘和关闭通知的时机不变。退出中的选项不再接收指针，重新打开即可继续选择。

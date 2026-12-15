@@ -24,8 +24,7 @@ public sealed class VectorizedSpringSpec : IVectorizedFiniteAnimationSpec
     internal VectorizedSpringSpec(double dampingRatio, double stiffness, ReadOnlySpan<double> visibilityThreshold,
         int dimension, bool singlePrecision)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(dampingRatio);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stiffness);
+        Spring.Validate(dampingRatio, stiffness, singlePrecision: singlePrecision);
         ArgumentOutOfRangeException.ThrowIfLessThan(dimension, 1);
         if (!visibilityThreshold.IsEmpty && visibilityThreshold.Length != dimension)
             throw new ArgumentException("Visibility threshold dimension must match the converter dimension.", nameof(visibilityThreshold));

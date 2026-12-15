@@ -33,19 +33,25 @@ public static partial class MaterialTextField
     internal static bool HandleReturnKey(TextBox field, KeyEventArgs e)
     {
         var submitModifiers = OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control;
-        if (e.Handled || e.Source != field || field.IsReadOnly || field.AcceptsReturn || e.Key != Key.Enter ||
+        if (e.Handled || e.Source != field || e.Key != Key.Enter ||
             (e.KeyModifiers & ~(KeyModifiers.Shift | submitModifiers)) != 0) return false;
 
-        var action = TextInputOptions.GetReturnKeyType(field);
+        e.Handled = PerformKeyboardAction(field, TextInputOptions.GetReturnKeyType(field));
+        return e.Handled;
+    }
+
+    /// <summary>Dispatches an IME action supplied directly by the host. Returns whether the field consumed it.</summary>
+    public static bool PerformKeyboardAction(TextBox field, TextInputReturnKeyType action)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (field.IsReadOnly || !field.IsEffectivelyEnabled || field.AcceptsReturn) return false;
         if (action is not (TextInputReturnKeyType.Default or TextInputReturnKeyType.Return) &&
             GetKeyboardActionHandler(field) is { } handler)
         {
             handler(field, new(field, action));
-            e.Handled = true;
+            return true;
         }
-        else
-            e.Handled = PerformDefaultKeyboardAction(field, action);
-        return e.Handled;
+        return PerformDefaultKeyboardAction(field, action);
     }
 
     internal static bool PerformDefaultKeyboardAction(TextBox field, TextInputReturnKeyType action)

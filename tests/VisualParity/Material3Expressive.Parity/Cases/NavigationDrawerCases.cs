@@ -85,13 +85,24 @@ public sealed class NavigationDrawerCases
     {
         var config = writer.Metadata.ReadConfig<NavigationDrawerConfig>();
         await using var host = new AvaloniaHost(writer, config.HostWidth, 320);
-        var scene = new Scene(host, config); host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
+        var scene = new Scene(host, config);
+        host.Mount(scene.Root);
+        if (config.Action == "shape-change") Sample("mounted");
+        host.Frame(-1000);
+        host.Frame(0);
         if (config.Action is "escape" or "keyboard") scene.Item.Focus(NavigationMethod.Tab);
         host.Draw();
-        void Sample(string id) => writer.Submit(host.Snapshot(id, id, scene.Measure()));
+        void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));
         void Times(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         void Mutate(long time, string id, Action action, bool sample = true) { host.AdvanceWithFrames(time); action(); writer.Record(time, "mutation", id); host.Draw(); if (sample) Sample(id); }
         void Input(long time, string action, Point p) { host.AdvanceWithFrames(time); scene.Input(action, p); host.Draw(); }
+        void Activate(long time, Key key)
+        {
+            var physical = key == Key.Escape ? PhysicalKey.Escape : PhysicalKey.Enter;
+            Mutate(time, "key-down", () => host.Window.KeyPress(key, RawInputModifiers.None, physical, null));
+            Times(time + 15000);
+            Mutate(time + 16000, "key-up", () => host.Window.KeyRelease(key, RawInputModifiers.None, physical, null));
+        }
         Sample("initial");
         switch (config.Action)
         {
@@ -104,11 +115,21 @@ public sealed class NavigationDrawerCases
                     Mutate(129000, "animate-close", () => { _ = scene.State.AnimateToAsync(DrawerValue.Closed, customSpec); });
                 if (config.Action == "custom-resize")
                     Mutate(129000, "resize", () => scene.Sheet.Width = 260, sample: false);
-                Times(144000, 208000, 304000, 400000, 576000, 1408000, 2208000);
+                Times(144000, 208000, 304000, 400000);
+                if (config.Action == "custom-resize")
+                    for (long time = 416000; time <= 672000; time += 16000)
+                    {
+                        host.AdvanceWithFrames(time);
+                        if (time == 576000) host.Draw();
+                        Sample($"time-{time}", image: time == 576000);
+                    }
+                else Times(576000);
+                Times(1408000, 2208000);
                 break;
             case "shape-change":
                 Mutate(1000, "shape-round", () => scene.SetShape("round-percent"), false); Times(16000);
-                Mutate(17000, "shape-default", () => scene.SetShape("default"), false); Times(32000); break;
+                Mutate(17000, "shape-default", () => scene.SetShape("default"), false); Times(32000, 128000);
+                Activate(129000, Key.Enter); Times(160000, 400000); break;
             case "open": case "close": case "reverse": case "reopen": case "veto-open": case "veto-close":
                 Mutate(1000, "state-change", () => { _ = scene.State.TargetValue == DrawerValue.Closed ? scene.State.OpenAsync() : scene.State.CloseAsync(); });
                 Times(16000, 32000, 64000, 96000);
@@ -128,10 +149,8 @@ public sealed class NavigationDrawerCases
             case "selection": Mutate(1000, "selection-change", () => scene.Item.IsSelected = !scene.Item.IsSelected, sample: false); Times(16000, 64000); break;
             case "resize": Mutate(1000, "sheet-width", () => scene.Sheet.Width = 260, sample: false); Times(16000, 64000); break;
             case "escape": case "keyboard":
-                var key = config.Action == "escape" ? Key.Escape : Key.Enter;
-                var physical = key == Key.Escape ? PhysicalKey.Escape : PhysicalKey.Enter;
-                Mutate(1000, "key-down", () => host.Window.KeyPress(key, RawInputModifiers.None, physical, null)); Times(16000);
-                Mutate(17000, "key-up", () => host.Window.KeyRelease(key, RawInputModifiers.None, physical, null)); Times(32000, 64000, 160000, 400000, 800000); break;
+                Activate(1000, config.Action == "escape" ? Key.Escape : Key.Enter);
+                Times(32000, 64000, 160000, 400000, 800000); break;
             case "scrim":
                 var outside = new Point(config.Rtl ? 20 : 500, 280);
                 Input(1000, "move", outside); Input(2000, "down", outside); Sample("scrim-down");
@@ -217,12 +236,9 @@ public sealed class NavigationDrawerCases
         public void SetTheme(bool dark)
         {
             CaseDefaults.SetThemeColors(_host, dark);
-            _host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            _host.Window.Resources[Sys.Color.SurfaceContainerLow] = Color.Parse(dark ? "#1D1B20" : "#F7F2FA");
-            _host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            _host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            _host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            _host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
+            CaseDefaults.SetColorRoles(_host, dark,
+                Sys.Color.Surface, Sys.Color.SurfaceContainerLow, Sys.Color.OnSurface,
+                Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer, Sys.Color.OnSurfaceVariant);
         }
         public ProbePoint[] Measure()
         {
@@ -238,11 +254,27 @@ public sealed class NavigationDrawerCases
             if (visible)
             {
                 points.Add(new("sheet", "sheet", null, Geometry(Sheet)));
+                if (_config.Action == "custom-spring")
+                {
+                    Control Part(string name) => Sheet.GetTemplateDescendants().OfType<Control>().Single(x => x.Name == name);
+                    foreach (var (id, element) in new[] { ("container", Part("PART_Layout")), ("column", Part("PART_Column")) })
+                    {
+                        var scale = ((ScaleTransform)element.RenderTransform!).ScaleX;
+                        points.Add(new(id, id, "sheet", [.. Geometry(element),
+                            Measurement.Numeric("scaleX", scale, "ratio", category: "motion", definition: "drawer.layer.scale-x")]));
+                    }
+                }
                 if (!_config.Empty)
                 {
-                    points.Add(new("item", "navigation-item", "sheet", [.. Geometry(Item), Measurement.Flag("selected", Item.IsSelected, definition: "drawer-item.selected"),
+                    var item = new List<Measurement>(Geometry(Item))
+                    {
+                        Measurement.Flag("selected", Item.IsSelected, definition: "drawer-item.selected"),
                         Measurement.Flag("focused", Item.IsFocused, definition: "drawer-item.focused"),
-                        Measurement.Numeric("clicks", _clicks, "count", definition: "drawer-item.clicks")]));
+                        Measurement.Numeric("clicks", _clicks, "count", definition: "drawer-item.clicks")
+                    };
+                    if (_config.Action is "custom-resize" or "shape-change")
+                        item.Add(AvaloniaMeasurements.ButtonStateLayer(Item.GetTemplateDescendants().OfType<MaterialSurface>().Single()));
+                    points.Add(new("item", "navigation-item", "sheet", item.ToArray()));
                     void Marker(string id, Control c)
                     {
                         var color = ((ISolidColorBrush)TextElement.GetForeground(c)!).Color;

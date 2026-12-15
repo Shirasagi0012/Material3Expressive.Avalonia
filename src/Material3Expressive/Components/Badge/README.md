@@ -89,8 +89,8 @@ BadgedBox 向 Snackbar、RichTooltip 的共享基线读取器转发锚点的首�
 </m3:Snackbar>
 ```
 
-复杂自定义锚点通过现有 `MaterialTextBaseline.First/Last` 发布真实布局所得基线；不自动搜索任意
-Grid/Panel 内的文字。BadgedBox 自身的显式基线优先，清除后恢复转发；只有 Last 时保留锚点首基线。
+组合锚点按[可见子项的实际位置](../../Foundation/Typography/README.md#自定义内容的文字基线)合并首末基线。
+自定义锚点也可用现有 `MaterialTextBaseline.First/Last` 发布指定基线。BadgedBox 自身的显式基线优先，清除后恢复转发；只有 Last 时保留锚点首基线。
 已有调用无需迁移。曾为弥补缺口在 BadgedBox 上固定基线的调用方，可以清除覆盖以跟随内容。
 这不增加 Avalonia 任意父布局的 alignment-line 能力。Catalog 的 SnackbarDemo 包含组合示例。
 

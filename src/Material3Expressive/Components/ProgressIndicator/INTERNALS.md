@@ -42,7 +42,7 @@ ContainerWidth/ContainerHeight/DefaultWavelength/ActiveThickness/TrackThickness 
 普通线形保留方向判断，线形波浪在 RTL 旋转 180°，圆形不随 RTL 反转。
 
 Progress 属性不改写原值，绘制/语义按 Float 夹取 0～1。确定进度更新发 RangeValue 通知，
-不确定时移除该 provider；所有变体只读、无焦点/点击。线形语义上下各扩展 10 DIP，
+不确定时移除该 provider；所有变体只读、无焦点/点击。线形语义上下各扩展 10 DIP，按[决定 §82](../../../../docs/DECISIONS.md#82-线形进度和范围滑块的语义边界本轮授权)将每侧先取整到物理像素，
 不改变测量尺寸；NaN 的确定 automation 值为 0。
 
 ## 动画与缓存不变量

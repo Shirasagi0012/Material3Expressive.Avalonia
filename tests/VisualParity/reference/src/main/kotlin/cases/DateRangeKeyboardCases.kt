@@ -22,8 +22,7 @@ import java.util.Locale
 class DateRangeKeyboardCases {
     @ParityScenario("tab") suspend fun tab(writer:CaptureWriter) {
         val c=writer.readConfig<DateRangeKeyboardConfig>()
-        val previousLocale=Locale.getDefault();Locale.setDefault(Locale.US)
-        try {
+        withReferenceLocale(Locale.US) {
             val state=DateRangePickerState(locale=Locale.US,initialDisplayedMonthMillis=1706745600000L,yearRange=2024..2024)
             val probe=Probe();var before=false;var after=false
             ComposeHost(writer,440,780).use { host ->
@@ -40,12 +39,10 @@ class DateRangeKeyboardCases {
                 };host.frame(0)
                 for(t in 16000L..512000L step 16000L)host.frame(t)
                 fun root()=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                fun children(node:Any)=node.javaClass.methods.single{it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                fun semantics(node:Any)=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
                 fun find(node:Any, predicate:(SemanticsConfiguration)->Boolean):SemanticsConfiguration? {
-                    val own=semantics(node)
+                    val own=cachedSemantics(node)
                     if(own!=null && predicate(own))return own
-                    return children(node).firstNotNullOfOrNull{find(checkNotNull(it),predicate)}
+                    return layoutChildren(node).firstNotNullOfOrNull{find(it,predicate)}
                 }
                 fun focusDate(time:Long) {
                     host.advanceTo(time)
@@ -73,6 +70,6 @@ class DateRangeKeyboardCases {
                 focusDate(600000);sample("date-focused");key(700000,false);sample("tab-exited")
                 focusDate(800000);key(900000,true);sample("shift-tab-exited")
             }
-        } finally { Locale.setDefault(previousLocale) }
+        }
     }
 }

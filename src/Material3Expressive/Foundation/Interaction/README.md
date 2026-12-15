@@ -15,9 +15,14 @@
 ```
 
 命名空间 `m3` 为 `https://github.com/Shirasagi0012/Material3Expressive.Avalonia`。
-焦点环不占布局、不接受输入，也不使用原生 FocusAdorner；实际焦点不等于一定显示焦点环。
+焦点环不占布局、不接受输入，也不使用原生 FocusAdorner。实际焦点不等于一定显示焦点环。
+本轮授权让绘制进度跟随呈现器的视觉挂载。过去仅重建动画作用域也会清空进度，焦点仍在 Card 或 Chip，
+却收不到另一次 Focus 来重新显示。现在保留同次订阅的进度，实际卸载、换源和反馈重置仍会清理。
+若恢复旧的作用域重绑方式，需同时恢复已订阅的焦点状态。
 Desktop indication 按输入模式过滤焦点：首次鼠标聚焦不显示，键盘导航聚焦显示，
 程序化聚焦沿用窗口当前模式。输入模式变化本身不生成焦点事件。
+桌面触摸沿用窗口此前的输入模式。接入交互反馈的可聚焦按钮会在触摸按下时请求焦点，
+随后才发出按下反馈。需要确认点击成功的逻辑请放在 `Click` 事件中。
 
 默认先绘制 inner（内缩 1 DIP、宽 3 DIP、OnSecondary），然后绘制 outer
 （内缩 0 DIP、宽 2 DIP、Secondary）。两条描边有重叠，不能当成互不重叠的边框。
@@ -69,16 +74,23 @@ Slider / RangeSlider 由拇指核心尺寸向外预留焦点环，并在轨道�
 ## 选择项的键盘激活
 
 按[反馈与激活的职责划分](../../../../docs/DECISIONS.md#12-共享交互反馈与键盘激活职责)，
-`MaterialInteractionController` 只观察物理按键并维护反馈。五种导航项、`Tab` 和
-`SegmentedButton` 各自持有一个 [SelectableKeyActivation](SelectableKeyActivation.cs) 字段，
-直接在按键重写中调用它。原生 Button 按下 Enter 就会点击，因此这些控件借用 Space 路径维护
-`IsPressed`，在转发期间抑制原生点击，匹配的键释放且仍聚焦、可用时才调用自己的 `OnClick`。
-失焦、卸载和禁用时的取消条件仍由各控件决定。
+`MaterialInteractionController` 只观察物理按键并维护反馈。五种导航项、`Tab`、`SegmentedButton`、`ClickableSurface` 和行内链接的焦点目标各自持有
+[SelectableKeyActivation](SelectableKeyActivation.cs)。原生 Button 按下 Enter 就会点击，这些控件借用 Space 路径维护
+`IsPressed`，在转发期间抑制原生点击，由各自的 `OnClick` 执行命令或选择。普通 Button 保留原生行为。
 
-现有选择项只记住第一个激活键，释放任一激活键就清空记录。固定版本 Compose 的
-`Clickable.kt` 按键码分别跟踪，这是同时按住 Enter 和 Space 时的既有差异。
-`ClickableSurface` 有独立的多键处理，普通 Button 保留原生行为。交错按键和失焦由
-[SelectableKeyActivationTests](../../../../tests/Material3Expressive.Tests/SelectableKeyActivationTests.cs) 覆盖。
+### 交错按键迁移（本轮授权）
+
+原先选择项只记住第一个激活键，释放任一激活键就会清空记录。链接也只能保留一个键。
+固定两仓 `Clickable.kt` 的 `currentKeyPressInteractions` 按键码记录，桌面 `text-link.dynamic.custom-keys`
+先后释放 Enter 和空格产生两次激活。现在按下首键进入按压，释放最后一个键才退出。
+每个匹配释放在仍聚焦、可用时执行一次，重复按下和无匹配释放都不增加次数。
+失焦、禁用和控件特有的换源、拆卸取消路径仍然生效。
+
+依赖旧遗漏的应用应对业务命令做幂等保护，按交互需求更新 CanExecute。需要回退时可恢复选择项的单键实现和
+Surface 原有的多键实现，同时恢复链接单键处理。回退会重新丢失部分激活。
+[选择项回归](../../../../tests/Material3Expressive.Tests/SelectableKeyActivationTests.cs)、
+[Surface 回归](../../../../tests/Material3Expressive.Tests/InteractiveSurfaceTests.cs) 和
+[链接回归](../../../../tests/Material3Expressive.Tests/TextLinkTests.cs) 分别覆盖触发、取消与可见按压状态。
 
 ## 验证入口
 
@@ -118,3 +130,30 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ```
 
 AlignmentLineOffset 的 X/Y 是父级可读取的左/上对齐线，首次生效前为 null。对子树调用 MaterialInteractiveSize.TryGetAlignmentLines 可以在布局后读取各个已提供线的最小位置。CardColumn.SetAlignBy(item, _ => item.AlignmentLineOffset?.X) 可按内容的视觉起点对齐项目。受紧约束时，相应布局位置按物理像素修正；具有固定 Width 的原生控件可能向外溢出。
+
+## 运行中更换交互源（本轮授权）
+
+普通按钮、ToggleButton、SplitButton 两个动作区、可点击 Card 和 Chip 现在与 IconButton、FAB 一样，在挂载时就连接 `InteractionSource`。已连接的控件改写属性后，订阅在帧末切换。这也适用于清空属性，切回内部源。控件发出的原生按压、焦点和悬停仍由旧源配对结束。卸载或退出可点击模式立即退订，未提交的换源失效。原生点击、命令、选中值与自动化的时机不变。
+
+以前设置新来源后可以立即向它发布交互。现在先在挂载前配置，或把更改与后续输入分开。外部开始事件应先由调用方在旧来源结束。需要换绑时，等首次帧提交后再向新来源发送事件。不要仅用 `Dispatcher.Post` 判断动画帧已经提交。
+
+在已挂载的按钮上，可以用同一动画作用域登记后续操作。示例假定这段时间按钮一直挂载。
+
+```csharp
+using ComposeAnimation;
+using Material3Expressive.Components;
+using Material3Expressive.Foundation.Interaction;
+
+var source = new MaterialInteractionSource();
+var hover = new MaterialInteractionEvent.HoverEnter();
+MaterialButton.SetInteractionSource(button, source);
+var pending = button.ScheduleFrameCommit(() =>
+{
+    if (ReferenceEquals(MaterialButton.GetInteractionSource(button), source))
+        source.Emit(hover);
+});
+```
+
+控件卸载时会自动取消等待，也可提前释放 `pending`。若已发出进入事件，在离开时调用 `source.Emit(new MaterialInteractionEvent.HoverExit(hover))`，传入同一个开始对象。
+
+只需要转移反馈的调用方可保留原来源并修改订阅者，无需在换源前后发送同一个事件。旧版本若要兼容此时序，也可以按上面的方法推迟发送。组件间有意保留的状态区别与回退见[共享决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)。

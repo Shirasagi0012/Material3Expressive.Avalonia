@@ -123,7 +123,7 @@ internal sealed class TextFieldDecoration : Control
     private PathGeometry? _shapePath, _indicatorShapePath;
     private (Size Size, FlowDirection Direction, double Density) _shapeKey;
     private CornerRadius ShapeCorners => _observedShape is RoundedCornerShape round
-        ? CornerShape.Normalize(CornerShape.Rounded.From(round).Resolve(_container.Size), _container.Size)
+        ? CornerShape.Normalize(round.Corners.Resolve(_container.Size), _container.Size)
         : _observedShape is CutCornerShape { IsRectangle: true } ? default : _nativeCorners;
 
     private void ObserveShape(MaterialShape? shape)

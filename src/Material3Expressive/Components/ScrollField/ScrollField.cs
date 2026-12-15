@@ -7,16 +7,30 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using ComposeAnimation;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
 /// <summary>A cyclic, vertically paged selection field. Give the field a finite height.</summary>
-public partial class ScrollField : TemplatedControl, ISharedFocusIndication
+public partial class ScrollField : TemplatedControl, ISharedFocusIndication, IPagerNestedScroll
 {
+    bool IScrollGestureSource.IsWaitingForDrag(IPointer pointer) => _pointer == pointer && !_dragging;
+    Orientation? IScrollGestureSource.GestureAxis => IsEffectivelyEnabled && State is { PageSize: > 0 } ? Orientation.Vertical : null;
+
+    (float Fraction, float Size, float Stride) IPagerNestedScroll.Grid => (State!.OffsetFraction, State.PageSize, State.PageSize);
+    bool IPagerNestedScroll.IsScrollInProgress => State?.IsScrollInProgress == true;
+    float IPagerNestedScroll.DispatchPixels(float amount) => State!.Consume(amount);
+    Task IPagerNestedScroll.SnapAsync(CancellationToken token) => State!.FlingAsync(0, 0, token, dispatchRelease: false);
+
+    public static readonly StyledProperty<PagerSaveState?> SavedStateProperty =
+        AvaloniaProperty.Register<ScrollField, PagerSaveState?>(nameof(SavedState));
+    /// <summary>Optional application-owned state. Restore the saved page when supplied and
+    /// automatically keep the position up to date while this pager is active.</summary>
+    public PagerSaveState? SavedState { get => GetValue(SavedStateProperty); set => SetValue(SavedStateProperty, value); }
+
     public static readonly StyledProperty<ScrollFieldState?> StateProperty = AvaloniaProperty.Register<ScrollField, ScrollFieldState?>(nameof(State));
     public static readonly StyledProperty<IDataTemplate?> ItemTemplateProperty = AvaloniaProperty.Register<ScrollField, IDataTemplate?>(nameof(ItemTemplate));
     public static readonly StyledProperty<Func<int, string>?> OptionDescriptionProperty = AvaloniaProperty.Register<ScrollField, Func<int, string>?>(nameof(OptionDescription));
@@ -51,7 +65,7 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     private Point _down, _last;
     private bool _dragging;
     private bool _takingCapture;
-    private ScrollFieldWheel? _wheel;
+    internal ScrollInput ScrollInput { get; }
 
     public ScrollField()
     {
@@ -61,11 +75,10 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(Thumb.DragStartedEvent, (_, _) => CancelPointer(), RoutingStrategies.Bubble, true);
         AddHandler(PointerCaptureLostEvent, (_, e) => { if (!_takingCapture && e.Source == this && _pointer == e.Pointer) CancelPointer(settle: true); });
-        AddHandler(PointerWheelChangedEvent, (_, e) =>
-        {
-            if (e.Handled || (e.Route == RoutingStrategies.Tunnel) != (_wheel?.IsReceiving == true)) return;
-            e.Handled = (_wheel ??= new(this)).Receive(e);
-        }, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
+        ScrollInput = new(this, vertical: true, delta =>
+            State is { PageSize: > 0 } state && (delta < 0
+                ? state.CurrentPage > 0 || state.OffsetFraction > 0
+                : state.CurrentPage < ScrollFieldState.PageCount - 1 || state.OffsetFraction < 0), ScrollNonTouchAsync);
     }
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -96,13 +109,15 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     private void AttachState(ScrollFieldState? state)
     {
         if (state is null) return;
-        state.Attach(this); state.LayoutChanged += InvalidatePages;
-        InvalidatePages();
+        state.Attach(this);
+        state.LayoutChanged += StateChanged;
+        if (SavedState is { PageCount: > 0 } saved) state.RestorePage(saved);
+        else StateChanged();
     }
     private void DetachState(ScrollFieldState? state)
     {
         if (state is null) return;
-        state.LayoutChanged -= InvalidatePages; state.Detach(this);
+        state.LayoutChanged -= StateChanged; state.Detach(this);
     }
     // A number may overlap a neighbouring page. Let only the slot receive hits.
     internal ScrollFieldNumber CreateNumber(ScrollFieldItem item, int index) => new()
@@ -117,14 +132,39 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     };
 
     internal event Action? SelectionChanged;
+    // Theme setters can invalidate the panel before the state joins the visual tree.
+    // Only the attached state's own notifications may replace a saved position.
+    private void StateChanged()
+    {
+        if (State is { } state)
+        {
+            SavedState?.Save(state.CurrentPage, state.OffsetFraction, ScrollFieldState.PageCount);
+            _panel?.UpdateSelection(state);
+        }
+        InvalidatePages();
+    }
     private void InvalidatePages() { _panel?.InvalidateMeasure(); SelectionChanged?.Invoke(); }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == StateProperty && this.IsAttachedToVisualTree())
+        if (change.Property == StateProperty)
         {
-            CancelPointer(); DetachState(change.GetOldValue<ScrollFieldState?>());
-            _panel?.ClearPages(); AttachState(State);
+            if (this.IsAttachedToVisualTree())
+            {
+                ScrollInput.Cancel();
+                CancelPointer();
+                DetachState(change.GetOldValue<ScrollFieldState?>());
+            }
+            // Detached panels retain their realized pages. Their option indices
+            // and click handlers both belong to the state that created them.
+            _panel?.ClearPages();
+            if (this.IsAttachedToVisualTree()) AttachState(State);
+        }
+        if (change.Property == SavedStateProperty && this.IsAttachedToVisualTree() &&
+            State is { } state && SavedState is { } saved)
+        {
+            if (saved.PageCount > 0) state.RestorePage(saved);
+            else StateChanged();
         }
         if (change.Property == ItemTemplateProperty) _panel?.ClearPages();
         if (change.Property == ItemHeightProperty || change.Property == ItemTemplateProperty ||
@@ -136,7 +176,7 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
         }
         if (change.Property == IsEffectivelyEnabledProperty)
         {
-            if (!IsEffectivelyEnabled) { CancelPointer(); EndFocus(); }
+            if (!IsEffectivelyEnabled) { ScrollInput.Cancel(); CancelPointer(); EndFocus(); }
             _panel?.InvalidateMeasure();
         }
     }
@@ -163,7 +203,7 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     internal void AnimatePage(int page)
     {
         if (State is not { } state || !this.IsAttachedToVisualTree()) return;
-        _ = AnimationScope.Get(this).Launch(async token =>
+        _ = ScrollInput.Motion.Launch(async token =>
         {
             try { await state.AnimateToPageAsync(page, token); }
             catch (OperationCanceledException) { }
@@ -172,6 +212,7 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
         if (e.Pointer.Type == PointerType.Mouse || _pointer is not null || State is not { PageSize: > 0 } state || !IsEffectivelyEnabled) return;
+        if (IScrollGestureSource.IsReserved(this, e.Source, Orientation.Vertical)) return;
         if (TopLevel.GetTopLevel(this) is not { } root) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(root);
         _velocity.Begin(e.Timestamp, (float)_down.Y * state.Density, root.PointToScreen(default).Y);
@@ -179,6 +220,7 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     }
     private void StartDrag(PointerEventArgs e)
     {
+        ScrollInput.Cancel();
         var state = State!;
         state.BeginDrag();
         // A state observer may replace the field or detach it during the notification.
@@ -195,19 +237,20 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
         if (_pointer != e.Pointer || State is not { } state || TopLevel.GetTopLevel(this) is not { } root) return;
         var point = e.GetPosition(root);
         _velocity.Move(e.Timestamp, (float)point.Y * state.Density, root.PointToScreen(default).Y);
-        var total = point.Y - _down.Y;
-        if (!_dragging && Math.Abs(total) <= 18) return;
         if (!_dragging)
         {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.Y - _down.Y, out var slop)) return;
             StartDrag(e);
             if (!_dragging || _pointer != e.Pointer) return;
-            _last = new(_down.X, _down.Y + Math.Sign(total) * 18);
+            _last = new(_down.X, _down.Y + slop);
         }
         // requestScrollToPage cancels the current scroll mutation, not the pointer gesture.
         // The next delta re-enters UserInput scrolling from the requested position.
         if (!state.IsScrollInProgress) state.BeginDrag();
         if (_pointer != e.Pointer || State != state || !this.IsAttachedToVisualTree() || !IsEffectivelyEnabled) return;
-        state.Consume((float)(_last.Y - point.Y) * state.Density); _last = point; e.Handled = true;
+        ScrollInput.Move((float)(_last.Y - point.Y) * state.Density, state.Consume);
+        _last = point;
+        e.Handled = true;
     }
     private void PointerUp(object? sender, PointerReleasedEventArgs e)
     {
@@ -234,13 +277,23 @@ public partial class ScrollField : TemplatedControl, ISharedFocusIndication
     private void Settle(float velocity, float delta)
     {
         if (State is not { } state) return;
-        _ = AnimationScope.Get(this).Launch(async token =>
+        _ = ScrollInput.Motion.Launch(async token =>
         {
             try { await state.FlingAsync(velocity, delta, token); }
             catch (OperationCanceledException) { }
         }, "Scroll field release");
     }
-    internal void SettleWheel(float velocity) => Settle(velocity, 0);
+
+    private async Task ScrollNonTouchAsync(NonTouchMotion motion, CancellationToken lifetime)
+    {
+        if (State is not { } state) return;
+        var velocity = 0f;
+        var completed = await state.ScrollInputAsync(async (scope, token) =>
+        {
+            velocity = await motion.ScrollAsync(scope, amount => ScrollInput.Move(amount, state.Consume), token);
+        }, lifetime);
+        if (completed && !lifetime.IsCancellationRequested && State == state) Settle(velocity, 0);
+    }
 }
 
 /// <summary>Data supplied to a field's item template. Selection changes retain the same item instance.</summary>
@@ -262,6 +315,15 @@ internal sealed class ScrollFieldPanel : Panel
     internal ScrollField? Owner { get; set; }
     private readonly Dictionary<int, (ClickableSurface View, ScrollFieldItem Item)> _pages = [];
     internal void ClearPages() { Children.Clear(); _pages.Clear(); InvalidateMeasure(); }
+
+    internal void UpdateSelection(ScrollFieldState state)
+    {
+        // Existing pages observe currentPage during composition, before the
+        // layout pass. A newly visible page starts with the current value below.
+        foreach (var (page, entry) in _pages)
+            entry.Item.SetSelected(page == state.CurrentPage);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Owner is not { State: { } state } owner || owner.ItemHeight <= 0) { ClearPages(); return default; }
@@ -289,7 +351,6 @@ internal sealed class ScrollFieldPanel : Panel
                 };
                 Children.Add(view); entry = (view, item); _pages.Add(page, entry);
             }
-            entry.Item.SetSelected(page == state.CurrentPage);
             entry.Item.SetEnabled(owner.IsEffectivelyEnabled);
             entry.View.Height = (double)state.PageSize / density;
             entry.View.Measure(new(availableSize.Width, (double)state.PageSize / density));
@@ -308,7 +369,7 @@ internal sealed class ScrollFieldPanel : Panel
         {
             var y = state.SnapPosition + (page - state.CurrentPage) * state.PageSize - offset;
             var width = Math.Min(finalSize.Width, entry.View.DesiredSize.Width);
-            var x = MathUtils.RoundToInt((float)(finalSize.Width - width) * density / 2) / (double)density;
+            var x = MathUtils.CenterOffset(finalSize.Width, width, density);
             entry.View.Arrange(new(x, (double)y / density, width, (double)state.PageSize / density));
         }
         state.OnPlaced(owner);
@@ -340,4 +401,7 @@ internal sealed class ScrollFieldSlot : Panel
 }
 
 // Clickable Box has bounded indication but does not clip its content like Surface does.
-internal sealed class ScrollFieldPage : ClickableSurface;
+internal sealed class ScrollFieldPage : ClickableSurface
+{
+    public ScrollFieldPage() => MaterialInteraction.GetOrCreate(this).LazyIndication = true;
+}

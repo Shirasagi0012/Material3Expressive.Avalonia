@@ -11,13 +11,15 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
 public sealed record BottomSheetConfig(string Initial = "Expanded", double ContentHeight = 320, bool Handle = true,
     bool Partial = true, bool Dark = false, bool Rtl = false, bool Insets = false, bool Gestures = true, bool Veto = false,
     double MaxWidth = 640, string Action = "none", bool Scaffold = false, double Peek = 56,
-    bool Modal = false, bool Outside = true, bool Scrim = true, string Shape = "default", bool Legacy = false);
+    bool Modal = false, bool Outside = true, bool Scrim = true, string Shape = "default", bool Legacy = false,
+    bool Window = false, bool ParentInsets = false);
 
 [ParitySuite("bottom-sheet")]
 public sealed class BottomSheetCases
@@ -36,6 +38,12 @@ public sealed class BottomSheetCases
         foreach (var handle in new[] { false, true })
         foreach (var dark in new[] { false, true })
             yield return Data($"static.modal.{initial.ToLowerInvariant()}.{height}.{(handle ? "handle" : "plain")}.{(dark ? "dark" : "light")}", new(Initial: initial, ContentHeight: height, Handle: handle, Dark: dark, Modal: true));
+        yield return Data("static.window.modal", new(Window: true, Modal: true));
+        yield return Data("static.window.standard", new(Window: true));
+        yield return Data("static.window.scaffold", new(Window: true, Scaffold: true));
+        yield return Data("static.window.parent-modal", new(Window: true, Modal: true, ParentInsets: true, Rtl: true));
+        yield return Data("static.window.parent-standard", new(Window: true, ParentInsets: true));
+        yield return Data("static.insets.parent-rtl", new(Insets: true, ParentInsets: true, Rtl: true));
         yield return Data("static.modal.insets", new(Insets: true, Modal: true));
         yield return Data("static.modal.rtl-insets", new(Insets: true, Rtl: true, Modal: true));
         yield return Data("static.modal.narrow", new(MaxWidth: 360, Modal: true));
@@ -200,6 +208,7 @@ public sealed class BottomSheetCases
     {
         private readonly AvaloniaHost _host; private int _dismissals;
         private readonly BottomSheet? _sheet;
+        private readonly bool _observeInsets;
         public BottomSheet Sheet => _sheet ?? Modal?.PresentedSheet ?? Scaffold!.GetVisualDescendants().OfType<BottomSheet>().Single();
         public ModalBottomSheet? Modal { get; }
         public BottomSheetScaffold? Scaffold { get; }
@@ -210,8 +219,13 @@ public sealed class BottomSheetCases
         public Scene(AvaloniaHost host, BottomSheetConfig c)
         {
             _host = host; CaseDefaults.SetThemeColors(host, c.Dark);
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseSurface] = Color.Parse(c.Dark ? "#E6E0E9" : "#322F35");
-            host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseOnSurface] = Color.Parse(c.Dark ? "#322F35" : "#F5EFF7");
+            _observeInsets = c.Window || c.ParentInsets;
+            if (c.Window)
+            {
+                MaterialWindowInsets.SetSystemBarsOverride(host.Window, new(13, 7, 5, 11));
+                MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new(0, 0, 0, 80));
+            }
+            CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
             // Compose size(24.dp) obeys the zero-height Box's maximum constraint. Avalonia's
             // explicit child Height can overflow its Border, so give the marker the same bound.
             Content = new Border { Height = c.ContentHeight, Background = Brush.Parse("#336699"), Child = new Border { Width = 24, Height = Math.Min(24, c.ContentHeight), Background = Brush.Parse("#FFD166"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top } };
@@ -247,6 +261,7 @@ public sealed class BottomSheetCases
             }
             SetShape(c.Shape);
             Root = new Border { Background = Brushes.White, Child = (Control?)Modal ?? (Control?)Scaffold ?? Sheet, FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+            if (c.ParentInsets) MaterialWindowInsets.SetConsumePadding(Root, new(8, 3, 2, 6));
         }
         public void SetShape(string name)
         {
@@ -269,6 +284,13 @@ public sealed class BottomSheetCases
                 Measurement.Numeric("offset", state.CurrentOffset, "dip", "local", "motion", "sheet.offset", "SheetState.requireOffset / density"),
                 Measurement.Numeric("dismissals", _dismissals, "count", definition: "sheet.dismissals")]),
                 new("sheet", "sheet", null, Geometry(surface)), new("content", "content", "sheet", Geometry(Content)) };
+            if (_observeInsets)
+            {
+                var total = Content.GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
+                points.Add(new("consumption", "consumption", "content", [Measurement.Vector("insets", "rect",
+                    [total.Left, total.Top, total.Right, total.Bottom], "dip", "physical", "properties", "window-insets.consumed",
+                    "MaterialWindowInsets.ConsumedPadding", ["left", "top", "right", "bottom"])]));
+            }
             if (Scaffold is not null) points.AddRange([new("body", "body", null, Geometry(_body)), new("top", "top", null, Geometry(_top)), new("snackbar", "snackbar", null, Geometry(_snack)),
                 new("padding", "padding", null, [Measurement.Numeric("bottom", Scaffold.ContentPadding.Bottom, "dip", definition: "sheet.body-bottom-padding")])]);
             return points.ToArray();

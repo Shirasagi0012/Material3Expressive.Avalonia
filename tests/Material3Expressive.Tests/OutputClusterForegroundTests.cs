@@ -89,6 +89,69 @@ public class OutputClusterForegroundTests
     }
 
     [AvaloniaFact]
+    public void ASecondCombiningMarkHasItsOwnForegroundWithoutChangingTheShapedRun()
+    {
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 40,
+            LineHeight = 56,
+            Foreground = Brushes.Black,
+            EditingState = new("e\u0301\u0308")
+        };
+        var window = DialogTests.Show(field);
+        try
+        {
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var plain = DrawPixels(presenter, 2);
+            var line = presenter.TextLayout.TextLines[0];
+            var width = line.Width;
+            var glyphs = Assert.Single(line.TextRuns.OfType<ShapedTextRun>()).ShapedBuffer;
+            Assert.Equal(2, glyphs.Length);
+            var cut = (4 + glyphs[0].GlyphAdvance / 3) * 2;
+
+            // Skia's glyph gamma depends on foreground color even for opaque brushes.
+            // Use the native full-color raster for each region, including edge alpha.
+            field.OutputTransformation = b => b.AddStyle(new() { Foreground = Colors.Red }, 0, b.Length);
+            var red = DrawPixels(presenter, 2);
+            field.OutputTransformation = b => b.AddStyle(new() { Foreground = Colors.Blue }, 0, b.Length);
+            var blue = DrawPixels(presenter, 2);
+            // Removing the second mark changes the accent's position in this face.
+            // Locate the empty row between the two marks on the unmodified raster.
+            const int stride = 144;
+            var top = Array.FindIndex(plain, pixel => pixel != 0) / stride;
+            var gap = Enumerable.Range(top, plain.Length / stride - top)
+                .First(row => !plain.AsSpan(row * stride, stride).ContainsAnyExcept(0));
+
+            field.OutputTransformation = b =>
+            {
+                b.AddStyle(new() { Foreground = Colors.Red }, 1, 2);
+                b.AddStyle(new() { Foreground = Colors.Blue }, 2, 3);
+            };
+            var colored = DrawPixels(presenter, 2);
+            Assert.Equal(width, presenter.TextLayout.TextLines[0].Width);
+            // Roboto shapes e + acute as é. The separate diaeresis sits entirely above it.
+            var mark = false;
+            var accent = false;
+            var black = false;
+            for (var i = 0; i < colored.Length; i++)
+            {
+                var x = i % stride;
+                var y = i / stride;
+                var expected = y < gap ? blue[i] : x + .5 < cut ? plain[i] : red[i];
+                if (expected != colored[i])
+                    Assert.Fail($"Pixel ({x}, {y}) was {colored[i]:X8}, expected {expected:X8}.");
+                if (expected == 0) continue;
+                if (y < gap) mark = true;
+                else if (x + .5 < cut) black = true;
+                else accent = true;
+            }
+            Assert.True(mark && accent && black);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void WindowCompositorUsesAHardClipWhileKeepingGlyphAntialiasing()
     {
         var field = new StateTextField

@@ -1,5 +1,6 @@
 // DragToResizeState.kt: draggable followed by clickToResize. Apache-2.0.
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -7,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -28,6 +30,7 @@ internal sealed class PaneResizeInput : Decorator
             _handle = new Grid();
             _indication = new MaterialSurface { Background = Brushes.Transparent, ApplyTonalElevation = false,
                 Child = _handle, [!MaterialSurface.StateLayerBrushProperty] = this[!Avalonia.Controls.Documents.TextElement.ForegroundProperty] };
+            AutomationProperties.SetAccessibilityView(_indication, AccessibilityView.Raw);
             _indication.AttachedToVisualTree += (_, _) => _indication.ConnectInteraction(this);
             Child = _indication;
         }
@@ -71,10 +74,9 @@ internal sealed class PaneResizeInput : Decorator
         if (!_dragging)
         {
             _clickable &= new Rect(Bounds.Size).Contains(e.GetPosition(this));
-            var slop = (float)((e.Pointer.Type == PointerType.Mouse ? .125 : 18) * LayoutHelper.GetLayoutScale(this));
-            if (MathF.Abs(position - _down) < slop) return;
+            if (!PointerSlop.TryCross(e.Pointer.Type, position - _down, out var slop, LayoutHelper.GetLayoutScale(this))) return;
             _dragging = true;
-            _last = _down + MathF.CopySign(slop, position - _down);
+            _last = _down + (float)slop;
             e.Pointer.Capture(this);
         }
         _state.DispatchRawDelta(position - _last);

@@ -26,7 +26,7 @@ internal sealed class SharedTransitionSession : IDisposable
         Action<SharedTransitionSession, SharedSessionEndReason> ending)
     {
         _scope = scope; Generation = generation; Source = source; Target = target; _ending = ending;
-        Transition = scope.CreateSessionTransition();
+        Transition = scope.ParentTransition.CreateConstantChild(0, "SharedSession");
         foreach (var owner in new[] { source.Visibility, target.Visibility }.Distinct())
             _links.Add(new CompletionLink(this, owner));
         Transition.PropertyChanged += Changed;

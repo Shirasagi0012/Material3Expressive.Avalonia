@@ -65,6 +65,14 @@ public sealed class AnimatedBounds : Control, ILookaheadLayoutNode, ILookaheadPl
 
     /// <summary>Coordinate ancestor, defaulting to the domain reference. Changing it resets both animations.</summary>
     public Control? ReferenceElement { get => GetValue(ReferenceElementProperty); set => SetValue(ReferenceElementProperty, value); }
+    // Earlier XAML bound this name. Both spellings must use the same property store.
+    /// <summary>Compatibility alias for <see cref="ReferenceElementProperty"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static readonly StyledProperty<Control?> ReferenceScopeProperty = ReferenceElementProperty;
+    /// <summary>Compatibility alias for <see cref="ReferenceElement"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public Control? ReferenceScope { get => ReferenceElement; set => ReferenceElement = value; }
+
     /// <summary>TargetSize reserves destination space. AnimatedSize requires a participating parent.</summary>
     public BoundsParentLayoutMode ParentLayoutMode { get => GetValue(ParentLayoutModeProperty); set => SetValue(ParentLayoutModeProperty, value); }
     /// <summary>Include continuous motion (such as scroll) in animation targets. Changing this resets motion.</summary>
@@ -179,17 +187,8 @@ public sealed class AnimatedBounds : Control, ILookaheadLayoutNode, ILookaheadPl
     {
         _outer = new BoundsAnimationState(SampleChanged, error => AnimationScope.ReportError(this, error));
         _inner = new BoundsAnimationState(SampleChanged, error => AnimationScope.ReportError(this, error));
-        _scopeBinding = new ScopeResumeBinding(this, () => _attached,
-            onLost: () =>
-            {
-                Release();
-                BindContext(null);
-            },
-            onSuspend: () =>
-            {
-                _outer.Suspend();
-                _inner.Suspend();
-            });
+        _scopeBinding = new ScopeResumeBinding(this, () => _attached, () => { Release(); BindContext(null); },
+            binding => { _outer.Preserve(binding); _inner.Preserve(binding); });
         _presentation = new LookaheadPresentationHost(this, MeasurePresentation, ArrangeApproach, ContentInvalidated);
         _presentation.UseLayoutRounding = false;
         VisualChildren.Add(_presentation);

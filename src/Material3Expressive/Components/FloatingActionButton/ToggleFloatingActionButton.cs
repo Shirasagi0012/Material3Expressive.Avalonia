@@ -87,7 +87,7 @@ public class ToggleFloatingActionButton : Button
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _attachScope = AnimationScope.Get(this).CreateChild("Toggle FAB");
+        _attachScope = AnimationScope.CreateAttachment(this, "Toggle FAB");
         StartMotion();
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -173,6 +173,8 @@ public class ToggleFloatingActionButton : Button
 // division, rather than Box's rounded Alignment.Center or fractional DIP placement.
 internal sealed class ToggleFabContentLayout : Panel
 {
+    // Alpha on a content wrapper is applied to the composited artwork.
+    public ToggleFabContentLayout() => RenderOptions.SetRequiresFullOpacityHandling(this, true);
     private bool _hasIcon;
     private ToggleFloatingActionButton? Owner => this.FindAncestorOfType<ToggleFloatingActionButton>();
 

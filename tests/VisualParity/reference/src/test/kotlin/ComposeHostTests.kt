@@ -12,6 +12,7 @@ import java.io.File
 
 fun main() {
     ReferenceTimeoutClock.initialize()
+    verifyReferenceLocale()
     verifyNativeShadowCurves()
     runReferenceScenario { verifyHostClock() }
     repeat(2) { runReferenceScenario { verifyPagerFirstLayout() } }

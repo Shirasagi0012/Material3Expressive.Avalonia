@@ -3,8 +3,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Material3Expressive.Foundation.Input;
 
 namespace Material3Expressive.Components;
 
@@ -21,19 +21,22 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     public static readonly DirectProperty<SwipeToDismissBoxState, double> ProgressProperty = AvaloniaProperty.RegisterDirect<SwipeToDismissBoxState, double>(nameof(Progress), s => s.Progress);
 
     private SwipeToDismissBoxValue _current, _settled, _target, _direction;
-    private double _currentOffset = double.NaN, _progress = 1, _density = 1;
+    private double _currentOffset = double.NaN, _progress = 1;
     private float _offset = float.NaN, _velocity;
     private readonly Func<double, double> _positionalThreshold;
     private readonly Func<SwipeToDismissBoxValue, bool>? _confirm;
     private readonly float _legacyVelocityThreshold;
     // Insertion order is significant for ties in DraggableAnchors.closestAnchor.
     private (SwipeToDismissBoxValue Value, float Position)[] _anchors = [];
-    private readonly HashSet<Control> _owners = [];
-    private AnimationChildScope? _scope;
+    private readonly Foundation.Motion.StateAnimationHost _host = new("Swipe to dismiss state", allowWindowTransfer: true);
     private CancellationTokenSource? _mutation, _restart;
     private SwipeToDismissBoxValue? _dragTarget;
     private bool _dragging;
-    private (double Width, double Density, bool Start, bool End)? _pendingAnchors;
+    private HorizontalDrag? _input;
+    private readonly DragCoordinates<SwipeToDismissBox> _coordinates = new();
+    private readonly record struct AnchorLayout(DragExtent Size, bool Start, bool End);
+    private AnchorLayout _layout = new(new(float.NaN, 1), false, false);
+    private AnchorLayout? _pendingAnchors;
 
     public SwipeToDismissBoxState() : this(SwipeToDismissBoxValue.Settled) { }
     public SwipeToDismissBoxState(SwipeToDismissBoxValue initialValue, Func<double, double>? positionalThreshold = null)
@@ -79,7 +82,6 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         Dispatcher.UIThread.VerifyAccess();
         cancellationToken.ThrowIfCancellationRequested();
         CancelMutation();
-        _dragging = false;
         if (!float.IsNaN(Position(value))) DragTo(Position(value));
         if (Confirm(value))
         {
@@ -93,35 +95,58 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     internal float OffsetPx => _offset;
     internal bool IsAnimationRunning => _dragTarget is not null;
     internal bool IsSettlingAnimation => _mutation is not null;
-    internal void Attach(Control owner)
-    {
-        if (!_owners.Add(owner)) return;
-        _scope ??= AnimationScope.GetRoot(TopLevel.GetTopLevel(owner)!).CreateChild("Swipe to dismiss state");
-    }
-    internal void Detach(Control owner)
-    {
-        if (!_owners.Remove(owner) || _owners.Count != 0) return;
-        CancelMutation();
-        _dragging = false;
-        _scope?.Dispose();
-        _scope = null;
-        _pendingAnchors = null;
-    }
+    internal void Attach(SwipeToDismissBox owner) => _host.Attach(owner);
 
-    internal void UpdateAnchors(double width, double density, bool startToEnd, bool endToStart)
+    internal void Detach(SwipeToDismissBox owner)
     {
-        var same = _density == density && _anchors.Length == 1 + (startToEnd ? 1 : 0) + (endToStart ? 1 : 0)
-            && (!startToEnd || Position(SwipeToDismissBoxValue.StartToEnd) == (float)(width * density))
-            && (!endToStart || Position(SwipeToDismissBoxValue.EndToStart) == -(float)(width * density));
-        if (_mutation is null || _scope is not { } scope)
+        var moving = _mutation is not null;
+        if (_host.Detach(owner))
         {
             _pendingAnchors = null;
-            ApplyAnchors(width, density, startToEnd, endToStart);
+            // A pointer captured in a surviving window does not belong to the old clock.
+            if (moving && _host.Primary is not null)
+            {
+                // Do not turn a canceled operation into a new confirmation or dismissal.
+                _velocity = 0;
+                SetAndRaise(CurrentValueProperty, ref _current, SettledValue);
+                _offset = Position(SettledValue);
+                if (float.IsNaN(_offset)) _offset = 0;
+            }
+            if (!_dragging || _host.Primary is null) CancelMutation();
+        }
+        if (_coordinates.Remove(owner) is { } next) TakeOver(next);
+    }
+
+    internal float LayoutOffset(SwipeToDismissBox view, double width, double density)
+    {
+        if (!_coordinates.Measure(view, width, density, out var size))
+            return size.Project(_offset, _layout.Size);
+        UpdateAnchors(new(size, view.EnableDismissFromStartToEnd, view.EnableDismissFromEndToStart));
+        return _offset;
+    }
+
+    private void TakeOver(SwipeToDismissBox view)
+    {
+        if (!_coordinates.TakeOver(view, out var size)) return;
+        _pendingAnchors = null;
+        var layout = new AnchorLayout(size, view.EnableDismissFromStartToEnd, view.EnableDismissFromEndToStart);
+        if (_layout == layout) return;
+        _offset = size.Project(_offset, _layout.Size);
+        _velocity = size.Project(_velocity, _layout.Size);
+        ApplyAnchors(layout, transfer: true);
+    }
+
+    private void UpdateAnchors(AnchorLayout layout)
+    {
+        if (_layout == layout) { _pendingAnchors = null; return; }
+        if (_mutation is null || _host.Scope is not { } scope)
+        {
+            _pendingAnchors = null;
+            ApplyAnchors(layout);
             return;
         }
-        if (same) { _pendingAnchors = null; return; }
         var pending = _pendingAnchors is not null;
-        _pendingAnchors = (width, density, startToEnd, endToStart);
+        _pendingAnchors = layout;
         if (pending) return;
         _ = scope.Launch(async ct =>
         {
@@ -130,21 +155,28 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
             if (!await scope.WaitForNextFrameAsync(ct)) return;
             if (_pendingAnchors is not { } next) return;
             _pendingAnchors = null;
-            ApplyAnchors(next.Width, next.Density, next.Start, next.End);
+            ApplyAnchors(next);
         }, "Swipe anchors update");
     }
 
-    private void ApplyAnchors(double width, double density, bool startToEnd, bool endToStart)
+    private void ApplyAnchors(AnchorLayout layout, bool transfer = false)
     {
-        var anchors = new List<(SwipeToDismissBoxValue, float)> { (SwipeToDismissBoxValue.Settled, 0) };
-        if (startToEnd) anchors.Add((SwipeToDismissBoxValue.StartToEnd, (float)(width * density)));
-        if (endToStart) anchors.Add((SwipeToDismissBoxValue.EndToStart, -(float)(width * density)));
-        if (_anchors.SequenceEqual(anchors) && _density == density) return;
         var previous = _anchors.Length == 0 ? CurrentValue : TargetValue;
+        _layout = layout;
+        var anchors = new List<(SwipeToDismissBoxValue, float)> { (SwipeToDismissBoxValue.Settled, 0) };
+        if (layout.Start) anchors.Add((SwipeToDismissBoxValue.StartToEnd, layout.Size.WidthPx));
+        if (layout.End) anchors.Add((SwipeToDismissBoxValue.EndToStart, -layout.Size.WidthPx));
         _anchors = anchors.ToArray();
-        _density = density;
         var target = float.IsNaN(Position(previous)) ? SwipeToDismissBoxValue.Settled : previous;
-        if (_mutation is not null || _dragging)
+        if (transfer && _mutation is null)
+        {
+            // Transferring a partial swipe is not a settlement or a confirmation.
+            _offset = ClampOffset(_offset);
+            if (float.IsNaN(Position(SettledValue))) SetSettled(SwipeToDismissBoxValue.Settled);
+            else if (float.IsNaN(Position(CurrentValue)))
+                SetAndRaise(CurrentValueProperty, ref _current, SwipeToDismissBoxValue.Settled);
+        }
+        else if (_mutation is not null || _dragging)
         {
             _dragTarget = target;
             _restart?.Cancel();
@@ -158,9 +190,11 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         Refresh();
     }
 
-    internal void BeginDrag()
+    internal void BeginDrag(HorizontalDrag? input = null, SwipeToDismissBox? view = null)
     {
         CancelMutation();
+        if (view is not null) TakeOver(view);
+        _input = input;
         _dragging = true;
     }
     internal void DragBy(float delta)
@@ -170,6 +204,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
     internal Task EndDrag(float velocity)
     {
+        _input = null;
         _dragging = false;
         // The no-target anchoredDrag completes before fling takes the mutex.
         CompleteAtClosest();
@@ -180,6 +215,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
     internal void CancelDrag()
     {
+        _input = null;
         _dragging = false;
         CompleteAtClosest();
         _dragTarget = null;
@@ -204,11 +240,11 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     {
         if (velocity == 0) return Closest(_offset);
         var forward = velocity > 0;
-        if (Math.Abs(velocity) >= (_confirm is null ? 125 * _density : _legacyVelocityThreshold)) return Closest(_offset, forward);
+        if (Math.Abs(velocity) >= (_confirm is null ? 125 * _layout.Size.Density : _legacyVelocityThreshold)) return Closest(_offset, forward);
         var left = Closest(_offset, false);
         var right = Closest(_offset, true);
         var distance = Math.Abs(Position(left) - Position(right));
-        var threshold = Math.Abs((float)(_positionalThreshold(distance / _density) * _density));
+        var threshold = Math.Abs((float)(_positionalThreshold(distance / _layout.Size.Density) * _layout.Size.Density));
         var origin = forward ? Position(left) : Position(right);
         return Math.Abs(origin - _offset) >= threshold ? (forward ? right : left) : (forward ? left : right);
     }
@@ -224,10 +260,9 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
             Refresh();
             return Task.CompletedTask;
         }
-        if (_scope is not { } scope || scope.Lifetime.IsCancellationRequested)
+        if (_host.Scope is not { } scope || scope.Lifetime.IsCancellationRequested)
             throw new InvalidOperationException("Mount a SwipeToDismissBox before animating its measured state.");
         CancelMutation();
-        _dragging = false;
         var mutation = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
         _mutation = mutation;
         // A fling uses the no-target anchoredDrag overload. Its target stays the closest anchor.
@@ -340,6 +375,9 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
     }
     private void CancelMutation()
     {
+        _input?.Release();
+        _input = null;
+        _dragging = false;
         _mutation?.Cancel();
         _mutation = null;
         _dragTarget = null;
@@ -350,7 +388,7 @@ public sealed class SwipeToDismissBoxState : AvaloniaObject
         var currentPosition = Position(CurrentValue);
         var target = _dragTarget ?? (float.IsNaN(_offset) || float.IsNaN(currentPosition) || _offset == currentPosition ? CurrentValue : Closest(_offset));
         SetAndRaise(TargetValueProperty, ref _target, target);
-        SetAndRaise(CurrentOffsetProperty, ref _currentOffset, _offset / _density);
+        SetAndRaise(CurrentOffsetProperty, ref _currentOffset, _offset / _layout.Size.Density);
         SetAndRaise(DismissDirectionProperty, ref _direction, float.IsNaN(_offset) || _offset == 0 ? SwipeToDismissBoxValue.Settled : _offset > 0 ? SwipeToDismissBoxValue.StartToEnd : SwipeToDismissBoxValue.EndToStart);
         var start = Position(SettledValue);
         var end = Position(TargetValue);

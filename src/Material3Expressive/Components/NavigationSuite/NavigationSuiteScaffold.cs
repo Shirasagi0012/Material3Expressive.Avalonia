@@ -55,7 +55,6 @@ public sealed class NavigationSuiteScaffold : ContentControl
     private NavigationSuiteScaffoldLayout? _layout;
     private NavigationSuite? _navigation;
     private ContentPresenter? _body, _side, _bottom, _activeAction;
-    private IDisposable? _bodyParent;
 
     public NavigationSuiteScaffold()
     {
@@ -66,8 +65,6 @@ public sealed class NavigationSuiteScaffold : ContentControl
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        if (_body is not null) _body.PropertyChanged -= BodyChanged;
-        _bodyParent?.Dispose();
         if (_activeAction is not null)
         {
             _activeAction.Content = null;
@@ -82,20 +79,8 @@ public sealed class NavigationSuiteScaffold : ContentControl
         _body = e.NameScope.Find<ContentPresenter>("PART_Body");
         _side = e.NameScope.Find<ContentPresenter>("PART_SideAction");
         _bottom = e.NameScope.Find<ContentPresenter>("PART_BottomAction");
-        if (_body is not null) { _body.PropertyChanged += BodyChanged; BindBody(); }
         if (_navigation is not null) _navigation.ItemsSource = NavigationItemsSource ?? NavigationItems;
         UpdatePresentation();
-    }
-
-    private void BindBody()
-    {
-        _bodyParent?.Dispose();
-        _bodyParent = _body?.Child is { } child ? MaterialWindowInsets.BindConsumptionParent(child, _body) : null;
-    }
-
-    private void BodyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == ContentPresenter.ChildProperty) BindBody();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -130,7 +115,7 @@ public sealed class NavigationSuiteScaffold : ContentControl
             State.PropertyChanged += StateChanged;
             UpdateInsets();
         }
-        if (change.Property == FlowDirectionProperty) UpdateInsets();
+        if (change.Property == FlowDirectionProperty || change.Property == WindowInsetsDefaults.SystemBarsProperty) UpdateInsets();
         if (change.Property == NavigationItemsSourceProperty && _navigation is not null)
             _navigation.ItemsSource = NavigationItemsSource ?? NavigationItems;
         if (change.Property == NavigationSuiteTypeProperty || change.Property == WindowPostureProperty || change.Property == VariantProperty || change.Property == PrimaryActionContentProperty ||
@@ -180,7 +165,7 @@ public sealed class NavigationSuiteScaffold : ContentControl
                 _ => null
             };
             var insets = key is not null && TokenResolver.TryResolve(this, key, ActualThemeVariant, out var value)
-                && value is Thickness resolved ? resolved : default;
+                && value is Thickness resolved && resolved != default ? resolved : GetValue(WindowInsetsDefaults.SystemBarsProperty);
             double BarHeight(MaterialTokenKey<double> heightKey, double fallback) =>
                 TokenResolver.TryResolve(this, heightKey, ActualThemeVariant, out var height) && height is double dip ? dip : fallback;
             consumption = kind switch

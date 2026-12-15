@@ -50,7 +50,9 @@ class ButtonCases {
 
     @ParityScenario("behavior")
     suspend fun behavior(writer:CaptureWriter) {
-        val config=writer.readConfig<ButtonConfig>()
+        val input = writer.readConfig<ButtonConfig>()
+        val directPress = input.action == "first-press"
+        val config = if (directPress) input.copy(action = "press") else input
         ComposeHost(writer,320,240).use { host ->
             val state=ButtonScene(writer,config)
             host.mount { state.Content() }
@@ -114,7 +116,7 @@ class ButtonCases {
                     writer.record(401000,"mutation",config.action+" restored"); host.draw(); sample("restored"); samplesAt(416000,800000)
                 }
                 else -> {
-                    event(1000,"move",center); sample("pointer-enter")
+                    if (!directPress) { event(1000,"move",center); sample("pointer-enter") }
                     event(2000,"down",center); sample("down-event")
                     when(config.action) {
                         "quick" -> {
@@ -287,7 +289,7 @@ class ButtonCases {
             val buttonFields=layoutBounds(container).toMutableList()
             if(config.action in listOf("disable","disabled") || !config.enabled && config.action!="none") {
                 val layoutNode=checkNotNull(field(checkNotNull(container.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(layoutNode,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(layoutNode))
                 buttonFields+=flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="button.enabled",source="LayoutNode cached SemanticsConfiguration Disabled key from real clickable")
             }
             if(config.action in listOf("press","quick","cancel","drag-back","reverse","disable","disabled","shape-change","space","enter")) {
@@ -328,16 +330,15 @@ class ButtonCases {
                 coordinator=field(coordinator,"wrapped")
             }
             val clipped=layers.filter { (_,layer) ->
-                val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true
+                ownedGraphicsLayer(layer).clip
             }.single()
             val outline=field(clipped.second,"outline") as? Outline.Rounded ?: error("Surface clip has no cached rounded outline")
             val rr=outline.roundRect
             val radii=listOf(rr.topLeftCornerRadius,rr.topRightCornerRadius,rr.bottomRightCornerRadius,rr.bottomLeftCornerRadius)
                 .flatMap { listOf(it.x.toDouble(),it.y.toDouble()) }
             val elevation=layers.maxOfOrNull { (_,layer) ->
-                val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                (graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble()
+                val graphics = ownedGraphicsLayer(layer)
+                graphics.shadowElevation.toDouble()
             } ?: 0.0
             val fields=layoutBounds(container,clipped.first).toMutableList()
             if(config.action!="none" || config.style=="elevated" || config.custom in listOf("elevation","no-elevation"))

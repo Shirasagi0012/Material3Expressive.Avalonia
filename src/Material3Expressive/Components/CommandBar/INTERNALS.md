@@ -89,3 +89,9 @@ CommandBarThemeTests 检查三种标签布局、容器尺寸、进入溢出后�
 CommandBarOverflowDensityTests 检查打开时切换资源、固定内层视口的行数、相邻命令点击与键盘焦点。
 NavigationSelectionAnimationTests 对照 Bar / Rail 的四条轨迹。
 自动化通过不证明原生桌面焦点轮廓、屏幕阅读器或所有长文本的人工体验已经验收。
+
+### 折叠入口名称（本轮授权）
+
+旧模板同时声明短 Label 和完整提示。纯图标样式从 Label 设置提示的优先级更高，实际显示的是短语“More”。
+现在由 [OverflowAutomation.json](OverflowAutomation.json) 只提供一个名称。悬停仍走普通纯图标样式，辅助名称跟随 Label，
+显式提示仍优先。[NativeThemeLabelsTests](../../../../tests/Material3Expressive.Tests/NativeThemeLabelsTests.cs) 同时检查标签、悬停提示和辅助名称。

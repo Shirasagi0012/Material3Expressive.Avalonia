@@ -25,6 +25,7 @@ public sealed class TimePickerAlphaCases
         yield return new("static.ancestor-group", "host opts into full subtree opacity", new(ParentAlpha: .5, HostGroup: true));
         yield return new("static.combined-group", "brush alpha with host subtree opacity", new(.5, .5, .5, HostGroup: true));
         yield return new("dynamic.idle-brush", "idle mutable and replacement brushes", new(Dynamic: true));
+        yield return new("dynamic.idle-brush-group", "idle brushes and full subtree opacity", new(Dynamic: true, HostGroup: true));
     }
     [ParityScenario("render", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)
@@ -32,9 +33,8 @@ public sealed class TimePickerAlphaCases
         var c = writer.Metadata.ReadConfig<TimePickerAlphaConfig>();
         await using var host = new AvaloniaHost(writer, 360, 480);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse("#EADDFF");
-        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse("#21005D");
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
+        CaseDefaults.SetPrimaryContainerColors(host, false);
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest);
         host.Window.Resources[Comp.TimePicker.ClockDialUnselectedLabelTextColor] = Colors.Red;
         var picker = new TimePicker { SelectedTime = new(0, 0), Is24Hour = false, Margin = new Thickness(16), Opacity = c.ParentAlpha };
         var root = new StackPanel { Background = Brushes.White, Children = { picker } };

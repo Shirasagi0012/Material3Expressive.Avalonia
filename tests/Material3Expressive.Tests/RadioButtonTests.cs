@@ -15,6 +15,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -256,7 +257,7 @@ public class RadioButtonTests
     {
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 240, Height = 320 };
-        window.Styles.Add(new Material3Expressive.Styles.MaterialTheme());
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }
     sealed class SelectionState : INotifyPropertyChanged

@@ -3,7 +3,9 @@
  * Copyright 2025-2026 The Android Open Source Project. Licensed under the Apache License, Version 2.0.
  * Fixed AndroidX / Core commits: docs/upstream-baseline.json.
  */
+using Avalonia;
 using Avalonia.Layout;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -15,6 +17,14 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
 
     /// <summary>Fraction of the item's main axis scrolled beyond the active edge, clamped to [0, 1].</summary>
     public float MaskProgress { get; init; }
+
+    // MaskShape uses full bounds for an absent item. Parallax is physical
+    // even when the containing list has logical RTL placement.
+    internal Rect Mask(Size size) => Size == 0 ? new Rect(size) : Orientation == Orientation.Horizontal
+        ? new Rect(MaskStart, 0, Size, size.Height)
+        : new Rect(0, MaskStart, size.Width, Size);
+
+    internal Vector Translation => Orientation == Orientation.Horizontal ? new(Parallax, 0) : new(0, Parallax);
 
     /// <summary>Computes the upstream mask from viewport and item offsets along the layout main axis.
     /// List layouts use the viewport cross-axis size; grids use the item's cross-axis size.
@@ -31,8 +41,8 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
         var intensity = aspectRatio switch
         {
             > 16 / 9f => 1 / 2f,
-            > 1f and < 16 / 9f => Lerp(1 / 3f, 1 / 2f, 1f, 16 / 9f, aspectRatio),
-            > 9 / 16f and < 1f => Lerp(1 / 4f, 1 / 3f, 9 / 16f, 1f, aspectRatio),
+            > 1f and < 16 / 9f => CarouselStrategy.Lerp(1 / 3f, 1 / 2f, 1f, 16 / 9f, aspectRatio),
+            > 9 / 16f and < 1f => CarouselStrategy.Lerp(1 / 4f, 1 / 3f, 9 / 16f, 1f, aspectRatio),
             _ => 1 / 4f,
         };
         // Retain the original MinSize / MaxSize values for existing DrawInfo consumers.
@@ -42,25 +52,16 @@ public readonly record struct MultiAspectCarouselItemDrawInfo(
         {
             var distance = viewportStart - itemOffset;
             var progress = Math.Clamp(distance / mainAxisSize, 0f, 1f);
-            return new(CarouselKeyline.Lerp(0, minSize, progress), mainAxisSize, minSize, mainAxisSize,
-                CarouselKeyline.Lerp(0, parallaxDistance, progress), orientation) { MaskProgress = progress };
+            return new(MathUtils.Lerp(0, minSize, progress), mainAxisSize, minSize, mainAxisSize,
+                MathUtils.Lerp(0, parallaxDistance, progress), orientation) { MaskProgress = progress };
         }
         if (itemOffset > viewportEnd - mainAxisSize)
         {
             var distance = -(viewportEnd - itemOffset - mainAxisSize);
             var progress = Math.Clamp(distance / mainAxisSize, 0f, 1f);
-            return new(0, CarouselKeyline.Lerp(mainAxisSize, parallaxDistance, progress), minSize, mainAxisSize,
-                -CarouselKeyline.Lerp(0, parallaxDistance, progress), orientation) { MaskProgress = progress };
+            return new(0, MathUtils.Lerp(mainAxisSize, parallaxDistance, progress), minSize, mainAxisSize,
+                -MathUtils.Lerp(0, parallaxDistance, progress), orientation) { MaskProgress = progress };
         }
         return new(0, mainAxisSize, minSize, mainAxisSize, 0, orientation);
-    }
-
-    // carousel/Strategy.kt lerp: bounded input, and Float operation order.
-    private static float Lerp(float outputMin, float outputMax, float inputMin, float inputMax, float value)
-    {
-        if (value <= inputMin) return outputMin;
-        if (value >= inputMax) return outputMax;
-        var fraction = (value - inputMin) / (inputMax - inputMin);
-        return CarouselKeyline.Lerp(outputMin, outputMax, fraction);
     }
 }

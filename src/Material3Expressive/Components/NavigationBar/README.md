@@ -69,8 +69,9 @@
 这些是 Item 的颜色属性。Bar 的 `Background` / `Foreground` 控制容器与内容环境，后者也供 ripple 使用，
 不能用一次 Foreground 覆盖代替全部状态色。需要主题联动时使用[公共 Token 覆盖](../../../../docs/GETTING_STARTED.md)。
 
-`TonalElevation` 默认 0；`WindowInsets` 是宿主提供的物理 left/top/right/bottom Thickness，
-默认零，RTL 不交换其物理边。放入 [Scaffold](../Scaffold/README.md) 的 BottomBar 槽时，
+`TonalElevation` 默认 0；默认取系统栏左右和底边。显式 `WindowInsets` 使用物理边，RTL 不交换。如需原来的零留白，设 `WindowInsets="0"`。
+空栏设置 `MinHeight="72"` 时，边距计入这 72 DIP。导航项的自身最小高度仍可能将栏撑高。要固定栏的总高度可设置 `Height`。
+放入 [Scaffold](../Scaffold/README.md) 的 BottomBar 槽时，
 仍由 Bar 自己处理所需 Insets。
 
 `NavigationBarItem.InteractionSource` 接受 `MaterialInteractionSource`，null 使用内部源。可以与 TooltipLabel 共享：
@@ -99,7 +100,7 @@ Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 
 `WindowInsets` 自动扣除祖先通过 `MaterialWindowInsets.ConsumePadding`、`ConsumeInsets` 或
 `MaterialWindowInsetsPadding` 已消费的部分，再把本控件实际应用的消费量传给项目内容和 Header。
 例如外层处理了 12 DIP 顶部 Insets，本控件请求 20 DIP 时仅再添加 8 DIP。
-物理四边与 RTL 无关，动态修改与重挂会重新计算。宿主仍负责提供系统 Insets。
+物理四边与 RTL 无关，动态修改与重挂会重新计算。[窗口统一覆盖](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)适用于自定义宿主。
 
 ```xml
 <m3:MaterialWindowInsetsPadding Insets="12,24,20,16">

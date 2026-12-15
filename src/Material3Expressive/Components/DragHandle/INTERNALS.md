@@ -17,7 +17,7 @@
 - owner 按对象身份收集 DragStart，Stop/Cancel 配对移除。替换 source 清空 collector 列表，记忆布尔值保持到新流的下一条事件。模板替换保留 owner 状态，卸载清空状态和订阅。
 - 内部测量按手柄目标尺寸进行，外层处理最小交互尺寸与父约束造成的居中溢出。位置和对齐留白按物理像素舍入，布局绕过自动 RTL 镜像。
 - presenter 在 Tunnel 观察局部按压，释放、移出、失去捕获或宿主消费移动时清理。状态优先级为拖动、按下、正常，尺寸、颜色和圆角直接切换。
-- presenter 设置内部 `ObservePointerPresses=false`，局部按压由自身维护。共享控制器继续处理 Hover 和外部源反馈，外部 Press 仅驱动 indication。
+- presenter 设置内部 `ObservedInput` 仅观察悬停和焦点，局部按压由自身维护。共享控制器继续处理 Hover 和外部源反馈，外部 Press 仅驱动 indication。
 - source 替换调用 `ResetSourceIndication` 重建反馈，独立于 owner 的记忆状态。卸载释放 TopLevel 处理器和动画等待。
 - 尺寸及最小交互留白均经 `Comp.DragHandle` → 主题 → 配置属性进入布局。上游未消费的 ContainerWidth Token 同样保留为未使用。
 

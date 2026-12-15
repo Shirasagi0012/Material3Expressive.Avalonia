@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -15,7 +14,7 @@ public partial class SearchAppBarDemo : Window
     private SearchBarState State => (SearchBarState)Resources["SearchState"]!;
     public SearchAppBarDemo()
     {
-        AnimationScope.Initialize(this); InitializeComponent(); Bar.ScrollBehavior = _scroll; UpdateResults();
+        InitializeComponent(); Bar.ScrollBehavior = _scroll; UpdateResults();
         foreach (var i in Enumerable.Range(1, 24))
             Examples.Items.Add(new TextBlock { Text = $"组件示例 {i:00} · 滚动正文查看搜索顶栏联动", Margin = new(0, 12) });
     }

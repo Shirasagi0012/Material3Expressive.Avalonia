@@ -12,7 +12,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class AnimatedVisibilityTest
+public partial class AnimatedVisibilityTest
 {
     private static TweenSpec<T> Tween<T>(int milliseconds = 100)
         => new(TimeSpan.FromMilliseconds(milliseconds), easing: new LinearEasing());
@@ -69,6 +69,146 @@ public class AnimatedVisibilityTest
 
     private static EnterExitLayout Layer(AnimatedVisibility host)
         => host.GetVisualDescendants().OfType<EnterExitLayout>().First();
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    public Task HiddenParentWaitsForLayoutWithoutPumpingFrames(bool initiallyHidden, double scale) => OnUi(() =>
+    {
+        using var frames = new ManualFrameSource();
+        var host = Host();
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        var parent = new Border { Child = host, IsVisible = !initiallyHidden };
+        var window = new AnimationTestWindow(frames) { Content = parent, Width = 220, Height = 160 };
+        window.AnimationRoot.DurationScale = scale;
+        try
+        {
+            window.Show();
+            void Settle()
+            {
+                for (int i = 0; i < 6; ++i)
+                {
+                    window.UpdateLayout();
+                    frames.Pump(TimeSpan.FromMilliseconds(100));
+                }
+                Assert.Equal(0, frames.PendingFrameCount);
+                Assert.Null(window.AnimationRoot.Diagnostics.LastError);
+            }
+
+            if (!initiallyHidden)
+            {
+                Settle();
+                Assert.True(host.IsIdle);
+                parent.IsVisible = false;
+                host.Visible = false;
+            }
+            Settle();
+            Assert.True(host.Scope!.Transition.IsPreparing);
+            Assert.True(host.IsContentPresent);
+            Assert.False(host.IsIdle);
+
+            parent.IsVisible = true;
+            Settle();
+            Assert.True(host.IsIdle);
+            Assert.Equal(initiallyHidden, host.IsContentPresent);
+            Assert.Equal(initiallyHidden, host.TargetVisible);
+        }
+        finally { window.Close(); }
+    });
+
+    // Fixed Core, visibility-seek.dynamic.enter / .exit. A layout registration at
+    // 25 ms changes the timeline from 100 to 125 ms; the same .25 now samples 31.25 ms.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task ScopedSeekTracksTheOriginalVisibilitySegmentThroughRedirect(bool entering, bool slide) => OnUi(async () =>
+    {
+        var state = new SeekableTransitionState<int>(0);
+        using var root = new Transition<int>(state);
+        var progress = root.AnimateDouble(s => s, _ => Tween<double>());
+        var host = Host();
+        if (slide) host.Enter += new SlideIn { Spec = Tween<Vector>(), InitialOffset = new Vector(32, 0) };
+        host.Source = VisibilitySource.From(root, s => (s != 0) == entering);
+        using var fixture = new Fixture(host);
+        var clock = ((AnimationTestWindow)fixture.Window).AnimationRoot;
+        await state.SeekToAsync(clock, 1, .25);
+        fixture.Layout();
+        var child = host.Scope!.Transition;
+        Assert.Equal(TimeSpan.FromMilliseconds(125), root.TotalDuration);
+        Assert.Equal(.3125, progress.Value, 6);
+        Assert.Equal(entering ? .0625 : .9375, Layer(host).Surface.Opacity, 6);
+        Layer(host).InvalidateMeasure();
+        fixture.Layout();
+        Assert.Equal(TimeSpan.FromMilliseconds(125), root.TotalDuration);
+
+        var redirect = state.SeekToAsync(clock, 2, .5);
+        fixture.Layout();
+        Assert.Same(child, host.Scope?.Transition);
+        Assert.Equal(entering ? EnterExitState.PreEnter : EnterExitState.Visible, child.CurrentState);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), root.TotalDuration);
+        fixture.Frames.Pump(TimeSpan.Zero);
+        fixture.Frames.Pump(TimeSpan.FromMilliseconds(32));
+        Assert.Equal(1.31625, progress.Value, 5);
+        Assert.Equal(entering ? .3825 : .6175, Layer(host).Surface.Opacity, 5);
+        fixture.Frames.Pump(TimeSpan.FromMilliseconds(64));
+        fixture.Layout();
+        Assert.True(redirect.IsCompletedSuccessfully);
+        Assert.True(await redirect);
+        Assert.Equal(TimeSpan.FromMilliseconds(slide ? 175 : 150), root.TotalDuration);
+        Assert.Equal(slide ? 1.875 : 1.75, progress.Value, 5);
+        Assert.Equal(entering ? 1 : 0, Layer(host).Surface.Opacity);
+        var finish = state.AnimateToAsync(clock);
+        fixture.Frames.Pump(TimeSpan.Zero);
+        fixture.Frames.Pump(TimeSpan.FromMilliseconds(100));
+        fixture.Layout();
+        Assert.True(finish.IsCompletedSuccessfully);
+        Assert.True(await finish);
+        Assert.Equal(entering, host.IsContentPresent);
+        Assert.True(host.IsIdle);
+        Assert.Equal(2, progress.Value);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), root.TotalDuration);
+    });
+
+    [Fact]
+    public Task ActiveEffectsOwnOnlyTheirChannels() => OnUi(() =>
+    {
+        var host = Host(false);
+        using var fixture = new Fixture(host);
+        host.Visible = true;
+        fixture.Step(0);
+        var transition = host.Scope!.Transition;
+        Assert.EndsWith(" alpha", Assert.Single(transition.Animations).Label);
+        fixture.Finish();
+        Assert.Empty(transition.Animations);
+        Assert.Equal(TimeSpan.Zero, transition.TotalDuration);
+        host.Visible = false;
+        fixture.Step(0);
+        Assert.EndsWith(" alpha", Assert.Single(transition.Animations).Label);
+        fixture.Finish();
+        Assert.False(host.IsContentPresent);
+    });
+
+    [Fact]
+    public Task CompletingAScopedExitRemovesThePresentation() => OnUi(async () =>
+    {
+        var state = new SeekableTransitionState<bool>(true);
+        using var root = new Transition<bool>(state);
+        var host = Host();
+        host.Source = VisibilitySource.From(root, s => s);
+        using var fixture = new Fixture(host);
+        var clock = ((AnimationTestWindow)fixture.Window).AnimationRoot;
+        clock.DurationScale = 0;
+        Assert.True(await state.SeekToAsync(clock, false, .25));
+        Assert.True(host.IsContentPresent);
+        Assert.True(await state.AnimateToAsync(clock));
+        fixture.Layout();
+        Assert.False(host.IsContentPresent);
+        Assert.True(host.IsIdle);
+        Assert.Null(host.Scope);
+    });
 
     [Fact]
     public Task EnterInterruptedByExitNone_UsesDefaultSpringsAndPivotFractions() => OnUi(() =>
@@ -383,6 +523,8 @@ public class AnimatedVisibilityTest
         Assert.True(f.Host.IsContentPresent);
         Assert.False(f.Host.TargetVisible);
         Assert.InRange(Layer(f.Host).Surface.Opacity, 0.45, 0.55);
+        Assert.True(RenderOptions.GetRequiresFullOpacityHandling(Layer(f.Host)));
+        Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(content));
         Assert.Contains(content, f.Host.GetVisualDescendants());
         content.Background = Brushes.Blue;
         f.Finish();
@@ -394,6 +536,7 @@ public class AnimatedVisibilityTest
         Assert.Equal(0, Layer(f.Host).Surface.Opacity);
         f.Finish();
         Assert.Equal(1, Layer(f.Host).Surface.Opacity);
+        Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(Layer(f.Host)));
     });
 
     [Fact]
@@ -462,6 +605,22 @@ public class AnimatedVisibilityTest
     });
 
     [Fact]
+    public Task ASlideOnlyClipsWhenTheHostExplicitlyRequestsIt() => OnUi(() =>
+    {
+        var host = Host();
+        host.Exit = new SlideOutHorizontally { TargetOffsetRatio = 1, Spec = Tween<Vector>() };
+        using var f = new Fixture(host);
+        host.Visible = false;
+        f.Step(16);
+        f.Step(50);
+        Assert.False(host.ClipToBounds);
+        Assert.False(Layer(host).ClipToBounds);
+        host.ClipToBounds = true;
+        f.Finish();
+        Assert.True(host.ClipToBounds);
+    });
+
+    [Fact]
     public Task ShrinkChangesLayoutWithoutRemeasuringContentAtAnimatedWidth() => OnUi(() =>
     {
         var child = new RecordingControl();
@@ -506,6 +665,44 @@ public class AnimatedVisibilityTest
         var transform = Assert.IsType<MatrixTransform>(Layer(host).Surface.RenderTransform);
         Assert.InRange(transform.Matrix.M31, vertical ? -0.01 : -25.01, vertical ? 0.01 : -24.99);
         Assert.InRange(transform.Matrix.M32, vertical ? -20.01 : -0.01, vertical ? -19.99 : 0.01);
+        f.Finish();
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(4)]
+    public void DefaultLayoutEffectsUseOnePhysicalPixelWithoutChangingExplicitSprings(double scale)
+    {
+        var offset = new VectorConverter { LayoutScale = scale };
+        var size = new SizeConverter { LayoutScale = scale };
+        var expected = new Runtime.FloatSpringSpec(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow,
+            visibilityThreshold: 1, singlePrecision: true).GetDuration(100 * scale, 0, 0);
+        Assert.Equal(expected, new SlideIn().Spec.Vectorize(offset).GetDuration([-100, 0], [0, 0], [0, 0]));
+        Assert.Equal(expected, new ShrinkOut().Spec.Vectorize(size).GetDuration([100, 0], [0, 0], [0, 0]));
+        var custom = new SpringSpec<Vector>(stiffness: 400);
+        var slide = new SlideOut { Spec = custom };
+        Assert.Equal(custom.Vectorize(new VectorConverter()).GetDuration([100, 0], [0, 0], [0, 0]),
+            slide.Spec.Vectorize(offset).GetDuration([100, 0], [0, 0], [0, 0]));
+    }
+
+    [Theory]
+    [InlineData(true, -4, 5)]
+    [InlineData(false, -4.5, 4.5)]
+    public Task SlideProjectsSignedOffsetsBeforePlacementOnlyWhenRoundingIsEnabled(
+        bool round, double expectedX, double expectedY) => OnUi(() =>
+    {
+        // VectorConverters.kt IntOffset fastRoundToInt rounds half pixels toward positive infinity.
+        var host = Host(true);
+        host.UseLayoutRounding = round;
+        host.Exit = new SlideOut { TargetOffset = new Vector(-9, 9), Spec = Tween<Vector>() };
+        using var f = new Fixture(host);
+        host.Visible = false;
+        f.Step(16);
+        f.Step(50);
+        var transform = Assert.IsType<MatrixTransform>(Layer(host).Surface.RenderTransform);
+        Assert.Equal(expectedX, transform.Matrix.M31, 5);
+        Assert.Equal(expectedY, transform.Matrix.M32, 5);
         f.Finish();
     });
 
@@ -613,6 +810,77 @@ public class AnimatedVisibilityTest
         Assert.Same(transform, content.RenderTransform);
         Assert.InRange(Layer(host).Surface.Opacity, 0.49, 0.51);
         Assert.InRange(Assert.IsType<MatrixTransform>(Layer(host).Surface.RenderTransform).Matrix.M11, 0.49, 0.51);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task VeilFollowsTheSelectedLayerWithoutTakingInput(bool parent) => OnUi(() =>
+    {
+        var host = Host();
+        host.HorizontalAlignment = HorizontalAlignment.Center;
+        host.VerticalAlignment = VerticalAlignment.Center;
+        host.Exit = new VeilOut { TargetColor = Colors.Red }
+            + new VeilOut { TargetColor = Colors.Black, Spec = Tween<Color>(), MatchParentSize = parent }
+            + new ShrinkOut { ShrinkTowards = VisibilityAlignment.Center, Spec = Tween<Size>() }
+            + new ScaleOut { TargetScale = 0.5, Spec = Tween<double>() };
+        using var f = new Fixture(host);
+        host.Visible = false;
+        f.Step(16);
+        f.Step(50);
+        var layer = Layer(host);
+        var veil = Assert.Single(layer.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Same(parent ? (Visual)layer : layer.Surface, veil.GetVisualParent());
+        Assert.False(veil.IsHitTestVisible);
+        Assert.Equal(Color.FromArgb(128, 0, 0, 0), veil.Color);
+        Assert.Equal(parent ? f.Window.ClientSize : new Size(100, 80), veil.Bounds.Size);
+        Assert.Equal(!parent, layer.ClipToBounds);
+        Assert.Equal(parent, layer.Surface.Clip is RectangleGeometry);
+        if (parent)
+        {
+            Assert.Equal(new Point(0, 0), veil.TranslatePoint(default, f.Window));
+            f.Window.Width = 600;
+            f.Layout();
+            Assert.Equal(f.Window.ClientSize, veil.Bounds.Size);
+            Assert.Equal(new Point(0, 0), veil.TranslatePoint(default, f.Window));
+        }
+        host.Visible = true;
+        f.Finish();
+        Assert.Null(veil.GetVisualParent());
+        Assert.Null(layer.Surface.Clip);
+        Assert.Empty(layer.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Empty(host.Scope!.Transition.Animations);
+    });
+
+    [Fact]
+    public Task VeilDeclarationsWorkInXamlAndPreserveTransparentRgb() => OnUi(() =>
+    {
+        var host = AvaloniaRuntimeXamlLoader.Parse<AnimatedVisibility>("""
+            <ca:AnimatedVisibility xmlns="https://github.com/avaloniaui"
+                xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation" Visible="False">
+                <ca:AnimatedVisibility.Enter>
+                    <ca:UnveilIn InitialColor="#C0FF4000" MatchParentSize="True">
+                        <ca:UnveilIn.Spec><ca:ColorTweenSpec Duration="0:0:0.2" /></ca:UnveilIn.Spec>
+                    </ca:UnveilIn>
+                </ca:AnimatedVisibility.Enter>
+                <ca:AnimatedVisibility.Exit><ca:VeilOut /></ca:AnimatedVisibility.Exit>
+                <Border Width="100" Height="80" />
+            </ca:AnimatedVisibility>
+            """);
+        var enter = EnterExitEffects.Read(host.Enter).Veil!;
+        Assert.Equal(Color.FromUInt32(0xC0FF4000), enter.InitialColor);
+        Assert.Equal(Color.FromUInt32(0x00FF4000), enter.TargetColor);
+        Assert.True(enter.MatchParentSize);
+        Assert.Equal(TimeSpan.FromMilliseconds(200), Assert.IsType<ColorTweenSpec>(enter.Spec).Duration);
+        var exit = EnterExitEffects.Read(host.Exit).Veil!;
+        Assert.Equal(Color.FromUInt32(0x80000000), exit.TargetColor);
+        Assert.False(exit.MatchParentSize);
+        Assert.Equal(Spring.StiffnessMediumLow, Assert.IsType<SpringSpec<Color>>(exit.Spec).Stiffness);
+        using var f = new Fixture(host);
+        host.Visible = true;
+        f.Step(16);
+        Assert.Single(Layer(host).GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        f.Finish();
     });
 
     [Fact]
@@ -835,6 +1103,58 @@ public class AnimatedVisibilityTest
         Assert.False(b.IsContentPresent);
         Assert.False(parent.IsRunning);
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 3.3)]
+    public Task SizeSampleIsTheNextSegmentsInitialSize(bool round, double expected) => OnUi(() =>
+    {
+        var host = Host(false);
+        host.UseLayoutRounding = round;
+        ((Border)host.Content!).Width = 11;
+        host.Enter = new ExpandHorizontally { Spec = Tween<Size>() };
+        host.Exit = new ShrinkHorizontally { Spec = Tween<Size>() };
+        using var fixture = new Fixture(host);
+        host.Visible = true;
+        fixture.Step(1);
+        fixture.Step(30);
+        var size = host.Scope!.Transition.Animations.OfType<Transition<EnterExitState>.TransitionAnimationState<Size>>().Single();
+        // VectorConverters.kt: IntSize rounds 11 * .3 to 3 *before* the next target is read.
+        Assert.Equal(expected, size.Value.Width, 5);
+        Assert.Equal(expected, host.DesiredSize.Width, 5);
+        Assert.Equal(110, size.VelocityVector[0], 2);
+        host.Visible = false;
+        fixture.Layout();
+        Assert.Equal(expected, size.Animation.InitialValue.Width, 5);
+    });
+
+    [Fact]
+    public Task AfterFrameVisibilityDoesNotDeferARetainedChildsRemeasure() => OnUi(() =>
+    {
+        var host = Host(false);
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        host.Enter = new ExpandHorizontally { Spec = Tween<Size>() };
+        var slot = new Decorator { Child = new Border { Width = 100, Height = 80 } };
+        host.Content = slot;
+        using var f = new Fixture(host);
+        host.Visible = true;
+        f.Step(1);  // publish visibility
+        f.Step(16); // first animation sample
+        f.Step(30);
+        var scope = host.Scope!;
+        var size = scope.Transition.Animations.OfType<Transition<EnterExitState>.TransitionAnimationState<Size>>().Single();
+        Assert.Equal(30, size.Value.Width);
+        // TargetCommitPhase governs Visible. A child's own Measure reads its
+        // size immediately, as in docked-search-bar.dynamic.remeasure.
+        ((Border)slot.Child).Width = 140;
+        ((Border)slot.Child).Height = 40;
+        f.Layout();
+        Assert.Same(scope, host.Scope);
+        Assert.Equal(new Size(30, 80), size.Value);
+        Assert.Equal(new Size(140, 40), size.TargetValue);
+        f.Finish();
+        Assert.Equal(new Size(140, 40), host.DesiredSize);
     });
 
     [Fact]

@@ -12,7 +12,7 @@ internal sealed class StartDelayVectorizedAnimationSpec(
 {
     public TimeSpan GetDuration(ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity)
-        => animationSpec.GetDuration(initial, target, initialVelocity) + startDelay;
+        => PlayTimeAccumulator.Add(startDelay, animationSpec.GetDuration(initial, target, initialVelocity));
 
     public void GetValue(TimeSpan playTime, ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
         ReadOnlySpan<double> initialVelocity, Span<double> destination)
@@ -28,7 +28,6 @@ internal sealed class StartDelayVectorizedAnimationSpec(
         else animationSpec.GetVelocity(playTime - startDelay, initial, target, initialVelocity, destination);
     }
 
-    public void GetEndVelocity(ReadOnlySpan<double> initial, ReadOnlySpan<double> target,
-        ReadOnlySpan<double> initialVelocity, Span<double> destination)
-        => animationSpec.GetEndVelocity(initial, target, initialVelocity, destination);
+    // StartDelayVectorizedAnimationSpec inherits the vector default: sample the
+    // wrapped curve at its duration, including any residual spring velocity.
 }

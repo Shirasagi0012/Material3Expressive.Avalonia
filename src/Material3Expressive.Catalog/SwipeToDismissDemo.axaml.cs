@@ -3,7 +3,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using ComposeAnimation;
 using Material3Expressive.Components;
 
 namespace Material3Expressive.Catalog;
@@ -12,7 +11,6 @@ public partial class SwipeToDismissDemo : Window
 {
     public SwipeToDismissDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
     }
     private void OnDismissed(object? sender, SwipeDismissedEventArgs e) => Status.Text = $"Completed: {e.Direction}. Reset restores this item.";

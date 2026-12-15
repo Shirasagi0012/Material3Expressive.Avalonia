@@ -14,23 +14,19 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.semantics.*
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.launch
 
-@Serializable data class RangeSliderInteractionConfig(val action:String="drag",val start:Boolean=true,val rtl:Boolean=false)
+@Serializable data class RangeSliderInteractionConfig(val action:String="drag",val start:Boolean=true,val rtl:Boolean=false,val probeFrames:Boolean=false)
 @Serializable data class RangeSliderLocaleConfig(val locale:String)
 
 @ParitySuite("range-slider-interaction")
 class RangeSliderInteractionCases {
     @ParityScenario("endpoint-names") suspend fun endpointNames(writer:CaptureWriter) {
         val locale=java.util.Locale.forLanguageTag(writer.readConfig<RangeSliderLocaleConfig>().locale)
-        val original=java.util.Locale.getDefault()
-        try {
-            java.util.Locale.setDefault(locale)
+        withReferenceLocale(locale) {
             val probe=Probe();val state=RangeSliderState(startValue=.25f,endValue=.75f)
             ComposeHost(writer,320,192).use { host ->
                 host.mount { MaterialTheme {
@@ -39,12 +35,8 @@ class RangeSliderInteractionCases {
                         RangeSlider(state=state,onValueChange={state.startValue=it.start;state.endValue=it.endInclusive},modifier=probe.modifier())
                     }
                 } };host.frame(0)
-                fun endpoints(node:Any):List<SemanticsConfiguration> {
-                    val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                    val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                    return listOfNotNull(own?.takeIf { it.contains(SemanticsActions.SetProgress) })+children.flatMap { endpoints(checkNotNull(it)) }
-                }
-                fun thumbs()=endpoints(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode")))
+                fun thumbs()=semanticsUnder(probe.coordinates)
+                    .filter { it.contains(SemanticsActions.SetProgress) }
                     .sortedBy { it[SemanticsProperties.ProgressBarRangeInfo].current }.also { check(it.size==2) }
                 fun sample(id:String)=writer.submit(host.snapshot(id,id,thumbs().mapIndexed { index, thumb ->
                     ProbePoint(if(index==0)"start" else "end","slider-thumb",null,listOf(
@@ -55,24 +47,26 @@ class RangeSliderInteractionCases {
                 check(checkNotNull(thumbs().first()[SemanticsActions.SetProgress].action).invoke(.375f))
                 host.frame(16000);sample("set-lower")
             }
-        } finally { java.util.Locale.setDefault(original) }
+        }
     }
 
     @ParityScenario("interaction") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<RangeSliderInteractionConfig>()
-        val empty=PlatformContext.Empty()
-        val desktop=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,320,192,desktop).use { host ->
+        ComposeHost(writer,320,192).use { host ->
             val s=Scene(c)
             fun observe(index:Int) { val source=s.sources[index];host.scope.launch { source.interactions.collect { s.logs[index].receive(it) } } }
             observe(0);observe(1);host.mount{s.Content()};host.frame(0)
             fun sample(id:String)=writer.submit(host.snapshot(id,id,s.measure()))
             var time=0L
-            fun change(id:String,action:()->Unit) { time+=16000;host.advanceTo(time);action();host.draw();host.frame(time);sample(id) }
+            fun change(id:String,action:()->Unit) {
+                time+=16000;host.advanceTo(time);action();host.draw()
+                val probe=c.probeFrames && (id in listOf("disable","release","focused-source","source") || id=="move" && c.action=="drag")
+                if(probe) sample("$id-requested")
+                host.frame(time);sample(id)
+                if(probe) {
+                    time+=16000;host.advanceTo(time);host.frame(time);sample("$id-next")
+                }
+            }
             val index=if(c.start)0 else 1
             val coordinates=checkNotNull(s.thumbs[index].coordinates)
             val point=coordinates.localToWindow(Offset(2f,22f)*ComposeHost.RenderScale.toFloat())/ComposeHost.RenderScale.toFloat()

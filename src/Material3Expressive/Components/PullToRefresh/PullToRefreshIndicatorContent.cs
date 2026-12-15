@@ -43,13 +43,14 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
     }
     private void Update()
     {
-        if (_owner is not { } owner || EffectsAnimation is not { Stiffness: > 0 } spec) return;
+        if (_owner is not { } owner || EffectsAnimation is not { IsReady: true } spec) return;
         if (_crossfade is null)
         {
             _crossfade = new Crossfade
             {
                 ClipToBounds = false,
-                Spec = spec.ToAnimationSpec(),
+                TargetCommitPhase = AnimationCommitPhase.AfterFrame,
+                Spec = spec.ToAnimationSpec(useFloatPrecision: true),
                 Content = owner.IsRefreshing ? Refreshing : Pulling,
                 ContentTemplate = new FuncDataTemplate<bool>((refreshing, _) => new IndicatorPart(owner, refreshing, this))
             };
@@ -58,7 +59,7 @@ internal sealed class PullToRefreshIndicatorContent : Decorator
         }
         else
         {
-            _crossfade.Spec = spec.ToAnimationSpec();
+            _crossfade.Spec = spec.ToAnimationSpec(useFloatPrecision: true);
             _crossfade.Content = owner.IsRefreshing ? Refreshing : Pulling;
         }
     }

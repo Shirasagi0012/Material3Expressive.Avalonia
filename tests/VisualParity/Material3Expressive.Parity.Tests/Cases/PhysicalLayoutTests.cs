@@ -1,3 +1,4 @@
+using static Material3Expressive.Parity.Tests.ParityFixture;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -7,7 +8,7 @@ using Xunit;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class PhysicalLayoutTests
 {
     [AvaloniaFact]
     public async Task TimeInputSeparatesTheFormattedParagraphFromItsTwoLineAllocation()

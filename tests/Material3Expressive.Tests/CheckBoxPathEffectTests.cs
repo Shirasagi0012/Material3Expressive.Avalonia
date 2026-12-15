@@ -8,8 +8,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
-using Avalonia.Markup.Xaml;
 using SkiaSharp;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -27,7 +27,7 @@ public class CheckBoxPathEffectTests
         using var effect = SKPathEffect.CreateDash([(float)(2 * density), (float)(3 * density)], 0);
         var box = new CheckBox { IsChecked = selected, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var window = new MotionTestWindow { Width = 100, Height = 100 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { box } };
         window.SetRenderScaling(density); window.Show();
         window.UpdateLayout(); clock.SendFrame(TimeSpan.Zero); clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); clock.AdvanceBy(TimeSpan.FromSeconds(1));
@@ -71,7 +71,7 @@ public class CheckBoxPathEffectTests
         var box = new CheckBoxDisplay { IsChecked = true, CheckmarkStroke = new CheckBoxStroke { PathEffect = effect } };
         var window = new MotionTestWindow { Width = 100, Height = 100 };
         box.HorizontalAlignment = HorizontalAlignment.Center; box.VerticalAlignment = VerticalAlignment.Center;
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { box } }; window.Show();
         window.UpdateLayout(); clock.SendFrame(TimeSpan.Zero); clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); clock.AdvanceBy(TimeSpan.FromSeconds(1));
         try

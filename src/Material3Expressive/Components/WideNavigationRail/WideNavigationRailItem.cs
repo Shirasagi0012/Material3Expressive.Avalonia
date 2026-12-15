@@ -7,7 +7,6 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -18,8 +17,6 @@ using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
-
-public enum NavigationItemIconPosition { Top, Start }
 
 /// <summary>A wide rail destination. Selection belongs to the application; expansion controls the animated icon position.</summary>
 public class WideNavigationRailItem : Button
@@ -101,16 +98,10 @@ public class WideNavigationRailItem : Button
 
     public WideNavigationRailItem()
     {
-        // NavigationItem.kt's mapped source exists only for target Top, and uses the
-        // actual item width plus the fixed 12dp vertical delta, unlike the regular rail.
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
-        {
-            if (EffectiveIconPosition != NavigationItemIconPosition.Top) return origin;
-            var density = (float)LayoutHelper.GetLayoutScale(this);
-            if (_layout is null) return origin;
-            var indicatorWidth = MathUtils.DipToPx((float)_layout.ActiveIndicatorWidth, density) / density;
-            return new Point(origin.X - (Bounds.Width - indicatorWidth) / 2, origin.Y - 12);
-        };
+            EffectiveIconPosition == NavigationItemIconPosition.Top && _layout is { } layout
+                ? NavigationItemPress.TopIcon(this, origin, layout.ActiveIndicatorWidth)
+                : origin;
         LostFocus += (_, _) => _activation.Cancel();
     }
     protected override Type StyleKeyOverride => typeof(WideNavigationRailItem);
@@ -270,7 +261,7 @@ public class WideNavigationRailItem : Button
         if (_selection is null || _position is null || _textColor is null || _layout is null) return;
         var spatial = _layout.SpatialAnimation;
         var effects = _layout.EffectsAnimation;
-        if (spatial.Stiffness <= 0 || effects.Stiffness <= 0) return;
+        if (!spatial.IsReady || !effects.IsReady) return;
         const float threshold = 0.01f;
         var spatialSpec = new SpringSpec<float>(spatial.DampingRatio, spatial.Stiffness, threshold);
         _selection.UpdateTarget(IsSelected ? 1f : 0f, spatialSpec);

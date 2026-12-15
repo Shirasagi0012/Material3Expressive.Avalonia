@@ -53,7 +53,7 @@ public sealed class SearchBarScrollBehavior : AvaloniaObject
     {
         if (_owner is not null) throw new InvalidOperationException("A search scroll behavior can have only one mounted app bar.");
         _directDragEnabled ??= CanScroll;
-        _owner = owner; _scope = AnimationScope.Get(owner).CreateChild("Search app bar scrolling");
+        _owner = owner; _scope = AnimationScope.CreateAttachment(owner, "Search app bar scrolling");
     }
     internal void Detach()
     {
@@ -96,8 +96,8 @@ public sealed class SearchBarScrollBehavior : AvaloniaObject
     internal async Task<float> SettleAsync(float velocity, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested) return velocity;
-        var fraction = State.ScrollOffsetLimit != 0 ? State.ScrollOffset / State.ScrollOffsetLimit : 0;
-        if (fraction < .01f || fraction == 1) return 0;
+        var fraction = AppBarFractions.Collapsed(State.ScrollOffset, State.ScrollOffsetLimit);
+        if (AppBarFractions.IsSettled(fraction)) return 0;
         var owner = _owner ?? throw new InvalidOperationException("Mount an AppBarWithSearch before settling its scroll behavior.");
         var scope = _scope!;
         Interrupt();
@@ -132,7 +132,7 @@ public sealed class SearchBarScrollBehavior : AvaloniaObject
                     : throw new InvalidOperationException("The search scroll motion theme is not ready."));
                 var animation = new AnimationState<float>(new FloatConverter(), State.ScrollOffset * units);
                 // Preserve the fraction captured BEFORE decay, unlike FloatingToolbar's policy.
-                await SuspendAnimation.AnimateToAsync(scope, animation, fraction < .5f ? 0 : State.ScrollOffsetLimit * units, spec,
+                await SuspendAnimation.AnimateToAsync(scope, animation, AppBarFractions.SnapTarget(fraction, State.ScrollOffsetLimit * units), spec,
                     block: frame => State.ScrollOffset = frame.Value / units, cancellationToken: settling.Token);
             }
             return remainingVelocity;

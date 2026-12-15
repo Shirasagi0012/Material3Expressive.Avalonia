@@ -1,5 +1,6 @@
 // Icon.kt at 919e948eaa35, ui/draw/PainterModifier.kt at ac6d2ce3d991, Core 81dc27113bb0.
 // Copyright 2021 The Android Open Source Project; Apache-2.0.
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -34,7 +35,8 @@ public class MaterialIcon : Control
     public string? ContentDescription { get => GetValue(ContentDescriptionProperty); set => SetValue(ContentDescriptionProperty, value); }
     internal double DefaultSize { get => GetValue(DefaultSizeProperty); set => SetValue(DefaultSizeProperty, value); }
 
-    private DrawingImage? _observedSource;
+    private IImage? _observedSource;
+    private Size _measuredIntrinsic;
     static MaterialIcon()
     {
         AffectsMeasure<MaterialIcon>(SourceProperty, DefaultSizeProperty);
@@ -45,6 +47,7 @@ public class MaterialIcon : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         var intrinsic = Source?.Size ?? new Size(double.NaN, double.NaN);
+        _measuredIntrinsic = intrinsic;
         var noIntrinsic = double.IsNaN(intrinsic.Width) && double.IsNaN(intrinsic.Height);
         var defaultSize = noIntrinsic || double.IsInfinity(intrinsic.Width) && double.IsInfinity(intrinsic.Height);
         if (defaultSize)
@@ -115,10 +118,20 @@ public class MaterialIcon : Control
         public Size Size => size;
         public void Draw(DrawingContext context, Rect sourceRect, Rect destRect)
         {
-            // Bitmap.Draw consumes source pixels, although IImage.Size is expressed in DIP.
-            if (source is Bitmap bitmap)
-                sourceRect = new Rect(sourceRect.X * bitmap.PixelSize.Width / size.Width, sourceRect.Y * bitmap.PixelSize.Height / size.Height,
-                    sourceRect.Width * bitmap.PixelSize.Width / size.Width, sourceRect.Height * bitmap.PixelSize.Height / size.Height);
+            // The crop and Bitmap.Draw use physical source pixels. CroppedBitmap.Draw
+            // in Avalonia 12.1.5 translates by a DIP offset before forwarding to Bitmap.
+            var pixels = source is CroppedBitmap crop ? crop.Source : source;
+            if (pixels is Bitmap bitmap)
+            {
+                var region = source is CroppedBitmap cropped ? cropped.SourceRect : default;
+                if (region.Size == default) region = new PixelRect(bitmap.PixelSize);
+                var area = new Rect(region.X + sourceRect.X * region.Width / size.Width,
+                    region.Y + sourceRect.Y * region.Height / size.Height,
+                    sourceRect.Width * region.Width / size.Width, sourceRect.Height * region.Height / size.Height);
+                pixels.Draw(context, area, destRect);
+                return;
+            }
+
             // DrawingImage 12.1.x applies its destination translation before its scale,
             // which scales a nonzero Fit offset a second time. Supply a local destination
             // and translate the context instead. Other IImage implementations retain their
@@ -135,22 +148,53 @@ public class MaterialIcon : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SourceProperty) ObserveSource();
+        if (change.Property == SourceProperty && this.IsAttachedToVisualTree()) ObserveSource(Source);
     }
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); ObserveSource(); }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ObserveSource(Source);
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (_observedSource is { } source) source.Invalidated -= SourceInvalidated;
-        _observedSource = null;
+        ObserveSource(null);
         base.OnDetachedFromVisualTree(e);
     }
-    private void ObserveSource()
+
+    private void ObserveSource(IImage? next)
     {
-        if (_observedSource is { } previous) previous.Invalidated -= SourceInvalidated;
-        _observedSource = this.IsAttachedToVisualTree() ? Source as DrawingImage : null;
-        if (_observedSource is { } source) source.Invalidated += SourceInvalidated;
+        if (ReferenceEquals(_observedSource, next)) return;
+        if (_observedSource is DrawingImage oldDrawing) oldDrawing.Invalidated -= SourceInvalidated;
+        else if (_observedSource is INotifyPropertyChanged oldImage) oldImage.PropertyChanged -= SourceInvalidated;
+
+        _observedSource = next;
+        if (next is DrawingImage drawing) drawing.Invalidated += SourceInvalidated;
+        else if (next is INotifyPropertyChanged image) image.PropertyChanged += SourceInvalidated;
+        else return;
+
+        // A detached source can have changed without notifying us.
+        SourceInvalidated(next, EventArgs.Empty);
     }
-    private void SourceInvalidated(object? sender, EventArgs e) { InvalidateMeasure(); InvalidateVisual(); }
+
+    private void SourceInvalidated(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Post(() => SourceInvalidated(sender, e));
+            return;
+        }
+
+        if (_observedSource is not { } image || sender is not null && !ReferenceEquals(image, sender)) return;
+        if (IsMeasureValid)
+        {
+            var size = image.Size;
+            if (!size.Width.Equals(_measuredIntrinsic.Width) || !size.Height.Equals(_measuredIntrinsic.Height))
+                InvalidateMeasure();
+        }
+        InvalidateVisual();
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new IconAutomationPeer(this);
     private sealed class IconAutomationPeer(MaterialIcon owner) : ControlAutomationPeer(owner)

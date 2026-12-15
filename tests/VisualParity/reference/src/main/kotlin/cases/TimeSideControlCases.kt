@@ -12,8 +12,8 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
-import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -21,7 +21,7 @@ import kotlinx.serialization.json.put
 
 @Serializable data class TimeSideControlConfig(val kind:String="input",val clock24:Boolean=false,
     val rtl:Boolean=false,val dark:Boolean=false,val templateOnly:Boolean=false,val action:String="none",
-    val toggleWidth:Int=24)
+    val toggleWidth:Int=24, val fixedInputs:Boolean=false)
 
 @ParitySuite("time-picker-side-control")
 class TimeSideControlCases {
@@ -57,35 +57,60 @@ class TimeSideControlCases {
                     }
                 }
             };host.frame(0)
-            // The fixed Core ToggleableNode shares its layout node with the actual button background.
-            fun toggles(layout:Any):List<Any> {
-                val head=checkNotNull(field(checkNotNull(field(layout,"nodes")),"head"))
-                val own=generateSequence(head){field(it,"child")}.filter { it.javaClass.simpleName=="ToggleableNode" }.toList()
-                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                return own+children.flatMap { toggles(checkNotNull(it)) }
-            }
-            fun periodNodes()=toggles(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode")))
-            fun coordinates(node:Any)=checkNotNull(field(node,"coordinator")) as LayoutCoordinates
             fun namedSelectionGroup(layout:Any):String? {
-                val semantics=field(layout,"_semanticsConfiguration") as SemanticsConfiguration?
+                val semantics=cachedSemantics(layout)
                 if(semantics?.contains(SemanticsProperties.SelectableGroup)==true && semantics.contains(SemanticsProperties.ContentDescription))
                     semantics[SemanticsProperties.ContentDescription].singleOrNull()?.let { return it }
-                val children=layout.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(layout) as List<*>
-                return children.firstNotNullOfOrNull { namedSelectionGroup(checkNotNull(it)) }
+                return layoutChildren(layout).firstNotNullOfOrNull(::namedSelectionGroup)
+            }
+            // ScrollField gives its selected page a semantic flag. Read the rendered
+            // label underneath it, independently from the time state's numeric value.
+            fun selectedLabels(node: Any, selected: Boolean = false): List<String> {
+                val semantics = cachedSemantics(node)
+                val active = selected || semantics?.getOrNull(SemanticsProperties.Selected) == true
+                val labels = if (active) semantics?.getOrNull(SemanticsProperties.Text).orEmpty()
+                    .map { it.text }.filter { it.isNotEmpty() && it.all(Char::isDigit) } else emptyList()
+                return labels + layoutChildren(node).flatMap { selectedLabels(it, active) }
             }
             fun sample(id:String) {
                 val points=mutableListOf(ProbePoint("picker","time-picker",null,listOf(
                     number("hour",state.hour.toDouble(),"hour",definition="time-picker.selected-hour"),
                     number("minute",state.minute.toDouble(),"minute",definition="time-picker.selected-minute"),
                     text("periodGroup",namedSelectionGroup(checkNotNull(field(checkNotNull(picker.coordinates),"layoutNode"))).orEmpty()))))
+                if (c.fixedInputs && c.kind == "scroll") {
+                    val labels = selectedLabels(checkNotNull(field(checkNotNull(picker.coordinates), "layoutNode")))
+                    check(labels.size == 2) { "Expected both selected time labels, found $labels" }
+                    points.add(ProbePoint("numbers", "time-scroll", "picker", listOf(
+                        text("digits", labels.joinToString(":"), definition = "time-scroll.selected-labels"))))
+                }
+                if (c.fixedInputs && c.kind == "input") {
+                    // VisibleModifier measures both editors but places just the active one.
+                    fun placedEditors(node: Any): List<SemanticsConfiguration> {
+                        if (node.javaClass.getMethod("isPlaced").invoke(node) != true) return emptyList()
+                        val own = cachedSemantics(node)?.takeIf { it.contains(SemanticsProperties.EditableText) }
+                        return listOfNotNull(own) + layoutChildren(node).flatMap(::placedEditors)
+                    }
+                    val editor = placedEditors(checkNotNull(field(checkNotNull(picker.coordinates), "layoutNode"))).single()
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    check(checkNotNull(editor[SemanticsActions.GetTextLayoutResult].action).invoke(layouts))
+                    val layout = layouts.single()
+                    val scale = ComposeHost.RenderScale.toDouble()
+                    points.add(ProbePoint("editor", "time-editor", "picker", listOf(
+                        flag("focused", editor.getOrNull(SemanticsProperties.Focused) == true, definition = "time-input.editor-focused"),
+                        text("text", layout.layoutInput.text.text, definition = "time-input.editor-text"),
+                        number("height", (layout.getLineBottom(0) - layout.getLineTop(0)) / scale, "dip", definition = "time-input.line-height"),
+                        number("baseline", layout.firstBaseline / scale, "dip", definition = "time-input.first-baseline"))))
+                }
                 // The requested value can precede composition. Observe the attached content;
                 // a removed mode's old coordinates must never be read as a live layout.
                 if(mode.coordinates?.isAttached==true)points.add(ProbePoint("mode","mode-toggle","picker",mode.geometry(physicalCorners=true)))
-                periodNodes().forEachIndexed { index,node ->
-                    val coords=coordinates(node)
-                    val semantics=checkNotNull(field(checkNotNull(field(coords,"layoutNode")),"_semanticsConfiguration")) as SemanticsConfiguration
-                    points.add(ProbePoint(if(index==0)"am" else "pm","period","picker",picker.geometry(coords,physicalCorners=true)+
-                        flag("selected",semantics[SemanticsProperties.Selected],definition="time-picker.period.selected")))
+                periodCoordinates(picker).forEachIndexed { index, coords ->
+                    val node = checkNotNull(field(coords, "layoutNode"))
+                    val semantics = checkNotNull(cachedSemantics(node))
+                    val motion = if (c.action.endsWith("press")) periodMotion(node) else emptyList()
+                    points.add(ProbePoint(if (index == 0) "am" else "pm", "period", "picker",
+                        picker.geometry(coords,physicalCorners=true) + flag("selected", semantics[SemanticsProperties.Selected],
+                            definition = "time-picker.period.selected") + motion))
                 }
                 writer.submit(host.snapshot(id,id,points))
             }
@@ -93,18 +118,10 @@ class TimeSideControlCases {
             fun times(vararg values:Long){values.forEach{frameGrid.advanceTo(it);host.draw();sample("time-$it")}}
             fun input(time:Long,action:String) {
                 frameGrid.advanceTo(time)
-                val coords=coordinates(periodNodes().last())
+                val coords = periodCoordinates(picker).last()
                 val point=Offset(if(c.action.endsWith("edge"))-3f*ComposeHost.RenderScale else coords.size.width/2f,coords.size.height/2f)
                 val position=coords.localToWindow(point)
-                if(c.action.startsWith("touch-")) {
-                    host.scene.sendPointerEvent(if(action=="down")PointerEventType.Press else PointerEventType.Release,
-                        position,timeMillis=1000+time/1000,type=PointerType.Touch)
-                    host.scheduler.runCurrent()
-                    val dip=position/ComposeHost.RenderScale.toFloat()
-                    writer.record(time,"input","touch $action (${dip.x},${dip.y})", buildJsonObject {
-                        put("action",action);put("x",dip.x);put("y",dip.y);put("unit","dip");put("space","scene");put("pointerType","touch")
-                    })
-                } else host.input(action,position/ComposeHost.RenderScale.toFloat())
+                host.input(action, position / ComposeHost.RenderScale.toFloat(), touch = c.action.startsWith("touch-"))
                 host.draw();sample("$action-$time")
             }
             sample("initial")

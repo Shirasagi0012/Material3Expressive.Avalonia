@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -16,6 +15,7 @@ using Material3Expressive.Foundation.Typography;
 using Material3Expressive.Tokens;
 using MotionSpring = Material3Expressive.Foundation.Motion.SpringSpec;
 using static Material3Expressive.Tokens.MaterialTokens;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -1136,7 +1136,7 @@ public class FloatingActionButtonTokenConfigurationTests
         control.HorizontalAlignment = HorizontalAlignment.Center;
         control.VerticalAlignment = VerticalAlignment.Center;
         var window = new MotionTestWindow { Width = 500, Height = 800, RequestedThemeVariant = ThemeVariant.Light };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = control;
         window.Show();
         Flush(window);

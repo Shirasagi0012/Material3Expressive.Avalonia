@@ -11,7 +11,9 @@
 
 未显式选择 Theme 的原生 CommandBar 使用上下图文主题。容器铺满可用宽度，默认零圆角；
 命令从逻辑起始侧依内容宽度排列，“更多”在末端。内容需要时允许超过默认最小高度。
-Label 的自动 Tooltip 仅用于主栏纯图标模式；显示标签或进入溢出菜单时不自动提供 Tooltip。
+Label 的自动 Tooltip 仅用于主栏纯图标模式。显示标签或进入溢出菜单时不自动提供 Tooltip。
+本轮授权调整默认的溢出入口，隐藏标签、提示和辅助名称都使用界面语言对应的“更多命令”。
+请用部件名 `PART_OverflowButton` 定位入口。需要原来的短提示可在按钮上显式设置 `ToolTip.Tip`。
 
 ```xml
 <CommandBar Theme="{StaticResource MaterialCommandBarInlineTheme}">

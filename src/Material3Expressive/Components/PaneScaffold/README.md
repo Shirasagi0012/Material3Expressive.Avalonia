@@ -30,6 +30,11 @@ Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategie
 
 在窗口大小或设备姿态改变时重新计算。Catalog 的 **Adaptive navigation** 窗口显示当前可用的行列数，并允许切换桌面折叠姿态。
 
+**本轮授权下的时序调整。** 只放普通控件时，已挂载的布局会先在帧末提交 `Value`，下一帧才按新目标放置。
+同一帧内最后一次赋值生效。读取目标请用 `Value`，读取实际位置请等目标布局完成。
+若需同步切换，绑定 `ScaffoldState` 并调用 `await state.SnapToAsync(value)`，再执行布局。
+挂载前直接测量、AnimatedPane 和显式状态入口保持原有调用方式。
+
 ## 变体与属性
 
 常规策略在 Compact 和 Medium 宽度使用一列，Expanded 使用两列，Large 及 ExtraLarge 使用三列。多列间距为 24 DIP。桌面折叠姿态允许上下两行；单列且高度为 Expanded 时也允许两行。需要在 Medium 宽度提前使用两列时调用 `CalculateWithTwoPanesOnMediumWidth`。
@@ -40,13 +45,14 @@ Mail.Value = ThreePaneScaffoldValue.Calculate(directive, ThreePaneAdaptStrategie
 
 可用 `ThreePaneScaffold.PreferredWidth`、`PreferredHeight` 指定 DIP 尺寸，或用 `PreferredWidthProportion`、`PreferredHeightProportion` 提供整个 Scaffold 尺寸的比例。显式 DIP 优先。固定 `PaneMargins` 相对整个布局边缘生效。Catalog 的 **Adaptive panes** 支持打开详情、返回、切换窗格类型、调整窗口大小及模拟桌面折叠姿态。
 
-如果窗格需要避开窗口或祖先控件的边缘，可以在祖先上提供标尺。四个距离按物理左、上、右、下边以 DIP 计；布局移动时会重新换算。多个标尺与固定边距逐边取限制最严的一项。Catalog 的 **Respect window edges** 可切换这个效果。
+如果窗格需要避开窗口或祖先控件的边缘，可以在祖先上提供标尺。四个距离按物理左、上、右、下边以 DIP 计；布局移动时会重新换算。多个标尺与固定边距逐边取限制最严的一项。Catalog 的 **Preview extra window edges** 可在实际窗口边缘之外模拟额外限制。
 
 ```csharp
-var windowEdges = new PaneMarginRuler();
-windowEdges.SetInsets(window, new Thickness(48, 0, 32, 32));
+var windowEdges = new PaneMarginRuler { UsePlatformInsets = true, UseSoftwareKeyboardInset = true };
 ThreePaneScaffold.SetPaneMarginRulers(Mail.DetailPane!, windowEdges);
 ```
+
+本轮授权新增的两个选项默认均为 `false`，原有调用无需迁移。`UsePlatformInsets` 读取当前窗口安全区，`UseSoftwareKeyboardInset` 单独避开停靠的软键盘。标尺按真实坐标计算剩余距离，已经留出的空间不会重复加。需要固定边距时仍可用 `windowEdges.SetInsets(window, new Thickness(48, 0, 32, 32))` 提供明确值。
 
 同一标尺可以在更近的祖先上覆盖部分边缘，将需要沿用外层值的边设为 `double.NaN`。调用 `ClearInsets(provider)` 撤销该祖先提供的值。
 
@@ -67,9 +73,9 @@ Mail.PaneExpansionDragHandle = new PaneExpansionDragHandle();
 await expansion.AnimateToAsync(equal);
 ```
 
-`SetFirstPaneWidth` 接受物理像素，`SetFirstPaneProportion` 接受 0 到 1，分配给物理左侧的展开窗格。两个展开窗格时这些设置优先于铰链，端点让一侧占满。锚点按逻辑起点计算，支持比例及距首尾的 DIP 偏移，会随布局方向和大小变化。窗口初始化动画时钟后可调用 `AnimateToAsync`；首次测量前调用会选定初始锚点。`Clear()` 清除当前分隔宽度、比例及位置。Catalog 的 **Move divider** 在两个锚点间切换。
+`SetFirstPaneWidth` 接受物理像素，`SetFirstPaneProportion` 接受 0 到 1，分配给物理左侧的展开窗格。两个展开窗格时这些设置优先于铰链，端点让一侧占满。锚点按逻辑起点计算，支持比例及距首尾的 DIP 偏移，会随布局方向和大小变化。可调用 `AnimateToAsync`；首次测量前调用会选定初始锚点。`Clear()` 清除当前分隔宽度、比例及位置。Catalog 的 **Move divider** 在两个锚点间切换。
 
-`PaneExpansionDragHandle` 自带 Material 的竖向手柄，可用 `Child` 替换外观。鼠标、触摸或笔沿水平方向拖动，物理方向在 RTL 下保持一致。无锚点时保持手动位置；设置锚点后松手会衰减并吸附。辅助技术可通过 Invoke 切换到下一个锚点。边缘处仍保留 `MinTouchTargetSize` 指定的可命中宽度。需要预先消费位移时向状态构造函数传入 `consumeDragDelta`，返回交给窗格的剩余物理像素。
+`PaneExpansionDragHandle` 自带 Material 的竖向手柄，可用 `Child` 替换外观。鼠标、触摸或笔沿水平方向拖动，物理方向在 RTL 下保持一致。无锚点时保持手动位置；设置锚点后松手会衰减并吸附。辅助技术可通过 Invoke 切换到下一个锚点。边缘处仍保留 `MinTouchTargetSize` 指定的可命中宽度。需要预先消费位移时向状态构造函数传入 `consumeDragDelta`，返回交给窗格的剩余物理像素。鼠标捕获期间手柄重新定位可能收到零位移，回调应返回 0，按实际位移而非回调次数累加。视觉动效倍率只影响后续吸附，不改变惯性。高速释放跟随桌面平台，不再截断到 8000 DIP/s。外部回调如有位移预算，请用实际请求量计算可交给窗格的剩余量。
 
 默认手柄在 Standard 下占 48 × 48 DIP，启用 Compact 后占 28 × 28 DIP，运行时切换会同步调整可点击区域。
 `MinTouchTargetSize` 只指定最小命中宽度，显式设置优先于密度预设。高度由手柄内容决定。
@@ -94,7 +100,7 @@ if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
 
 ## 窗格进出场
 
-将需要动画的内容包在 `AnimatedPane` 内。首选尺寸和边距设在包装控件上。窗口通过 `AnimationScope.Initialize(this)` 接入帧时钟。
+将需要动画的内容包在 `AnimatedPane` 内。首选尺寸和边距设在包装控件上。
 
 ```xml
 <m3:ListDetailPaneScaffold.ListPane>
@@ -104,7 +110,7 @@ if (navigator.CanNavigateBack(BackNavigationBehavior.PopUntilContentChange))
 </m3:ListDetailPaneScaffold.ListPane>
 ```
 
-`Value` 和 `ScaffoldState` 两种入口均可驱动动画。左右滑动、延迟滑入、中心展开／收缩或模态淡入淡出由本次新旧窗格组合及物理顺序决定，`Motion` 可读出选择结果。使用 `EnterTransition`、`ExitTransition` 自定义进出场。`BoundsAnimationSpec` 控制持续显示的窗格，Rect 的四边使用物理像素。`Shape` 控制裁剪和浮层阴影的外形。退出时保留子控件至过渡完成。Catalog 的 **Adaptive panes** 会在窄窗口打开邮件时演示滑动切换。
+`Value` 和 `ScaffoldState` 两种入口均可驱动动画。左右滑动、延迟滑入、中心展开／收缩或模态淡入淡出由本次新旧窗格组合及物理顺序决定，`Motion` 可读出选择结果。使用 `EnterTransition`、`ExitTransition` 自定义进出场。`BoundsAnimationSpec` 控制持续显示的窗格，Rect 的四边使用物理像素。`Shape` 控制裁剪和浮层阴影的外形。本轮授权修正了浮层圆角和切角边缘的抗锯齿覆盖，现有调用保持不变。退出时保留子控件至过渡完成。Catalog 的 **Adaptive panes** 会在窄窗口打开邮件时演示滑动切换。
 
 ### 浮层遮罩
 

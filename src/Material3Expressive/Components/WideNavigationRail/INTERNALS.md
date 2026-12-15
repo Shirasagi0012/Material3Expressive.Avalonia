@@ -32,7 +32,7 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（v1.13.0�
 | AnimatedNavigationItem / AnimatedMeasurePolicy | [WideNavigationRailItem.cs](WideNavigationRailItem.cs)、[WideNavigationRailItemLayout.cs](WideNavigationRailItemLayout.cs)、[WideNavigationRail.axaml](WideNavigationRail.axaml) |
 | ModalWideNavigationRail、水平锚点、SnapFlingBehavior | [ModalWideNavigationRail.cs](ModalWideNavigationRail.cs)、[ModalWideNavigationRail.axaml](ModalWideNavigationRail.axaml)：Popup、items 迁移、scrim、拖动与关闭时机 |
 | NavigationRail / WideNavigationRail 的相关 Token | [WideNavigationRailTokenSource.cs](WideNavigationRailTokenSource.cs)、[组件 Token](../../Tokens/MaterialTokens.Comp.WideNavigationRail.cs)、[WideNavigationRailPaddingConverter.cs](WideNavigationRailPaddingConverter.cs) |
-| Core LSQ2 速度拟合 | 共享 [VelocityTracker](../../Foundation/Input/VelocityTracker.cs)，组件提交真实时间戳样本 |
+| Core LSQ2 速度拟合 | 共享 [Lsq2VelocityTracker](../../../../modules/ComposeAnimation/ComposeAnimation.Runtime/Lsq2VelocityTracker.cs)，组件提交真实时间戳样本 |
 
 ## 布局、Item 与 Modal 生命周期
 
@@ -87,13 +87,13 @@ Wide 和 Modal 共用这一 Item 模板，展开、收起及位置动画期间�
   因此上游拖动关闭后可能出现 TargetValue=Collapsed、CurrentValue=Expanded、IsAnimating=false，不强行统一两个状态。
   最小宽、完整宽度、Item 位置、指示器、标签颜色和模态位置/遮罩均在帧后提交目标，改向时取消旧动画。行高及项间距保留各自的布局轨迹。
 - Modal 阻挡背景指针输入、限制 Tab 和程序化焦点、关闭时恢复先前焦点。Escape 在 KeyUp 关闭；
-  ShouldDismissOnBackPress 仅控制 TopLevel.BackRequested，不关闭上游 commonMain 的 Escape KeyUp 分支。
+  ShouldDismissOnBackPress 控制 TopLevel.BackRequested 和连续预览，不关闭上游 commonMain 的 Escape KeyUp 分支。
   自动化暴露 pane 和挂载期间可操作的 scrim。默认名称分别读取固定 Core 的 `WideNavigationRailPaneTitle` 和 `CloseRail`，显式 `AutomationProperties.Name` 优先。
 
 ## 已确认 API 与宿主边界
 
 Wide 与 Modal 使用可共享的展开状态、外部选择和独立内容槽。
-State 可由同一宿主多个消费者使用，最后一个卸载才取消动画；跨 TopLevel 共享未经验证。
+State 由多个消费者使用时，原窗口最后一个卸载才结束该窗口的动画。跨 TopLevel 按决定 74 接续目标，复用未捕获主题时的配置入口。
 
 Avalonia Control 只能有一个父节点，收起与展开 Header 分别使用独立实例，模板可以生成两份内容。[Dialog / Popup 宿主决定](../../../../docs/DECISIONS.md#7-dialog-与-popup-的窗口内宿主与模态职责)规定模态窗口职责。
 当前 ModalPresenter 接管客户区覆盖、焦点约束/恢复和清理，Rail 继续拥有 State、同一 ItemsPresenter、
@@ -133,15 +133,26 @@ Avalonia 没有同样重发路径，不在组件或夹具中复制样本。GetIn
 
 ## 未消除的问题与证据边界
 
-Wide Item 的 SaveLayer alpha 合成与固定 Skiko ModulateAlpha 逐次 paint 的 Float 乘法存在指示器混色差异。维护者决定暂缓专用绘制器；选择/退选仍须比较实际像素。纵向轨迹连续化与鼠标速度适配分别限于上述范围。
+本轮授权重审指示器混色。固定两端的 NavigationItem.kt 在单次填充上使用 ModulateAlpha。
+旧模板通过额外的 Border 强制 SaveLayer。移除包装并让 Avalonia 直接按透明度填充，标签仍保留独立图层。
+展开和收起各选中及退选共 28 帧，差异像素从 160068 降到 846。选中全等，退选 64、160 ms 最大通道差 1，
+保留原容差。无需引入专用绘制器。回退需恢复包装层与布局中取内层 Border 的路径。
+纵向轨迹连续化与鼠标速度适配分别限于上述范围。
 
-真实桌面展开/收起观感、文字与图标栅格、屏幕阅读器、触屏拖动及跨 TopLevel 共享状态尚未经验证。组件未提供 Android predictive back。
+真实桌面展开/收起观感、文字与图标栅格、屏幕阅读器、触屏拖动及跨物理屏幕切换 DPI 尚未经验证。Android 系统回调未在设备上验证，下文区分宿主输入与参考布局。
 
 ## 跟踪诊断入口
 
-[RailLayoutTrace.cs](../../../Material3Expressive.Catalog/RailLayoutTrace.cs)保留布局诊断，
-[MainWindow.Navigation.cs](../../../Material3Expressive.Catalog/MainWindow.Navigation.cs) 中的 TraceWideRailLayout 默认关闭。临时开启后可在 Catalog 展开/收起并读取记录。
-它在动画结束后将 JSONL 写入系统临时目录的 Material3Expressive/rail-layout-traces，并打印 `RailTrace saved:`。
+本轮授权。此前需修改主窗口的常量才能启用诊断，换绑状态后还会在旧状态通知时找不到所属栏。
+现在执行 `dotnet run --project src/Material3Expressive.Catalog -- --trace-rail-layout`，然后在主窗口展开或收起导航栏。
+独立窗口启动参数仍优先，省略诊断参数时不建立订阅或写入文件。
+[RailLayoutTrace](../../../Material3Expressive.Catalog/RailLayoutTrace.cs) 按栏跟踪当前状态，换绑时以 `state-replaced` 结束旧记录。
+共享状态的不同栏各写一份。动画结束后将 JSONL 写入系统临时目录的 Material3Expressive/rail-layout-traces，并打印 `RailTrace saved:`。
+文件包含示例标签和几何数据，排查后可删除。回退可恢复编译期开关，保留逐栏跟踪以避免旧状态残留。
+[诊断回归](../../../../tests/Catalog.Tests/RailLayoutTraceTests.cs) 验证共享、换绑、关闭、派生控件和结果字段。
+保留反射的范围限于可选工具读取私有运动与布局数据，避免向演示程序开放整个控件库的内部成员。
+派生项和模态栏按声明字段的组件类型读取，检查文字颜色、预测返回和位置。重命名这些成员时运行上述测试。
+如果上游暴露等价的布局与动效快照，可移除对应读取路径。
 
 记录横轴为目标改变后的 Stopwatch 时间、序号为布局观察次数，不是屏幕呈现帧号；坐标是客户区物理像素。
 包含实际边界、DesiredSize、UseLayoutRounding、图标/标签边界、项间距/高度与端点补偿前后值。
@@ -222,14 +233,18 @@ ConsumesInlineInsets=false；不把声明 owner 上的消费错误地当作弹�
 
 模板在 inline/modal 各用一个 MaterialWindowInsetsPadding。Overlay 保留主题、数据与其他继承，单独以零消费
 标识 Dialog 根；modal padding 重放 owner 的原始 ConsumePadding/ConsumeInsets，不复制 owner 的累计总量。
-利用已有 BindConsumptionParent 将 Header 实际内容根和移动项目的逻辑根绑定到当前呈现 padding。
-绑定随内容替换、增删、模板替换或 items 转移更新；不重建非 recycling HeaderTemplate，原状态和动画身份不变。
+Header 和移动项按实际呈现布局继承。ContainerPrepared 为每个容器启用[消费作用域](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
+移动时由视觉树挂载事件更新消费。模态前景色仍需单独维护，保留非 recycling HeaderTemplate 的状态和动画身份。
 显式 Width/MinWidth 的可用内容宽度按实际剩余 Insets 扣除。没有新增通用 scope 框架或改变弹层职责。
+
+本轮授权接入[默认选边](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。固定两端 `WideNavigationRailDefaults.windowInsets` 取系统栏 Vertical 和 Start。Core 的 Dialog 关闭系统栏避让，保持键盘避让，内部仍有 `imePadding()`。
+在 JVM 注入非零遮挡时，空平台的 `PlatformWindowInsets.excluding` 默认返回自身，80 DIP 键盘会占用 160 DIP。测试平台按固定 Core `WindowInsetsManager.ios.kt` 对已由 Dialog 处理的键盘返回零。
+360 DIP 窗口浮层实测剩余 280 DIP，子项仅收到系统栏消费。原始键盘输入、视口和消费分别验证。该测试不代表移动端实机。
 
 新增 ModalRailInsetsTests 覆盖 retained/hidden、LTR/RTL、声明祖先与自身消费、运行时参数、独立 Header、
 项目增删、detach/reattach 与 reopen。双端 `modal-rail-insets` 包含静态根验证、宽度与逻辑 padding、运行时
 消费变化和反复打开时间线；动画差异单独读取，不因 Insets 接入修改既有运动参考或比较容差。
-内容移出时释放消费源，测量前按当前密度刷新 caller 消费。
+内容移出时解除消费订阅，测量前按当前密度刷新 caller 消费。
 
 ### 外部展开状态
 
@@ -252,7 +267,11 @@ ConsumesInlineInsets=false；不把声明 owner 上的消费错误地当作弹�
 
 ### 模态遮罩的目标与绘制
 
-固定 AndroidX 与桌面 Core 的 `WideNavigationRail.kt` 在 SideEffect 中把外部展开目标写入合并通道。隐藏式栏的独立锚定状态接收该目标后，下一次重组才以它更新遮罩。通过遮罩关闭、拖动和 fling 直接改变锚定状态。保留式栏读取外部位置是否达到 0.3。Avalonia 仅在外部目标传到隐藏式锚点时用 `ScheduleFrameCommit` 衔接这两个阶段，关闭浮层时释放待提交的目标。
+固定 AndroidX 与桌面 Core 的 `WideNavigationRail.kt` 在 SideEffect 中把外部展开目标写入合并通道。隐藏式栏的独立锚定状态接收该目标后，下一次重组才以它更新遮罩。通过遮罩关闭、拖动和 fling 直接改变锚定状态。保留式栏读取外部位置是否达到 0.3。本轮授权将帧末写入从仅遮罩改为同一次提交同时驱动位移和遮罩。先前外部收起时位移立即启动，固定两端的 `SideEffect` 与合并通道则在采样后向已存在的隐藏式锚点传入最后一个目标。4× 下 64 ms 时第一项原为 −85.25 DIP，修复后与 Core 同为 −58 DIP。直接拖动和遮罩点击仍立即写入。换源、退出隐藏模式或关闭时撤销旧提交和拖动。回退这项时序调整可以只恢复外部位移的即时启动，保留取消处理。
+
+本轮授权也修正锚点到外部状态的反向传递。固定 `AnchoredDraggable.kt` 在锚点改变时重启当前目标。旧实现等待 Task 后无条件收起，换宽导致旧动画中断也会收起，正常完成又可能越过当帧提交。现在只有距离动画的最后一次有效采样可以启动外部收起，继续等待其任务以保留取消和异常。重新拖动撤销关闭，换宽继续向新的关闭位置移动。甩动仍按实际消耗量截断并检查最终目标。回退到任务完成后启动时必须先区分中断，且会再引入一帧延迟。
+
+`modal-wide-navigation-rail.dynamic.hidden.drag-close` 和 `scrim` 增加了交接点前后采样。独立重复稳定，33 张图全等。仍有 7 帧已经移动到窗口外的控件保留纵向分数坐标，原比较器如实报告差异。
 
 `Scrim.kt` 将透明度乘入单个矩形的颜色。默认模板用 DialogScrim 绘制单色，自定义画刷继续参与绘制。操作与无障碍关闭属于外层。空画刷省略遮罩命中及关闭节点，透明画刷仍可点击。
 
@@ -276,3 +295,17 @@ Avalonia 的直接控件项与生成的项目容器在移至弹层后仍是栏�
 两项译文来自固定 Core 的 84 组桌面地区表，复用 `OverlayStrings` 的语言地区、语言、英语回退链。自动化读取当前 UI 语言；应用设置的面板模板名称优先于轨道声明名称，遮罩名称独立覆盖。默认译文在清除覆盖后恢复。例如 `zh-Hant-HK` 的面板为“導覽欄”，关闭动作为“閂咗個欄”。
 
 展开期间重新应用模板时，旧遮罩解除控件和指针事件关联，旧的扩展标题 presenter 释放由应用提供的 Control。新模板可继续使用原来的标题按钮和导航项，旧关闭句柄不能操作新窗格。
+
+### 非活动内容与模板释放（本轮授权）
+
+固定两端的 WideNavigationRail.kt 只在位置非零时组合模态内容，HideOnCollapse 开启时也不组合内联栏。旧实现用不可见的网格保留两个位置，以便移动项目和更换模板，但隐藏子树中的 Dialog 仍会进入窗口。现将非活动的根移出视觉树，保留声明、选择和同一个项目呈现器。两种栏的选择查询都从实际 ItemsPanelRoot 出发，标题不再混入导航项。
+
+替换模板时，已经移出树的 ItemsPresenter 不在 Avalonia 的 GetTemplateDescendants 中。主动替换旧面板模板让 ItemsPresenter.ResetState 释放生成器，清除具体标题控件，再释放事件。回归包括移除模板、重复打开、关闭时切换模式、复用标题与导航项，以及[嵌套弹层关窗](../../../../docs/DECISIONS.md#71-嵌套弹层的挂载与释放本轮授权)。若恢复以前的隐藏挂载，调用方须自行关闭标题和项目中的弹层。
+
+### 连续返回与取消（本轮授权）
+
+固定 AndroidX 的 WideNavigationRail.android.kt 在 API 34 的开始、进度回调中按物理起始边和布局方向更新 RailPredictiveBackState，经 PredictiveBack.transform 后直接写入进度。桌面 Core 的 WideNavigationRail.skiko.kt 只接通完成时的窗口事件。现沿用[决定 69](../../../../docs/DECISIONS.md#69-窗口返回与可选连续预览本轮授权)接收宿主进度，入口统一变换一次。未提供连续输入时保留原有路径。
+
+两端 WideNavigationRail.kt 的 ModalWideNavigationRailContent 使用外层逻辑起点和内层逻辑终点，纵向枢轴均为中点。外层水平方向最多伸缩 24 DIP，竖向最多缩短 48 DIP，各自受当前宽高限制。内层用自身的纵向比例除以横向比例，保持纵横比。取消使用默认弹簧，提交后保留当前形变直至关闭。拒绝关闭时按取消处理，重开、换源、拖动接管与卸载释放临时变换，不覆盖应用原值。
+
+[WideRailBackLayout](../../../../tests/VisualParity/reference/src/main/kotlin/cases/WideRailBackLayout.kt) 只在已展开的独立模态分支补进度输入，调用锁定产物的实际布局和对话框。签名升级不匹配时采集直接失败。普通输入和关闭继续测试公共组件。两种方向共 26 张图均在原容差内，初始与回弹终点全等。Core 用 Float 逐层变换，Avalonia 用 Double 合成，变换过程场景框的最大差小于 0.000034 DIP，保留原比较结果。

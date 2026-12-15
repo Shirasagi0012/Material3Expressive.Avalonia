@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -25,8 +26,7 @@ public sealed class SelectionInteractionSourceCases
         var c = writer.Metadata.ReadConfig<SelectionSourceConfig>();
         await using var host = new AvaloniaHost(writer, 160, 128);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurfaceVariant] = Color.Parse("#49454F");
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.OnSurface] = Color.Parse("#1D1B20");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.OnSurfaceVariant, Sys.Color.OnSurface);
         ToggleButton control = c.Kind == "radio" ? new RadioButton() : new CheckBox { IsThreeState = c.Kind == "tri", IsChecked = c.Kind == "tri" ? null : false };
         var clicks = 0; control.Click += (_, _) => clicks++;
         var source = new MaterialInteractionSource();

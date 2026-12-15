@@ -146,9 +146,8 @@ public sealed partial class MaterialSurface
 
     private void RecreateShapeMorph(AnimationScope motion, SpringSpec spec)
     {
-        // IconButton passes the shape instance to ripple(focusRingShape = shape). Replacing
-        // AnimatedShape also replaces that indication node; ongoing interactions are not replayed.
-        if (_shapeConfigurationInitialized && TemplatedParent is IconButton)
+        // Replacing a shape-bound indication does not replay ongoing interactions.
+        if (_shapeConfigurationInitialized && TemplatedParent?.GetValue(ButtonSurfaceState.ShapeIndicationProperty) == true)
             _interactionController?.ResetSourceIndication(preserveSurfaceMotion: true);
         _shapeConfigurationInitialized = true;
         _shapeMorph?.Dispose();
@@ -164,15 +163,7 @@ public sealed partial class MaterialSurface
     private bool TryGetShapeMorphSpec(out SpringSpec spec)
     {
         var candidate = ButtonSurfaceState.GetShapeSpec(this) ?? ShapeAnimation;
-        if (candidate is { } value && double.IsFinite(value.DampingRatio) && value.DampingRatio >= 0
-            && double.IsFinite(value.Stiffness) && value.Stiffness > 0
-            && float.IsFinite((float)value.VisibilityThreshold) && value.VisibilityThreshold >= 0)
-        {
-            // A zero threshold retains the runtime's documented unspecified-threshold semantics.
-            spec = value;
-            return true;
-        }
-        spec = default;
-        return false;
+        spec = candidate.GetValueOrDefault();
+        return spec.IsReady;
     }
 }

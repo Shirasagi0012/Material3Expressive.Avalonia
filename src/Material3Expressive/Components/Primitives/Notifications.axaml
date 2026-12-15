@@ -99,7 +99,7 @@
                 <m3:IconButton Name="CloseButton" Classes="xsmall" DockPanel.Dock="Right"
                                Margin="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.CloseButtonMargin}}"
                                VerticalAlignment="Top" Symbol="Close"
-                               Foreground="{TemplateBinding Foreground}" AutomationProperties.Name="Close notification"
+                               Foreground="{TemplateBinding Foreground}" AutomationProperties.Name="{m3:ThemeText Primitives.NotificationAutomation, Close}"
                                NotificationCard.CloseOnClick="True" />
                 <ContentPresenter Name="PART_ContentPresenter"
                                   MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+Notification.ContentMinHeight}}"

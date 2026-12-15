@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Xunit;
@@ -14,7 +15,7 @@ public class ElevationSourceLifetimeTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SharedFocusRing_WithComponentSource_FollowsNativeFocus(bool chip)
+    public async Task SharedFocusRing_WithComponentSource_FollowsNativeFocus(bool chip)
     {
         using var clock = new MotionTestClockScope();
         var source = new MaterialInteractionSource();
@@ -28,6 +29,13 @@ public class ElevationSourceLifetimeTests
             clock.SendFrame(clock.Now); clock.AdvanceBy(TimeSpan.FromSeconds(1));
             var ring = Assert.Single(control.GetVisualDescendants().OfType<InsetFocusRingPresenter>());
             Assert.Equal(1f, ring.Progress);
+
+            var owner = AnimationScope.Get(ring);
+            await owner.Diagnostics.EndAsync();
+            Assert.NotSame(owner, AnimationScope.Get(ring));
+            Assert.True(control.IsFocused);
+            Assert.Equal(1f, ring.Progress);
+
             window.FocusManager!.Focus(null);
             clock.SendFrame(clock.Now); clock.AdvanceBy(TimeSpan.FromSeconds(1));
             Assert.Equal(0f, ring.Progress);

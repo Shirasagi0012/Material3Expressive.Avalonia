@@ -9,5 +9,5 @@ internal static class SearchBarStrings
 {
     private static readonly MaterialTranslations Translations = new("Material3Expressive.Components.SearchBar.SearchBarStrings.json");
 
-    internal static string Get(string key) => Translations.GetByCultureName(key);
+    internal static string Get(string key) => Translations.Get(key);
 }

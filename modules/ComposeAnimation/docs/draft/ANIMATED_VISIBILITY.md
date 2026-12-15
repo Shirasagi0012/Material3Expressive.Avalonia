@@ -238,7 +238,8 @@ completes belongs to AnimatedContent.
   Replacing the clock/source or reattaching recovers; the previous error remains recorded.
 
 Deferred manual transforms, veil effects, captured-frame exit and Compose Lookahead are
-not part of this first version.
+not part of this first version. For subsequent manual effects, veils and local lookahead see
+[the maintained notes](../../ComposeAnimation.Avalonia/AnimatedVisibility/INTERNALS.md).
 
 ## Demo and validation
 

@@ -106,6 +106,7 @@ public class MaterialTextAutoSizeTests
         {
             var result = scope.PerformLayout(28);
             Assert.True(result.IsLastLineEllipsized);
+            Assert.True(result.HasVisualOverflow);
             return invalid ? double.NaN : 14;
         });
         block.Measure(new Size(32, 40));

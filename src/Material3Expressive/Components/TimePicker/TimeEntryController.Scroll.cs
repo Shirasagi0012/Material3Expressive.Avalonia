@@ -54,7 +54,7 @@ internal sealed partial class TimeEntryController
             if (selected == (index == 0 ? Value.Hour : Value.Minute)) return;
             // LaunchedEffect(selectedOption): publish at the composition boundary,
             // not while Pager is updating its page and offset together.
-            _scrollToTime[index] = AnimationScope.Get(owner).ScheduleFrameCommit(() => {
+            _scrollToTime[index] = owner.ScheduleFrameCommit(() => {
                 _scrollToTime[index] = null;
                 if (index == 0) SetHour(HourFromOption(state.SelectedOption, clock24));
                 else SetMinute(state.SelectedOption);

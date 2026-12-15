@@ -34,6 +34,10 @@ public readonly struct CubicBezier(Point anchor0, Point control0, Point control1
     {
     }
 
+    // Re-evaluating a constant polynomial can give it a tiny length during
+    // measurement. Equal anchors alone are insufficient for a closed loop.
+    private bool IsPoint => Anchor0 == Anchor1 && Anchor0 == Control0 && Anchor0 == Control1;
+
     /// <summary>
     /// Returns a point on the curve for parameter t, representing the proportional distance along
     /// the curve between its starting point at anchor0 and ending point at anchor1.
@@ -44,6 +48,7 @@ public readonly struct CubicBezier(Point anchor0, Point control0, Point control1
     /// </param>
     internal Point PointOnCurve(double t)
     {
+        if (IsPoint) return Anchor0;
         var u = 1 - t;
         return new Point(Anchor0.X * (u * u * u) +
                          Control0.X * (3 * t * u * u) +
@@ -206,6 +211,7 @@ public readonly struct CubicBezier(Point anchor0, Point control0, Point control1
     /// </summary>
     public readonly (CubicBezier, CubicBezier) Split(double t)
     {
+        if (IsPoint) return (this, this);
         var u = 1 - t;
         var pointOnCurve = PointOnCurve(t);
         return (
@@ -323,9 +329,12 @@ public readonly struct CubicBezier(Point anchor0, Point control0, Point control1
 
         var clockwise = rotatedV0.X * v1.X + rotatedV0.Y * v1.Y >= 0;
 
-        var len0 = Math.Sqrt(v0.X * v0.X + v0.Y * v0.Y);
-        var len1 = Math.Sqrt(v1.X * v1.X + v1.Y * v1.Y);
-        var cosa = (v0.X * v1.X + v0.Y * v1.Y) / (len0 * len1);
+        var len0 = v0.GetDistance();
+        var len1 = v1.GetDistance();
+        if (!(len0 > 0)) throw new ArgumentException("The arc start must differ from its center.", nameof(p0));
+        if (!(len1 > 0)) throw new ArgumentException("The arc end must differ from its center.", nameof(p1));
+        // Roundoff for antipodal endpoints can put the cosine just below -1.
+        var cosa = Math.Clamp(v0.DotProduct(v1) / (len0 * len1), -1, 1);
 
         if (cosa > 0.999)
             return StraightLine(p0, p1);

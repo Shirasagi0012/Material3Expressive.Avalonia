@@ -29,8 +29,7 @@ AppBar 与 PullToRefresh 通过内部 MaterialScrollCoordinator 共用纵向参�
 不要把这项决定扩展成修改原生所有滚动事件、布局坐标或程序化定位语义的许可。
 [AppBar 维护说明](../AppBar/INTERNALS.md)保留组件相关消费顺序、嵌套注册与验证入口。
 
-PullToRefreshBox 连接时临时贡献 `VerticalTouchSlop=18 DIP`，仅垂直 touch/pen 使用固定 Core 的
-阈值识别与首次余量投递；释放或换视口后恢复原属性来源。普通滚动器保留原生阈值策略。
+应用栏、搜索栏、刷新、底部面板和浮动工具栏共用的 [MaterialScrollCoordinator](../../Foundation/Input/MaterialScrollCoordinator.cs) 为同一物理视口贡献一次 `VerticalTouchSlop=18 DIP`。仅垂直 touch/pen 采用固定 Core 的阈值与首次余量。移除部分参与者不改变手势，断开后恢复原来源。普通滚动器保留原生阈值策略。
 异步释放仅在有消费者时启用：先传递最新位移，再等待 UI pre-fling，返回剩余速度；合成线程不阻塞。
 普通滚轮沿用原路径，不能用 idle 推断刷新释放。具体语义与未覆盖范围见 PullToRefresh INTERNALS。
 

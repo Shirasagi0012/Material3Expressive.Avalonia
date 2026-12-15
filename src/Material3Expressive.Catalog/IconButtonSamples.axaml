@@ -1,0 +1,63 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.IconButtonSamples" Spacing="16">
+    <TextBlock Text="Icon button widths" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+        <m3:IconButton Symbol="Remove" WidthOption="Narrow" Theme="{StaticResource MaterialFilledIconButtonTheme}" AutomationProperties.Name="Narrow" />
+        <m3:IconButton Symbol="Home" Theme="{StaticResource MaterialFilledIconButtonTheme}" AutomationProperties.Name="Uniform" />
+        <m3:IconButton Symbol="Add" WidthOption="Wide" Theme="{StaticResource MaterialFilledIconButtonTheme}" AutomationProperties.Name="Wide" />
+        <m3:IconButton AutomationProperties.Name="Notifications with unread indicator">
+            <Grid Width="24" Height="24">
+                <m3:MaterialSymbol Symbol="Notifications" />
+                <Ellipse Width="6" Height="6" Fill="Red" HorizontalAlignment="Right" VerticalAlignment="Top" />
+            </Grid>
+        </m3:IconButton>
+        <m3:IconButton Symbol="Favorite" WidthOption="Wide" Classes="medium" Theme="{StaticResource MaterialTonalIconButtonTheme}" AutomationProperties.Name="Medium wide" />
+    </StackPanel>
+    <TextBlock Text="Cut icon button morphs" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+        <m3:IconButton Symbol="Add" Width="64" Height="56" Theme="{StaticResource MaterialOutlinedIconButtonTheme}" AutomationProperties.Name="Cut corner add">
+            <m3:MaterialButton.Shape><m3:CutCornerShape TopStart="20" BottomEnd="20" /></m3:MaterialButton.Shape>
+            <m3:MaterialButton.PressedShape><m3:CutCornerShape TopStart="8" TopEnd="8" BottomEnd="8" BottomStart="8" /></m3:MaterialButton.PressedShape>
+        </m3:IconButton>
+        <m3:IconToggleButton Symbol="Favorite" Width="64" Height="56" Theme="{StaticResource MaterialFilledIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Cut corner favorite">
+            <m3:MaterialButton.Shape><m3:CutCornerShape TopStart="24" BottomEnd="24" /></m3:MaterialButton.Shape>
+            <m3:IconToggleButton.CheckedShape><m3:CutCornerShape TopStart="25%" TopEnd="25%" BottomEnd="25%" BottomStart="25%" /></m3:IconToggleButton.CheckedShape>
+            <m3:MaterialButton.PressedShape><m3:CutCornerShape TopStart="4" TopEnd="4" BottomEnd="4" BottomStart="4" /></m3:MaterialButton.PressedShape>
+        </m3:IconToggleButton>
+    </StackPanel>
+    <TextBlock Text="Ambient and vibrant icon colors" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="12" TextElement.Foreground="#245A80">
+        <m3:IconButton Symbol="Home" AutomationProperties.Name="Ambient standard" />
+        <m3:IconButton Symbol="Home" Theme="{StaticResource MaterialVibrantIconButtonTheme}" AutomationProperties.Name="Vibrant standard" />
+        <m3:IconButton Symbol="Home" Theme="{StaticResource MaterialOutlinedIconButtonTheme}" AutomationProperties.Name="Ambient outlined" />
+        <m3:IconButton Symbol="Home" Theme="{StaticResource MaterialOutlinedVibrantIconButtonTheme}" AutomationProperties.Name="Vibrant outlined" />
+    </StackPanel>
+    <TextBlock Text="Custom content and feedback colors" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="12" TextElement.Foreground="#245A80">
+        <m3:IconButton Symbol="Home" Foreground="#A02070" Theme="{StaticResource MaterialVibrantIconButtonTheme}" AutomationProperties.Name="Pink icon, blue ambient feedback" />
+        <m3:IconButton Symbol="Home" Foreground="#A02070" Theme="{StaticResource MaterialOutlinedVibrantIconButtonTheme}" AutomationProperties.Name="Pink outlined icon and feedback" />
+        <m3:IconButton Symbol="Favorite" Foreground="#A02070" Theme="{StaticResource MaterialTonalIconButtonTheme}" AutomationProperties.Name="Pink tonal icon and feedback" />
+    </StackPanel>
+    <TextBlock Text="Controlled icon toggles" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+        <m3:IconToggleButton Symbol="Favorite" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialFilledIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Filled favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialVibrantIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Vibrant favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialOutlinedVibrantIconToggleButtonTheme}" Classes="morph" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Vibrant outlined favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialOutlinedIconToggleButtonTheme}" Classes="morph" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Outlined favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialTonalIconToggleButtonTheme}" IsChecked="True" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Tonal favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialFilledIconToggleButtonTheme}" WidthOption="Wide" CheckedCornerRadius="12" m3:MaterialButton.PressedCornerRadius="8" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Shape-changing favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Theme="{StaticResource MaterialTonalIconToggleButtonTheme}" IsChecked="True" IsEnabled="False" AutomationProperties.Name="Disabled favorite" />
+    </StackPanel>
+    <TextBlock Text="Size-aware shape presets" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <m3:IconButton Symbol="Add" Classes="square morph" Theme="{StaticResource MaterialFilledIconButtonTheme}" AutomationProperties.Name="Square morph" />
+        <m3:IconToggleButton Symbol="Favorite" Classes="medium morph" Theme="{StaticResource MaterialFilledIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Round morph favorite" />
+        <m3:IconToggleButton Symbol="Favorite" Classes="medium square morph" Theme="{StaticResource MaterialTonalIconToggleButtonTheme}" CheckedChangeRequested="OnIconCheckedChange" AutomationProperties.Name="Square morph favorite" />
+    </StackPanel>
+    <m3:IconButton Theme="{StaticResource MaterialFilledIconButtonTheme}" Symbol="HomeAndGarden"
+                   Classes="medium">
+    </m3:IconButton>
+</StackPanel>

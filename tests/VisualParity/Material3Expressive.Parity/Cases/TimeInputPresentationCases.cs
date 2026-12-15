@@ -1,6 +1,8 @@
 using Avalonia;
 using System.Globalization;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -11,7 +13,7 @@ namespace Material3Expressive.Parity;
 
 public sealed record TimeInputPresentationConfig(bool Vibrant = false, bool Clock24 = false,
     bool Dark = false, bool Dynamic = false, bool Error = false, string Action = "selection",
-    string? Culture = "en-US", bool DefaultFont = false);
+    string? Culture = "en-US", bool DefaultFont = false, bool FixedInputs = false);
 
 [ParitySuite("time-input-presentation")]
 public sealed class TimeInputPresentationCases
@@ -35,6 +37,15 @@ public sealed class TimeInputPresentationCases
             yield return new($"external.{(vibrant ? "vibrant" : "standard")}.{(clock24 ? "24h" : "12h")}",
                 "external field changes preserve independent invalid drafts", new(vibrant, clock24, Dynamic: true, Action: "external"));
         }
+        yield return new("static.standard.12h.light.fixed", "numeric row, separator and top-aligned period group",
+            new(FixedInputs: true));
+        foreach (var vibrant in new[] { false, true })
+            yield return new($"error.{(vibrant ? "vibrant" : "standard")}.12h.light.fixed",
+                "periods beside a two-line input error", new(vibrant, Error: true, FixedInputs: true));
+        foreach (var vibrant in new[] { false, true })
+            yield return new($"automation.{(vibrant ? "vibrant" : "standard")}.12h",
+                "replace through the editor value provider and inspect the actual selection",
+                new(vibrant, Action: "automation", FixedInputs: true));
         foreach (var culture in new[] { "zh-CN", "zh-TW", "de-DE", "pt-PT", "id-ID", "is-IS", "as-IN", "ar-EG", "fa-IR", "ur-PK", "he-IL" })
         foreach (var vibrant in new[] { false, true })
         foreach (var clock24 in new[] { false, true })
@@ -56,8 +67,9 @@ public sealed class TimeInputPresentationCases
         try
         {
             if (c.Culture is not null) CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(c.Culture);
-            await using var host = new AvaloniaHost(writer, 420, 280);
+            await using var host = new AvaloniaHost(writer, 420, 280, useDispatcherClock: c.FixedInputs);
             CaseDefaults.SetThemeColors(host, c.Dark);
+            if (c.FixedInputs) ClockCapture.SetInputColors(host, c.Dark);
             var picker = new TimeInput { SelectedTime = new(2, 30), Is24Hour = c.Clock24,
                 Variant = c.Vibrant ? TimePickerVariant.Vibrant : TimePickerVariant.Standard,
                 Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
@@ -88,6 +100,10 @@ public sealed class TimeInputPresentationCases
                     new("editor", "time-editor", "picker", [
                         Measurement.Flag("focused", editor.IsFocused, definition: "time-input.editor-focused"),
                         Measurement.Text("text", editor.Text ?? "", definition: "time-input.editor-text")]) };
+                if (c.Action == "automation")
+                    points.Add(new("range", "selection", "editor", [
+                        Measurement.Numeric("start", editor.SelectionStart, "utf16"),
+                        Measurement.Numeric("end", editor.SelectionEnd, "utf16")]));
                 if (c.Action == "digits")
                 {
                     var selector = picker.GetVisualDescendants().OfType<TimeSelectorButton>().Single(b => b.IsEffectivelyVisible);
@@ -107,8 +123,8 @@ public sealed class TimeInputPresentationCases
                         Measurement.Numeric("paragraphHeight", label.ParagraphHeight, "dip", category: "text",
                             definition: "time-input.supporting-text.paragraph-height", source: "TimeInputSupportingText.ParagraphHeight before MinLines"),
                         Measurement.Text("requestedFont", label.FontFamily.Name, "text", definition: "avalonia.requested-font-family")])));
-                // Native caret clocks are not virtualized. Keep full static images; dynamic cases
-                // compare the actual state, focus, live error count and component layout.
+                // Fixed input cases include the real caret on the controlled dispatcher.
+                // Retain the original state, focus, error count and layout probes on dynamic cases.
                 writer.Submit(host.Snapshot(id, id, points.ToArray(), image: !c.Dynamic));
             }
             long time = 0;
@@ -116,6 +132,13 @@ public sealed class TimeInputPresentationCases
             {
                 time += 16000; host.AdvanceTo(time); action(); writer.Record(time, "mutation", id);
                 host.Draw(); host.Frame(time); Sample(id);
+            }
+            if (c.Action == "automation")
+            {
+                var provider = ControlAutomationPeer.CreatePeerForElement(Editor())!.GetProvider<IValueProvider>()!;
+                Change("invalid-hour", () => provider.SetValue("99"));
+                Change("reject-letter", () => provider.SetValue("x"));
+                return;
             }
             if (c.Error) Change("invalid-hour", () => ReplaceText("99"));
             else Sample("initial");

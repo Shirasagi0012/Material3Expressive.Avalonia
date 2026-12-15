@@ -2,7 +2,7 @@
 
 ## Token 配置路径
 
-主题为抽屉开/关运动、Sheet 宽度/Insets/elevation 与样式提供有效配置。过冲补偿与布局共用有效 ContainerWidth；State 在原来的动作时机读取原来选中 owner 的有效 motion 属性，不再直接查询 Token。共享 owner 选择、锚点和动画取消沿用既有路径。
+主题为抽屉开/关运动、Sheet 宽度/Insets/elevation 与样式提供有效配置。过冲补偿与布局共用有效 ContainerWidth。State 发起开合时读取时钟所在窗口首个挂载视图的 motion 属性（本轮授权，决定 74）。
 
 本文面向维护者；使用入口见 [README.md](README.md)。固定基线以
 [upstream-baseline.json](../../../../docs/upstream-baseline.json) 为准：
@@ -49,7 +49,7 @@ Item 的最小高度在 Standard 下为 56 DIP，在 Compact 下为 36 DIP。标
 Open 使用 DefaultSpatial，Close 使用 FastEffects。动画在反向或锚点变更时继续使用当前速度。
 
 confirmStateChange 保留上游的调用顺序。程序化 open/close/snap 可先改变 offset，再因 veto
-保留原 settled value。遮罩关闭先确认目标值。`GesturesEnabled` 暂时只控制 Modal 遮罩的关闭动作。
+保留原 settled value。遮罩关闭先确认目标值。`GesturesEnabled` 控制水平滑动及 Modal 遮罩的关闭动作。
 关闭的抽屉退出命中和 Tab 导航；打开完成后请求抽屉中的焦点。未增加焦点陷阱或关闭后的焦点恢复。
 
 Container 与 Sheet 不是隐式绑定的整体；Sheet 仅在显式绑定同一 State 时消费过冲和 BackRequested。
@@ -72,8 +72,9 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 
 ## 已确认适配
 
-应用持有 State，通过内容或模板提供各槽。宿主提供物理 WindowInsets，桌面默认为零；Modal 在树内覆盖，不使用窗口级焦点陷阱。Sheet 消费祖先 Insets，过去自行扣减的调用方应改传完整 Insets。见[物理 Insets 并集](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
+应用持有 State，通过内容或模板提供各槽。默认按 DrawerDefaults 选择系统栏上下与起始边。Modal 在树内覆盖，不使用窗口级焦点陷阱。Sheet 消费祖先 Insets，过去自行扣减的调用方应改传完整 Insets。见[物理 Insets 并集](../../../../docs/DECISIONS.md#38-物理-insets-并集与自动留白容器)。
 
+本轮授权让背景 Sheet 的 BackRequested 先查询实际弹层顺序。复现了对话框还在前台，先注册的抽屉却抢先收起的问题。见 [OverlayBack](../../Foundation/Overlays/OverlayBack.cs)。
 有状态的 Sheet 接受宿主提供的连续返回进度；桌面 BackRequested 和抽屉内 Escape KeyUp 保持离散处理。固定 Core 的 BackHandler.skiko.kt 将 ui-backhandler 的事件流映射为 BackEventCompat。
 
 `DrawerSheet.BackProgress.cs` 对应 DrawerPredictiveBackState 与 DrawerPredictiveBackHandler，曲线为 (0.1,0.1,0,1)。物理起始边与抽屉一致时最多增长 12 DIP，反侧最多收缩 24 DIP，两者均从高度扣除最多 48 DIP。进度计算和释放弹簧在物理像素空间运行。表面围绕逻辑起边和垂直中心缩放，内容列以末边为轴按 Y/X 补偿，位于 inset 留白外，打开过冲仍在预测形变外层。取消先清形变，随后 finally 关闭抽屉；完成时只有同侧拉伸启动默认 Float 弹簧。已关闭、换状态或卸载时释放残留形变。
@@ -84,17 +85,29 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 
 ## 指针输入与生命周期
 
-经维护者确认，Modal 和 Dismissible 暂停滑动开合以及按下接管动画，待输入设计重新评估。
-固定 AndroidX 与 Core 的 `NavigationDrawer.kt` 仍在容器上使用水平 `anchoredDraggable`，这是有意的行为差异。
-本地只在 Modal 遮罩内跟踪点击。活动指针超出平台点击容差即取消本次点击，释放或捕获丢失结束按压。
-正文和 Sheet 的指针输入由后代控件处理。宿主提供的预测返回仍使用绑定 State 的 Sheet 入口。
+本轮授权重新审议此前为保护子输入而暂停滑动的决定。两端固定的 `NavigationDrawer.kt` 对
+Modal 和 Dismissible 使用水平 `anchoredDraggable`。新版在 Bubble 阶段收取未被消费的按下，
+原生 Thumb 即使未标记 Handled 也拥有手势。遮罩与抽屉共享按下，超过平台容差或捕获转移即撤销点击。
+移动中仅在 Sheet 的未处理区域跳过起拖阈值。旧项目可通过 IsSwipeEnabled=false 回退。
+
+`HorizontalDrag` 按物理窗口 X 追踪速度，只在提交增量或速度时应用一次 RTL。
+DrawerState 保留最近锚点与 settledValue 的区别。位置阈值为半宽，速度阈值为 400 DIP/s。
+松手时，仅当同向指数衰减可到达锚点时使用衰减，否则用锚点状态构造时捕获的 256ms tween。
+程序开合继续使用主题弹簧。固定 Core 源码的取消分支与 AndroidX 不同，配置改变的可执行对照
+和 AndroidX 的 processDragCancel 都要求以零速度结算。捕获丢失同样结算，卸载只结束旧输入，
+后发的程序操作独占状态。换绑不会把旧指针交给尚未测量的新状态。
 
 <a id="尚未实现与未经验证"></a>
 
 ## 换状态与验证边界
 
 换绑 State 时解除旧订阅并绑定新状态。旧状态失去最后一个容器时由 `Detach` 取消动画并保留最后位置。
-焦点等待使用控件子作用域，卸载立即释放等待。模板替换断开旧布局 Owner。
+固定两仓的 `NavigationDrawer.kt` 用 `LaunchedEffect(drawerState.isOpen)` 在重组后请求焦点。
+本轮授权改为在抽屉已有的挂载作用域上使用 `ScheduleFrameCommit`。旧的“等下一帧”能处理帧间 snap，却让动画结束也多等了一帧。
+关闭和换绑撤销尚未执行的提交，卸载直接结束作用域。模板替换断开旧布局 Owner。
+挂载即打开的抽屉没有前一次重组。原本也等一次提交，首帧前的 Enter 找不到目标。本轮授权按 Core 实测改为 OnLoaded 时移到第一个有效目标，此时模板已布局。保留已在窗格中的焦点，不再安排稍后的重复请求。加载后发生的状态切换仍在帧提交执行。
+两种抽屉及双方向的 `dynamic.shape.*.shape-change.*` 在 mounted 和 initial 分别记录首次绘制和第一毫秒的反馈。回退此处时可移除 OnLoaded 路径与 IsLoaded 守卫。
+如须回退，恢复旧的等待及请求序号，动画完成后会再次晚一帧。
 
 真实字体、操作系统触控投递和屏幕阅读器尚未经验证。
 
@@ -107,14 +120,15 @@ Item 的图标可由内容或模板提供；只设置 IconTemplate 也使图标 
 容器和 Sheet 覆盖有无后代消费、父级/Sheet 自身消费、动态替换及 RTL，同时读取 Sheet、内容和标记几何。
 运行 `./tests/VisualParity/parity.ps1 self-test --family navigation-drawer-insets`；实际结果以新生成报告为准。
 
-`NavigationDrawerTests` 通过路由输入覆盖鼠标和模拟触摸从正文、Sheet 和模态遮罩起拖，验证正文和
-Sheet 输入完整送达，遮罩拖过后不会关闭。原生 Slider 和 TextBox 继续分别验证轨道拖动与文本选区。
-另覆盖状态换绑、动画进行中按下 Sheet、遮罩点击及焦点生命周期。
-
-`navigation-drawer` 的滑动开关、速度和拖动关闭采样，以及 `navigation-drawer-gesture` 中从正在进行的
-拖动触发状态替换、方向或手势开关的场景，保留原始输入、Compose 参考和对照门限，用于观察上述有意差异。
+`NavigationDrawerTests` 覆盖兼容模式正文、Sheet、遮罩拖离取消和按下不接管，
+以及默认模式下滑动、遮罩转移捕获、Slider 轨道、文本选区、按钮、多指、程序中断和换绑。
+`navigation-drawer.dynamic.*.drag-*` 和 `navigation-drawer-gesture` 保留原始输入与门限。
 固定 Compose 制品的四个 `state` 场景仍会在换绑拖动中的状态时读取未初始化 offset，宜单独运行，
-避免参考进程中断后续用例。子控件按压和消费输入的普通对照仍使用原有标准。
+避免参考进程中断后续用例。单独运行 `prepare-reference --case navigation-drawer-gesture.dynamic.modal.state.ltr`
+在 `AnchoredDraggableNode.fling → settle → requireOffset` 抛出 IllegalStateException。待固定参考可完成捕获后复核。
+本地通过两种抽屉与 LTR/RTL 的换绑回归验证旧指针不能操纵新状态。方向改变时，Avalonia 立即镜像继承的
+FlowDirection，Core 等待重组。保留原生同步布局和命中，`direction.ltr` 仅 changed 样本几何不同，偏移一致，
+committed 及以后达到原门限。
 
 `navigation-drawer-back` 对照两种物理边的连续返回。
 
@@ -145,11 +159,18 @@ snap、veto、遮罩、键盘和动态配置。配置变更在下一重组帧读
 
 ### 显式形状
 
-三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向；形状切换的事件帧焦点状态仍有差异。
+三种 DrawerSheet 和 DrawerItem 将 Shape 传给 Surface。Shape 非空优先，null 回退 CornerRadius。方向、可变形状订阅、阴影和裁剪由 Surface 处理。展开时保留内容反缩放和锚点。`SheetShapeTests` 和双端形状用例涵盖运行时替换、清除、RTL 和开关反向。
+
+本轮授权保留桌面原生焦点。固定两仓的可选择 Surface 把 shape 交给 ripple。四种 `dynamic.shape.*.shape-change.*` 组合从切角改为圆角时，Core 的状态层归零。恢复默认形状后到 400 ms 仍没有焦点，按 Enter 也没有点击。
+本地控件身份不变，始终可激活一次。旧模板重置了反馈，用户看不到键盘目标。现在仅在该项仍聚焦时保留反馈，内缩环随轮廓更新。失焦或禁用照常退出。
+这一处有意的状态与图像差异继续由双端用例报告。回退时去掉项模板中的 `ResetIndicationOnShapeChange` 绑定，会恢复焦点不可见的问题。
 
 ## 调用方指定的锚点动画
 
-固定两端的 DrawerState.animateTo 将调用方的规格和当前速度交给 anchoredDrag。活动动画调整锚点时先采样位移，再采用该帧最后的宽度及密度；`NavigationDrawerTests` 覆盖同帧多次改宽。`drawer-custom-motion` 的改宽用例曾在 576ms 观察到选中项底色超差，欠阻尼过冲仍需单独比较变换几何。
+固定两端的 DrawerState.animateTo 将调用方的规格和当前速度交给 anchoredDrag。活动动画调整锚点时先采样位移，再采用该帧最后的宽度及密度；`NavigationDrawerTests` 覆盖同帧多次改宽。
+
+`drawer-custom-motion` 的改宽用例在 528 ms 转为 Open。修复前本地在 544 ms 移焦，576 ms 的状态层透明度只有 0.03556，固定 Core 已达 0.07111。修复后两个方向各 29 个样本一致，保留原始截图时点。
+欠阻尼过冲另读取外层和内容列的实际变换。304 ms 时偏移 98.673 DIP，外层放大约 1.27409，内容反向缩放约 0.78487。两种容器的各帧比例、局部尺寸和偏移一致，26 张图都在原容差内。各有 5 帧的根坐标仍有上文所述的矩阵精度差异。
 
 ### 遮罩绘制和关闭操作
 
@@ -160,3 +181,7 @@ snap、veto、遮罩、键盘和动态配置。配置变更在下一重组帧读
 固定两仓 NavigationDrawer.kt 的 Modal（411–420 行）及 Dismissible（534–543 行）在当前值为 Open 时给窗格提供 dismiss，PermanentDrawerSheet 只设置 paneTitle。Avalonia 将此动作映射为宿主组的 Invoke。它和选择模式独立，关闭、永久式及离开可视树时均不再提供 Invoke。打开时，关闭遮罩操作和移除 ScrimBrush 不妨碍辅助技术通过窗格本身关闭抽屉；已有句柄在关闭或卸载后不执行关闭。DrawerHost_DismissActionFollowsOpenStateIndependentlyOfScrim 覆盖这两种关闭入口的区别。
 
 固定 AndroidX 与 Core 的 NavigationDrawer.kt 以 Strings.NavigationMenu 命名窗格，以 Strings.CloseDrawer 命名遮罩关闭操作。抽屉、DrawerSheet 与可操作的 DrawerScrim 在 UIA 名称查询时从固定 Core 翻译表按当前 UI 语言读取默认值；各控件显式 AutomationProperties.Name 优先，清除后恢复译文。en-US 默认遮罩为 Close navigation menu，fr-FR 为 Fermer le menu de navigation。地区回退及覆盖验证见 [OverlayAccessibleNameTests](../../../../tests/Material3Expressive.Tests/OverlayAccessibleNameTests.cs)。
+
+### 不同宽度共用状态（本轮授权）
+
+见[决定 74](../../../../docs/DECISIONS.md#同一状态对应不同宽度本轮授权)。视图接管按旧宽度投影开合进度，不对另一尺寸的偏移执行 Closest。动画时钟跨窗转交时恢复原稳定位置，不触发 confirm。

@@ -9,12 +9,14 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using ComposeAnimation;
+using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -178,6 +180,46 @@ public sealed class FloatingToolbarTests
         window.Close(); Assert.Equal(0, clock.PendingFrameCount); Assert.Null(window.MotionRoot.Diagnostics.LastError);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void HorizontalScrollLimitUsesThePhysicalEdgeAfterMovingInItsParent(bool parentRtl, bool toolbarRtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var behavior = FloatingToolbarDefaults.ExitAlwaysScrollBehavior(FloatingToolbarExitDirection.End);
+        var toolbar = new HorizontalFloatingToolbar
+        {
+            ScrollBehavior = behavior,
+            Content = new Border { Width = 48, Height = 48 },
+            FlowDirection = toolbarRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        var canvas = new Canvas { Width = 320, Height = 128, Children = { toolbar },
+            FlowDirection = parentRtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        Canvas.SetLeft(toolbar, 23);
+        var window = Show(canvas);
+        try
+        {
+            Assert.Equal(64, toolbar.Bounds.Width);
+            CheckLimit(23);
+            Canvas.SetLeft(toolbar, 71);
+            window.UpdateLayout();
+            CheckLimit(71);
+            canvas.Width = 300;
+            window.UpdateLayout();
+            CheckLimit(71);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+
+        void CheckLimit(double logicalLeft)
+        {
+            var x = parentRtl ? canvas.Width - logicalLeft - 64 : logicalLeft;
+            Assert.Equal(toolbarRtl ? -(64 + x) : -(canvas.Width - x), behavior.State.OffsetLimit);
+        }
+    }
+
     [AvaloniaFact]
     public void NativeScrollObservesActualConsumptionAndUnsubscribes()
     {
@@ -316,6 +358,53 @@ public sealed class FloatingToolbarTests
     }
     [AvaloniaTheory]
     [InlineData(true)] [InlineData(false)]
+    public void ReplacingAnEnteringSideRetainsTheTransitionAndReleasesOnlyTheOldContent(bool horizontal)
+    {
+        using var clock = new MotionTestClockScope();
+        FloatingToolbar toolbar = horizontal ? new HorizontalFloatingToolbar() : new VerticalFloatingToolbar();
+        toolbar.Expanded = false;
+        toolbar.Content = new Border { Width = 48, Height = 48 };
+        var old = new Border { Width = 80, Height = 40 };
+        toolbar.LeadingContent = old;
+        var window = Show(toolbar);
+        try
+        {
+            toolbar.Expanded = true;
+            Frames(clock, window, 5);
+            var side = toolbar.GetVisualDescendants().OfType<FloatingToolbarVisibility>().Single(item => item.Leading);
+            var scope = side.Scope;
+            Assert.NotNull(scope);
+            var size = Assert.Single(scope.Transition.Animations
+                .OfType<Transition<EnterExitState>.TransitionAnimationState<Size>>());
+            var before = side.DesiredSize;
+            Assert.InRange(horizontal ? before.Width : before.Height, 1, horizontal ? 79 : 39);
+            var intermediate = new Border { Width = 130, Height = 56 };
+            toolbar.LeadingContent = intermediate;
+            window.UpdateLayout();
+            Assert.True(intermediate.IsAttachedToVisualTree());
+            Assert.Equal(new Size(80, 40), size.TargetValue);
+            var next = new Border { Width = 110, Height = 28 };
+            toolbar.LeadingContent = next;
+            window.UpdateLayout();
+            Assert.False(intermediate.IsAttachedToVisualTree());
+            Assert.Same(scope, side.Scope);
+            Assert.Equal(before, side.DesiredSize);
+            Assert.False(old.IsAttachedToVisualTree());
+            Assert.True(next.IsAttachedToVisualTree());
+            Assert.Equal(new Size(80, 40), size.TargetValue);
+            Frames(clock, window, 1);
+            Assert.Equal(new Size(110, 28), size.TargetValue);
+            Frames(clock, window);
+            Assert.Equal(new Size(110, 28), side.DesiredSize);
+            Assert.True(side.IsIdle);
+            Assert.Null(MotionTestClockScope.Error(toolbar));
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)] [InlineData(false)]
     public async Task FabOverloadRetainsAllocationAndResizesFab(bool horizontal)
     {
         using var clock = new MotionTestClockScope();
@@ -368,11 +457,18 @@ public sealed class FloatingToolbarTests
         Assert.Equal(98, toolbar.Bounds.Width);
         window.Close();
     }
-    private static void Frames(MotionTestClockScope clock, Window window) { for (var i = 0; i < 80; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); } }
+    private static void Frames(MotionTestClockScope clock, Window window, int count = 80)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+        }
+    }
     private static MotionTestWindow Show(Control control)
     {
         var window = new MotionTestWindow { Width = 360, Height = 400 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment = HorizontalAlignment.Center; control.VerticalAlignment = VerticalAlignment.Center;
         window.Content = new Grid { Children = { control } }; window.Show(); window.UpdateLayout(); return window;
     }

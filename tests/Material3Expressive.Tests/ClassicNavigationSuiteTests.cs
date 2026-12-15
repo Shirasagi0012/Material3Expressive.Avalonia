@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -13,6 +14,35 @@ namespace Material3Expressive.Tests;
 
 public class ClassicNavigationSuiteTests
 {
+    [AvaloniaFact]
+    public void NavigationColorDefaultsResolveBeforeTheScaffoldContentColor()
+    {
+        using var clock = new MotionTestClockScope();
+        var body = new Border();
+        var page = new NavigationSuiteScaffold
+        {
+            NavigationSuiteType = NavigationSuiteType.NavigationBar, Variant = NavigationSuiteVariant.Classic,
+            Foreground = Brushes.Blue, NavigationColors = new(NavigationBarContainerColor: Colors.Beige),
+            Content = body
+        };
+        var parent = new Border { Child = page };
+        TextElement.SetForeground(parent, Brushes.Teal);
+        var window = DialogTests.Show(parent);
+        try
+        {
+            var bar = page.GetVisualDescendants().OfType<NavigationBar>().Single();
+            Assert.Equal(Brushes.Teal, bar.Foreground);
+            Assert.Equal(Brushes.Blue, TextElement.GetForeground(body));
+            TextElement.SetForeground(parent, Brushes.Gold);
+            Assert.Equal(Brushes.Gold, bar.Foreground);
+            page.NavigationColors = page.NavigationColors with { NavigationBarContentColor = Colors.Red };
+            Assert.Equal(Colors.Red, Assert.IsAssignableFrom<ISolidColorBrush>(bar.Foreground).Color);
+            page.NavigationColors = new(NavigationBarContainerColor: Colors.Beige);
+            Assert.Equal(Brushes.Gold, bar.Foreground);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void SwitchingVariantsAtTheSameTypeRebindsRealControlsAndTheirSharedSource()
     {

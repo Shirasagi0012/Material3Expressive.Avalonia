@@ -53,6 +53,19 @@ public class ScenarioDiscoveryTests
         Assert.Equal(new[] { false, true }, configurations.Select(m => m.ReadConfig<FixtureConfig>().Enabled));
     }
 
+    [Fact]
+    public void SelectionKeepsPlanOrderAndNeverSilentlyDropsRequestedCases()
+    {
+        var plan = ScenarioDiscovery.Expand(ScenarioDiscovery.Discover([typeof(DataSuite), typeof(OtherDataSuite)]).Values);
+        var ids = new HashSet<string> { "other.sample", "data.disabled" };
+        Assert.Equal(["data.disabled", "other.sample"], ScenarioDiscovery.Select(plan, ids, null).Select(m => m.Id));
+        Assert.Equal(2, ScenarioDiscovery.Select(plan, new HashSet<string>(), "data").Length);
+        Assert.Contains("other.sample", Assert.Throws<ArgumentException>(() => ScenarioDiscovery.Select(plan, ids, "data")).Message);
+        ids.Add("data.typo");
+        Assert.Contains("data.typo", Assert.Throws<ArgumentException>(() => ScenarioDiscovery.Select(plan, ids, null)).Message);
+        Assert.Throws<ArgumentException>(() => ScenarioDiscovery.Select(plan, new HashSet<string>(), "typo"));
+    }
+
     [ParitySuite("data")]
     public sealed class DataSuite
     {

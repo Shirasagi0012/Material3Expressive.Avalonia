@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -31,10 +30,6 @@ public sealed class TabRowDragSourceCases
         state.InteractionSource.Interaction += events.Add;
         host.Mount(scene.Root);
         host.Frame(0);
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var inputRoot = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
         void Sample(string id)
         {
             var starts = events.OfType<MaterialInteractionEvent.DragStart>().ToArray();
@@ -51,8 +46,7 @@ public sealed class TabRowDragSourceCases
         {
             host.AdvanceTo(time);
             var point = new Point(170 + (c.Rtl ? distance : -distance), 40);
-            input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch, (ulong)(1000 + time / 1000),
-                inputRoot, type, point, RawInputModifiers.None, 1L)!);
+            host.SendTouch(type, point);
             writer.Record(time, "input", id);
             host.Frame(time); Sample(id);
         }

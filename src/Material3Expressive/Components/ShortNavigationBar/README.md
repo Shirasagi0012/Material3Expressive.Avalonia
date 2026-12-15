@@ -76,7 +76,8 @@ Top 与 Start 的选中标签色分别使用 `SelectedTextColorTopIconPosition` 
 Bar 的 Foreground 默认来自 SurfaceContainer 对应的 OnSurface；自定义 Background 不会自动重选内容色，
 如需改变环境色应同时设置 Foreground。统一主题定制见[公共 Token 接入](../../../../docs/GETTING_STARTED.md)。
 
-`WindowInsets` 是宿主提供的物理 Thickness，默认零，RTL 不交换边。
+默认取系统栏左右和底边。显式 `WindowInsets` 使用物理边，RTL 不交换。如需原来的零留白，设 `WindowInsets="0"`。
+高底栏设置 `MinHeight="80"` 并遇到底部 11 DIP 边距时，内容区的最小高度为 69 DIP。要固定栏的总高度可设置 `Height`。
 内嵌 Surface 继承环境的累积 tonal elevation，但 Short Bar 没有独立的 TonalElevation 参数。
 
 `ShortNavigationBarItem.InteractionSource` 接受 `MaterialInteractionSource`，null 使用内部源。可以与 TooltipLabel 共享：
@@ -107,7 +108,7 @@ Catalog 入口在 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.a
 `WindowInsets` 自动扣除祖先通过 `MaterialWindowInsets.ConsumePadding`、`ConsumeInsets` 或
 `MaterialWindowInsetsPadding` 已消费的部分，再把本控件实际应用的消费量传给项目内容和 Header。
 例如外层处理了 12 DIP 顶部 Insets，本控件请求 20 DIP 时仅再添加 8 DIP。
-物理四边与 RTL 无关，动态修改与重挂会重新计算。宿主仍负责提供系统 Insets。
+物理四边与 RTL 无关，动态修改与重挂会重新计算。[窗口统一覆盖](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)适用于自定义宿主。
 
 ```xml
 <m3:MaterialWindowInsetsPadding Insets="12,24,20,16">

@@ -1,10 +1,10 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Media;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -31,9 +31,8 @@ public sealed class PullToRefreshBoxCases
         var c = writer.Metadata.ReadConfig<PullRefreshBoxConfig>();
         await using var host = new AvaloniaHost(writer, 240, 320, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse("#ECE6F0");
-        host.Window.Resources[Sys.Color.PrimaryContainer] = Color.Parse("#EADDFF");
-        host.Window.Resources[Sys.Color.OnPrimaryContainer] = Color.Parse("#21005D");
+        CaseDefaults.SetColorRoles(host, false,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.PrimaryContainer, Sys.Color.OnPrimaryContainer);
         host.Window.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var state = new PullToRefreshState();
         var viewer = new ScrollViewer
@@ -62,10 +61,6 @@ public sealed class PullToRefreshBoxCases
         var root = new Grid { Children = { box } };
         host.Mount(root); host.Frame(0);
         if (c.Action == "body") { viewer.Offset = new Vector(0, 240); host.Draw(); }
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var inputRoot = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new ProbePoint("pull", "pull-refresh-box", null,
                 [Measurement.Numeric("fraction", state.DistanceFraction, "fraction"),
@@ -77,7 +72,11 @@ public sealed class PullToRefreshBoxCases
         for (long time = 16000; time <= 1408000; time += 16000)
         {
             host.AdvanceTo(time);
-            var y = time switch { 16000 => 30d, 32000 => 100, 48000 => 170, 64000 => 230,
+            var y = c.Action == "body-fling" ? time switch
+            {
+                16000 or 32000 or 48000 or 64000 or 96000 or 128000 => 230 - (time - 16000) * .0015,
+                160000 => 62, _ => -1
+            } : time switch { 16000 => 30d, 32000 => 100, 48000 => 170, 64000 => 230,
                 96000 when c.Action == "reverse" => 180,
                 128000 when c.Action == "reverse" => 70,
                 160000 => c.Action == "reverse" ? 70 : 230, _ => -1 };
@@ -86,8 +85,7 @@ public sealed class PullToRefreshBoxCases
                 var type = time == 16000 ? RawPointerEventType.TouchBegin :
                     time == 160000 ? c.Action == "cancel" ? RawPointerEventType.TouchCancel : RawPointerEventType.TouchEnd
                     : RawPointerEventType.TouchUpdate;
-                input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch,
-                    (ulong)(1000 + time / 1000), inputRoot, type, new Point(60, y), RawInputModifiers.None, 1L)!);
+                host.SendTouch(type, new Point(60, y));
                 writer.Record(time, "input", $"touch {type} (60,{y})");
                 // Core runs the input coroutine queue before performFrame. Drain the
                 // real compositor input/snapshot/release queue before our frame too;
@@ -95,6 +93,11 @@ public sealed class PullToRefreshBoxCases
                 host.Draw();
             }
             if (time == 208000 && c.Action == "detach") { root.Children.Clear(); writer.Record(time, "mutation", "detach box"); }
+            if (time == 208000 && c.Action == "detach-commit")
+            {
+                host.Window.AnimationRoot.ScheduleFrameCommit(root.Children.Clear);
+                writer.Record(time, "mutation", "request removal at frame commit");
+            }
             if (time == 800000 && c.Action == "refresh")
             {
                 box.IsRefreshing = false;
@@ -116,6 +119,8 @@ public sealed class PullToRefreshHostCases
         foreach (var action in new[] { "release", "refresh", "reverse", "disabled", "body", "detach", "cancel" })
             yield return new(action, "Pull on scrollable content without mounting an indicator",
                 new(action, HostOnly: true));
+        yield return new("body-fling", "Constant-speed upward touch, free decay without reaching a boundary", new("body-fling", HostOnly: true));
+        yield return new("detach-commit", "Remove at the recomposition boundary", new("detach-commit", HostOnly: true));
     }
 
     [ParityScenario("touch", Data = nameof(Configurations))]

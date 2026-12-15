@@ -124,7 +124,7 @@ public class PullToRefreshReleaseLifetimeTests
             var resets = 0;
             box.ScrollBehavior.DistanceReset += () => resets++;
             original.HiddenCompletion.SetResult();
-            await release;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release);
             Render(window);
             Assert.Equal(0, resets);
             Assert.Equal(220, box.ScrollBehavior.DistancePulled);
@@ -155,7 +155,7 @@ public class PullToRefreshReleaseLifetimeTests
             var resets = 0;
             box.ScrollBehavior.DistanceReset += () => resets++;
             state.HiddenCompletion.SetResult();
-            await release;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release);
             Render(window);
             Assert.Equal(40, box.ScrollBehavior.DistancePulled);
             Assert.Equal(20, box.ScrollBehavior.VerticalOffset);
@@ -186,7 +186,7 @@ public class PullToRefreshReleaseLifetimeTests
             var resets = 0;
             box.ScrollBehavior.DistanceReset += () => resets++;
             state.HiddenCompletion.SetResult();
-            await release;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release);
             Render(window);
             Assert.Equal(220, box.ScrollBehavior.DistancePulled);
             Assert.Equal(fraction, state.DistanceFraction);

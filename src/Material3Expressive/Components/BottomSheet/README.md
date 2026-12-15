@@ -1,7 +1,7 @@
 # BottomSheet
 
 底部面板提供隐藏、部分展开和展开三个状态。`BottomSheet` 在树内呈现，`BottomSheetScaffold` 组合常驻面板与页面，`ModalBottomSheet` 在窗口覆盖层中提供模态面板、遮罩与焦点约束。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，窗口需要动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 基础用法
 
@@ -109,7 +109,13 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 
 `Content` / `ContentTemplate` 提供面板内容，内容自然高度加上手柄及 Insets 决定面板高度。
 默认最大宽度 `SheetMaxWidth` 为 640 DIP，居中放置。`Background`、`Foreground`、`CornerRadius`、
-`TonalElevation`、`ShadowElevation` 定制表面。`WindowInsets` 是逻辑 start/top/end/bottom 内容边距，扣除祖先已消费的部分。
+`TonalElevation`、`ShadowElevation` 定制表面。`WindowInsets` 按物理左、上、右、下传入，自动扣除当前布局已消费的部分。
+独立面板默认避开底部安全区，模态面板避开上下安全区，两者都包含停靠键盘。常驻 `BottomSheetScaffold` 不自动添加这层留白。
+
+本轮授权的迁移适用于带系统栏、软键盘或嵌套边距的布局。需要旧零值时显式设置 `WindowInsets="0"`。
+旧说明曾称左右值为逻辑边。已有物理传值保持不变，使用 start/end 数据的调用方应在 RTL 下交换左右后再传入。
+模态面板使用独立窗口消费根。要抵扣页面的同一组留白，在 `ModalBottomSheet` 本身声明 `MaterialWindowInsets.ConsumeInsets`。
+删除曾为模板内容手工扣除边距的代码。使用自定义模板时让 `MaterialWindowInsetsPadding` 包住手柄和正文，绑定 `Insets="{TemplateBinding WindowInsets}"`。
 
 `DragHandle="{x:Null}"` 隐藏手柄。自定义手柄使用 `DragHandleTemplate`；直接提供控件时同时设 `DragHandleTemplate="{x:Null}"`。
 
@@ -148,7 +154,8 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 反向时正文先回到顶部，剩余位移收起面板。释放后按实际剩余速度执行面板吸附；关闭
 `GesturesEnabled` / `SheetSwipeEnabled` 只禁止面板消费，正文仍可滚动。
 正文的水平滚动须设为 `Disabled`；逻辑滚动、双轴及多个并列主视口不自动连接。
-树内 `BottomSheet.IsScrollConnected` 可查询接线状态，替换内容、状态及卸载时自动重接或释放。
+树内 `BottomSheet.IsScrollConnected` 可查询物理视口的接线状态，替换内容、状态及卸载时自动重接或释放。
+滚轮选择器和日历纵列也会[自动分发](../../Foundation/Input/README.md#嵌套滚动)到面板，受同一 `AutoConnectScroll` 和手势开关控制。
 
 ```xml
 <m3:BottomSheet>
@@ -163,7 +170,7 @@ Scaffold 的常驻面板按 SheetPeekHeight 设置停靠点。
 `OnPreFlingAsync`、`OnPostFlingAsync`（DIP 与 DIP/s）。迁移已有手动接线时，把三种面板的
 `AutoConnectScroll` 设为 false，避免同一笔输入被自动和手动协议重复分发。
 模态面板要求 Window 模板包含 `PART_VisualLayerManager`，默认 Material 窗口主题已提供；
-面板使用当前客户区，不创建独立窗口。系统/IME 安全边距仍需应用通过 `WindowInsets` 提供。
+面板使用当前客户区。自定义系统边距或键盘读数见[窗口覆盖](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。
 Catalog 用 `--bottom-sheet`、`--bottom-sheet-scaffold` 或 `--modal-bottom-sheet` 启动。
 `--bottom-sheet` 的目的地列表演示真实滚动正文与面板联动。
 
@@ -199,5 +206,9 @@ Scaffold 只有多个锚点且允许手势时提供这些动作，未启用 Hidd
 屏幕阅读器的实际平台呈现仍需真实设备验证。
 
 ### 预览系统返回
+
+模态面板支持[窗口统一入口](../../Foundation/Overlays/README.md)。本轮授权后，在最上层且允许返回的面板上，`OverlayBackGesture.TryBegin(window, out var gesture)` 可以成功。窗口只转发一次原始进度。完成时调用 `gesture.Commit()`，平台已产生 BackRequested 时省略这一调用。取消使用 `gesture.Cancel()`。
+
+保留直接面板接入的应用无需改动。同一手势只选一种入口，避免两次触发收起。
 
 树内 `BottomSheet` 与 `ModalBottomSheet` 均可接收宿主提供的原始返回进度。每次移动调用 `sheet.TryUpdateBackProgress(progress)`，进度范围为 0 到 1；返回 false 表示当前面板未接手。取消调用 `await sheet.CancelBackProgressAsync()`，完成调用 `await sheet.CompleteBackProgressAsync()`。展开并有部分展开锚点时先收起，否则沿用关闭请求和应用的状态确认。Catalog 的面板示例提供预览、取消和完成按钮。

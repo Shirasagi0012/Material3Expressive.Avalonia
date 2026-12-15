@@ -18,7 +18,10 @@ Shape 与 InteractionSource 转发已有能力；四个可空颜色属性表达 
 因此该非交互包装层的 IsEnabledCore 保持 true，并将 IsEnabled 显式转交按钮；颜色读取按钮实际启用状态。
 包装层无激活动作，真实按钮提供 disabled 自动化语义；祖先禁用仍按 Avalonia 继承禁用整个组合。
 
-`Description` 可覆盖默认英文提示。`AppBarOverflowIndicatorTests` 和 `appbar-overflow-indicator` 检查禁用、四通道颜色、模板及交互源替换。真实提示文字的栅格、换源当帧的旧波纹仍有差异，部分 Core 点击场景的重复捕获存在波动。
+`Description` 可覆盖默认英文提示。`AppBarOverflowIndicatorTests` 和 `appbar-overflow-indicator` 检查禁用、四通道颜色、模板及交互源替换。按[交互源换绑决定](../../../../docs/DECISIONS.md#60-交互源换绑的提交时机本轮授权)，
+内层 IconButton 保留换源当帧的旧波纹。禁用按钮仍允许悬停显示提示，但按下后不再误触发第二次进入。
+[TooltipBox](../Tooltip/INTERNALS.md) 统一命中和捕获的父级并在帧末更新目标。双向的
+disabled-hover 场景含实际英文文本、禁用点击及 512ms 退出帧，均在原容差内。
 
 固定基线的 AppBarRow.kt、AppBarColumn.kt、AppBarDsl.kt 在 AndroidX 与 Core 的 Git blob
 逐一相同。`AppBarOverflowLayout` / `AppBarItemsPanel` 对应 `OverflowMeasurePolicy`：
@@ -80,9 +83,9 @@ AppBarOverflowCases（appbar-overflow）和 IconToggleButtonCases（icon-toggle-
 | BottomAppBar、FlexibleBottomAppBar | [BottomAppBar.cs](BottomAppBar.cs)、[AppBarBottomLayout.cs](AppBarBottomLayout.cs)：动作/FAB/自定义内容、排列与隐藏布局 |
 | TopAppBarState / BottomAppBarState、行为配置基线 | [AppBarState.cs](AppBarState.cs)、[AppBarTokenSource.cs](AppBarTokenSource.cs)、[组件 Token](../../Tokens/MaterialTokens.Comp.AppBar.cs) |
 | ScrollBehavior、settleAppBar | [AppBarScrollBehavior.cs](AppBarScrollBehavior.cs)、[AppBarDirectDrag.cs](AppBarDirectDrag.cs)、[AppBarVerticalGesture.cs](AppBarVerticalGesture.cs) |
-| nestedScrollConnection、显式嵌套分发 | [自定义正文分发](AppBarScrollScope.Dispatch.cs)、[栏消费逻辑](AppBarScrollBehavior.cs) |
-| 本地原生滚动接入 | [AppBarScrollScope.cs](AppBarScrollScope.cs)、[AppBarSmoothScrollConnection.cs](AppBarSmoothScrollConnection.cs)：主视口筛选、接入/释放与布局衔接 |
-| 本地合成参与者 | [AppBarScrollParticipant.cs](AppBarScrollParticipant.cs)、[AppBarCompositionVisuals.cs](AppBarCompositionVisuals.cs)：DIP 事务与物理状态桥接、合成输出 |
+| nestedScrollConnection、显式嵌套分发 | [自定义正文分发](../Scaffold/Scrolling/AppBarScrollScope.Dispatch.cs)、[栏消费逻辑](AppBarScrollBehavior.cs) |
+| 本地原生滚动接入 | [AppBarScrollScope.cs](../Scaffold/Scrolling/AppBarScrollScope.cs)、[AppBarSmoothScrollConnection.cs](../Scaffold/Scrolling/AppBarSmoothScrollConnection.cs)：主视口筛选、接入/释放与布局衔接 |
+| 本地合成参与者 | [AppBarScrollParticipant.cs](../Scaffold/Scrolling/AppBarScrollParticipant.cs)、[AppBarCompositionVisuals.cs](AppBarCompositionVisuals.cs)：DIP 事务与物理状态桥接、合成输出 |
 
 <a id="配置组织试点2026-10-05"></a>
 
@@ -107,6 +110,12 @@ AppBarVariantDefaultConverter 只表达这两种类型条件，避免伪类 Sett
 
 ## 槽、标题与布局不变量
 
+本轮授权改由共享文字读取器取得展开标题和副标题可见内容的末基线。
+此前只看第一个文字后代，测得 0，漏掉了实际在 29 DIP 的复合末行。
+按固定 `AlignmentLine.kt` 在列内累加已测高度后取最大值，无基线才按 `AppBar.kt` 使用 0。
+测量时只计算一次可容纳的底部留白，普通排列与合成表达式共用。
+见 `ExpandedRowPlacesTheLastVisibleTitleLineWithinTheAvailableHeight` 和 `TitleBottomTokens_PreserveVariantSelectionAndUpdatePlacement`。
+
 `Items / ItemsSource / ItemTemplate` 是动作行；`NavigationIcon`、`Title`、`Subtitle` 及对应模板是独立槽。
 标题 Left/Right 表达逻辑 Start/End，Center 根据整栏宽度对齐再避让两侧槽。
 动作沿上游 Row 的剩余宽度逐项测量。双行控件生成独立的标题树；直接 Control 须另提供折叠 Control
@@ -125,9 +134,26 @@ Compact 使用同一套变体选择和布局，折叠行通过 `TokenRef` 跟随
 Automation 将栏与标题声明为 Group；fraction < .5 只暴露展开标题，否则只暴露折叠标题，
 导航/动作保留普通控件语义。上游 heightOffsetLimit 是普通字段，其 onSizeChanged 写入不主动使标题失效；
 后续被观察的 offset 或配置更新才重读标题 fraction，容器 drawBehind 可当前帧读取新值。
-Avalonia 对外仍保留上限属性通知，组件内部观察范围遵循上游。12.1.2 会剔除有效 opacity <= .003 的节点；
-UI 布局下的标题对极小非零 alpha 使用原生 opacity mask 保留实际透明度，其余值使用完整组透明度。
-合成路径目前直接驱动 opacity，仍受该极小透明度剔除限制；这是待解决的视觉差异，不是已批准的曲线改写。
+Avalonia 对外仍保留上限属性通知，组件内部观察范围遵循上游。
+
+### 极小标题透明度（本轮授权）
+
+固定两仓的 `AppBar.kt` 都在 graphicsLayer 上使用上行三次贝塞尔曲线和下行的 1 − fraction。
+Core 的 `SkikoGraphicsLayer.updateLayerProperties` 把浮点值传给 `SkPaint.setAlphaf`。
+Avalonia 12.1.5 的 `ServerCompositionVisual.HandlePreGraphTransformClipOpacity`
+会跳过有效透明度不超过 0.003 的节点，实际的 8 位表面上可能仍应有一个 alpha 单位。
+旧版 UI 先画 1×1 的 VisualBrush 遮罩，额外合成导致浅色和深色都少一级。合成线程会直接漏画。
+
+[TopAppBarAppearance](TopAppBarAppearance.cs) 由布局和合成参与者共用，集中两行标题透明度和容器目标色。
+只把剔除区间内的透明度换算为 BGRA8 的实际 alpha，其余保留原浮点值。两端都用标题父级的整组透明度，
+不改标题的语义切换、状态和命中。回退可恢复 `AppBarTitle.SetLayerAlpha` 和原合成绑定，但会重新出现上述偏差。
+
+`CompositedTitleRetainsSubByteAlphaWhenRebasedAndDetached` 独立用 Skia 的浮点 SaveLayer 对照，
+逐字节比较普通布局、合成输出、布局重定位和解除合成。另见 `appbar.static.collapse.medium.0.14` 至
+`0.175` 和 `0.16.dark`，六例在 Windows 8 位光栅端与固定 Core 原图相同。
+未推断 HDR、高位深表面、额外的祖先透明度或其他后端的结果。
+
+### 底栏内容和排列
 
 Bottom 默认动作项与可选 `FloatingActionButton / FloatingActionButtonTemplate`；FAB 顶部留 8、末端留 12 DIP。
 CustomContent 或其模板非 null 时替换整个动作/FAB 区域，保留外部 padding、insets、背景、tonal elevation
@@ -137,7 +163,7 @@ HorizontalArrangement 消费共享 MaterialHorizontalArrangement，包含逻辑/
 
 隐藏底栏按上游缩小外部布局盒、在 (0,0) 放置完整 Surface；浮置栏可画到布局盒之外，Scaffold 停靠由窗口边缘裁剪。
 顶部直接拖动执行 heightOffset += delta，底部执行 -= delta；释放速度保留上游传入 settle 的原符号。
-WindowInsets 是物理 left/top/right/bottom Thickness，桌面默认零；ContentPadding 为逻辑 start/top/end/bottom。
+WindowInsets 是物理 left/top/right/bottom Thickness。主题按两个 Defaults 分别选 Horizontal + Top 和 Horizontal + Bottom。ContentPadding 为逻辑 start/top/end/bottom。
 整数布局使用实际 density，MaterialWindowInsets.ConsumePadding 扣除祖先已消费的 inset。
 
 ## 物理正文与合成连接
@@ -154,10 +180,25 @@ Material 的 ScrollViewer 主题使用 SmoothScroll presenter。
 指针、直接滚轮与惯性帧经过 SmoothScroll 增量入口，按 pre → 正文 → post 分配。
 内部事务用正向 DIP 表示内容向前滚动，公开 AppBar 状态仍为负向折叠的物理 px；
 顶栏只消费实际变化量，剩余量同帧给正文，底栏只观察正文消费量。
-正文使用 SmoothScroll 惯性，结束后栏独立 spring 吸附；不使用 behavior.FlingAnimationSpec 的 Compose decay。
-显式 spring snap 与 null 禁用 snap 仍有效，直接拖动栏保留独立 UI 路径。
+正文触摸和笔惯性由 SmoothScroll 采样 [§50 的共享样条](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放)。
+本轮授权调整释放顺序。旧路径只在合成端 idle 启动两个互不相干的 spring，自定义规格会使整个视口断开。
+固定 AndroidX 与 Core 的 `NestedScrollNode.onPostFling` 依次等待内层和外层。
+现在等最后一笔正文快照到达后，物理视口只调用[当前作用域的后置阶段](../Scaffold/Scrolling/AppBarScrollScope.Dispatch.cs)。
+底栏先取得余速，再由搜索或普通顶栏接收剩余量。各行为的衰减与吸附使用窗口时钟和实际规格，包括显式 null。
+其他参与者由协调器遍历，避免同一父层重复调用。新输入、换绑、卸载仍会取消旧动画。
+原生滚轮没有上述释放事务，保留合成 spring。自定义规格不进入合成线程，直接拖动栏沿用独立 UI 路径。
+回退可恢复只允许内置 spring 的连接检查和合成端独立吸附。验证见 `ConnectedViewportSettlesBottomBeforeTopOnTheWindowClock`
+和 `app-bar-viewport.touch.{linear,default}`。
 
-活动 snap 捕获启动密度，整个求值过程用同一比例把物理像素还原为 DIP，绘制量化用当前密度。搜索栏显式 spec 使用单位比例 1。`SearchScrollEdgeTests` 在 compositor 线程覆盖运行中改变密度。
+本轮授权统一复用 [AppBarFractions](AppBarState.cs)。平滑滚动的增量仍以 double 处理，
+计算外观和决定吸附时才按公开状态的单位分别还原为 float 再求比例。普通上下栏用物理像素，
+搜索栏按已确认的本地契约使用 DIP。顶栏按固定 `TopAppBarState.overlappedFraction` 先加偏移再除上限，最后从 1 扣除。
+旧合成路径直接算绝对值比率，120px 的栏移动 1.2f 时会发起一次不该有的换色。单行栏严格超过 0.01f 才换色。
+吸附则在 0.01f 开始，恰到 0.5f 时目标为隐藏端。搜索栏单独保留衰减前的比例，应用栏直接拖动在衰减后重读。
+本次修复不改变正文消费量或动画单位。回退可恢复参与者内部的 double 判定。
+验证见 `CompositorUsesTheStatesFloatOverlapAtOnePercent`、`CompositorSnapMatchesTheFloatThresholdsOnBothBars`。
+
+合成端活动 spring 捕获启动密度，整个求值过程用同一比例把物理像素还原为 DIP，绘制量化用当前密度。搜索栏显式 spec 使用单位比例 1。`SearchScrollEdgeTests` 在 compositor 线程覆盖运行中改变密度。
 
 栏高、标题位置/透明度、背景色、正文位置与裁剪视口由同一组合成输出驱动；
 底栏关联 FAB/Snackbar 位置随动。UI 恢复后更新真正 Measure/Arrange、ContentPadding 和 ScrollViewer.Offset；
@@ -168,10 +209,10 @@ Avalonia 12.1.2 的桥接包括首次 expression 主动求值、停止后恢复�
 
 连接条件及失效边界：
 
-- Scope/栏引用同一个内置 behavior，标准栏模板，snap 为默认 spring、显式 SpringSpec 或 null
+- Scope/栏引用同一个内置 behavior，标准栏模板。正文释放支持默认、自定义规格或 null
 - 唯一的物理主 ScrollViewer 位于标准 Scaffold 正文，正文根填满屏幕并消费 ContentPadding；正文内可有独立滚动器
 - 无祖先 ScrollViewer、额外正文变换或主正文原生 snap points；多个主候选不能按遍历顺序任选
-- 逻辑主正文、嵌套 Scope、自定义 behavior、非 spring snap 与其他正文结构暂不自动联动，正文仍由原 presenter 滚动
+- 逻辑主正文、嵌套 Scope、自定义 behavior 与其他正文结构暂不自动联动，正文仍由原 presenter 滚动
 - Scope 不改写主题/模板；自定义模板的实际 SmoothScroll presenter 满足同样布局条件也可接入。
   owner 内容使用 TemplateBinding，模板退出时应解除归属；参见 [ScrollViewer](../ScrollViewer/README.md)
 - 模板、行为、内容切换及 detach/re-attach 重建并释放连接；正文内部滚动器及 Scaffold 栏/覆盖槽不参与主正文选择
@@ -196,10 +237,10 @@ Offset、键盘、BringIntoView、滚动条与程序化定位动画不进入 pre
 底部 ExitAlways。状态为物理 px、速度 px/s；尺寸和 Avalonia Offset 为 DIP/原生逻辑单位。
 `EnterAlways` 对应 `AppBar.kt` 的 `EnterAlwaysScrollBehavior`，正文起点由主视口或显式 `IsScrollingContentAtStart` 提供。
 上游已弃用的 `reverseLayout` 重载调用独立的 `LegacyEnterAlwaysScrollBehavior`，本地没有该兼容入口。
-默认 fling 从挂载的栏读取 density，snap 从 Material motion token 解析；独立 spec 属性允许
-允许分别传 null 禁用 decay/snap。求解使用仓内 ComposeAnimation，spring 参数保留上游 Float 精度。
+默认 fling 从挂载的栏读取 density，snap 从 Material motion token 解析。独立 spec 属性允许
+分别传 null 禁用 decay/snap。求解使用仓内 ComposeAnimation，spring 参数保留上游 Float 精度。
 
-直接拖动栏使用 Core Desktop 的 18 DIP touch slop / .125 DIP mouse slop，并调用 behavior 的 settle。
+直接拖动栏使用共享 [PointerSlop](../../Foundation/Input/PointerSlop.cs) 处理纵向距离，到达阈值开始采样，释放时调用 behavior 的 settle。
 AppBar 与 Rail 共用 LSQ2 速度追踪器。TouchExplorationEnabled 由宿主接入辅助服务，只禁用底栏直接拖动和
 隐藏布局，正文滚动联动保留，对应上游 activeScrollBehavior 范围。
 
@@ -235,7 +276,14 @@ CanScroll 和起点覆盖不打断正文惯性或直接拖动。
 主题分别提供 DefaultCollapsedHeight / DefaultExpandedHeight，布局只消费归一化值，不写回公开配置。
 资源覆盖继续更新默认值，有限性与展开不小于折叠的检查在归一化后进行；负无穷不作为默认值。
 
-合成层只能移动已呈现内容，缺少 zoom/overscroll；极小非零标题透明度的剔除见[槽、标题与布局不变量](#槽标题与布局不变量)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
+本轮授权接入合成缩放。以往 `AppBarScrollConfiguration` 保存 UI 侧换算的 Extent，
+正文先缩放、后折叠时，过时长度会让正文提前触底。现在内容高度只取合成线程
+`ScrollMovementContext.ScaledExtent`，应用栏只计算与槽布局同步的实际视口。
+缩放中心造成的位置修正走 `OnPositionChanged`，无 pre/post 消费。
+没有内容尺寸的独立跟踪器沿用显式上下限。验证见 `ZoomAndAppBarMotionUseOneLiveBodyRangeWithoutConsumingTheZoomAnchor`。
+不支持缩放的第三方参与者保持原约束，见 [SmoothScroll](../../../../modules/SmoothScroll.Avalonia/README.md#滚动参与者与缩放本轮授权)。
+
+合成层只能移动已呈现内容。标题透明度见[极小标题透明度](#极小标题透明度本轮授权)。UI 忙碌时公开状态、滚动条、命中、辅助功能与虚拟化新内容仍依赖 UI 更新。
 
 RawTouch 测试不证明系统或硬件触摸投递；真实文字 glyph/hinting、屏幕阅读器、
 UI 阻塞时辅助功能与命中测试仍需专项验收。组件 parity 不评价 SmoothScroll 正文惯性与 Compose 曲线一致性。
@@ -283,10 +331,21 @@ Flexible 直接在整行高度中排列。顶部栏共用动作测量，其横�
 
 ## 栏与内容的 Insets 消费
 
-BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、FAB 与 CustomContent 继承同一累计消费。顶栏的 Small/Expanded 行分别应用完整或仅水平 Insets；直接槽根及 action 容器绑定到实际行，换槽、换模板和卸载释放绑定。
+BottomAppBar owner 持有消费作用域，Row 应用剩余 Insets，Actions、FAB 与 CustomContent 继承同一累计消费。顶栏的 Small/Expanded 行分别应用完整或仅水平 Insets；直接槽根沿实际布局继承。ContainerPrepared 在直接项和模板项首次生成时启用消费作用域，避免每次测量扫描槽位和额外测量。见[决定 73](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)。
 `TopAppBarInsetsTests` 覆盖直接/模板内容、两行/RTL、父级变化、重挂与模板替换；
 双端 `top-app-bar-insets` 使用真实 TopAppBar / TwoRowsTopAppBar 和嵌套 windowInsetsPadding。
 底栏消费由 `navigation-insets` 检查。`appbar` 的 `interrupt.bottom/medium` 还须对照中断时的速度和任务状态，本地 `SettleAsync` 被中断时可返回速度。
+
+## 触摸越界和正文范围（本轮授权）
+
+固定 Core 的 `foundation/src/desktopMain/kotlin/androidx/compose/foundation/Overscroll.desktop.kt`
+中，平台效果与默认工厂均返回 null。物理主正文保留该默认值。以前参与者与正文共用位置，
+放开弹性会让顶栏把回弹误读为反向滚动。现由合成器区分视觉位置和
+[正文消费量](../../../../modules/SmoothScroll.Avalonia/README.md#参与者的触摸越界本轮授权)，
+应用栏镜像始终接收有效正文位置。改变外观不能中止拉伸，关闭开关或改变所在边界时才归位。
+
+`AppBarSmoothScrollTests` 用实际模板采样正文上缘，核对拉出和归位像素、公开偏移、
+栏状态和运行中的设置切换。此项是桌面可选能力，由 Headless 原始输入验证。硬件触摸仍需设备。
 
 ## 自定义滚动正文
 

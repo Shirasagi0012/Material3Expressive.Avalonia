@@ -3,7 +3,7 @@
 `AlertDialog` 用于需要用户确认或取消的模态提示，提供图标、标题、正文和动作槽；
 `BasicAlertDialog` 只提供对话框尺寸与宿主，外观由内容自行组合。它们都是库控件，
 继承 [Foundation Dialog](../../Foundation/Overlays/README.md)，不占声明处的布局空间。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括 Window 加载内容前的动画初始化。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 维护与移植说明见 [INTERNALS.md](INTERNALS.md)。
 
 ## 最小示例
@@ -34,7 +34,6 @@
 ```csharp
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Foundation.Overlays;
 
 namespace ComponentExamples;
@@ -43,7 +42,6 @@ public partial class DialogExample : Window
 {
     public DialogExample()
     {
-        VisualAnimationScope.Initialize(this);
         InitializeComponent();
     }
 
@@ -132,7 +130,9 @@ AlertDialog 容器留白为 14 DIP，图标和标题下方各留 8 DIP，正文�
 
 ## 使用边界
 
-系统/IME inset 和平台安全窗口选项尚未实现；正文不会自动避让软键盘。
+本轮授权默认避让系统安全区及停靠的软键盘。自管留白的应用可分别将 `UsePlatformInsets` 和 `UseSoftwareKeyboardInset` 关闭。窗口级覆盖及平台保护选项见 [Dialog 宿主](../../Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)。
+宿主可转发[连续返回](../../Foundation/Overlays/README.md#连续返回本轮授权)。Catalog 中打开自定义基本对话框，拖动返回进度后可用 Reset 撤销预览，或选 Go back 沿正常关闭路径返回。
+本轮授权新增 [RequireCaptureProtection](../../Foundation/Overlays/README.md#窗口捕获保护本轮授权)。需要平台限制时在打开前启用，不能确认保护则不显示内容。保护作用于整个窗口，持续至销毁。
 真实输入法、屏幕阅读器模态隔离、触屏、多显示器 DPI 切换与跨平台冻结行为尚未完成验收。
 Catalog 的 [AlertDialogDemo](../../../Material3Expressive.Catalog/AlertDialogDemo.axaml) 提供带完整
 打开、确认、取消和关闭请求处理的例子；测试范围见 [INTERNALS](INTERNALS.md#一致性边界与验证)。

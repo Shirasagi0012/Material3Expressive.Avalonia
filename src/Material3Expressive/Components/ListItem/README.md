@@ -1,7 +1,7 @@
 # ListItem / SegmentedListItem
 
 两个库内控件提供普通列表行和带分组圆角的列表行。
-先按[公共接入](../../../../docs/GETTING_STARTED.md)安装 MaterialTheme、字体和 TopLevel 动画作用域。
+先按[公共接入](../../../../docs/GETTING_STARTED.md)安装 MaterialTheme 和字体。
 
 ## 基础用法
 
@@ -36,6 +36,11 @@ void OnCheckedChange(object? sender, ListItemCheckedChangeEventArgs e)
 Space / Enter 在释放时激活；鼠标左键和键盘支持 500ms 长按，通过 LongClick / LongClickCommand 接收，长按后不再触发该次短按。
 LongClickCommandParameter 与 LongClickLabel 分别提供参数和辅助技术动作名称。
 
+本轮授权调整了 `InteractionMode` 的切换。改变模式会立即取消旧按键、指针和长按计时。
+下一帧按新模式的最终选中值显示，旧按压、拖动和颜色动画到此结束。只更新 `IsChecked` /
+`IsSelected` 仍有选中过渡。长按进入多选时请在同一回调内设置模式与选中值，
+后续选择请求由下一次操作触发。辅助技术切换角色后应重新查询可用的选择接口。
+
 设置 LongClickLabel 并注册 LongClick 或 LongClickCommand 后，辅助技术可以直接调用这个具名长按动作：
 
 ```xml
@@ -54,6 +59,8 @@ LongClickCommandParameter 与 LongClickLabel 分别提供参数和辅助技术�
 槽可使用对象、控件或 IDataTemplate；文字继承对应排版和颜色。默认一/二/三行高度为 56/72/88 DIP，过大内容可以继续撑高。
 启用 Compact 后，普通行、分段行和 `LegacyListItem` 的一至三行下限为 32/44/60 DIP。起止留白各 8 DIP，侧槽和正文之间留 6 DIP。
 普通 supporting TextBlock 的多行会选择三行高度；复杂模板不保证自动合并多个子元素的首末基线。
+
+两种列表行都按辅助内容的首末文字基线判断是否多行。复合面板按可见子项的实际位置合并。自绘内容可在根控件设置 `MaterialTextBaseline.First` 与 `Last`，单行只需设置 `First`。
 `ItemVerticalAlignment` 支持 Auto / Top / Center / Bottom；Auto 根据内部内容区域高度选择居中或顶部。Padding 使用逻辑起止边，随 RTL 镜像。
 
 SegmentedListItem 通过 GroupIndex（从 0 起）和 GroupCount 决定默认首尾圆角；调用方须维护有效索引，并在插入、删除或排序后更新它们。

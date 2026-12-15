@@ -82,6 +82,58 @@ public class TransitionTest
         Assert.Equal(expected.GetVelocity(Ms(16)), value.Velocity, 8);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void InterruptedLayoutTween_UsesOnePixelAtTheCurrentDensity(int scale)
+    {
+        // Transition.kt builds the interruption spring from IntSize's 1 px
+        // visibility threshold. The display can change after channel creation.
+        using var transition = new Transition<int>(0);
+        var converter = new SizeConverter { LayoutScale = 2 };
+        var size = transition.AnimateValue(converter, s => new Size(40, s * 120),
+            _ => new TweenSpec<Size>(Ms(1000), easing: new LinearEasing()));
+        transition.UpdateTarget(1);
+        transition.OnFrame(Ms(0));
+        transition.OnFrame(Ms(400));
+        converter.LayoutScale = scale;
+        var height = size.Value.Height * scale;
+        var velocity = size.VelocityVector[1] * scale;
+        var expected = new Runtime.FloatSpringSpec(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium,
+            visibilityThreshold: 1, singlePrecision: true);
+        transition.UpdateTarget(2);
+        Assert.Equal(Ms(400) + expected.GetDuration(height, 240 * scale, velocity), size.Duration);
+        transition.OnFrame(Ms(416.75));
+        Assert.Equal(expected.GetVelocity(Ms(16), height, 240 * scale, velocity),
+            size.VelocityVector[1] * scale, 5);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void InterruptedSlideTween_KeepsVelocityButRoundsSignedPositionInPixels(int scale)
+    {
+        using var transition = new Transition<int>(0);
+        var converter = new VectorConverter { LayoutScale = 2 };
+        var offset = transition.AnimateValue(converter, s => new Vector(-120 * s, 0),
+            _ => new TweenSpec<Vector>(Ms(1000), easing: new LinearEasing()));
+        transition.UpdateTarget(1);
+        transition.OnFrame(Ms(0));
+        transition.OnFrame(Ms(400));
+        converter.LayoutScale = scale;
+        var x = offset.Value.X * scale;
+        var velocity = offset.VelocityVector[0] * scale;
+        var expected = new Runtime.FloatSpringSpec(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium,
+            visibilityThreshold: 1, singlePrecision: true);
+        transition.UpdateTarget(2);
+        Assert.Equal(Ms(400) + expected.GetDuration(x, -240 * scale, velocity), offset.Duration);
+        transition.OnFrame(Ms(416.75));
+        Assert.Equal(Math.Floor(expected.GetValue(Ms(16), x, -240 * scale, velocity) + .5), offset.Value.X * scale);
+        Assert.Equal(expected.GetVelocity(Ms(16), x, -240 * scale, velocity), offset.VelocityVector[0] * scale, 5);
+    }
+
     [Fact]
     public void InterruptedSpring_PreservesRequestedSpringAndIntegerVelocityPrecision()
     {

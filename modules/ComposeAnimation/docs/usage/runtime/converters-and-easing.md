@@ -81,7 +81,7 @@ var tween2 = new TweenSpec<double>(
 | `Point` / `Vector` / `Size` | `static readonly` | 各分量 0.5 | 对应 2D 类型 |
 | `Rect` | `static readonly Rect` | `new Rect(0.5, 0.5, 0, 0)` | 零宽高使右/下边等于左/上边，四条边各得 0.5 |
 | `Thickness` / `CornerRadius` | `static readonly` | `new Thickness(0.5)` / `new CornerRadius(0.5)` | 四分量各 0.5 |
-| `For<T>` | `static T? For<T>(ITwoWayConverter<T> converter)` | — | 按**转换器类型**（非实例）查表；`ColorConverter` 与未知类型返回 `default` |
+| `For<T>` | `static T? For<T>(ITwoWayConverter<T> converter)` | — | 按转换器类型查表，布局尺寸通道另用当前密度的 1 px。`ColorConverter` 与未知类型返回 `default` |
 
 ### Easing 与 CubicBezierEasing
 

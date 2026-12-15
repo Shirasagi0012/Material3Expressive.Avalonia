@@ -57,6 +57,7 @@
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type m3:ScrollFieldNumber}" TargetType="m3:ScrollFieldNumber">
+      <Setter Property="UseNativeLineMetrics" Value="True" />
       <Setter Property="DisabledSelectedContentColor">
         <MultiBinding Converter="{x:Static m3:ScrollFieldDisabledColorConverter.Instance}">
           <m3:Token Key="{x:Static m3:MaterialTokens+Sys+Color.OnSurface}" />

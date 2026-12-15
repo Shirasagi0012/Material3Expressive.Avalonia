@@ -60,7 +60,7 @@ Scaffold 没有点击事件、选择状态或消息队列；事件、命令和�
 
 ## Padding、Insets 与颜色
 
-`ContentWindowInsets` 接受物理 left/top/right/bottom，桌面默认零，由应用提供实际安全区域。
+`ContentWindowInsets` 接受物理 left/top/right/bottom，默认取系统栏四边。如需原来的零留白，设 `ContentWindowInsets="0"`。
 `ContentPadding` 是只读逻辑 start/top/end/bottom，可直接绑定 Border.Padding。
 存在顶/底槽时以其实际高度代替该侧剩余 Insets；即使槽高度为零，也算存在。
 TopBar / BottomBar 自己处理 Insets；Snackbar/FAB 使用剩余水平和底部 Insets。
@@ -75,7 +75,7 @@ TopBar / BottomBar 自己处理 Insets；Snackbar/FAB 使用剩余水平和底�
 
 ## 使用边界
 
-Scaffold 不支持 intrinsic / wrap-content 测量，不自动接管系统栏或 IME，也不提供自己的动画。
+Scaffold 不支持 intrinsic / wrap-content 测量，不管理系统栏显隐或自动避开 IME，也不提供自己的动画。
 实际背景、裁剪由 MaterialSurface 承担；替换整个 Template 时需保留五槽布局合约，
 自动 AppBar 滚动连接还需 PART_ScrollScope，栏模板根需直接为 AppBar。
 真实系统 Insets、屏幕阅读器与硬件触摸仍需专项验证。
@@ -101,5 +101,5 @@ Catalog 的 [MainWindow](../../../Material3Expressive.Catalog/MainWindow.axaml) 
 与逻辑 `ConsumePadding` 的逐层累加不同。同一元素同时设置两者时，先累加 Padding，再与 Insets 取最大值；
 需要其他操作顺序时用嵌套元素明确表达。
 
-系统安全区或 IME 数值仍由宿主提供。旧 NavigationBar/Rail 不会因这个新入口自动改变内部 Insets 协议。
+自定义窗口读数见[系统栏和键盘覆盖](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)。
 Catalog 的“嵌套窗口 Insets”展示两层容器、动态更换外层 Insets 和剩余 Scaffold.ContentPadding。

@@ -101,3 +101,7 @@ dotnet test tests/Material3Expressive.Tests/Material3Expressive.Tests.csproj --f
 ./tests/VisualParity/parity.ps1 self-test --family checkbox
 ./tests/VisualParity/parity.ps1 self-test --family selection-source
 ```
+
+指示部件的动画随[当前挂载](../../../../docs/DECISIONS.md#77-随视觉挂载存活的动画本轮授权)创建。
+同一轮移到另一个容器，旧父级的延迟清理不会取消新挂载的动画。
+`SelectionDisplayTests.SelectionStillAnimatesAfterMovingToAnotherScope` 同时检查中间值、终点和离树后的帧等待。

@@ -8,8 +8,61 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Layout;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
+
+// WeekDays and each Month row use the same seven non-weighted children. Measure
+// in logical order against the remaining width, then place with SpaceEvenly.
+internal readonly struct DateColumns
+{
+    private readonly double _scale;
+    private readonly int _width, _cell;
+    private readonly float _gap;
+
+    internal DateColumns(Control owner, double width, double cellWidth)
+    {
+        _scale = LayoutHelper.GetLayoutScale(owner);
+        _cell = MathUtils.DipToPx(cellWidth, _scale);
+        _width = double.IsFinite(width) ? MathUtils.DipToPx(width, _scale) : 7 * _cell;
+        _gap = Math.Max(0, _width - 7 * _cell) / 8f;
+    }
+
+    internal double Width => _width / _scale;
+
+    internal Rect Cell(int column, double top, double height)
+    {
+        var start = Math.Min(column * _cell, _width);
+        var x = start + MathUtils.RoundToInt((column + 1) * _gap);
+        return new Rect(x / _scale, top, Math.Min(_cell, _width - start) / _scale, height);
+    }
+}
+
+internal sealed class DateWeekdayRow : Panel
+{
+    public static readonly StyledProperty<double> DayCellWidthProperty =
+        DateMonthPanel.DayCellWidthProperty.AddOwner<DateWeekdayRow>();
+    public double DayCellWidth { get => GetValue(DayCellWidthProperty); set => SetValue(DayCellWidthProperty, value); }
+
+    static DateWeekdayRow() => AffectsMeasure<DateWeekdayRow>(DayCellWidthProperty);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var columns = new DateColumns(this, availableSize.Width, DayCellWidth);
+        for (var i = 0; i < Children.Count; i++)
+            Children[i].Measure(columns.Cell(i, 0, availableSize.Height).Size);
+        return new Size(columns.Width, Children.Max(child => child.DesiredSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var columns = new DateColumns(this, finalSize.Width, DayCellWidth);
+        for (var i = 0; i < Children.Count; i++)
+            Children[i].Arrange(columns.Cell(i, 0, finalSize.Height));
+        return finalSize;
+    }
+}
 
 internal sealed class DateMonthPanel : Control
 {
@@ -69,7 +122,7 @@ internal sealed class DateMonthPanel : Control
     )
     {
         _month = month;
-        _offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
+        _offset = ((int)month.DayOfWeek - DesktopDateFormat.WeekFor(culture).First + 7) % 7;
         for (int day = 1; day <= DateTime.DaysInMonth(month.Year, month.Month); day++)
         {
             var date = new DateOnly(month.Year, month.Month, day);
@@ -141,6 +194,24 @@ internal sealed class DateMonthPanel : Control
         }
     }
 
+    // Starting Tab traversal at the strip itself can return a disabled
+    // descendant. Continue from the chronological edge of this page.
+    internal void MovePastMonth(IFocusManager focus, bool forward) =>
+        focus.TryMoveFocus(forward ? NavigationDirection.Next : NavigationDirection.Previous,
+            new FindNextElementOptions { FocusedElement = forward ? _days[^1] : _days[0] });
+
+    internal DateCellButton? FocusTarget(int day, int direction)
+    {
+        var target = _days[day - 1];
+        if (target.IsEffectivelyEnabled) return target;
+        return direction switch
+        {
+            > 0 => _days.FirstOrDefault(button => button.IsEffectivelyEnabled),
+            < 0 => _days.LastOrDefault(button => button.IsEffectivelyEnabled),
+            _ => null
+        };
+    }
+
     internal void UpdateSelection(DateRange value)
     {
         _selection = value;
@@ -155,21 +226,19 @@ internal sealed class DateMonthPanel : Control
 
     protected override Size MeasureOverride(Size available)
     {
-        foreach (var child in _days) child.Measure(new Size(DayCellWidth, DayCellHeight));
-        return new Size(Double.IsInfinity(available.Width) ? 7 * DayCellWidth : available.Width, 6 * DayCellHeight);
+        var columns = new DateColumns(this, available.Width, DayCellWidth);
+        for (var i = 0; i < _days.Count; i++)
+            _days[i].Measure(columns.Cell((i + _offset) % 7, 0, DayCellHeight).Size);
+        return new Size(columns.Width, 6 * DayCellHeight);
     }
-
-    // Layout and the range highlight use the same seven columns with space at both edges.
-    private double ColumnGap(double width) => (width - 7 * DayCellWidth) / 8;
-    private double DayLeft(int index, double gap) => gap + (index + _offset) % 7 * (DayCellWidth + gap);
 
     protected override Size ArrangeOverride(Size size)
     {
-        double gap = ColumnGap(size.Width);
+        var columns = new DateColumns(this, size.Width, DayCellWidth);
         for (int i = 0; i < _days.Count; i++)
         {
             int row = (i + _offset) / 7;
-            _days[i].Arrange(new Rect(DayLeft(i, gap), row * DayCellHeight, DayCellWidth, DayCellHeight));
+            _days[i].Arrange(columns.Cell((i + _offset) % 7, row * DayCellHeight, DayCellHeight));
         }
 
         return size;
@@ -182,20 +251,22 @@ internal sealed class DateMonthPanel : Control
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         if (_selection.Start is not { } start || _selection.End is not { } end || end < _month ||
             start > _month.AddDays(_days.Count - 1)) return;
-        double gap = ColumnGap(Bounds.Width);
-        int startIndex = start.DayNumber - _month.DayNumber;
-        int endIndex = end.DayNumber - _month.DayNumber;
-        for (int row = 0; row < 6; row++)
+        // DateRangePicker.kt drawRangeBackground draws across full rows. Its two
+        // endpoints use seven equal spans (including half the spacing at either edge).
+        var first = start.DayNumber - _month.DayNumber;
+        var last = end.DayNumber - _month.DayNumber;
+        var from = _offset + Math.Max(0, first);
+        var to = _offset + Math.Min(_days.Count - 1, last);
+        var span = Bounds.Width / 7;
+        var gap = span - DayCellWidth;
+        var startX = from % 7 * span + gap / 2 + (first >= 0 ? DayCellWidth / 2 : 0);
+        var endX = to % 7 * span + gap / 2 + (last < _days.Count ? DayCellWidth / 2 : DayCellWidth);
+        for (var row = from / 7; row <= to / 7; row++)
         {
-            int first = Math.Max(0, row * 7 - _offset);
-            int last = Math.Min(_days.Count - 1, row * 7 + 6 - _offset);
-            if (first > last) continue;
-            int lo = Math.Max(first, startIndex);
-            int hi = Math.Min(last, endIndex);
-            if (lo > hi) continue;
-            double x1 = DayLeft(lo, gap) + (lo == startIndex ? DayCellWidth / 2 : 0);
-            double x2 = DayLeft(hi, gap) + (hi == endIndex ? DayCellWidth / 2 : DayCellWidth + gap);
-            context.DrawRectangle(RangeBrush, null, new Rect(x1, row * DayCellHeight + RangeIndicatorTopOffset, Math.Max(0, x2 - x1), RangeIndicatorHeight));
+            var left = row == from / 7 ? startX : 0;
+            var right = row == to / 7 ? endX : Bounds.Width;
+            context.DrawRectangle(RangeBrush, null,
+                new Rect(left, row * DayCellHeight + RangeIndicatorTopOffset, Math.Max(0, right - left), RangeIndicatorHeight));
         }
     }
 }

@@ -3,18 +3,21 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
+using ComposeAnimation;
 using ComposeAnimation.TestSupport;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
+using Material3Expressive.TestSupport;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -122,6 +125,37 @@ public class ListItemTests
             Click(selected, window); Assert.True(selected.IsChecked);
             ((CheckBox)root.Children[2]).IsChecked = false;
             Assert.False(selected.IsChecked);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void DragAfterChangingParentsReachesBothElevations()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var item = new ListItem { InteractionMode = ListItemInteractionMode.Click, InteractionSource = source, DraggedElevation = 9 };
+        var window = clock.ShowAfterMove(item);
+        void Settle()
+        {
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            clock.AdvanceBy(TimeSpan.FromSeconds(1));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+        }
+        try
+        {
+            var initial = item.AnimatedElevation;
+            Assert.NotEqual(9, initial);
+            var start = new MaterialInteractionEvent.DragStart();
+            source.Emit(start);
+            Settle();
+            Assert.Equal(9, item.AnimatedElevation);
+            source.Emit(new MaterialInteractionEvent.DragStop(start));
+            Settle();
+            Assert.Equal(initial, item.AnimatedElevation);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
         Assert.Equal(0, clock.PendingFrameCount);
@@ -299,7 +333,191 @@ public class ListItemTests
     }
 
     [AvaloniaFact]
-    public void LongPressUsesOrdinaryTimeAndSuppressesClickUntilNextGesture()
+    public void ColorTracksKeepTheirSlotsAndReadLiveValuesWithoutAStateChange()
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        var item = new ListItem
+        {
+            InteractionMode = ListItemInteractionMode.MultipleSelection, InteractionSource = source,
+            SelectedContainerColor = Colors.Red, SelectedContentColor = Colors.Green,
+            SelectedLeadingContentColor = Colors.Blue, SelectedTrailingContentColor = Colors.Purple,
+            SelectedOverlineContentColor = Colors.Gold, SelectedSupportingContentColor = Colors.Lime,
+            DraggedSupportingContentColor = Colors.Aqua, DisabledSupportingContentColor = Colors.Black
+        };
+        var window = Show(item);
+        try
+        {
+            void Settle()
+            {
+                for (var i = 0; i < 35; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            }
+            item.IsChecked = true;
+            Settle();
+            Assert.Equal(Colors.Red, item.AnimatedContainerColor);
+            Assert.Equal(Colors.Green, item.AnimatedContentColor);
+            Assert.Equal(Colors.Blue, item.AnimatedLeadingContentColor);
+            Assert.Equal(Colors.Purple, item.AnimatedTrailingContentColor);
+            Assert.Equal(Colors.Gold, item.AnimatedOverlineContentColor);
+            Assert.Equal(Colors.Lime, item.AnimatedSupportingContentColor);
+            item.SelectedSupportingContentColor = Colors.Orange;
+            Settle();
+            Assert.Equal(Colors.Orange, item.AnimatedSupportingContentColor);
+            source.Emit(new MaterialInteractionEvent.DragStart());
+            Settle();
+            Assert.Equal(Colors.Aqua, item.AnimatedSupportingContentColor);
+            item.IsInteractionEnabled = false;
+            Settle();
+            Assert.Equal(Colors.Black, item.AnimatedSupportingContentColor);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ModeChangeStartsAtTheNewSelectionWithoutReplayingTheOldInteraction(bool segmented)
+    {
+        using var clock = new MotionTestClockScope();
+        var source = new MaterialInteractionSource();
+        ListItem item = segmented ? new SegmentedListItem() : new ListItem();
+        item.InteractionMode = ListItemInteractionMode.Click;
+        item.InteractionSource = source;
+        item.Shapes = new ListItemShapes { SelectedShape = new CornerRadius(21) };
+        var window = Show(item);
+        try
+        {
+            void Frame() => clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var drag = new MaterialInteractionEvent.DragStart();
+            source.Emit(drag);
+            for (var i = 0; i < 6; i++) Frame();
+            Assert.True(item.AnimatedElevation > 0);
+            item.InteractionMode = ListItemInteractionMode.SingleSelection;
+            item.InteractionMode = ListItemInteractionMode.Click;
+            Frame();
+            Assert.True(item.Interactions.HasFlag(InteractionState.Dragged));
+
+            var previous = item.AnimatedContainerColor;
+            item.InteractionMode = ListItemInteractionMode.MultipleSelection;
+            item.IsChecked = true;
+            Assert.Equal(previous, item.AnimatedContainerColor);
+            Frame();
+            Assert.Equal(InteractionState.None, item.Interactions);
+            Assert.Equal(item.Elevation, item.AnimatedElevation);
+            Assert.Equal(new CornerRadius(21), item.Surface!.EffectiveCornerRadius);
+            Assert.Equal(item.SelectedContainerColor, item.AnimatedContainerColor);
+            Assert.Equal(item.SelectedContentColor, item.AnimatedContentColor);
+            Assert.Equal(item.SelectedLeadingContentColor, item.AnimatedLeadingContentColor);
+            Assert.Equal(item.SelectedTrailingContentColor, item.AnimatedTrailingContentColor);
+            Assert.Equal(item.SelectedSupportingContentColor, item.AnimatedSupportingContentColor);
+            Assert.Equal(item.SelectedOverlineContentColor, item.AnimatedOverlineContentColor);
+
+            item.IsChecked = false;
+            Frame();
+            Assert.Equal(item.SelectedContainerColor, item.AnimatedContainerColor);
+            for (var i = 0; i < 30; i++) Frame();
+            Assert.Equal(item.ContainerColor, item.AnimatedContainerColor);
+            var next = new MaterialInteractionEvent.DragStart();
+            source.Emit(next);
+            source.Emit(new MaterialInteractionEvent.DragStop(drag));
+            Assert.True(item.Interactions.HasFlag(InteractionState.Dragged));
+            source.Emit(new MaterialInteractionEvent.DragStop(next));
+            Assert.Equal(InteractionState.None, item.Interactions);
+            item.InteractionMode = ListItemInteractionMode.SingleSelection;
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AReplacementRowRechecksTheStationaryMouseButNotTouch(bool mouse)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new ListItem { InteractionMode = ListItemInteractionMode.Click };
+        var window = Show(item);
+        using var touch = new HeadlessTouchInput(window);
+        try
+        {
+            var center = item.TranslatePoint(new Rect(item.Bounds.Size).Center, window)!.Value;
+            window.MouseMove(center);
+            Assert.True(item.Interactions.HasFlag(InteractionState.Hovered));
+            item.InteractionMode = ListItemInteractionMode.MultipleSelection;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.False(item.Interactions.HasFlag(InteractionState.Hovered));
+            if (mouse) window.MouseDown(center, MouseButton.Left);
+            else touch.Send(100, RawPointerEventType.TouchBegin, center);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(item.Interactions.HasFlag(InteractionState.Pressed));
+            Assert.Equal(mouse, item.Interactions.HasFlag(InteractionState.Hovered));
+            if (mouse) window.MouseUp(center, MouseButton.Left);
+            else touch.Send(116, RawPointerEventType.TouchEnd, center);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaFact]
+    public void EnablingTheSameRowUnderTheMouseWaitsForAFreshEntry()
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new ListItem { InteractionMode = ListItemInteractionMode.Click };
+        var window = Show(item);
+        try
+        {
+            var center = item.TranslatePoint(new Rect(item.Bounds.Size).Center, window)!.Value;
+            window.MouseMove(center);
+            item.IsInteractionEnabled = false;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            item.IsInteractionEnabled = true;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.MouseMove(center + new Point(1, 0));
+            Assert.False(item.Interactions.HasFlag(InteractionState.Hovered));
+            window.MouseMove(new Point(2, 200));
+            window.MouseMove(center);
+            Assert.True(item.Interactions.HasFlag(InteractionState.Hovered));
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.Enter, false)]
+    [InlineData(Key.Space, false)]
+    [InlineData(Key.Enter, true)]
+    [InlineData(Key.Space, true)]
+    public void ModeChangeCancelsAnOldKeyWithoutActivatingTheNewRow(Key key, bool releaseBeforeFrame)
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new ListItem { InteractionMode = ListItemInteractionMode.Click };
+        var requests = 0;
+        item.CheckedChangeRequested += (_, _) => requests++;
+        var window = Show(item);
+        try
+        {
+            Assert.True(item.Focus(NavigationMethod.Tab));
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            item.InteractionMode = ListItemInteractionMode.MultipleSelection;
+            if (!releaseBeforeFrame) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.Equal(0, requests);
+            if (releaseBeforeFrame) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Assert.True(item.IsFocused);
+            Assert.True(item.Interactions.HasFlag(InteractionState.Focused));
+            window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.Equal(1, requests);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LongPressUsesOrdinaryTimeAndSuppressesClickUntilNextGesture(bool rebuild)
     {
         using var frames = new ManualFrameSource(Dispatcher.UIThread.VerifyAccess);
         var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
@@ -315,6 +533,7 @@ public class ListItemTests
             window.MouseMove(p); window.MouseDown(p, MouseButton.Left);
             Dispatcher.UIThread.RunJobs(); Assert.True(item.IsPressed, $"bounds={item.Bounds}; hit={window.InputHitTest(p)}; enabled={item.RowEnabled}"); Assert.Equal(1, time.ActiveTimerCount);
             time.AdvanceBy(TimeSpan.FromMilliseconds(499)); Dispatcher.UIThread.RunJobs(); Assert.Equal(0, longClicks);
+            if (rebuild) await AnimationScope.Get(item).Diagnostics.EndAsync();
             time.AdvanceBy(TimeSpan.FromMilliseconds(1)); Dispatcher.UIThread.RunJobs(); Assert.Equal(1, longClicks);
             window.MouseUp(p, MouseButton.Left); Assert.Equal(0, clicks);
             Click(item, window); Assert.Equal(1, clicks);
@@ -325,6 +544,7 @@ public class ListItemTests
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.None, null);
             window.KeyRelease(Key.A, RawInputModifiers.None, PhysicalKey.None, null);
+            if (rebuild) await AnimationScope.Get(item).Diagnostics.EndAsync();
             time.AdvanceBy(TimeSpan.FromMilliseconds(500)); Dispatcher.UIThread.RunJobs();
             Assert.Equal(3, longClicks);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
@@ -382,6 +602,38 @@ public class ListItemTests
             Assert.Equal(0,clicks);
             Assert.Same(Assert.Single(events.OfType<MaterialInteractionEvent.Press>()),Assert.Single(events.OfType<MaterialInteractionEvent.CancelPress>()).Start);
             Assert.Empty(events.OfType<MaterialInteractionEvent.Release>());
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void RetainedSelectionProvidersCannotActivateAnotherModeOrADetachedItem()
+    {
+        using var clock = new MotionTestClockScope();
+        var item = new ListItem { InteractionMode = ListItemInteractionMode.MultipleSelection };
+        var window = Show(item);
+        try
+        {
+            var requests = 0;
+            var clicks = 0;
+            item.CheckedChangeRequested += (_, _) => requests++;
+            item.Click += (_, _) => clicks++;
+            var peer = ControlAutomationPeer.CreatePeerForElement(item)!;
+            var toggle = peer.GetProvider<IToggleProvider>()!;
+            item.InteractionMode = ListItemInteractionMode.SingleSelection;
+            toggle.Toggle();
+            Assert.Equal(0, clicks);
+            var selection = peer.GetProvider<ISelectionItemProvider>()!;
+            selection.Select();
+            Assert.Equal(1, clicks);
+            item.InteractionMode = ListItemInteractionMode.MultipleSelection;
+            selection.AddToSelection();
+            Assert.Equal(0, requests);
+            toggle.Toggle();
+            Assert.Equal(1, requests);
+            ((Grid)window.Content!).Children.Remove(item);
+            toggle.Toggle();
+            Assert.Equal(1, requests);
         }
         finally { window.Close(); }
     }

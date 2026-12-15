@@ -11,7 +11,7 @@
       <Setter Property="NavigationIconContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.AppBarNavigationIconColor}}" />
       <Setter Property="ActionIconContentColor" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.AppBarActionIconColor}}" />
       <Setter Property="ContentPadding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.AppBarContentPadding}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.AppBarWindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+SearchBar.AppBarWindowInsets}, HorizontalTop}" />
       <Setter Property="TonalElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.TonalElevation}}" />
       <Setter Property="ShadowElevation" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ShadowElevation}}" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
@@ -75,10 +75,11 @@
       <Setter Property="Template"><ControlTemplate>
         <Grid Name="PART_Root">
           <m3:SearchBarPopupPresenter Name="PART_Presentation" IsVisible="False">
-            <m3:MaterialSurface Name="PART_Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}"
-                                TextElement.Foreground="{TemplateBinding Foreground}" TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}"
+            <Border Name="PART_KeyboardPadding" Background="Transparent"
                                 Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
                                 MaxWidth="{TemplateBinding MaxWidth}" MaxHeight="{TemplateBinding MaxHeight}">
+            <m3:MaterialSurface Name="PART_Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}"
+                                TextElement.Foreground="{TemplateBinding Foreground}" TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}">
               <m3:ExpandedSearchBarLayout Name="PART_Layout"
                   MinimumResultsHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MinimumResultsHeight}}"
                   MaximumWindowHeightFraction="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MaximumWindowHeightFraction}}">
@@ -109,6 +110,7 @@
                 </m3:SearchResultsColumn>
               </m3:ExpandedSearchBarLayout>
             </m3:MaterialSurface>
+            </Border>
           </m3:SearchBarPopupPresenter>
         </Grid>
       </ControlTemplate></Setter>
@@ -135,10 +137,11 @@
                 </ControlTemplate></Setter>
               </ControlTheme></m3:SearchBarScrimButton.Theme>
             <m3:SearchBarPopupPositioner Name="PART_Positioner">
-            <m3:MaterialSurface Name="PART_Surface" Background="Transparent" CornerRadius="0"
-                                TextElement.Foreground="{TemplateBinding Foreground}" TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}"
+            <Border Name="PART_KeyboardPadding" Background="Transparent"
                                 Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
                                 MaxWidth="{TemplateBinding MaxWidth}" MaxHeight="{TemplateBinding MaxHeight}">
+            <m3:MaterialSurface Name="PART_Surface" Background="Transparent" CornerRadius="0"
+                                TextElement.Foreground="{TemplateBinding Foreground}" TonalElevation="{TemplateBinding TonalElevation}" ShadowElevation="{TemplateBinding ShadowElevation}">
               <m3:ExpandedSearchBarLayout Name="PART_Layout"
                   MinimumResultsHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MinimumResultsHeight}}"
                   MaximumWindowHeightFraction="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.DropdownMaximumWindowHeightFraction}}">
@@ -157,7 +160,7 @@
                 </m3:MaterialSurface>
                 <Border Padding="{TemplateBinding DropdownGapSize, Converter={x:Static m3:SearchBarMotion.GapPadding}}">
                   <m3:MaterialSurface Name="PART_Dropdown" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding DropdownCornerRadius}" Shape="{TemplateBinding DropdownShape}" ApplyTonalElevation="False">
-                    <ca:AnimatedVisibility Name="PART_Results">
+                    <ca:AnimatedVisibility Name="PART_Results" TargetCommitPhase="AfterFrame">
                       <ca:AnimatedVisibility.Visible><MultiBinding Priority="Template" Converter="{x:Static m3:SearchBarMotion.ResultsVisible}">
                         <Binding Path="State.Progress" RelativeSource="{RelativeSource TemplatedParent}" />
                         <Binding Path="State.TargetValue" RelativeSource="{RelativeSource TemplatedParent}" />
@@ -178,6 +181,7 @@
                 </Border>
               </m3:ExpandedSearchBarLayout>
             </m3:MaterialSurface>
+            </Border>
             </m3:SearchBarPopupPositioner>
             </m3:SearchBarScrimButton>
           </m3:SearchBarPopupPresenter>
@@ -186,7 +190,12 @@
     </ControlTheme>
     <ControlTheme x:Key="{x:Type m3:ExpandedFullScreenSearchBar}" TargetType="m3:ExpandedFullScreenSearchBar" BasedOn="{StaticResource {x:Type m3:ExpandedDockedSearchBar}}">
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}}" />
+      <Setter Property="WindowInsets">
+        <MultiBinding Priority="Style" Converter="{x:Static m3:FullScreenSearchBarLayout.DefaultInsets}">
+          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}" />
+          <Binding Path="(m3:FullScreenSearchBarLayout.SafeDrawing)" RelativeSource="{RelativeSource Self}" />
+        </MultiBinding>
+      </Setter>
       <Setter Property="Template"><ControlTemplate>
         <Grid Name="PART_Root">
           <m3:SearchBarPopupPresenter Name="PART_Presentation" IsVisible="False">
@@ -238,7 +247,6 @@
     <ControlTheme x:Key="{x:Type m3:ExpandedFullScreenContainedSearchBar}" TargetType="m3:ExpandedFullScreenContainedSearchBar" BasedOn="{StaticResource {x:Type m3:ExpandedFullScreenSearchBar}}">
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ContainedContainerColor}}" />
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}}" />
       <Setter Property="Template"><ControlTemplate>
         <Grid Name="PART_Root">
           <m3:SearchBarPopupPresenter Name="PART_Presentation" IsVisible="False">
@@ -372,7 +380,7 @@
                     MinimumResultsHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MinimumResultsHeight}}"
                     MaximumWindowHeightFraction="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.MaximumWindowHeightFraction}}">
                   <Separator Name="PART_Divider" HorizontalAlignment="Stretch" m3:MaterialDivider.Color="{TemplateBinding DividerColor}" />
-                  <m3:DockedSearchResultsPresenter Name="PART_ContentPresenter" Results="{TemplateBinding Content}" ResultsTemplate="{TemplateBinding ContentTemplate}"
+                  <m3:FrameCommittedContentPresenter Name="PART_ContentPresenter" Slot="{TemplateBinding Content}" SlotTemplate="{TemplateBinding ContentTemplate}"
                                     HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     VerticalContentAlignment="Top" />
                 </m3:DockedSearchResultsLayout>
@@ -393,7 +401,7 @@
     </ControlTemplate>
     <ControlTheme x:Key="{x:Type m3:InlineSearchBar}" TargetType="m3:InlineSearchBar" BasedOn="{StaticResource {x:Type m3:DockedSearchBar}}">
       <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.InputContainerShape}}" />
-      <Setter Property="WindowInsets" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}}" />
+      <Setter Property="WindowInsets" Value="{m3:WindowInsets {x:Static m3:MaterialTokens+Comp+SearchBar.FullScreenWindowInsets}, HorizontalTop}" />
       <Setter Property="EnterDuration" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.EnterDuration}}" />
       <Setter Property="ExitDuration" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.ExitDuration}}" />
       <Setter Property="AnimationDelay" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SearchBar.AnimationDelay}}" />

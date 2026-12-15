@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -10,6 +11,7 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using SmoothScroll.Avalonia.Interaction;
 
 namespace Material3Expressive.Foundation.Interaction;
 
@@ -50,17 +52,35 @@ internal sealed partial class MaterialInteractionController
     private MaterialInteractionEvent? _shownSourceInteraction;
     private Point? _keyboardPressCenter;
     private IPointer? _pressedPointer;
-    private bool _hoverNeedsMove;
+    private bool _enabledUnderPointer;
     private bool _indicationFocused = true;
+    private bool _indicationMeasured;
+    private IDisposable? _pendingMeasure;
+
+    // clickable without a remembered source creates its indication on first input.
+    internal bool LazyIndication { get; set; }
 
     internal MaterialInteractionController(Control owner)
     {
         _owner = owner ?? throw new ArgumentNullException(nameof(owner));
 
-        _owner.PointerEntered += (_, _) =>
+        _owner.PointerEntered += (_, e) =>
         {
+            InitializeIndication();
             _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-            if (!_hoverNeedsMove) Set(InteractionState.Hovered, true);
+            PendingHover = HoverCheck.None;
+            // PointerOverPreProcessor.SceneInvalidated repeats the hit test after
+            // enabling a control, even when the mouse never left Clickable's path.
+            var stationary = _enabledUnderPointer && e.Timestamp == 0 &&
+                e.GetCurrentPoint(_owner).Properties == PointerPointProperties.None;
+            _enabledUnderPointer = false;
+            if (stationary || !ObservedInput.HasFlag(InteractionState.Hovered)) return;
+            if (e.Pointer.Type == PointerType.Mouse &&
+                e.GetCurrentPoint(_owner).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed &&
+                MaterialInputMode.For(_owner) is { HasMousePosition: false })
+                PendingHover = HoverCheck.FirstPress;
+            else
+                Set(InteractionState.Hovered, true);
         };
         _owner.PointerExited += (_, e) =>
         {
@@ -71,6 +91,7 @@ internal sealed partial class MaterialInteractionController
             if (_pressedPointer?.Captured is Visual captured
                 && (ReferenceEquals(captured, _owner) || _owner.IsVisualAncestorOf(captured))
                 && new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner))) return;
+            PendingHover = HoverCheck.None;
             Set(InteractionState.Hovered, false);
         };
         _owner.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved,
@@ -115,8 +136,11 @@ internal sealed partial class MaterialInteractionController
             {
                 if (!IsEnabled)
                 {
-                    _hoverNeedsMove = true; // A re-enabled Compose hoverable waits for pointer input.
                     ClearInputInteractions(finishRipples: true, deferStateLayer: true);
+                }
+                else if (change.Property == InputElement.IsEffectivelyEnabledProperty)
+                {
+                    _enabledUnderPointer = IsAlreadyUnderPointer();
                 }
                 NotifyInteractionChanged(deferShape: !IsEnabled);
             }
@@ -126,6 +150,19 @@ internal sealed partial class MaterialInteractionController
                 _presenter?.UpdateElevation(_owner, this, updateInteraction: _source is null, change.Property);
         };
     }
+
+    // A disabled element cannot observe the mouse moving away. Query the
+    // current unfiltered hit once on enable, including occlusion by siblings.
+    private bool IsAlreadyUnderPointer()
+    {
+        if (_owner.IsPointerOver || TopLevel.GetTopLevel(_owner) is not { IsPointerOver: true } root ||
+            LastPointerPosition(root) is not { } position) return false;
+        var hit = root.InputHitTest(root.PointToClient(position), enabledElementsOnly: false);
+        return ReferenceEquals(hit, _owner) || hit is Visual visual && _owner.IsVisualAncestorOf(visual);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_LastPointerPosition")]
+    private static extern PixelPoint? LastPointerPosition(TopLevel root);
 
     /// <summary>The attached presenter's shared frame clock and cancellation lifetime.</summary>
     internal AnimationChildScope? Motion => _motion;
@@ -164,9 +201,10 @@ internal sealed partial class MaterialInteractionController
     // retaining this controller's input, ripple and lifecycle implementation.
     internal Func<Point, Point>? PressPositionMapper { get; set; }
 
-    // DragHandle's pressable observes a local press without emitting PressInteraction.
-    // Its external source must still be able to drive the ordinary ripple indication.
-    internal bool ObservePointerPresses { get; set; } = true;
+    // Components select the native signals represented by their modifiers.
+    // This leaves explicit interactions from an external source untouched.
+    internal InteractionState ObservedInput { get; set; } =
+        InteractionState.Hovered | InteractionState.Focused | InteractionState.Pressed;
 
     /// <summary>
     /// Attaches the template's MaterialSurface as the render front-end, returning the lease that
@@ -180,7 +218,7 @@ internal sealed partial class MaterialInteractionController
             ResetAnimations();
         _presenter = presenter;
         if (_motion is null || _motion.Lifetime.IsCancellationRequested)
-            _motion = AnimationScope.Get(_owner).CreateChild("Interaction motion");
+            _motion = AnimationScope.CreateAttachment(_owner, "Interaction motion");
         var inputMode = MaterialInputMode.For(_owner);
         if (_owner.IsFocused && !_interaction.HasFlag(InteractionState.Focused))
             _indicationFocused = inputMode?.IsKeyboard ?? true;
@@ -199,11 +237,18 @@ internal sealed partial class MaterialInteractionController
             ResetAnimations();
             _presenter = null;
             ClearInputInteractions();
+            // A replacement hit target under the mouse may never get a native Enter.
+            // Merely disabling the same node keeps Core's hasEntered until an Exit.
+            if (_owner.IsPointerOver) PendingHover = HoverCheck.NewTarget;
         }
     }
 
     private void ResetAnimations()
     {
+        PendingHover = HoverCheck.None;
+        _indicationMeasured = false;
+        _pendingMeasure?.Dispose();
+        _pendingMeasure = null;
         _presenter?.ResetMotion();
         var motion = _motion;
         _motion = null;
@@ -291,6 +336,21 @@ internal sealed partial class MaterialInteractionController
         NotifyInteractionChanged();
     }
 
+    private void InitializeIndication()
+    {
+        if (!LazyIndication || _indicationMeasured || _pendingMeasure is not null ||
+            Motion is not { } motion || motion.Lifetime.IsCancellationRequested) return;
+
+        // RippleNode.onRemeasured drains every pending press together, including
+        // releases from a quick tap. The presenter lease owns this first frame.
+        _pendingMeasure = motion.ScheduleFrameCommit(() =>
+        {
+            _indicationMeasured = true;
+            _pendingMeasure = null;
+            _presenter?.OnInteractionFrame();
+        });
+    }
+
     /// <summary>Begins the pressed state, raising a ripple at <paramref name="origin" />.</summary>
     internal void StartPress(Point origin)
     {
@@ -313,8 +373,12 @@ internal sealed partial class MaterialInteractionController
             || presenter.Visual.Bounds.Width <= 0 || presenter.Visual.Bounds.Height <= 0)
             return;
 
-        // The press point is in owner coordinates; the ripple works in presenter-local ones.
-        var local = PressPositionMapper?.Invoke(origin) ?? (_owner.TranslatePoint(origin, presenter.Visual) ?? origin);
+        // MappedInteractionSource works in physical coordinates on both sides.
+        // In RTL the owner and the indicator can have different widths, even
+        // when both are mirrored and the source applies no offset.
+        var local = PressPositionMapper is { } map
+            ? presenter.Visual.ReflectLayoutMirror(map(_owner.ReflectLayoutMirror(origin)))
+            : _owner.TranslatePoint(origin, presenter.Visual) ?? origin;
 
         // CommonRipple finishes every older animation before adding a new press. This matters for
         // rapid taps: the old wave is allowed to complete while the new one starts independently.
@@ -329,10 +393,13 @@ internal sealed partial class MaterialInteractionController
             RippleRadius,
             (float)Avalonia.Layout.LayoutHelper.GetLayoutScale(presenter.Visual));
         _ripples.Add(ripple);
+        InitializeIndication();
+        var pending = _pendingMeasure is not null;
         _ = ripple.Motion.Launch(async ct =>
         {
             try
             {
+                if (pending && !await ripple.Motion.WaitForNextFrameAsync(ct)) return;
                 await ripple.AnimateAsync(presenter.OnInteractionFrame, ct);
             }
             finally
@@ -366,9 +433,54 @@ internal sealed partial class MaterialInteractionController
             ripple.Finish();
     }
 
+    // Core CanvasLayersComposeScene.processPress delivers Press directly. With
+    // no previous mouse position, Enter follows on Move, a layout re-hit, or
+    // processRelease. It must not get ahead of the click's Focus interaction.
+    private enum HoverCheck { None, FirstPress, NewTarget }
+    private IDisposable? _hoverFrame;
+    private bool _layoutBeforeFrame;
+
+    private HoverCheck PendingHover
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            _hoverFrame?.Dispose();
+            _hoverFrame = null;
+            _layoutBeforeFrame = false;
+            if (field == HoverCheck.FirstPress) _owner.LayoutUpdated -= OnFirstPressLayout;
+            if (value == HoverCheck.FirstPress) _owner.LayoutUpdated += OnFirstPressLayout;
+            field = value;
+        }
+    }
+
+    private void OnFirstPressLayout(object? sender, EventArgs e)
+    {
+        if (PendingHover != HoverCheck.FirstPress) return;
+        if (_hoverFrame is not null) _layoutBeforeFrame = true;
+        else RecheckHover();
+    }
+
+    private void RecheckHover()
+    {
+        // Capture can leave IsPointerOver true as the button moves away.
+        // HitPathTracker recalculates the captured path in local coordinates.
+        var root = TopLevel.GetTopLevel(_owner);
+        FinishHoverCheck(root is not null && LastPointerPosition(root) is { } screen
+            && root.TranslatePoint(root.PointToClient(screen), _owner) is { } position
+            && new Rect(_owner.Bounds.Size).Contains(position));
+    }
+
+    private void FinishHoverCheck(bool inside)
+    {
+        PendingHover = HoverCheck.None;
+        Set(InteractionState.Hovered, inside);
+    }
+
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!ObservePointerPresses) return;
+        if (!ObservedInput.HasFlag(InteractionState.Pressed)) return;
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
         // A descendant button can consume the press. Observe the owner's native class
         // handler above, rather than giving its clickable ancestor a second ripple.
@@ -377,7 +489,28 @@ internal sealed partial class MaterialInteractionController
         if (IsEnabled && e.GetCurrentPoint(_owner).Properties.IsLeftButtonPressed)
         {
             _pressedPointer = e.Pointer;
+            if (_owner is Button { Focusable: true, IsFocused: false } button &&
+                MaterialInputMode.IsDesktopTouch(e.Pointer))
+            {
+                // Avalonia waits for touch release. Desktop clickable requests
+                // focus on down, before emitting the press interaction.
+                button.Focus(NavigationMethod.Pointer, e.KeyModifiers);
+                if (_pressedPointer != e.Pointer || !button.IsPressed || !IsEnabled) return;
+            }
             StartPress(e.GetPosition(_owner));
+            if (PendingHover != HoverCheck.None && e.Pointer.Type == PointerType.Mouse &&
+                ObservedInput.HasFlag(InteractionState.Hovered) && Motion is { } motion)
+            {
+                // A native editor losing focus can lay out before the first
+                // composition. Core re-hits after that frame's layout. A press
+                // with no layout still needs a real move or release.
+                _hoverFrame ??= motion.ScheduleFrameCommit(() =>
+                {
+                    _hoverFrame = null;
+                    if (PendingHover == HoverCheck.NewTarget) FinishHoverCheck(_owner.IsPointerOver);
+                    else if (_layoutBeforeFrame) RecheckHover();
+                });
+            }
         }
     }
 
@@ -390,11 +523,9 @@ internal sealed partial class MaterialInteractionController
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-        if (_hoverNeedsMove && IsEnabled && !IsFromHostedPopup(e.Source))
-        {
-            _hoverNeedsMove = false;
-            Set(InteractionState.Hovered, new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
-        }
+        if (PendingHover != HoverCheck.None && e.Pointer.Type != PointerType.Touch &&
+            ObservedInput.HasFlag(InteractionState.Hovered) && IsEnabled && !IsFromHostedPopup(e.Source))
+            FinishHoverCheck(new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
         if (!ReferenceEquals(_pressedPointer, e.Pointer)
             || new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)))
             return;
@@ -406,18 +537,27 @@ internal sealed partial class MaterialInteractionController
         EndPress(cancelled: true);
         if (e.Pointer.Captured is Visual captured
             && (ReferenceEquals(captured, _owner) || _owner.IsVisualAncestorOf(captured)))
-            e.Pointer.Capture(null);
+        {
+            // Capture(null) would also send capture loss to the pending pager
+            // when leaving a button before reaching the pager's touch slop.
+            var pending = e.Pointer.Type == PointerType.Mouse ? null : _owner.GetVisualAncestors()
+                .OfType<InputElement>()
+                .FirstOrDefault(element => element is IScrollGestureSource source && source.IsWaitingForDrag(e.Pointer));
+            e.Pointer.Capture(pending);
+        }
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!ObservePointerPresses) return;
-        _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
-        if (e.InitialPressMouseButton == MouseButton.Left)
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        if (ObservedInput.HasFlag(InteractionState.Pressed))
         {
+            _keyboardPressCenter = new Rect(_owner.Bounds.Size).Center;
             _pressedPointer = null;
             EndPress();
         }
+        if (e.Pointer.Type == PointerType.Mouse && PendingHover == HoverCheck.FirstPress)
+            FinishHoverCheck(new Rect(_owner.Bounds.Size).Contains(e.GetPosition(_owner)));
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -425,7 +565,8 @@ internal sealed partial class MaterialInteractionController
         // Compose clickable emits a centred press for keyboard activation. Limit this bridge to
         // Button-derived owners so a space typed into an editor cannot start a ripple on its
         // surrounding container.
-        if (_owner is not Button || !ReferenceEquals(e.Source, _owner) || e.Key is not (Key.Space or Key.Enter))
+        if (!ObservedInput.HasFlag(InteractionState.Pressed) || _owner is not Button
+            || !ReferenceEquals(e.Source, _owner) || e.Key is not (Key.Space or Key.Enter))
             return;
 
         // Observe feedback only; the owner retains its keyboard activation semantics.
@@ -433,11 +574,9 @@ internal sealed partial class MaterialInteractionController
         // is the Surface container, not its outer minimum-interactive allocation. Mapped
         // sources (navigation items) instead originate in the owner before their mapping.
         // Pointer input replaces this zero with the last observed clickable bounds' centre.
-        var origin = _keyboardPressCenter ?? (PressPositionMapper is null && Presenter is { } surface
-            // Compose's zero is physical top-left even in RTL. Avalonia mirrors the local
-            // drawing axes, so its equivalent is the right edge of the RTL presenter.
-            ? surface.TranslatePoint(surface.FlowDirection == FlowDirection.RightToLeft
-                ? new Point(surface.Bounds.Width, 0) : default, _owner) ?? default : default);
+        var clickable = PressPositionMapper is null && Presenter is { } surface ? surface : _owner;
+        var origin = _keyboardPressCenter ??
+            clickable.TranslatePoint(clickable.ReflectLayoutMirror(default), _owner) ?? default;
         if (_source is not null)
         {
             if (IsEnabled && !_nativeKeyPresses.ContainsKey(e.Key))
@@ -452,7 +591,8 @@ internal sealed partial class MaterialInteractionController
 
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
-        if (_owner is Button && ReferenceEquals(e.Source, _owner) && e.Key is (Key.Space or Key.Enter))
+        if (ObservedInput.HasFlag(InteractionState.Pressed) && _owner is Button
+            && ReferenceEquals(e.Source, _owner) && e.Key is (Key.Space or Key.Enter))
         {
             if (_source is not null)
             {
@@ -464,6 +604,7 @@ internal sealed partial class MaterialInteractionController
 
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
+        if (!ObservedInput.HasFlag(InteractionState.Focused)) return;
         if (e.Handled && (_presenter?.ObserveHandledFocus != true || !ReferenceEquals(e.Source, _owner)))
             return;
 
@@ -473,7 +614,7 @@ internal sealed partial class MaterialInteractionController
         if (_owner.IsFocused && !_interaction.HasFlag(InteractionState.Focused))
         {
             var mode = MaterialInputMode.For(_owner);
-            mode?.ObserveFocusNavigation(e.NavigationMethod);
+            mode?.ObserveFocusNavigation(e.NavigationMethod, _pressedPointer);
             _indicationFocused = mode?.IsKeyboard ?? true;
         }
         Set(InteractionState.Focused, _owner.IsFocused);
@@ -488,10 +629,8 @@ internal sealed partial class MaterialInteractionController
         try { CancelSourceInput(); }
         finally { _deferSourceStateLayer = false; }
         _pressedPointer = null;
-        // A new hoverable node waits for pointer input. The native owner can remain
-        // pointer-over while its feedback template is replaced, so no new Enter is
-        // guaranteed; the next Move must be able to restore hover as well.
-        _hoverNeedsMove = true;
+        PendingHover = HoverCheck.None;
+        _enabledUnderPointer = false;
         // A hoisted source owns externally emitted interactions. Disabling native input only
         // cancels the native starts above, not an external drag/focus/press in the same source.
         if (_source is not null)
@@ -557,8 +696,8 @@ internal sealed partial class MaterialInteractionController
         Changed?.Invoke();
         // Starting a ripple can notify before a source event has finished processing.
         _presenter?.UpdateElevation(_owner, this, updateInteraction: sourceEvent || _source is null);
-        // Disabling or replacing a source cancels Clickable's press during composition. Its shape
-        // observer invalidates the following composition, unlike cancellation by a pointer event.
+        // Disabling cancels Clickable's press during composition. Its shape observer
+        // invalidates the following composition, unlike cancellation by a pointer event.
         if (deferShape && Motion is { } motion && !motion.Lifetime.IsCancellationRequested)
         {
             _presenter?.DeferShapeInteraction();
@@ -592,11 +731,11 @@ internal sealed partial class MaterialInteractionController
         // focus-over-hover priority is observably wrong when a pointer enters an already focused
         // control.
         var sourceInteraction = _sourceInteractions.LastOrDefault(e => !_previousIndicationStarts.Contains(e)
-            && StateOf(e) != InteractionState.Pressed && (StateOf(e) != InteractionState.Focused || _indicationFocused));
+            && e.StartState != InteractionState.Pressed && (e.StartState != InteractionState.Focused || _indicationFocused));
         var topmost = _source is null
             ? _interactions.LastOrDefault(state => !_previousNativeIndicationStates.Contains(state)
                 && state != InteractionState.Pressed && (state != InteractionState.Focused || _indicationFocused))
-            : sourceInteraction is null ? InteractionState.None : StateOf(sourceInteraction);
+            : sourceInteraction?.StartState ?? InteractionState.None;
 
         // Ripple.StateLayer stores and animates alpha as Float, including token values.
         var targetOpacity = (float)OpacityFor(topmost);
@@ -642,7 +781,8 @@ internal sealed partial class MaterialInteractionController
 
     private void DrawRipples(DrawingContext context, IBrush brush, Size size)
     {
-        var mirrored = _presenter?.IsRippleMirrored == true;
+        if (_pendingMeasure is not null) return;
+        var mirrored = _presenter?.Visual.HasMirroredCoordinates() == true;
         foreach (var ripple in _ripples)
             ripple.Draw(context, brush, OpacityFor(InteractionState.Pressed), size, RippleFollowsPresenterCenter, mirrored);
     }

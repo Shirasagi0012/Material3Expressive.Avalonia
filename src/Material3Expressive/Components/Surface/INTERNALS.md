@@ -52,14 +52,21 @@ ShapeAnimation 是必须就绪的内部可空输入，null 仅表示绑定暂未
 显式无效规格不越过它选择主题默认。资源、主题和挂载位置的更新由绑定传入，状态与动画
 生命周期仍由现有 Surface/controller 负责。
 
-Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteractionPresenter.cs) 提供模板坐标、实时状态层透明度、波纹镜像和绘制回调。
+Surface 通过 [IInteractionPresenter](../../Foundation/Interaction/IInteractionPresenter.cs) 提供模板坐标、实时状态层透明度和绘制回调。
+控制器以实际绘制节点的布局镜像决定波纹坐标，圆角和自定义形状使用同一规则。
 控制器持有挂载租约，替换呈现器时先重置旧呈现器的动效，再释放动画作用域。
-[按钮高度绑定](MaterialSurface.Elevation.cs) 在呈现器侧识别按钮配置属性，使用交互控制器当前挂载的动画作用域。
-普通按钮与悬浮按钮分别保留自己的高度算法，共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
+本轮授权将 [高度绑定](MaterialSurface.Elevation.cs) 改为由宿主通过 Avalonia 属性元数据指定配置来源。
+[普通按钮](../Button/Button.cs) 与 [悬浮按钮](../FloatingActionButton/FloatingActionButtonElevation.cs) 各自实现 `ISurfaceElevation`，负责选择交互、判定是否更新配置和维护动画。两者共用按压、悬停和焦点的到达顺序，拖动不参与高度选择。
+表面只读取当前宿主声明的属性并持有本次挂载的播放对象。更具体的宿主声明优先，即使配置是空值也不会转用基类策略。这样自定义模板仍可用自己的静态表面高度，且无需重复绑定或同步配置副本。
 更换或移除呈现表面时，`ResetMotion` 先解除此表面的高度绑定，再清理形状和描边，最后由交互控制器释放作用域。
 
+本轮授权修正阴影光源更新。固定 Core 的 `RootNodeOwner.skiko.kt` 在容器尺寸或画布位置变化后调用 `SkiaGraphicsContext.setLightingInfo`。Avalonia 在 `Render` 时记录窗口光源，`CompositingRenderer.Resized` 不会重录位置和尺寸不变的子树。只在已挂载且阴影高度为正时通过 [ObserveViewport](../../../../modules/MaterialSkiaShadow/README.md#retained-shadow-bounds) 监听 `ClientSize`、缩放及影响模糊范围的祖先变换，失效重绘但不触发布局。高度归零或卸载后解绑。零面积窗口跳过绘制，恢复尺寸后重新取光源。
+
 绘制顺序为 Surface 自身阴影与背景、`_chrome` 中被裁剪的 Child、交互覆盖、独立描边；
-Toggle/Split 的内部选中覆盖按其额外状态接入。Avalonia Border 的自身 Render 不能覆写，且
+Toggle/Split 的内部选中覆盖按其额外状态接入。仅接入 ButtonInteraction 的切换按钮使用上一提交帧的选中值。
+Split 的 :checked 样式可早于 IsCheckedChanged 写入目标形状，不能等到事件发出后才冻结覆盖层。
+未接入该收集器或已经解绑时直接读取 ButtonSurfaceState.IsChecked。
+Avalonia Border 的自身 Render 不能覆写，且
 BorderThickness 会改变内容测量，因此描边不能简单移回 `_chrome` 或 Surface 的前置 Render。
 
 `_chrome` 承担 Child 的逻辑继承关系、Padding、测量和排列，Background 保持为空；
@@ -70,13 +77,16 @@ Surface.Render 按同一有效圆角绘制 tonal tint 后的背景，对应上�
 非均匀描边的原生 Border 子层也绑定其父层方向，使各层沿用 Surface 的同一局部坐标，避免 RTL 二次镜像。
 该绑定跟随运行时方向变化；没有交换公开 CornerRadius 的角值，也没有改变内容的逻辑继承关系。
 均匀线宽沿固定上游物理像素 ceil 后向内绘制；非均匀 Thickness 保留 Avalonia Border 分支。
-普通零线宽无描边，Toggle/Split 描边动画才启用内部 hairline 语义。确认原因、范围和依据见
-[Surface 圆角描边决定](../../../../docs/DECISIONS.md)。
+普通零线宽无描边。Toggle 在非正动画线宽时同样不绘制，Split 沿用普通表面。
+Outlined 文本框显式开启 Foundation 的零宽 hairline。
+见 [Surface 圆角描边决定](../../../../docs/DECISIONS.md#14-surface-圆角描边) 和 [Toggle 动画依据](../ToggleButton/INTERNALS.md)。
 
 Tonal elevation 在 `_chrome` 上传递累积值，当前 Surface 读取祖先值后加上自己的非负值。
 着色门槛是纯色画刷的 Color 与当前 Surface Token 精确相等；Background 属性本身不被改写，
 只换实际绘制画刷。主题、资源、父级与 elevation 变化需重新解析；阴影高度不参与累加。
 着色 alpha 为 `((4.5 * log(elevation + 1)) + 2) / 100`，颜色合成保留画刷 Opacity。
+本轮授权将可变纯色画刷的原地变化纳入着色判定。背景色改变时可进入或退出着色，
+状态层与选中覆盖重新读取当前颜色和透明度。替换画刷时解除旧弱订阅。
 
 仅当 TemplatedParent 是启用 `MaterialInteraction.IsInteractive` 的 Control 时，Surface 才在
 attach 接入 owner 的控制器。独立 Surface 不注册一套输入状态机。detach 释放 attachment，
@@ -89,12 +99,15 @@ Button、IconButton、ToggleButton 和 SplitButton 模板通过 [ButtonSurfaceSt
 两条路径保留各自缺少按压目标时的处理。路径回到默认形状，圆角仍可使用选中半径。
 [AnimatedButtonBorder](AnimatedButtonBorder.cs) 由表面在动画作用域内创建，向同一 `SurfaceOutline` 提交笔画宽度和颜色。
 其换源重建 indication 时使用现有控制器的保留 Surface motion 选项，不能连带取消记忆中的形变。
-IconButton 形状实例重建还会使 ripple 的 focusRingShape 身份改变，须清除旧 indication；首次配置和
+IconButton 通过宿主属性元数据声明形状实例重建还会使 ripple 的 focusRingShape 身份改变，须清除旧 indication；首次配置和
 每帧形变采样不会触发这次清理，详见该组件的 [生命周期说明](../IconButton/INTERNALS.md#外部交互源与形变生命周期)。
+分裂按钮模板已声明使用全宽外角。其子布局需要未经归一化的圆角，形变时沿用这一条件重新排列，无需识别具体子控件。
 背景、描边、阴影、ripple clip 必须共用实际圆角；尺寸变化与 spring 过冲还要归一化轮廓。
 静态目标同样参与归一化，不再依赖是否存在形状动画。内部 CornerShape.Defined 将公开 CornerRadius
 中精确的 1000 值按既有 Full 约定解析为 50%，普通数值保持 DIP；Split 的静止/按压 Full 为 100%，
-选中 Circle 为 50%，由模板显式提供上下文。普通 1000 DIP 与 Full 仍无法由现有公开类型区分。
+选中 Circle 为 50%，由模板显式提供上下文。旧属性无法区分 1000 DIP 和 Full。
+本轮授权保留旧值，[CornerShape](../../Foundation/Interaction/CornerShape.cs) 统一提供 Full、百分比解析及旧 Chip 构造器的单位转换。
+需要 1000 DIP 时用 `new RoundedCornerShape(1000)`。搜索只识别四角全为 Full 的默认形状，保留自身的进度和返回手势规则。
 动画先按当前尺寸解析端点并插值，再按 CornerBasedShape 的两侧比例限制生成外圆角；后端圆角路径
 仍执行 Skia 的重叠半径 fit。第三目标保存带固定进度的 CornerShape.Blend，不冻结为旧尺寸的数值。
 反向保留进度/速度翻转，0/1 边界复用端点。Split 光学偏移读取归一化前的角值。
@@ -129,20 +142,59 @@ Tooltip 的内部 `SetContainerGeometry` 接入背景、内容 clip 与阴影的
   未匹配释放不激活，换源/禁用/失焦/卸载清理。共享 controller 继续负责每个键的事件配对和波纹。
   原生输入连到一个私有或外部 MaterialInteractionSource，换源取消旧的自身输入并重建 indication，
   卸载断开源；外部事件不产生业务操作。模板绘制部分继续由 MaterialSurface 自身释放。
-- 自定义路径 Shape 已接入，完整 Compose semantics 尚未实现。UIA 通过 Custom 类型和 Invoke/SelectionItem/Toggle
-  表达上游未指定 role 的语义；屏幕阅读器实际表现未经验证。
-- 原生 ContentPresenter 可以传播 Stretch 分配，但不能令任意显式 Width/Height 子控件服从 Compose
-  Box 的最小约束。该边界不是已接受的语义等价：推荐先明确全库父级最小约束传递能力，
-  不在 Surface 内改写调用者的尺寸属性。例如 Width=120 的 Surface 内部 Width=32 的子节点，
-  Avalonia 保留 32，Compose Modifier.size(32.dp) 在紧约束下可成为 120；变更会影响其他内容容器，待维护者决定。
+- 固定两端 `Surface.kt` 的静态重载设置 `isContainer = true`，并保留独立子项。此前复用 Avalonia
+  的默认空角色，直接使用时分组不进控件视图。本轮授权由静态表面的 Group 暴露原生子树。
+  模板零件仍使用空角色，窗格和调整手柄的代码生成绘制层指定 Raw。回退见[使用限制](README.md#使用限制与注意事项)。
+  交互重载共用一个默认 Custom 角色及原生 Invoke。SelectionItem 和 Toggle 分别保留状态通知与受控请求。
+  角色与名称可由应用覆盖。没有照搬 Compose 的修饰符树或用第二个 Invoke 覆盖点击，
+  上层提示的长按显示仍由声明的 UIA 动作提供。
+  `StandaloneSurfaceGroupsItsLiveChildrenWithoutAddingTemplateControls` 和 `PaneResizeTests`
+  验证隐藏、替换、控件角色和声明层。屏幕阅读器实际表现未经验证。
+- 本轮授权按固定 `Surface.kt` 的 `Box(propagateMinConstraints = true)` 传递内容约束，
+  见[共享决定 §66](../../../../docs/DECISIONS.md#66-直接内容的尺寸约束本轮授权)。
+  独立表面处理直接子项。组件模板中作为绘制零件的 MaterialSurface 不接管宿主布局。
+  交互式表面的默认模板把拥有者的实际宽高和上下限绑定给呈现器，最小交互留白留在外层。
+  只有 Stretch 轴传播下限，其余对齐仍允许小内容。
 - 非均匀 Thickness 描边沿用原生绘制。
 - 既有阴影坐标与栅格差异按共享决定的特定范围保留。
 - 各真实桌面后端、设备 DPI 切换和全部调用方组合的视觉一致性未经验证。
-- Button 快速反向时，部分 Core 重复截图和额外截图曾出现波动。参考重复性需单独查看 case.yaml。
+- **方向单独改变时保持背景、裁剪和通用描边同步（本轮授权）。**
+  固定 AndroidX 与 Core 的 foundation/Border.kt:165 把 CacheDrawModifierNode 挂到
+  BorderModifierNode 下。ui/node/LayoutNode.kt:755 以不带类型的 headToTail 发送方向变更。
+  NodeChain.kt:685 只遍历外层节点，DelegatingNode 未向委托转发。DrawModifier.kt:313
+  虽声明 onLayoutDirectionChange 会清缓存，单独换向时收不到。尺寸改变则经
+  NodeCoordinator.kt:263 的 visitNodes(Nodes.Draw) 和 dispatchForKind 通知委托，
+  DrawModifier.kt:291 在 onMeasureResultChanged 清缓存。
+  `material-shape.dynamic.{click,card,elevated,outlined}.resize.{ltr,rtl}` 共 56 张图，
+  仅 8 张 33 ms 的方向切换图超差，Core 描边仍指向旧方向，49 ms 恢复尺寸后都在原容差内。
+  本地保留按最新方向失效的行为，避免在不再调整尺寸时边框一直与命中区分离。
+  GenericOutline_FollowsBackgroundAndClipBeforeAnyResize 检查无尺寸变化的两次换向。
+  无外部迁移。升级 Core 时复跑这 8 例，若通知链已修正便删除本差异记录。
+  同族 Button 快速反向的少量 Core 重复/额外截图也可能不稳定，Avalonia 重复稳定；分别读取 case.yaml，
+  不把两端 withinTolerance 等同于参考重复性通过。
 
 固定两端 MaterialShapes.kt 的 RoundedPolygon.toShape 使用 internal/ShapeUtil.kt 构造物理方向路径。`RoundedPolygonShape` 按起始角构造三次曲线，源形状或角度变化时重建。每次请求独立返回按目标尺寸缩放和居中的轮廓。未归一化输入原样传入，RTL 保留多边形的物理朝向。
 
-`polygon-shape` 八例覆盖花形裁剪、扇形缩放和起始角变化、描边卡片、心形按钮按压。6 例在既有容差内，2 个 RTL 扇形用例仍有超差。对比 Card 原图，两端轮廓的物理朝向一致，差异集于弧形描边边缘；同一图形在 Compose 的 LTR/RTL 原图完全相同，Avalonia 两张原图的绿色通道最大差 75。此渲染差异仍保留。
+### 通用路径的物理像素（本轮授权）
+
+原先在镜像后的本地路径上描边、求差再翻转位图。浮点布尔运算与覆盖率采样在两种方向下不对称。
+[PathBorderDrawing](../../Foundation/Rendering/PathBorderDrawing.cs) 先合并布局的实际镜像与路径变换，
+再按物理方向生成遮罩，回放时抵消该镜像。路径本身的变换、逻辑切角方向与内容布局保持独立。
+普通描边和焦点环共享快照、位图和位置缓存。轮播圆角仍在已平移的局部原点重放。
+形状换源时释放显示图像，保留上游按布局尺寸复用较大 Alpha8 缓冲的规则，卸载时释放两者。
+
+复查 `polygon-shape.{card.fan,surface.live}.{ltr,rtl}`。卡片单帧和缩放、旋转、换向共 8 对
+本地 LTR/RTL 图像的最大通道差从 78、104 降到 0，和 Core 一样方向间逐像素相同。跨端的 16 张图均在原容差内。
+PhysicalPolygonBorder_KeepsItsRasterAcrossLayoutDirectionChanges 只画边框，回退后可独立复现差异。
+
+### 非对称圆角描边（本轮授权）
+
+固定 foundation、material3-ripple 的 Border.kt 都从外圆角矩形减去按各角独立收缩的内轮廓。
+焦点环还包含外层的 inset。Core 的 SkiaBackedPath 用逆时针圆角矩形，原先的 SVG 弧转写在布尔差集边缘
+会有不同的覆盖率。实色非对称描边现在共用 RoundedBorderDrawing，直接在物理像素中保留圆锥曲线。
+已验证半透明父层、可变画刷、1.5 和 2 倍密度、宽描边与双向切换。无 Skia 画布时验证了相同路径转成位图的
+尺寸及 alpha，第三方后端合成仍待实机。渐变沿用 Avalonia 画刷坐标和原生差集，非均匀粗细继续交给 Border。
+回退此批会恢复原生弧段差集，ListItem 的 4 条空格轨迹可复现边缘差异。
 
 ## 4. 验证入口
 
@@ -177,6 +229,10 @@ ListItem 的单一 indication 在 clip(shape) 内，独立 Surface 焦点 indica
 
 <a id="公开逻辑圆角与混合形状2026-11-08"></a>
 
+### 阴影与内容分别裁剪（本轮授权）
+
+普通 Surface 仍只对内容裁剪一次。只有同时拥有内部子控件和其 Clip 的模板可以使用 `ClipChildToShadow`。当前只由[浮层窗格](../PaneScaffold/INTERNALS.md#浮层拖拽尺寸)选择。两层共用当前方向和尺寸下的路径或圆角。透明背景不遮盖阴影，零高度不留第二层裁剪。
+
 ## 公开逻辑圆角与混合形状
 
 RoundedCornerShape 按固定 Foundation RoundedCornerShape.kt/CornerBasedShape.kt 保留逻辑 DIP/百分比，
@@ -196,3 +252,7 @@ AndroidX/Core ColorScheme.kt 仅 toString 实现不同；applyTonalElevation 与
 
 行为入口：TonalElevationEnvironmentTests；双端入口：tonal-elevation，覆盖四个 Surface 入口、明暗、继承/覆盖、
 自定义色、阴影和运行时开关/累计高度更新。没有改变已有 tint 公式、动画规格或比较容差。
+
+## 背景与裁剪的先后（本轮授权）
+
+默认仍按 `Surface.kt` 的 `background().clip()` 绘制。仅在固定上游把 `drawBehind` 放在 `graphicsLayer(clip = true)` 内的模板中设置内部 `ClipBackground`。阴影继续在外部。两种次序的区别可见于部分覆盖的抗锯齿边缘，不可把所有 Surface 的背景移进裁剪层。

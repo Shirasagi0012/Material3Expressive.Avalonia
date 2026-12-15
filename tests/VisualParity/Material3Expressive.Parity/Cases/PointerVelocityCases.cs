@@ -12,6 +12,9 @@ public sealed class PointerVelocityCases
 {
     public static IEnumerable<CaseData<PointerVelocityConfig>> Configurations()
     {
+        yield return new("dynamic.threshold", "Mouse reaches the desktop slop exactly", new([100, 99.875f], [1000, 17000], 33000));
+        yield return new("dynamic.below", "Mouse stays below slop", new([100, 99.9375f], [1000, 17000], 33000));
+        yield return new("dynamic.before-drag", "Only down and dragging samples contribute to release", new([100, 99.9375f, 91], [1000, 17000, 33000], 49000));
         yield return new("dynamic.two-points", "down and one slop-crossing move", new([100, 80], [1000, 17000], 33000));
         yield return new("dynamic.three-points", "constant velocity with two moves", new([100, 84, 68], [1000, 17000, 33000], 49000));
         yield return new("dynamic.before-slop", "Include a move below the 0.125 DIP mouse slop in the release velocity", new([100, 99.9375f, 80], [1000, 17000, 33000], 49000));

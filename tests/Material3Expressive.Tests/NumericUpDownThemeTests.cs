@@ -21,6 +21,7 @@ using Material3Expressive.Styles;
 using MaterialSymbols;
 using static Material3Expressive.Tokens.MaterialTokens;
 using Xunit;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -52,11 +53,14 @@ public sealed class NumericUpDownThemeTests
         window.Close();
     }
 
-    [AvaloniaFact]
-    public void Container_IsDrawnOnlyByTheTextFieldEvenWithFluent()
+    [AvaloniaTheory]
+    [InlineData(false, 56)]
+    [InlineData(true, 57)]
+    public void Container_IsDrawnOnlyByTheTextFieldEvenWithFluent(bool empty, double height)
     {
-        var nud = new NumericUpDown { Value = 5, Width = 280 };
-        var reference = new TextBox { Width = 280 };
+        // Compare the same displayed text. The empty Roboto paragraph is taller.
+        var nud = new NumericUpDown { Value = empty ? null : 5, Width = 280 };
+        var reference = new TextBox { Text = empty ? "" : "5", Width = 280 };
         var window = Show(nud, reference, fluent: true);
         var box = TextBox(nud);
         Assert.Same(box, nud.GetVisualChildren().Single());
@@ -64,6 +68,8 @@ public sealed class NumericUpDownThemeTests
         Assert.Equal(default, nud.BorderThickness);
         Assert.DoesNotContain(nud.GetVisualDescendants(), v => v is Border border && border.TemplatedParent == nud);
         Assert.DoesNotContain(nud.GetVisualDescendants(), v => v is DataValidationErrors);
+        Assert.Equal(reference.Text, box.Text ?? "");
+        Assert.Equal(new Size(280, height), reference.Bounds.Size);
         Assert.Equal(reference.Bounds.Size, box.Bounds.Size);
 
         // Pixels: edges and interior match a plain Material TextBox exactly (Fluent would add its
@@ -131,6 +137,78 @@ public sealed class NumericUpDownThemeTests
         nud.AllowSpin = false;
         window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null); Draw(window);
         Assert.Equal(0, nud.Value);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, KeyDeviceType.Keyboard, XYFocusNavigationModes.Keyboard)]
+    [InlineData(false, KeyDeviceType.Keyboard, XYFocusNavigationModes.Keyboard)]
+    [InlineData(true, KeyDeviceType.Gamepad, XYFocusNavigationModes.Gamepad)]
+    [InlineData(false, KeyDeviceType.Remote, XYFocusNavigationModes.Remote)]
+    public void EditorArrows_RespectNavigationModePerDevice(bool show, KeyDeviceType device, XYFocusNavigationModes mode)
+    {
+        var nud = new NumericUpDown { Value = 5, ShowButtonSpinner = show };
+        var window = Show(nud);
+        var box = TextBox(nud);
+        box.Focus();
+        XYFocus.SetNavigationModes(nud, mode);
+        Draw(window);
+        PressUp();
+        Assert.Equal(5, nud.Value);
+
+        XYFocus.SetNavigationModes(nud, XYFocusNavigationModes.Disabled);
+        Draw(window);
+        PressUp();
+        Assert.Equal(6, nud.Value);
+        window.Close();
+
+        void PressUp() => box.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up, KeyDeviceType = device
+        });
+    }
+
+    [AvaloniaFact]
+    public void HiddenSpinner_StillTracksOwnerAndDoesNotConsumeDisabledArrows()
+    {
+        var nud = new NumericUpDown { Value = 5 };
+        var window = Show(nud);
+        var spinner = Spinner(nud);
+        var box = TextBox(nud);
+        box.Focus();
+        nud.ShowButtonSpinner = false;
+        Draw(window);
+        nud.AllowSpin = false;
+        Draw(window);
+        Assert.False(spinner.AllowSpin);
+        // TextBox consumes Down when it moves the caret. Start at the last line's end.
+        box.CaretIndex = box.Text!.Length;
+        var key = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down };
+        box.RaiseEvent(key);
+        Assert.False(key.Handled);
+        Assert.Equal(5, nud.Value);
+        nud.AllowSpin = true;
+        Draw(window);
+        box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+        Assert.Equal(4, nud.Value);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void MouseWheel_RespectsHandledInputInsideCustomSlots()
+    {
+        var nud = new NumericUpDown { Value = 5 };
+        var icon = new Border { Background = Brushes.Red, Width = 24, Height = 24 };
+        var handled = 0;
+        icon.PointerWheelChanged += (_, e) => { handled++; e.Handled = true; };
+        MaterialTextField.SetLeadingIcon(nud, icon);
+        var window = Show(nud);
+        TextBox(nud).Focus();
+        Draw(window);
+        window.MouseWheel(icon.TranslatePoint(new Point(12, 12), window)!.Value, new Vector(0, 1));
+        Draw(window);
+        Assert.Equal(1, handled);
+        Assert.Equal(5, nud.Value);
         window.Close();
     }
 
@@ -357,16 +435,6 @@ public sealed class NumericUpDownThemeTests
         var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
         window.MouseMove(point); window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
         Draw(window);
-    }
-
-    static (int R, int G, int B) PixelAt(Avalonia.Media.Imaging.WriteableBitmap frame, int x, int y)
-    {
-        using var buffer = frame.Lock();
-        var row = new byte[buffer.RowBytes];
-        System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, buffer.RowBytes);
-        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-            ? (row[x * 4], row[x * 4 + 1], row[x * 4 + 2])
-            : (row[x * 4 + 2], row[x * 4 + 1], row[x * 4]);
     }
 
     static AnimationTestWindow Show(Control control, Control? sibling = null, bool fluent = false)

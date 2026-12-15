@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
+using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Foundation.Overlays;
 
@@ -41,7 +42,16 @@ internal sealed class DialogScrim : Control
     public IBrush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
     public static readonly StyledProperty<float> PaintOpacityProperty = AvaloniaProperty.Register<DialogScrim, float>(nameof(PaintOpacity), 1);
     public float PaintOpacity { get => GetValue(PaintOpacityProperty); set => SetValue(PaintOpacityProperty, value); }
+    private BrushSnapshotObserver? _ink;
     static DialogScrim() => AffectsRender<DialogScrim>(BackgroundProperty, PaintOpacityProperty);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BackgroundProperty)
+            BrushSnapshotObserver.Track(ref _ink, Background, InvalidateVisual);
+    }
+
     public override void Render(DrawingContext context)
     {
         if (Background is ISolidColorBrush solid)

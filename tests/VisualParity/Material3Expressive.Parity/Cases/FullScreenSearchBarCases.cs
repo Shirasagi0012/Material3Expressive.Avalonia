@@ -14,6 +14,14 @@ public sealed class FullScreenSearchBarCases
             yield return new($"static.insets.{(rtl ? "rtl" : "ltr")}", "physical window insets", new(Rtl: rtl, FullScreen: true, Insets: true));
         foreach (var rtl in new[] { false, true })
             yield return new($"dynamic.input-clip.{(rtl ? "rtl" : "ltr")}", "padding precedes input clipping", new(Expanded: false, Rtl: rtl, Action: "open-close", FullScreen: true, Insets: true, FilledInput: true));
+        foreach (var rtl in new[] { false, true })
+            yield return new($"dynamic.safe-drawing.{(rtl ? "rtl" : "ltr")}", "safeDrawing in a new dialog scene",
+                new(Rtl: rtl, FullScreen: true, ContentHeight: 700, FilledInput: true, Action: "safe-drawing"));
+        foreach (var rtl in new[] { false, true })
+            yield return new($"dynamic.back-layout.{(rtl ? "rtl" : "ltr")}", "full-screen predictive layout, both physical edges",
+                new(Rtl: rtl, FullScreen: true, HostWidth: 600, Insets: true, ContentHeight: 260, FilledInput: true, Action: "back-layout"));
+        yield return new("static.parent-consumption", "page consumption outside the dialog scene",
+            new(FullScreen: true, Insets: true, ContentHeight: 700, Action: "parent-consumption"));
         yield return new("static.tall", "content constrained below input and padding", new(ContentHeight: 700, FullScreen: true));
         yield return new("static.real-placeholder", "Expanded dialog with a shared empty editor", new(FullScreen: true, Query: ""));
         yield return new("static.real-rtl", "Expanded dark dialog with a shared RTL query", new(Dark: true, Rtl: true, FullScreen: true, Query: "Material"));

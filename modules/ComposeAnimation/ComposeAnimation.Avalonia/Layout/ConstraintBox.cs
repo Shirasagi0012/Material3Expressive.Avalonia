@@ -9,7 +9,7 @@ namespace ComposeAnimation;
 /// per-axis maximum. Child Margin and Alignment are applied by the builder and placement helper.
 /// Layout follows Avalonia Panel stacking, not Compose Box contentAlignment.
 /// </summary>
-public sealed class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlacementHost
+public class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlacementHost
 {
     /// <summary>
     /// Pass the box's minimum or fixed size and any incoming minima to its children.
@@ -99,4 +99,16 @@ public sealed class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlace
             place(child, slot);
         }
     }
+}
+
+/// <summary>
+/// Compatibility name for existing markup. Like <see cref="ConstraintBox"/>, this
+/// participates in prediction only under an explicit <see cref="LookaheadRoot"/>.
+/// </summary>
+[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+public sealed class LookaheadBox : ConstraintBox
+{
+    // Precompiled callers resolve the static field against its declaring type.
+    public new static readonly StyledProperty<bool> PropagateMinConstraintsProperty =
+        ConstraintBox.PropagateMinConstraintsProperty;
 }

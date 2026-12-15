@@ -104,12 +104,10 @@ internal sealed class InsetFocusRingPresenter : Control
             _controller.IndicationReset += Reset;
         }
         owner.PropertyChanged += OwnerChanged;
-        AnimationScope.AddScopeChangedHandler(this, ScopeChanged);
     }
 
     internal void Disconnect()
     {
-        AnimationScope.RemoveScopeChangedHandler(this, ScopeChanged);
         if (_resourceParent is { } resourceParent) resourceParent.ResourcesChanged -= ResourcesChangedAtParent;
         _resourceParent = null;
         ((ISetInheritanceParent)this).SetParent(null);
@@ -132,7 +130,6 @@ internal sealed class InsetFocusRingPresenter : Control
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void ScopeChanged(object? sender, AnimationScopeChangedEventArgs e) => Reset();
     private void ResourcesChangedAtParent(object? sender, ResourcesChangedEventArgs e) =>
         ((ILogical)this).NotifyResourcesChanged(e);
     private void OwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -178,16 +175,8 @@ internal sealed class InsetFocusRingPresenter : Control
             _sentFocusCount += delta;
         }
         var wasFocused = _interactions.Any(e => e is MaterialInteractionEvent.Focus);
-        switch (interaction)
-        {
-            case MaterialInteractionEvent.Focus or MaterialInteractionEvent.HoverEnter or MaterialInteractionEvent.DragStart:
-                _interactions.Add(interaction); break;
-            case MaterialInteractionEvent.Unfocus e: _interactions.Remove(e.Start); break;
-            case MaterialInteractionEvent.HoverExit e: _interactions.Remove(e.Start); break;
-            case MaterialInteractionEvent.DragStop e: _interactions.Remove(e.Start); break;
-            case MaterialInteractionEvent.DragCancel e: _interactions.Remove(e.Start); break;
-            default: return;
-        }
+        if (!interaction.UpdateActive(_interactions, InteractionState.Focused | InteractionState.Hovered | InteractionState.Dragged))
+            return;
         var current = _interactions.LastOrDefault();
         var focused = _interactions.Any(e => e is MaterialInteractionEvent.Focus);
         // Preserve RippleNode's nested condition, including focus/hover interleavings.
@@ -196,10 +185,9 @@ internal sealed class InsetFocusRingPresenter : Control
             && insetRing && wasFocused != focused)
         {
             var candidate = focused ? FocusingAnimation : UnfocusingAnimation;
-            if (candidate is { } spec && double.IsFinite(spec.DampingRatio) && spec.DampingRatio >= 0
-                && double.IsFinite(spec.Stiffness) && spec.Stiffness > 0)
+            if (candidate is { IsReady: true } spec)
             {
-                _motion ??= AnimationScope.Get(this).CreateChild("Inset focus ring");
+                _motion ??= AnimationScope.CreateAttachment(this, "Inset focus ring");
                 if (_progress is null)
                 {
                     _progress = new Animatable<float>(new FloatConverter(), 0f, VisibilityThresholds.Float);
@@ -243,13 +231,13 @@ internal sealed class InsetFocusRingPresenter : Control
         if ((MaterialInteraction.GetFocusRingInnerColor(_owner) ?? _paintedDefaultInnerColor) is { } inner)
         {
             _innerBrush.Color = inner;
-            _inner.Draw(context, _innerBrush, Bounds.Size, Corners, scale,
+            _inner.Draw(context, _innerBrush, this, Corners, scale,
                 (float)metrics.InnerStrokeWidth * Progress, (float)metrics.InnerStrokeInset * Progress, ShapePath);
         }
         if ((MaterialInteraction.GetFocusRingOuterColor(_owner) ?? _paintedDefaultOuterColor) is { } outer)
         {
             _outerBrush.Color = outer;
-            _outer.Draw(context, _outerBrush, Bounds.Size, Corners, scale,
+            _outer.Draw(context, _outerBrush, this, Corners, scale,
                 (float)metrics.OuterStrokeWidth * Progress, (float)metrics.OuterStrokeInset * Progress, ShapePath);
         }
     }

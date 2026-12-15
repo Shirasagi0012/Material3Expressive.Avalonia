@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 
@@ -15,7 +14,6 @@ public partial class TextFieldDemo : Window
     private MaterialInteractionEvent.Focus? _previewFocus;
     public TextFieldDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         StateEditor.LineLimits = StatePreview.LineLimits = TextFieldLineLimits.MultiLine(2, 4);
         BookingCode.LineLimits = TextFieldLineLimits.SingleLine;
@@ -45,6 +43,32 @@ public partial class TextFieldDemo : Window
     }
 
     private TextFieldStateSnapshot? _savedDraft;
+    private void BoldDraft(object? sender, RoutedEventArgs e)
+    {
+        StateEditor.EditingState.Edit(buffer =>
+        {
+            if (!buffer.HasSelection) return;
+            var selection = buffer.Selection;
+            var start = System.Math.Min(selection.Start, selection.End);
+            var end = System.Math.Max(selection.Start, selection.End);
+            if (buffer.GetSpanStyles(selection).Any(span =>
+                span.Style.FontWeight == FontWeight.Bold && span.Range.Start <= start && span.Range.End >= end)) return;
+            buffer.AddStyle(new() { FontWeight = FontWeight.Bold }, start, end);
+        });
+    }
+    private void CenterDraft(object? sender, RoutedEventArgs e)
+    {
+        StateEditor.EditingState.Edit(buffer =>
+        {
+            if (!buffer.HasSelection) return;
+            var selection = buffer.Selection;
+            var start = System.Math.Min(selection.Start, selection.End);
+            var end = System.Math.Max(selection.Start, selection.End);
+            if (buffer.GetParagraphStyles(selection).Any(p => p.Range.Start == start && p.Range.End == end &&
+                p.Style.Alignment == TextAlignment.Center)) return;
+            buffer.AddParagraphStyle(new() { Alignment = TextAlignment.Center }, start, end);
+        });
+    }
     private void SaveDraft(object? sender, RoutedEventArgs e)
     {
         _savedDraft = StateEditor.EditingState.Save();

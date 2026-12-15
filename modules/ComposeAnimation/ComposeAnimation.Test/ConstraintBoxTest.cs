@@ -55,9 +55,8 @@ public class ConstraintBoxTest
         public LookaheadRoot Root { get; }
         public Window Window { get; }
 
-        public Fixture(Control child, params Control[] animations)
+        public Fixture(Control child)
         {
-
             Root = new LookaheadRoot { Width = 400, Height = 300, Child = child, UseLayoutRounding = false };
             Window = new AnimationTestWindow(Frames) { Width = 500, Height = 400, Content = Root };
             Window.Show();
@@ -255,7 +254,7 @@ public class ConstraintBoxTest
             UseLayoutRounding = false
         };
         var box = Box(size, overlay);
-        using var f = new Fixture(box, size, overlay);
+        using var f = new Fixture(box);
         Assert.Equal(new Size(100, 80), f.Root.Snapshot!.Results[box].Bounds.Size);
         Assert.Equal(new Point(60, 60), f.Root.Snapshot.Results[overlay].Bounds.TopLeft);
         Assert.Equal(0, f.Frames.PendingFrameCount);

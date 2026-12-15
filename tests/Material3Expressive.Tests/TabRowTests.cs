@@ -11,11 +11,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -55,6 +55,44 @@ public class TabRowTests
             window.UpdateLayout();
             Assert.Same(third, Assert.Single(events.OfType<MaterialInteractionEvent.DragCancel>()).Start);
             Assert.Equal(0, row.SelectedIndex);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ReplacingScrollStateCoalescesAndDetachDoesNotPublishAStaleViewport()
+    {
+        using var clock = new MotionTestClockScope();
+        var row = new TabRow { IsScrollable = true, Width = 220 };
+        for (var i = 0; i < 6; i++) row.Items.Add(new Tab { Content = $"Option {i}" });
+        var window = Show(row);
+        try
+        {
+            var viewer = row.GetVisualDescendants().OfType<TabRowChrome>().Single().Scroller;
+            var discarded = new TabRowScrollState(40);
+            row.ScrollState = discarded;
+            window.UpdateLayout();
+            var current = new TabRowScrollState(120);
+            row.ScrollState = current;
+            window.UpdateLayout();
+            Assert.Equal(0, viewer.Offset.X);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(0, discarded.ViewportSize);
+            Assert.Equal(220, current.ViewportSize);
+            Assert.Equal(120, viewer.Offset.X);
+            var detached = new TabRowScrollState(60);
+            row.ScrollState = detached;
+            window.UpdateLayout();
+            var root = window.Content;
+            window.Content = null;
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(0, detached.ViewportSize);
+            Assert.Equal(0, clock.PendingFrameCount);
+            window.Content = root;
+            window.UpdateLayout();
+            Assert.Equal(220, detached.ViewportSize);
         }
         finally { window.Close(); }
     }
@@ -174,6 +212,17 @@ public class TabRowTests
             var replacement = new TabRowScrollState(64);
             TabRowAppearance.SetScrollState(row, replacement);
             window.UpdateLayout();
+            // ScrollableTabData is keyed by the state object. A draw without the
+            // next composition frame must not publish the new viewport yet.
+            Assert.Equal(120, viewer.Offset.X);
+            Assert.Equal(0, replacement.ViewportSize);
+            Assert.Equal(int.MaxValue, replacement.MaxValue);
+            Assert.False(replacement.IsScrollInProgress);
+            state.ScrollTo(142);
+            Assert.Equal(120, viewer.Offset.X);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            window.UpdateLayout();
+            Assert.Equal(240, replacement.ViewportSize);
             Assert.Equal(64, viewer.Offset.X);
             state.ScrollTo(150);
             Assert.Equal(64, viewer.Offset.X);
@@ -318,6 +367,74 @@ public class TabRowTests
             Assert.Equal(1, row.SelectedIndex); Assert.Null(window.MotionRoot.Diagnostics.LastError);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StackedHeaderKeepsNonTextLabelsVisibleAndRespondsToBaselineChanges(bool native)
+    {
+        var label = new Border { Width = 36, Height = 16 };
+        var icon = new Border { Width = 24, Height = 24 };
+        Control header = native
+            ? new TabControl { Width = 120, Items = { new TabItem { Header = label, Icon = icon } } }
+            : new Tab { Width = 120, Content = label, Icon = icon };
+        var window = Show(header);
+        try
+        {
+            Check(50, 6);
+            TextBlock.SetBaselineOffset(label, 12);
+            Check(43, 11);
+            TextBlock.SetBaselineOffset(label, 9);
+            Check(46, 11);
+            MaterialTextBaseline.SetFirst(label, 5);
+            MaterialTextBaseline.SetLast(label, 14);
+            Check(49, 10);
+            label.ClearValue(TextBlock.BaselineOffsetProperty);
+            MaterialTextBaseline.SetFirst(label, null);
+            Check(41, 11);
+            MaterialTextBaseline.SetLast(label, null);
+            Check(50, 6);
+        }
+        finally { window.Close(); }
+
+        void Check(double labelY, double iconY)
+        {
+            window.UpdateLayout();
+            var presenter = Part<ContentPresenter>(header, "PART_Label");
+            Assert.Equal(labelY, presenter.Bounds.Y);
+            Assert.Equal(iconY, Part<ContentPresenter>(header, "PART_Icon").Bounds.Y);
+        }
+    }
+
+    [AvaloniaFact]
+    public void StackedHeaderUsesBothPlacedLabelLines()
+    {
+        var first = new Border { Width = 32, Height = 8 };
+        var second = new Border { Width = 32, Height = 8 };
+        MaterialTextBaseline.SetFirst(first, 6);
+        MaterialTextBaseline.SetFirst(second, 4);
+        var panel = new StackPanel { Spacing = 4, Children = { first, second } };
+        var tab = new Tab { Width = 120, Content = panel, Icon = new Border { Width = 24, Height = 24 } };
+        var window = Show(tab);
+        try
+        {
+            Check(47, 9);
+            second.IsVisible = false;
+            Check(49, 11);
+            second.IsVisible = true;
+            Check(47, 9);
+        }
+        finally { window.Close(); }
+
+        void Check(double labelY, double iconY)
+        {
+            window.UpdateLayout();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(labelY, Part<ContentPresenter>(tab, "PART_Label").Bounds.Y);
+            Assert.Equal(iconY, Part<ContentPresenter>(tab, "PART_Icon").Bounds.Y);
+        }
     }
 
     [AvaloniaFact]
@@ -561,7 +678,7 @@ public class TabRowTests
     {
         content.HorizontalAlignment = HorizontalAlignment.Left; content.VerticalAlignment = VerticalAlignment.Top;
         var window = new MotionTestWindow { Width = 320, Height = 180 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { content } }; window.Show(); window.UpdateLayout(); return window;
     }
     static T Part<T>(Control root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);

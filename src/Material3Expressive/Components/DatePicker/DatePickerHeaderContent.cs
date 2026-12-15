@@ -14,8 +14,9 @@ namespace Material3Expressive.Components;
 
 /// <summary>Localized default date-picker title for a custom header or dialog.</summary>
 /// <remarks>Typography and padding come from the containing layout, as in DatePickerDefaults.DatePickerTitle.</remarks>
-public class DatePickerTitle : TextBlock
+public class DatePickerTitle : MaterialTextBlock
 {
+    protected override Type StyleKeyOverride => GetType();
     public static readonly StyledProperty<DatePickerDisplayMode> DisplayModeProperty = DatePicker.DisplayModeProperty.AddOwner<DatePickerTitle>();
     public static readonly StyledProperty<CultureInfo> CultureProperty = DatePicker.CultureProperty.AddOwner<DatePickerTitle>();
     internal static readonly DirectProperty<DatePickerTitle, string> LocalizedTitleProperty =
@@ -45,8 +46,9 @@ public sealed class DateRangePickerTitle : DatePickerTitle
 }
 
 /// <summary>Single-line selected-date headline, with a localized placeholder and polite accessible description.</summary>
-public sealed class DatePickerHeadline : TextBlock
+public sealed class DatePickerHeadline : MaterialTextBlock
 {
+    protected override Type StyleKeyOverride => typeof(DatePickerHeadline);
     public static readonly StyledProperty<DatePickerDisplayMode> DisplayModeProperty = DatePicker.DisplayModeProperty.AddOwner<DatePickerHeadline>();
     public static readonly StyledProperty<CultureInfo> CultureProperty = DatePicker.CultureProperty.AddOwner<DatePickerHeadline>();
     public static readonly StyledProperty<DateOnly?> SelectedDateProperty = DatePicker.SelectedDateProperty.AddOwner<DatePickerHeadline>();

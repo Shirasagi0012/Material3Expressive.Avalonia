@@ -12,7 +12,7 @@ using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
 
-public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false, bool Trim = false);
+public sealed record StateTextConfig(bool Outlined, bool Filter = false, bool Changes = false, bool Ime = false, bool Output = false, bool ReplaceOutput = false, bool Affixes = false, bool Trim = false, bool Roboto = false);
 
 [ParitySuite("state-text-field")]
 public sealed partial class StateTextFieldCases
@@ -30,6 +30,8 @@ public sealed partial class StateTextFieldCases
             yield return new(style + ".changes", "Original and current ranges through disjoint, adjacent and reverted edits", new(outlined, Changes: true));
             yield return new(style + ".filter", "Chained text rejection, replacement and programmatic bypass", new(outlined, true));
             yield return new(style + ".filter-trim", "Trim replacements, keep suffixes and handle existing overlong text", new(outlined, Trim: true));
+            yield return new("dynamic." + style + ".filter.roboto", "Chained input filter with the same font", new(outlined, Filter: true, Roboto: true));
+            yield return new("dynamic." + style + ".ime.roboto", "IME selection changes with the same font", new(outlined, Ime: true, Roboto: true));
         }
     }
 
@@ -39,12 +41,12 @@ public sealed partial class StateTextFieldCases
         var c = writer.Metadata.ReadConfig<StateTextConfig>();
         await using var host = new AvaloniaHost(writer, 360, 144);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerHighest] = Color.Parse("#E6E0E9");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse("#79747E");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerHighest, Sys.Color.Outline);
         var state = new TextFieldState("draft", new(4, 1));
         var editor = new StateTextField { LineLimits = TextFieldLineLimits.SingleLine, EditingState = state, Width = 280, HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Theme = (ControlTheme)host.Window.FindResource(c.Outlined ? "MaterialOutlinedTextFieldTheme" : "MaterialFilledTextFieldTheme")! };
+        if (c.Roboto) editor.FontFamily = new FontFamily("fonts:Roboto#Roboto");
         if (c.Trim) editor.InputTransformation = TextFieldInputTransformation.MaxLengthTrim(4);
         if (c.Filter) editor.InputTransformation = TextFieldInputTransformation.MaxLengthReject(4)
             .Then(TextFieldInputTransformation.ByValue((old, next) => next.Contains('!') ? old : next.ToUpperInvariant()));
@@ -198,6 +200,7 @@ public sealed partial class StateTextFieldCases
                 Measurement.Flag("focus", editor.IsFocused)];
             if (c.Changes) fields.Add(Measurement.Text("ranges", ranges, "text", "editor.changes"));
             if (c.Ime) fields.Add(Measurement.Numeric("proposals", proposals, "count"));
+            if (c.Filter) fields.Add(Measurement.Numeric("maxTextLength", TextFieldThemeDefaults.GetMaxTextLength(editor) ?? -1, "utf16"));
             if (c.Output)
             {
                 fields.Add(Measurement.Text("display", editor.FindDescendantOfType<SecureTextPresenter>()!.DisplayedText, "text", "editor.display"));

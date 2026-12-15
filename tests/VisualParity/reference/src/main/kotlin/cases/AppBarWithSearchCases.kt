@@ -35,15 +35,7 @@ class AppBarWithSearchCases {
         var enabled by mutableStateOf(c.enabled)
         var consumed=0f;var remaining=0f
         val bar=Probe();val input=Probe();val nav=Probe();val action=Probe()
-        val empty=PlatformContext.Empty()
-        // Empty's pixel slop does not scale with density. Supply the same 18 DIP platform
-        // configuration as the existing AppBar/Swipe suites; mouse slop is its 1/144 ratio.
-        val context=object:PlatformContext by empty {
-            override val viewConfiguration=object:ViewConfiguration by empty.viewConfiguration {
-                override val touchSlop=18f*ComposeHost.RenderScale
-            }
-        }
-        ComposeHost(writer,c.width,240,context).use { host ->
+        ComposeHost(writer,c.width,240).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=if(c.dark)darkColorScheme()else lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {

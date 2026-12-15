@@ -9,13 +9,14 @@ namespace Material3Expressive.Foundation.Input;
 
 // Fixed Core NodeCoordinator.distanceInMinimumTouchTarget and HitTestResult prefer
 // a direct hit, then the nearest visible rectangle, with frontmost first on a tie.
-// Participating buttons supply their existing reserved box through ICustomHitTest.
+// ICustomHitTest exposes the extra area only during this touch-only query.
+// A reserved layout may use a smaller visual as its distance reference.
 internal sealed class ReservedTouchTarget : IObserver<RawInputEventArgs>
 {
     private static readonly ConditionalWeakTable<TopLevel, ReservedTouchTarget> Roots = new();
     private readonly TopLevel _root;
     private readonly Visual _renderRoot;
-    private readonly Dictionary<Button, Visual> _targets = [];
+    private readonly Dictionary<Control, Visual> _targets = [];
     private readonly IDisposable? _subscription;
     internal bool Testing { get; private set; }
 
@@ -27,16 +28,21 @@ internal sealed class ReservedTouchTarget : IObserver<RawInputEventArgs>
             _subscription = PreProcess(manager).Subscribe(this);
     }
 
-    internal static ReservedTouchTarget Register(TopLevel root, Button button, Visual surface)
+    // ViewConfiguration.minimumTouchTargetSize is independent of the optional
+    // Material minimum layout size. Keep the inclusive edges for both down and move.
+    internal static Rect TouchBounds(Size size) => new Rect(size).Inflate(
+        new Thickness(Math.Max(0, (48 - size.Width) / 2), Math.Max(0, (48 - size.Height) / 2)));
+
+    internal static ReservedTouchTarget Register(TopLevel root, Control target, Visual surface)
     {
         var targets = Roots.GetValue(root, static window => new(window));
-        targets._targets[button] = surface;
+        targets._targets[target] = surface;
         return targets;
     }
 
-    internal void Remove(Button button)
+    internal void Remove(Control target)
     {
-        _targets.Remove(button);
+        _targets.Remove(target);
         if (_targets.Count != 0) return;
         _subscription?.Dispose();
         Roots.Remove(_root);
@@ -49,14 +55,16 @@ internal sealed class ReservedTouchTarget : IObserver<RawInputEventArgs>
         if (inputRoot != _renderRoot) return;
 
         var (direct, _) = GetHit(touch);
-        if (direct is Visual hit && hit.GetSelfAndVisualAncestors().OfType<Button>().Any()) return;
+        var owner = (direct as Visual)?.GetSelfAndVisualAncestors().OfType<Control>()
+            .FirstOrDefault(control => control is Button || control.Focusable || _targets.ContainsKey(control));
+        if (owner is Button || owner is not null && _targets.ContainsKey(owner)) return;
         var point = GetPosition(touch);
-        if (!_targets.Keys.Any(button => inputRoot.TranslatePoint(point, button) is { } local &&
-                new Rect(button.Bounds.Size).Contains(local))) return;
+        if (!_targets.Keys.Any(target => target.IsEffectivelyVisible && target.IsHitTestVisible &&
+                inputRoot.TranslatePoint(point, target) is { } local && TouchBounds(target.Bounds.Size).Contains(local))) return;
 
         // Reuse the renderer's z order, ancestor clips and visibility. The first
         // ordinary painted element occludes any remaining candidates.
-        Button? nearest = null;
+        Control? nearest = null;
         var best = double.PositiveInfinity;
         Testing = true;
         try
@@ -64,13 +72,14 @@ internal sealed class ReservedTouchTarget : IObserver<RawInputEventArgs>
             foreach (var candidate in inputRoot.GetInputElementsAt(point, enabledElementsOnly: false))
             {
                 if (candidate == direct) break;
-                if (candidate is not Button button || !_targets.TryGetValue(button, out var surface) ||
-                    !button.IsEffectivelyEnabled || inputRoot.TranslatePoint(point, surface) is not { } p) continue;
+                if (candidate is not Control target || !_targets.TryGetValue(target, out var surface) ||
+                    !target.IsEffectivelyEnabled || inputRoot.TranslatePoint(point, surface) is not { } p) continue;
+                if (owner is not null && !owner.IsVisualAncestorOf(target)) continue;
                 var dx = p.X - Math.Clamp(p.X, 0, surface.Bounds.Width);
                 var dy = p.Y - Math.Clamp(p.Y, 0, surface.Bounds.Height);
                 var distance = dx * dx + dy * dy;
                 if (distance >= best) continue;
-                nearest = button;
+                nearest = target;
                 best = distance;
             }
         }

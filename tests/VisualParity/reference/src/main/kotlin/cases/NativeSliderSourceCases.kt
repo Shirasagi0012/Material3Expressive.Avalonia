@@ -1,4 +1,5 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.InternalComposeUiApi::class)
+@file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 package parity
 
 import androidx.compose.foundation.background
@@ -14,13 +15,14 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class NativeSliderSourceConfig(val vertical:Boolean=false,val action:String="overlap")
+@Serializable data class NativeSliderSourceConfig(val vertical:Boolean=false,val action:String="overlap",val loose:Boolean=false,val reassign:Boolean=false)
 
 @ParitySuite("native-slider-source")
 class NativeSliderSourceCases {
     @ParityScenario("feedback") suspend fun capture(writer:CaptureWriter) {
         val c=writer.readConfig<NativeSliderSourceConfig>();val slider=Probe();val label=Probe()
         var source by mutableStateOf(MutableInteractionSource());var enabled by mutableStateOf(true)
+        val thickness=if(c.loose)80.dp else 48.dp
         val state=SliderState(.25f)
         // ComposeSceneMediator.desktop.kt supplies 18 dp in pixels. PlatformContext.Empty
         // fixes the slop at 18 px, which changes the first drag delta at 4x.
@@ -36,8 +38,8 @@ class NativeSliderSourceCases {
                     CompositionLocalProvider(LocalRippleThemeConfiguration provides RippleDefaults.InsetFocusRingThemeConfiguration) {
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                             Label(interactionSource=source,label={Box(label.modifier().size(40.dp,24.dp).background(Color.Blue))}) {
-                                if(c.vertical) VerticalSlider(state=state,onValueChange={state.value=it},modifier=slider.modifier().size(48.dp,240.dp),topToBottom=false,enabled=enabled,interactionSource=source)
-                                else Slider(state=state,onValueChange={state.value=it},modifier=slider.modifier().size(240.dp,48.dp),enabled=enabled,interactionSource=source)
+                                if(c.vertical) VerticalSlider(state=state,onValueChange={state.value=it},modifier=slider.modifier().size(thickness,240.dp),topToBottom=false,enabled=enabled,interactionSource=source)
+                                else Slider(state=state,onValueChange={state.value=it},modifier=slider.modifier().size(240.dp,thickness),enabled=enabled,interactionSource=source)
                             }
                         }
                     }
@@ -47,6 +49,7 @@ class NativeSliderSourceCases {
             fun sample(id:String)=writer.submit(host.snapshot(id,id,listOf(ProbePoint("slider","slider",null,
                 slider.geometry().filter{it.name in listOf("box","size")}+listOf(
                     number("value",state.value.toDouble(),definition="slider.actual-value"),
+                    number("thumbExtent",(if(c.vertical)state.thumbHeight else state.thumbWidth).toDouble(),"px",definition="slider.track-thumb-extent"),
                     flag("label",label.coordinates?.isAttached==true,definition="label.popup.attached"))))))
             fun change(at:Long,id:String,action:()->Unit){frameGrid.advanceTo(at);action();host.draw();host.frame(at);sample(id)}
             val press=PressInteraction.Press(Offset.Zero);val drag=DragInteraction.Start();val focus=FocusInteraction.Focus();val old=source
@@ -82,6 +85,7 @@ class NativeSliderSourceCases {
                     else->{source.tryEmit(PressInteraction.Release(press));source.tryEmit(DragInteraction.Stop(drag))}
                 }
             }
+            if(c.reassign) change(322000,"reset"){state.value=.375f}
             listOf(336000L,400000L,640000L).forEach{frameGrid.advanceTo(it);sample("time-$it")}
         }
     }

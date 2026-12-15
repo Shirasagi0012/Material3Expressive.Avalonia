@@ -120,6 +120,39 @@ public class ExposedDropdownMenuTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PreviewOnExposedMenuKeepsItsAnchorAndCommitsOnlyOneChange(bool editable)
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(editable);
+        field.Text = "draft";
+        var dialog = new AlertDialog { Content = box, IsOpen = true, ConfirmButton = new Button { Content = "Save" } };
+        var window = DialogTests.Show(new Grid { Children = { dialog } }, height: 480);
+        var changes = new List<bool>();
+        box.ExpandedChangeRequested += (_, e) => { changes.Add(e.Expanded); box.IsExpanded = e.Expanded; };
+        try
+        {
+            Advance(clock, window);
+            box.IsExpanded = true;
+            Advance(clock, window);
+            Assert.True(OverlayBackGesture.TryBegin(window, out var gesture));
+            Assert.True(gesture.Update(1));
+            Assert.Equal(.8, menu.Presentation!.RenderTransform!.Value.M11, 5);
+            Assert.Equal(1, dialog.AppearanceProgress);
+            Assert.Equal(editable, field.IsFocused);
+            Assert.True(gesture.Commit());
+            Assert.False(gesture.Commit());
+            Assert.Equal([false], changes);
+            Advance(clock, window);
+            Assert.True(field.IsFocused);
+            Assert.True(dialog.IsOpen);
+            Assert.Equal("draft", field.Text);
+        }
+        finally { CloseMenuAndDialog(clock, window, box, dialog); }
+    }
+
     [AvaloniaFact]
     public void SystemBackTargetsTheActiveDialogAboveAnOpenBackgroundMenu()
     {
@@ -301,6 +334,49 @@ public class ExposedDropdownMenuTests
             Assert.Equal(Color.FromArgb(97, 255, 0, 0), ((ISolidColorBrush)field.GetVisualDescendants().OfType<ContentPresenter>().Single(c => c.Name == name).Foreground!).Color);
         window.Resources[Sys.Color.OnSurface] = Colors.Blue; Flush(window); Advance(clock, window);
         Assert.Equal(Color.FromArgb(outlined ? (byte)97 : (byte)255, 0, 0, 255), ((ISolidColorBrush)layout.LabelBrush!).Color);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ProgrammaticExpansionCommitsOnlyTheLiveAnchorInteraction(bool editable, bool detach)
+    {
+        using var clock = new MotionTestClockScope();
+        var (box, field, menu) = Create(editable);
+        var other = new Button { Content = "Other" };
+        var source = new MaterialInteractionSource();
+        var events = new List<MaterialInteractionEvent>();
+        source.Interaction += events.Add;
+        MaterialTextField.SetInteractionSource(field, source);
+        var window = DialogTests.Show(new Grid { Children = { other, box } });
+        try
+        {
+            other.Focus();
+            clock.SendFrame(TimeSpan.Zero);
+            Flush(window);
+            events.Clear();
+            box.IsExpanded = true;
+            Assert.True(field.IsFocused);
+            Assert.False(menu.IsPresented);
+            Assert.Empty(events.OfType<MaterialInteractionEvent.Focus>());
+            if (detach) window.Content = null;
+            clock.SendFrame(TimeSpan.FromMilliseconds(1));
+            Flush(window);
+            if (detach)
+            {
+                Assert.Empty(events.OfType<MaterialInteractionEvent.Focus>());
+                Assert.Empty(events.OfType<MaterialInteractionEvent.Unfocus>());
+                return;
+            }
+            var focus = Assert.Single(events.OfType<MaterialInteractionEvent.Focus>());
+            Assert.True(TextFieldThemeDefaults.GetIsFocused(field));
+            box.IsExpanded = false;
+            Advance(clock, window);
+            other.Focus();
+            Assert.Same(focus, Assert.Single(events.OfType<MaterialInteractionEvent.Unfocus>()).Start);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

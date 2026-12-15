@@ -5,6 +5,18 @@
       <Setter Property="m3:MaterialTextField.FocusedIndicatorThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.FocusedIndicatorThickness}}" />
       <Setter Property="m3:MaterialTextField.UnfocusedIndicatorThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.UnfocusedIndicatorThickness}}" />
       <Setter Property="FocusAdorner" Value="{x:Null}" />
+      <Setter Property="AutomationProperties.Name"
+              Value="{Binding (m3:MaterialTextField.Label), RelativeSource={RelativeSource Self}, Converter={x:Static m3:TextFieldThemeDefaults.AccessibleName}}" />
+      <Setter Property="AutomationProperties.HelpText">
+        <MultiBinding Converter="{x:Static m3:TextFieldThemeDefaults.AccessibleHelp}">
+          <Binding Path="(m3:MaterialTextField.IsError)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="(DataValidationErrors.HasErrors)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="(m3:MaterialTextField.ErrorMessage)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="(m3:MaterialTextField.SupportingText)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="(m3:TextFieldThemeDefaults.MaxTextLength)" RelativeSource="{RelativeSource Self}" />
+          <Binding Path="MaxLength" RelativeSource="{RelativeSource Self}" />
+        </MultiBinding>
+      </Setter>
       <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="m3:MaterialText.Style" Value="{m3:Typography BodyLarge}" />
@@ -23,9 +35,18 @@
       </Setter>
       <Setter Property="ContextFlyout">
         <MenuFlyout>
-          <MenuItem Header="Cut" Command="{ReflectionBinding $parent[TextBox].Cut}" IsEnabled="{ReflectionBinding $parent[TextBox].CanCut}" />
-          <MenuItem Header="Copy" Command="{ReflectionBinding $parent[TextBox].Copy}" IsEnabled="{ReflectionBinding $parent[TextBox].CanCopy}" />
-          <MenuItem Header="Paste" Command="{ReflectionBinding $parent[TextBox].Paste}" IsEnabled="{ReflectionBinding $parent[TextBox].CanPaste}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Cut}" Command="{CompiledBinding $parent[TextBox].Cut}" IsEnabled="{CompiledBinding $parent[TextBox].CanCut}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Copy}" Command="{CompiledBinding $parent[TextBox].Copy}" IsEnabled="{CompiledBinding $parent[TextBox].CanCopy}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, Paste}" Command="{CompiledBinding $parent[TextBox].Paste}" IsEnabled="{CompiledBinding $parent[TextBox].CanPaste}" />
+          <MenuItem Header="{m3:ThemeText Text.ContextMenuStrings, SelectAll}" Command="{CompiledBinding $parent[TextBox].SelectAll}">
+            <MenuItem.IsEnabled>
+              <MultiBinding x:CompileBindings="True" Converter="{x:Static m3:TextFieldThemeDefaults.CanSelectAll}">
+                <Binding Path="$parent[TextBox].Text.Length" />
+                <Binding Path="$parent[TextBox].SelectionStart" />
+                <Binding Path="$parent[TextBox].SelectionEnd" />
+              </MultiBinding>
+            </MenuItem.IsEnabled>
+          </MenuItem>
         </MenuFlyout>
       </Setter>
       <Setter Property="Template">
@@ -55,12 +76,12 @@
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
             <m3:TextFieldIconPresenter Name="Trailing" MinWidth="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSlotSize}}" m3:MaterialSymbol.DefaultSize="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.IconSize}}"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-            <ContentPresenter Name="Prefix" Content="{TemplateBinding m3:MaterialTextField.Prefix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PrefixTemplate}"
+            <m3:MaterialLabelPresenter Name="Prefix" Content="{TemplateBinding m3:MaterialTextField.Prefix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PrefixTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap" />
-            <ContentPresenter Name="Suffix" Content="{TemplateBinding m3:MaterialTextField.Suffix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SuffixTemplate}"
+            <m3:MaterialLabelPresenter Name="Suffix" Content="{TemplateBinding m3:MaterialTextField.Suffix}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SuffixTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap" />
             <Border Name="Editor" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}">
-              <ScrollViewer Name="PART_ScrollViewer"
+              <m3:TextFieldViewport Name="PART_ScrollViewer"
                             HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
                             VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
                             IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
@@ -72,15 +93,15 @@
                     TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}"
                     LineHeight="{TemplateBinding LineHeight}" LetterSpacing="{TemplateBinding LetterSpacing}"
                     PasswordChar="{TemplateBinding PasswordChar}" RevealPassword="{TemplateBinding RevealPassword}"
-                    SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
-                    CaretBrush="{TemplateBinding CaretBrush}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    EditorSelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                    EditorCaretBrush="{TemplateBinding CaretBrush}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-              </ScrollViewer>
+              </m3:TextFieldViewport>
             </Border>
-            <ContentPresenter Name="Placeholder" Content="{TemplateBinding PlaceholderText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PlaceholderTemplate}"
+            <m3:MaterialLabelPresenter Name="Placeholder" Content="{TemplateBinding PlaceholderText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.PlaceholderTemplate}"
                               Foreground="{TemplateBinding PlaceholderForeground}" MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.ContentMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap"
                               IsHitTestVisible="False" />
-            <ContentPresenter Name="Supporting" Content="{TemplateBinding m3:MaterialTextField.SupportingText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SupportingTextTemplate}"
+            <m3:MaterialLabelPresenter Name="Supporting" Content="{TemplateBinding m3:MaterialTextField.SupportingText}" ContentTemplate="{TemplateBinding m3:MaterialTextField.SupportingTextTemplate}"
                               MinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+TextField.SupportingMinHeight}}" VerticalContentAlignment="Center" HorizontalContentAlignment="Left" TextWrapping="Wrap"
                               m3:MaterialText.Style="{m3:Typography BodySmall}" />
             <m3:TextFieldLabelPresenter Name="Label" Content="{TemplateBinding m3:MaterialTextField.Label}" ContentTemplate="{TemplateBinding m3:MaterialTextField.LabelTemplate}"

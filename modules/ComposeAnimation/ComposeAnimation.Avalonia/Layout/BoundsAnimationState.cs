@@ -8,7 +8,6 @@ namespace ComposeAnimation;
 internal sealed class BoundsAnimationState(Action changed, Action<Exception> failed)
 {
     private Animatable<Rect>? _animation;
-    private AnimationState<Rect>? _interrupted;
     private long _generation;
 
     public Rect? Value { get; private set; }
@@ -47,38 +46,36 @@ internal sealed class BoundsAnimationState(Action changed, Action<Exception> fai
 
     // Scope cleanup can unwind inline or after the replacement is already running.
     // Capture the frame time and velocity before cancellation and retire the old sender.
-    public void Suspend()
+    public void Preserve(ScopeResumeBinding binding)
     {
         if (IsRunning && _animation is { } animation)
         {
             ++_generation;
-            _interrupted = animation.State;
             animation.PropertyChanged -= SampleChanged;
-            _animation = null;
+            _animation = CreateAnimation();
+            binding.Preserve(_animation, animation.State);
         }
     }
 
     public void Resume(FrameScope runScope, BoundsTransform transform)
     {
-        if (_interrupted is not null && Target is { } target)
+        if (IsRunning && Target is { } target)
         {
             Start(runScope, target, transform);
         }
     }
 
+    private Animatable<Rect> CreateAnimation()
+    {
+        var animation = new Animatable<Rect>(new RectConverter(), Value!.Value,
+            VisibilityThresholds.Rect, "Animated bounds");
+        animation.PropertyChanged += SampleChanged;
+        return animation;
+    }
+
     private void Start(FrameScope scope, Rect target, BoundsTransform transform)
     {
-        if (_animation is null)
-        {
-            _animation = new Animatable<Rect>(new RectConverter(), Value!.Value,
-                VisibilityThresholds.Rect, "Animated bounds");
-            if (_interrupted is { } interrupted)
-            {
-                _animation.ResumeFrom(interrupted);
-                _interrupted = null;
-            }
-            _animation.PropertyChanged += SampleChanged;
-        }
+        _animation ??= CreateAnimation();
         IsRunning = true;
         _ = Animate(scope, _animation, target, transform, ++_generation);
     }
@@ -166,7 +163,6 @@ internal sealed class BoundsAnimationState(Action changed, Action<Exception> fai
         ++_generation;
         IsRunning = false;
         Target = null;
-        _interrupted = null;
         Value = null;
         if (_animation is { } animation)
         {

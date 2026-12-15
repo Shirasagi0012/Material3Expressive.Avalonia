@@ -70,6 +70,11 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
+    <ControlTheme x:Key="MaterialContainedMenuBarTheme" TargetType="Menu" BasedOn="{StaticResource {x:Type Menu}}">
+      <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ContainedBarContainer}}" />
+      <Setter Property="CornerRadius" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ContainedBarShape}}" />
+      <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.ContainedBarPadding}}" />
+    </ControlTheme>
   </Styles.Resources>
 
   <!-- Submenu items at any depth get the vertical item theme from the inherited

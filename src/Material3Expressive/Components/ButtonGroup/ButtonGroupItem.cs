@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
@@ -23,9 +24,9 @@ public abstract class ButtonGroupItem : ContentControl
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var natural = base.MeasureOverride(availableSize);
-        var minimum = Math.Min(GetValue(ButtonGroupSlot.ContentMinimumHeightProperty), availableSize.Height);
-        return natural.WithHeight(Math.Max(natural.Height, minimum));
+        if (ActionButton is { } button && button.GetVisualParent() == this)
+            ChildConstraints.Apply(button, availableSize, LayoutHelper.ApplyLayoutConstraints(this, default));
+        return base.MeasureOverride(availableSize);
     }
 
     public double Weight

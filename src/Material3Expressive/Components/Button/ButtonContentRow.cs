@@ -75,8 +75,7 @@ internal sealed class ButtonContentRow : Panel
             else
             {
                 // ToggleButton's pre-existing row centers its natural-size label as a group.
-                content.Arrange(new Rect(Round((finalSize.Width - _content.Width) / 2),
-                    Round((finalSize.Height - _content.Height) / 2), _content.Width, _content.Height));
+                content.Arrange(MaterialCenter.CenteredBounds(new Rect(finalSize), _content, scale, this.HasMirroredCoordinates()));
             }
             return finalSize;
         }
@@ -84,8 +83,10 @@ internal sealed class ButtonContentRow : Panel
         var spacing = _hasIcon && _hasLabel ? Math.Min(IconSpacing, Math.Max(0, finalSize.Width - _icon.Width)) : 0;
         var trailingSpacing = _hasTrailing && (_hasLabel || _hasIcon) ? IconSpacing : 0;
         var width = _icon.Width + spacing + _content.Width + trailingSpacing + _trailing.Width;
-        var x = Round((finalSize.Width - width) / 2);
-        var contentY = Round((finalSize.Height - _content.Height) / 2);
+        var group = MaterialCenter.CenteredBounds(new Rect(finalSize), new Size(width, _content.Height),
+            scale, this.HasMirroredCoordinates());
+        var x = group.X;
+        var contentY = group.Y;
         var availableContentHeight = _hasLabel
             ? Math.Max(0, _content.Height - content.Padding.Top - content.Padding.Bottom)
             : Math.Max(0, finalSize.Height - content.Padding.Top - content.Padding.Bottom);
@@ -116,16 +117,16 @@ internal sealed class ButtonContentRow : Panel
     private static bool HasContent(ContentPresenter? presenter) =>
         presenter is not null && (presenter.Content is not null || presenter.ContentTemplate is not null);
 
-    private bool TryGetParts(out ContentPresenter icon, out ButtonContentPresenter content, out ContentPresenter? trailing)
+    private bool TryGetParts(out ContentPresenter icon, out MaterialLabelPresenter content, out ContentPresenter? trailing)
     {
         icon = null!;
         content = null!;
         trailing = null;
         if (Children.Count is not (2 or 3)) return false;
 
-        var contentIndex = Children[0] is ButtonContentPresenter ? 0 : Children[1] is ButtonContentPresenter ? 1 : -1;
+        var contentIndex = Children[0] is MaterialLabelPresenter ? 0 : Children[1] is MaterialLabelPresenter ? 1 : -1;
         if (contentIndex < 0) return false;
-        content = (ButtonContentPresenter)Children[contentIndex];
+        content = (MaterialLabelPresenter)Children[contentIndex];
         var iconIndex = 1 - contentIndex;
         if (Children[iconIndex] is not ContentPresenter iconPresenter) return false;
         icon = iconPresenter;

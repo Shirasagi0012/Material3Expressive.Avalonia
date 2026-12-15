@@ -80,16 +80,10 @@ public class NavigationBarItem : Button
     public NavigationBarItem()
     {
         _presenters = new(this, () => (IsSelected, IconTarget, TextTarget), UpdateIconSemantics);
-        // NavigationBar.kt maps using the measured item width and the token width.
-        // The vertical offset stays 12 DIP even with a hidden label or a tall item.
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
-        {
-            var scale = Avalonia.Layout.LayoutHelper.GetLayoutScale(this);
-            if (_presenters.Layout is not { } layout) return origin;
-            var indicatorWidth = Foundation.MathUtils.DipToPx((float)layout.IndicatorWidth, (float)scale);
-            var itemWidth = Foundation.MathUtils.DipToPx((float)Bounds.Width, (float)scale);
-            return new Point(origin.X - (itemWidth - indicatorWidth) / (2 * scale), origin.Y - 12);
-        };
+            _presenters.Layout is { } layout
+                ? NavigationItemPress.TopIcon(this, origin, layout.IndicatorWidth)
+                : origin;
         LostFocus += (_, _) => _activation.Cancel();
     }
 

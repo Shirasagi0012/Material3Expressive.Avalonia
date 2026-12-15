@@ -8,6 +8,26 @@ namespace ComposeAnimation.Test;
 
 public class FrameCommittedBindingTest
 {
+    [Fact]
+    public Task RemovingAnEffectPreservesRegistrationOrderAcrossScopes() => OnUi(() =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        var root = window.AnimationRoot;
+        using var child = root.CreateChild();
+        var events = new List<int>();
+        var cancelled = child.ScheduleFrameCommit(() => events.Add(0));
+        root.ScheduleFrameCommit(() => events.Add(1));
+        child.ScheduleFrameCommit(() => events.Add(2));
+        cancelled.Dispose();
+        root.ScheduleFrameCommit(() => events.Add(3));
+
+        Send(clock);
+        Assert.Equal([1, 2, 3], events);
+        Assert.Equal(0, clock.PendingFrameCount);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -32,6 +52,117 @@ public class FrameCommittedBindingTest
         Assert.Equal(0, clock.PendingFrameCount);
         await scope.Diagnostics.EndAsync();
         Assert.Equal(.25, target.Opacity);
+        window.Close();
+    });
+
+    [Fact]
+    public Task TransitionKeepsPublicTargetAndCommitsOnlyTheLatestWrite() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        var scope = window.AnimationRoot.CreateChild();
+        var state = new MutableTransitionState<int>(0);
+        using var transition = new Transition<int>(state);
+        var run = transition.RunFrameCommittedAsync(scope);
+        state.TargetState = 1;
+        state.TargetState = 2;
+        Assert.Equal(2, state.TargetState);
+        Assert.Equal(0, transition.TargetState);
+        Send(clock);
+        Assert.Equal(2, transition.TargetState);
+        Assert.Equal(0, transition.Segment.InitialState);
+        state.TargetState = 3;
+        state.TargetState = 2;
+        Send(clock);
+        Assert.Equal(2, transition.TargetState);
+        transition.UpdateTarget(4);
+        Assert.Equal(4, state.TargetState);
+        Assert.Equal(4, transition.TargetState);
+        state.TargetState = 5;
+        await scope.Diagnostics.EndAsync();
+        Assert.Equal(AnimationEndReason.ScopeEnded, await run);
+        Assert.Equal(4, state.CurrentState);
+        Assert.Equal(5, state.TargetState);
+        Assert.Equal(5, transition.TargetState);
+        Assert.Equal(0, clock.PendingFrameCount);
+        state.TargetState = 6;
+        Assert.Equal(6, transition.TargetState);
+        using var next = window.AnimationRoot.CreateChild();
+        var deferred = transition.RunFrameCommittedAsync(next);
+        state.TargetState = 7;
+        Assert.Equal(6, transition.TargetState);
+        var immediate = transition.RunAsync(next);
+        Assert.Equal(AnimationEndReason.Interrupted, await deferred);
+        Assert.Equal(7, transition.TargetState);
+        state.TargetState = 8;
+        Assert.Equal(8, transition.TargetState);
+        transition.Dispose();
+        await immediate;
+        Assert.Equal(0, clock.PendingFrameCount);
+        window.Close();
+    });
+
+    [Fact]
+    public Task FrameCommittedPreviewCoalescesBothPresenceAndValueIncludingNull() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        using var scope = window.AnimationRoot.CreateChild();
+        var state = new DeferredTransitionState<string?>("A");
+        using var transition = new DeferredTransition<string?>(state);
+        var run = transition.RunFrameCommittedAsync(scope);
+        state.Defer("B");
+        state.Defer(null);
+        Assert.True(state.HasPendingTargetState);
+        Assert.False(transition.HasPendingTargetState);
+        Send(clock);
+        Assert.True(transition.HasPendingTargetState);
+        Assert.Null(transition.PendingTargetState);
+        state.AnimateTo("A");
+        state.Defer("C");
+        Send(clock);
+        Assert.Equal("C", transition.PendingTargetState);
+        Assert.Equal("A", transition.TargetState);
+        state.AnimateTo("C");
+        Assert.True(transition.HasPendingTargetState);
+        Assert.Equal("A", transition.TargetState);
+        Send(clock);
+        Assert.False(transition.HasPendingTargetState);
+        Assert.Equal("C", transition.TargetState);
+        state.Defer("D");
+        await scope.Diagnostics.EndAsync();
+        Assert.Equal(AnimationEndReason.ScopeEnded, await run);
+        Assert.Equal("D", transition.PendingTargetState);
+        Assert.Equal(0, clock.PendingFrameCount);
+        window.Close();
+    });
+
+    [Fact]
+    public Task TransitionSamplesTheOldSegmentBeforeAnExternalRedirection() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        var scope = window.AnimationRoot.CreateChild();
+        var state = new MutableTransitionState<bool>(false);
+        using var transition = new Transition<bool>(state);
+        var channel = transition.AnimateValue(new FloatConverter(), on => on ? 100f : 0f,
+            _ => new TweenSpec<float>(TimeSpan.FromMilliseconds(100), easing: ComposeEasings.Linear));
+        var run = transition.RunFrameCommittedAsync(scope);
+        state.TargetState = true;
+        Send(clock);
+        Assert.Equal(0, channel.Value);
+        Send(clock);
+        Assert.Equal(0, channel.Value);
+        Send(clock);
+        Assert.Equal(16, channel.Value, 4);
+        state.TargetState = false;
+        Send(clock);
+        Assert.Equal(32, channel.Value, 4);
+        Assert.False(transition.TargetState);
+        transition.Dispose();
+        await run;
+        await scope.Diagnostics.EndAsync();
+        Assert.Equal(0, clock.PendingFrameCount);
         window.Close();
     });
 

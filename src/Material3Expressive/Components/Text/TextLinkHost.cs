@@ -11,6 +11,9 @@ using Avalonia.Media;
 using Avalonia.Metadata;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Rendering;
+using Avalonia.VisualTree;
+using ComposeAnimation;
+using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
@@ -83,7 +86,8 @@ public sealed class TextLinkHost : Control
         var padding = paragraph.UseLayoutRounding
             ? LayoutHelper.RoundLayoutThickness(paragraph.Padding, LayoutHelper.GetLayoutScale(paragraph))
             : paragraph.Padding;
-        var overflow = Math.Min(0, paragraph.Bounds.Height - layout.Height);
+        var material = paragraph as MaterialTextBlock;
+        var overflow = Math.Min(0, paragraph.Bounds.Height - (material?.ParagraphHeight ?? layout.Height));
         var top = padding.Top + (paragraph.VerticalAlignment switch
         {
             VerticalAlignment.Center => overflow / 2,
@@ -92,13 +96,7 @@ public sealed class TextLinkHost : Control
         });
         var origin = new Vector(padding.Left, top);
         var matrix = paragraph.TransformToVisual(this) ?? Matrix.Identity;
-        var visibleEnd = 0;
-        if (layout.TextLines.LastOrDefault() is { } last)
-        {
-            // The trailing ellipsis occupies one synthetic character in Avalonia's collapsed runs.
-            var length = last.HasCollapsed ? Math.Max(0, last.TextRuns.Sum(r => r.Length) - 1) : last.Length;
-            visibleEnd = last.FirstTextSourceIndex + length;
-        }
+        var result = material?.ArrangedLayout() ?? new MaterialTextLayoutEventArgs(paragraph, paragraph.Bounds.Size, null);
         var visible = new HashSet<TextLink>();
         var position = 0;
         var childIndex = 1;
@@ -118,9 +116,7 @@ public sealed class TextLinkHost : Control
                     case Span span: Visit(span.Inlines); break;
                 }
                 if (item is not TextLink link || start == position) continue;
-                var end = Math.Min(visibleEnd, position);
-                if (end <= start) continue;
-                var regions = layout.HitTestTextRange(start, end - start)
+                var regions = result.GetLinkBounds(start, position)
                     .Select(r => r.Translate(origin).Intersect(new Rect(paragraph.Bounds.Size)).TransformToAABB(matrix))
                     .Where(r => r.Width > 0 && r.Height > 0).ToArray();
                 if (regions.Length == 0) continue;
@@ -144,11 +140,13 @@ public sealed class TextLinkHost : Control
         }
     }
 
-    private sealed class LinkTarget : Button, ICustomHitTest
+    private sealed class LinkTarget : Button, ICustomHitTest, IInputElement
     {
         private readonly TextLink _link;
         private Rect[] _regions = [];
-        private Key? _pressedKey;
+        private SelectableKeyActivation _activation;
+        private IDisposable? _firstStyle;
+        private bool _styleReady;
         protected override bool BypassFlowDirectionPolicies => true;
 
         public LinkTarget(TextLink link)
@@ -174,46 +172,59 @@ public sealed class TextLinkHost : Control
 
         public bool HitTest(Point point) => _regions.Any(r => r.Contains(point));
 
-        protected override void OnClick() => _link.Activate(this);
+        // TextLinkScope uses combinedClickable. Only the regular clickable node
+        // requests mouse focus in Core. Preserve the previous keyboard target.
+        bool IInputElement.Focus(NavigationMethod method, KeyModifiers modifiers) =>
+            method != NavigationMethod.Pointer && Focus(method, modifiers);
 
-        protected override void OnKeyDown(KeyEventArgs e)
+        protected override void OnClick()
         {
-            if (e.Key is Key.Enter or Key.Space)
-            {
-                _pressedKey ??= e.Key;
-                UpdateInteraction();
-                e.Handled = true;
-            }
-            else base.OnKeyDown(e);
+            if (!_activation.SuppressClick) _link.Activate(this);
         }
 
-        protected override void OnKeyUp(KeyEventArgs e)
-        {
-            if (e.Key is Key.Enter or Key.Space)
-            {
-                if (_pressedKey == e.Key)
-                {
-                    _pressedKey = null;
-                    UpdateInteraction();
-                    OnClick();
-                }
-                e.Handled = true;
-            }
-            else base.OnKeyUp(e);
-        }
+        protected override void OnKeyDown(KeyEventArgs e) => _activation.KeyDown(this, e, base.OnKeyDown);
+        protected override void OnKeyUp(KeyEventArgs e) => _activation.KeyUp(this, e, base.OnKeyUp, OnClick);
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
             if ((change.Property == IsFocusedProperty && !IsFocused) ||
-                (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled)) _pressedKey = null;
+                (change.Property == IsEffectivelyEnabledProperty && !IsEffectivelyEnabled)) _activation.Cancel();
             if (change.Property == IsFocusedProperty || change.Property == IsPointerOverProperty ||
                 change.Property == IsPressedProperty || change.Property == IsEffectivelyEnabledProperty)
                 UpdateInteraction();
         }
 
-        private void UpdateInteraction() =>
-            _link?.SetInteraction(IsFocused, IsPointerOver, IsEffectivelyEnabled && (IsPressed || _pressedKey.HasValue));
+        private void UpdateInteraction()
+        {
+            if (_link is null || !this.IsAttachedToVisualTree()) return;
+            var pressed = IsEffectivelyEnabled && (IsPressed || _activation.IsActive);
+            // Core installs a changed StyleAnnotation in an effect. The paragraph
+            // reads that first stateful annotation in the following composition.
+            // Only explicit link themes project interaction-dependent span styles.
+            if (!_styleReady && _link.Theme is not null && (IsFocused || IsPointerOver || pressed))
+            {
+                _firstStyle ??= this.ScheduleFrameCommit(() =>
+                    _firstStyle = this.ScheduleFrameCommit(() =>
+                    {
+                        _firstStyle = null;
+                        _styleReady = true;
+                        UpdateInteraction();
+                    }));
+                return;
+            }
+            _link.SetInteraction(IsFocused, IsPointerOver, pressed);
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            _firstStyle?.Dispose();
+            _firstStyle = null;
+            _styleReady = false;
+            _activation.Cancel();
+            _link.SetInteraction(false, false, false);
+            base.OnDetachedFromVisualTree(e);
+        }
 
         protected override AutomationPeer OnCreateAutomationPeer() => new LinkPeer(this);
         private sealed class LinkPeer(LinkTarget owner) : ButtonAutomationPeer(owner)

@@ -17,6 +17,7 @@
 
 using Avalonia;
 using Avalonia.Input;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -27,9 +28,8 @@ public readonly record struct SliderRange(float Start, float EndInclusive);
 // accessibility setProgress deliberately uses a different, last-tick tie rule.
 internal static class SliderMath
 {
-    internal static float Lerp(float a, float b, float fraction) => (1 - fraction) * a + fraction * b;
     internal static float Fraction(float a, float b, float value) => Math.Clamp(b - a == 0 ? 0 : (value - a) / (b - a), 0, 1);
-    internal static float Scale(float a, float b, float value, float c, float d) => Lerp(c, d, Fraction(a, b, value));
+    internal static float Scale(float a, float b, float value, float c, float d) => MathUtils.Lerp(c, d, Fraction(a, b, value));
     internal static int Round(float value) => (int)MathF.Floor(value + 0.5f);
     internal static float[] Ticks(int steps) => steps == 0 ? [] : Enumerable.Range(0, steps + 2).Select(i => (float)i / (steps + 1)).ToArray();
     internal static float Snap(float value, float[] ticks, float minimum, float maximum)
@@ -59,7 +59,7 @@ internal static class SliderMath
             var distance = value;
             for (var i = 0; i <= steps + 1; i++)
             {
-                var stepValue = Lerp(minimum, maximum, (float)i / (steps + 1));
+                var stepValue = MathUtils.Lerp(minimum, maximum, (float)i / (steps + 1));
                 if (MathF.Abs(stepValue - original) <= distance)
                 { distance = MathF.Abs(stepValue - original); value = stepValue; }
             }

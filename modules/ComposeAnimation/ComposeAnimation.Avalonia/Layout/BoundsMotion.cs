@@ -33,7 +33,7 @@ public sealed class BoundsMotion : IDisposable
         _defaultSpec = _transform.Spec;
         _invalidate = invalidate ?? owner.InvalidateArrange;
         _state = new BoundsAnimationState(OnChanged, OnFailure);
-        _binding = new ScopeResumeBinding(owner, owner.IsAttachedToVisualTree, Reset, _state.Suspend);
+        _binding = new ScopeResumeBinding(owner, owner.IsAttachedToVisualTree, Reset, _state.Preserve);
         owner.DetachedFromVisualTree += OnDetached;
         owner.AddHandler(AnimationScope.ScopeChangedEvent, OnScopeChanged, handledEventsToo: true);
     }

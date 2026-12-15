@@ -4,6 +4,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
@@ -15,6 +17,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Foundation.Typography;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -27,27 +30,6 @@ internal sealed partial class TimeEntryController
     private readonly TimeSelectorButton?[] _inputSelectors = new TimeSelectorButton?[2];
     private readonly TextBlock?[] _supportingLabels = new TextBlock?[2];
     private readonly InputDraft[] _drafts = [new(), new()];
-    private Panel? _inputPeriodHost;
-
-    private MaterialTokenKey<double> InputFieldHeight => !Vibrant ? Comp.TimeInput.TimeFieldContainerHeight
-        : _togglePresenter is null ? Comp.TimeInput.VibrantTimeFieldContainerHeight : Comp.TimeInput.VibrantTimeFieldWithToggleContainerHeight;
-
-    private void UpdateInputPeriods(Panel host)
-    {
-        // TimeInputImpl remembers the editors, interaction sources and focus requesters.
-        // Only the period controls enter or leave when the format changes.
-        if (Is24Hour)
-        {
-            if (host is TimeSideControlLayout)
-            {
-                foreach (var button in _periods)
-                    if (button is not null) host.Children.Remove(button);
-            }
-            else if (_periods[0]?.Parent is TimePeriodGroup group) host.Children.Remove(group);
-            Array.Clear(_periods);
-        }
-        else AddPeriods(host, InputFieldHeight);
-    }
 
     // The state shares numeric drafts across modes. Original digits and selection
     // belong to this editor and survive a layout rebuild or a change to the other field.
@@ -58,14 +40,45 @@ internal sealed partial class TimeEntryController
         internal (int Start, int End) Selection;
         internal (bool Is24Hour, bool IsPm)? PendingEdit;
         internal bool IsValid = true;
+        internal bool UserText;
+        internal string Culture = CultureInfo.CurrentCulture.Name;
 
         internal void ResetText(int display)
         {
+            UserText = false;
+            Culture = CultureInfo.CurrentCulture.Name;
             PendingEdit = null;
             var text = DateTimeStrings.FormatNumber(display, 2);
             if (Text == text) return;
             Text = text;
             Selection = default;
+        }
+    }
+
+    private sealed class TimeEditor : TextBox
+    {
+        protected override Type StyleKeyOverride => typeof(TextBox);
+
+        static TimeEditor() =>
+            AutomationProperties.HelpTextProperty.Changed.AddClassHandler<TimeEditor>(TextFieldThemeDefaults.PublishHelpChange);
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new EditorPeer(this);
+
+        // Avalonia's native peer publishes text and property changes but its
+        // IValueProvider setter assigns Text without checking editability or
+        // moving the selection. Keep the native read and notification paths.
+        private sealed class EditorPeer(TimeEditor editor) : TextBoxAutomationPeer(editor), IValueProvider
+        {
+            void IValueProvider.SetValue(string? value)
+            {
+                // SetText proposes the entire string, with its selection at the end.
+                // Reject before TextBox can trim a newline or coerce the caret.
+                var text = value ?? "";
+                if (Owner.IsReadOnly || !Owner.IsEffectivelyEnabled ||
+                    text.Length > 2 || !text.All(char.IsDigit)) return;
+                base.SetValue(text);
+                if (Owner.Text == text) Owner.SelectionStart = Owner.SelectionEnd = text.Length;
+            }
         }
     }
 
@@ -75,11 +88,15 @@ internal sealed partial class TimeEntryController
         draft.PendingEdit = null;
         // Fill the editor viewport and center the text within it. Centering a narrow
         // presenter instead loses its layout offset to SmoothScroll's composition translation.
-        var field = new TextBox {
+        var field = new TimeEditor {
+            [MaterialText.LineHeightStyleProperty] = LineHeightStyle.Material,
+            // timeInputOnChange must still see the whole three-character proposal.
+            [TextFieldThemeDefaults.MaxTextLengthProperty] = 2,
             Name = index == 0 ? "PART_HourInput" : "PART_MinuteInput", MinWidth = 0,
             Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center
         };
+        MaterialTextField.SetEditorTextOptions(field);
         BindDimension(field, Control.WidthProperty, width);
         TextInputOptions.SetContentType(field, TextInputContentType.Digits);
         TextInputOptions.SetReturnKeyType(field, index == 0 ? TextInputReturnKeyType.Next : TextInputReturnKeyType.Done);
@@ -130,12 +147,14 @@ internal sealed partial class TimeEntryController
                 e.Handled = true;
             }
         };
-        field.SetValue(EditorNameProperty, EditorName(index));
         field.Bind(AutomationProperties.NameProperty, field.GetObservable(EditorNameProperty), BindingPriority.Template);
         _fields[index] = field;
         // TimePickerTextField retains its editor but only exposes it for the
         // selected field. The other field is a clickable TimeSelector.
-        var selector = new TimeSelectorButton { Name = index == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector" };
+        var selector = new TimeSelectorButton {
+            Name = index == 0 ? "PART_HourInputSelector" : "PART_MinuteInputSelector",
+            [TextBlock.TextAlignmentProperty] = TextAlignment.Center
+        };
         BindDimension(selector, Control.WidthProperty, width);
         BindDimension(selector, Control.HeightProperty, fieldHeight);
         selector[!MaterialButton.ShapeProperty] = owner[!TimePicker.TimeFieldShapeProperty];
@@ -170,8 +189,12 @@ internal sealed partial class TimeEntryController
             draft.Number = index == 0 ? Value.Hour : Value.Minute;
             draft.IsValid = true;
         }
+        // Only a new value of the same component supersedes an uncommitted edit.
         if (draft.PendingEdit is not null) return;
-
+        // A format change preserves the current buffer. Re-localize generated digits only.
+        if (!draft.UserText && draft.Culture != CultureInfo.CurrentCulture.Name)
+            draft.Text = DateTimeStrings.FormatNumber(draft.IsValid ? display : draft.Number, 2);
+        draft.Culture = CultureInfo.CurrentCulture.Name;
         box.Text = draft.Text;
         box.SelectionStart = Math.Min(draft.Selection.Start, box.Text?.Length ?? 0);
         box.SelectionEnd = Math.Min(draft.Selection.End, box.Text?.Length ?? 0);
@@ -228,6 +251,7 @@ internal sealed partial class TimeEntryController
         }
 
         draft.Text = text;
+        draft.UserText = true;
         _input = true;
         try
         {
@@ -242,7 +266,7 @@ internal sealed partial class TimeEntryController
                 // The edit controls committing and auto-advance. The error label
                 // reflects the current format, which can change before delivery.
                 draft.IsValid = TimePickerState.IsValidHour(hour, Is24Hour, IsPm);
-                if (accepted && owner is not TimeInput { TouchExplorationEnabled: true } && (text.Length == 2
+                if (accepted && !TouchExplorationEnabled && (text.Length == 2
                      || (!edit.Is24Hour && number is >= 2 and <= 9 && hasInsertedText)))
                 {
                     Select(TimeSelection.Minute);
@@ -290,14 +314,15 @@ internal sealed partial class TimeEntryController
                 MaterialTextField.SetIsError(field, !draft.IsValid);
                 MaterialTextField.SetErrorMessage(field, draft.IsValid ? "" : DateTimeStrings.Get(errorKey));
                 var selected = (int)Selection == i;
-                if (selected && !field.IsVisible) field.SetValue(EditorNameProperty, EditorName(i));
+                field.SetValue(EditorNameProperty, EditorName(i));
                 field.IsVisible = selected;
                 selector.IsSelected = field.IsVisible;
                 selector.IsVisible = !field.IsVisible;
                 selector.Classes.Set("invalid", !draft.IsValid);
                 var value = i == 0 ? HourForDisplay : Value.Minute;
                 if (!draft.IsValid) value = draft.Number;
-                selector.UpdateValue(value, i == 0, Is24Hour);
+                selector.ShowNumber(value);
+                selector.UpdateDescription(value, i == 0, Is24Hour);
             }
             if (_supportingLabels[i] is { } label)
             {

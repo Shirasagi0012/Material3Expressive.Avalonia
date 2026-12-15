@@ -192,10 +192,18 @@ public class DropdownMenuTests
         Assert.Equal(new Size(112, 64), menu.Presentation!.Bounds.Size);
         Assert.Equal(.8f, menu.AppearanceScale);
         var layer = menu.Presentation;
-        Assert.True(layer.ClipToBounds);
+        // The alpha buffer encloses fractional edges instead of rounding to nearest.
+        var clip = Assert.IsType<RectangleGeometry>(layer.Clip);
+        Assert.True(clip.Rect.Contains(new Rect(layer.Bounds.Size)));
+        var pivot = layer.RenderTransformOrigin.ToPixels(layer.Bounds.Size);
+        var first = pivot.X + (clip.Rect.Left - pivot.X) * menu.AppearanceScale;
+        var last = pivot.X + (clip.Rect.Right - pivot.X) * menu.AppearanceScale;
+        Assert.Equal(Math.Floor(pivot.X * (1 - (double)menu.AppearanceScale)), first, 5);
+        Assert.Equal(Math.Ceiling(pivot.X + (layer.Bounds.Width - pivot.X) * menu.AppearanceScale), last, 5);
         Advance(clock, window, 100);
         Assert.Equal(1, menu.AppearanceScale); Assert.Equal(1, menu.AppearanceAlpha);
         Assert.False(layer.ClipToBounds);
+        Assert.Null(layer.Clip);
         menu.IsOpen = false;
         Assert.True(menu.IsPresented);
         Advance(clock, window, 100);

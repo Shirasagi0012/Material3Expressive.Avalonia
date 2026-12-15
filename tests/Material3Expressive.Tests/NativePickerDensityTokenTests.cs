@@ -3,12 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 
@@ -16,6 +16,50 @@ namespace Material3Expressive.Tests;
 
 public class NativePickerDensityTokenTests
 {
+    [AvaloniaFact]
+    public void DetachedGridsStartAtTokenDefaultsAndRecoverThemAfterClear()
+    {
+        var source = new Components.NativePickerTokenSource();
+        var presenter = new Components.NativePickerPresenterGrid();
+        var calendar = new Components.NativeCalendarItemGrid();
+        var header = new Components.NativeCalendarHeaderGrid();
+        var month = new Components.NativeCalendarMonthGrid();
+        AssertDefaultLengths();
+
+        month.DayRowHeight = 57;
+        month.WeekdayRowHeight = 42;
+        header.NavigationColumnWidth = 53;
+        calendar.HeaderHeight = 51;
+        presenter.ActionRowHeight = 71;
+        month.ClearValue(Components.NativeCalendarMonthGrid.DayRowHeightProperty);
+        month.ClearValue(Components.NativeCalendarMonthGrid.WeekdayRowHeightProperty);
+        header.ClearValue(Components.NativeCalendarHeaderGrid.NavigationColumnWidthProperty);
+        calendar.ClearValue(Components.NativeCalendarItemGrid.HeaderHeightProperty);
+        presenter.ClearValue(Components.NativePickerPresenterGrid.ActionRowHeightProperty);
+        AssertDefaultLengths();
+
+        void AssertDefaultLengths()
+        {
+            Assert.Equal(GridLength.Star, presenter.RowDefinitions[0].Height);
+            Assert.Equal(Size(MaterialTokens.Comp.NativePicker.ActionRowHeight), presenter.RowDefinitions[1].Height);
+            Assert.Equal(Size(MaterialTokens.Comp.NativeCalendar.HeaderHeight), calendar.RowDefinitions[0].Height);
+            Assert.Equal(GridLength.Star, calendar.RowDefinitions[1].Height);
+            Assert.Equal(Size(MaterialTokens.Comp.NativeCalendar.NavigationColumnWidth), header.ColumnDefinitions[0].Width);
+            Assert.Equal(GridLength.Star, header.ColumnDefinitions[1].Width);
+            Assert.Equal(header.ColumnDefinitions[0].Width, header.ColumnDefinitions[2].Width);
+            Assert.Equal(Size(MaterialTokens.Comp.NativeCalendar.WeekdayRowHeight), month.RowDefinitions[0].Height);
+            Assert.Equal(7, month.RowDefinitions.Count);
+            Assert.All(month.RowDefinitions.Skip(1), row =>
+                Assert.Equal(Size(MaterialTokens.Comp.NativeCalendar.DayRowHeight), row.Height));
+        }
+
+        GridLength Size(MaterialTokenKey<double> key)
+        {
+            Assert.True(source.TryGetToken(key, null, out var value));
+            return new GridLength(Assert.IsType<double>(value));
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -128,7 +172,7 @@ public class NativePickerDensityTokenTests
     {
         var window = new MotionTestWindow { Width = 700, Height = 700 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         control.HorizontalAlignment = HorizontalAlignment.Left;
         control.VerticalAlignment = VerticalAlignment.Top;
         window.Content = control;

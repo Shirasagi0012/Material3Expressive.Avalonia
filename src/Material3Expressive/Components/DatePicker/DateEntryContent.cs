@@ -5,20 +5,38 @@ using Avalonia;
 using Avalonia.Controls;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
+using Expressive = Material3Expressive.Foundation.Motion.MotionScheme.Expressive;
 using Spring = Material3Expressive.Foundation.Motion.SpringSpec;
 
 namespace Material3Expressive.Components;
 
+// DateEntryContainer.sizeIn(minWidth) is bounded by the incoming maximum. A native
+// MinWidth setter would expand the picker past that maximum before measuring children.
+internal sealed class DateEntryContainer : Border
+{
+    public static readonly StyledProperty<double> ContainerWidthProperty =
+        AvaloniaProperty.Register<DateEntryContainer, double>(nameof(ContainerWidth));
+    public double ContainerWidth { get => GetValue(ContainerWidthProperty); set => SetValue(ContainerWidthProperty, value); }
+
+    static DateEntryContainer() => AffectsMeasure<DateEntryContainer>(ContainerWidthProperty);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var desired = base.MeasureOverride(availableSize);
+        return desired.WithWidth(Math.Max(desired.Width, Math.Min(availableSize.Width, ContainerWidth)));
+    }
+}
+
 internal sealed class DateEntryContent : AnimatedContent
 {
     public static readonly StyledProperty<Spring> SpatialProperty =
-        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Spatial), new Spring(0.8, 380));
+        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Spatial), Expressive.DefaultSpatial);
 
     public static readonly StyledProperty<Spring> EffectsProperty =
-        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Effects), new Spring(1, 1600));
+        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(Effects), Expressive.DefaultEffects);
 
     public static readonly StyledProperty<Spring> FastEffectsProperty =
-        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(FastEffects), new Spring(1, 3800));
+        AvaloniaProperty.Register<DateEntryContent, Spring>(nameof(FastEffects), Expressive.FastEffects);
 
     public Spring Spatial
     {

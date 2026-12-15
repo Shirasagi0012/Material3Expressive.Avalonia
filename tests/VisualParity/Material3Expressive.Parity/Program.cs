@@ -19,20 +19,20 @@ public static class Program
         {
             var root = FindRoot();
             var command = args.FirstOrDefault() ?? "help";
-            var caseIds = new HashSet<string>(StringComparer.Ordinal);
+            var cases = new HashSet<string>(StringComparer.Ordinal);
+            var options = new Dictionary<string, string>(StringComparer.Ordinal);
             for (var i = 1; i < args.Length; i++)
             {
-                if (args[i] is "--refresh-reference" or "--require-equal" or "--require-match") continue;
-                if (args[i] is not ("--case" or "--family" or "--output" or "--directory" or "--reference"))
-                    throw new ArgumentException("Unknown argument: " + args[i]);
-                if (++i >= args.Length || args[i].StartsWith("--")) throw new ArgumentException("Missing option value.");
-                if (args[i - 1] == "--case") caseIds.Add(args[i]);
+                var key = args[i];
+                if (key is "--refresh-reference" or "--require-equal" or "--require-match") continue;
+                if (key is not ("--case" or "--family" or "--output" or "--directory" or "--reference"))
+                    throw new ArgumentException("Unknown argument: " + key);
+                if (++i >= args.Length || args[i].StartsWith("--") || string.IsNullOrWhiteSpace(args[i]))
+                    throw new ArgumentException("Missing value for " + key);
+                if (key == "--case") cases.Add(args[i]);
+                else if (!options.TryAdd(key, args[i])) throw new ArgumentException("Duplicate option: " + key);
             }
-            string? Option(string key)
-            {
-                var i = Array.IndexOf(args, key);
-                return i < 0 ? null : args[i + 1];
-            }
+            string? Option(string key) => options.GetValueOrDefault(key);
             if (args.Contains("--refresh-reference") && command != "prepare-reference")
                 throw new ArgumentException("--refresh-reference belongs to prepare-reference. Ordinary run only consumes prepared references.");
             if (command == "verify-reference")
@@ -67,15 +67,7 @@ public static class Program
                 : sourcePlan!.Cases;
             foreach (var m in metadata) m.Validate();
             if (metadata.Select(m => m.Id).Distinct().Count() != metadata.Length) throw new InvalidDataException("Duplicate case in run plan.");
-            var family = Option("--family");
-            var selected = metadata.Where(m => (family is null || m.Suite == family) &&
-                (caseIds.Count == 0 || caseIds.Contains(m.Id))).ToArray();
-            if (caseIds.Count > selected.Length)
-            {
-                var missing = caseIds.Except(selected.Select(m => m.Id));
-                throw new ArgumentException("Unmatched --case IDs: " + string.Join(", ", missing));
-            }
-            if (selected.Length == 0) throw new ArgumentException("No cases matched.");
+            var selected = ScenarioDiscovery.Select(metadata, cases, Option("--family"));
             if (command == "list")
             {
                 foreach (var m in selected) Console.WriteLine($"{m.Id,-30} {m.Suite} / {m.Scenario}");
@@ -262,7 +254,7 @@ public static class Program
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException("Run from inside Material3ExpressiveRefactor.");
+        throw new DirectoryNotFoundException("Run from inside the Material3Expressive repository.");
     }
 
     public static string[] Stability(string first, string second, bool extraImages = false)
@@ -297,9 +289,21 @@ public static class Program
         {
             var other = b.Samples.SingleOrDefault(x => x.Id == s.Id)?.Rasters.SingleOrDefault(x => x.Id == r.Id);
             if (other is null || (r.Width, r.Height, r.Format, r.Space, r.Contribution) !=
-                              (other.Width, other.Height, other.Format, other.Space, other.Contribution)
-                              || !PixelData.Read(first, r).SequenceEqual(PixelData.Read(second, other)))
+                (other.Width, other.Height, other.Format, other.Space, other.Contribution))
+            {
                 failures.Add($"Raster changed: {s.Id}/{r.Id}");
+                continue;
+            }
+
+            var original = PixelData.Read(first, r);
+            var repeated = PixelData.Read(second, other);
+            if (original.AsSpan().SequenceEqual(repeated)) continue;
+
+            // Repeatability stays byte-exact. Only spend time on diagnostics after a mismatch.
+            var delta = ParityComparison.Pixels(original, repeated, r.Width, r.Height, [0, 0, r.Width, r.Height]);
+            failures.Add($"Raster changed: {s.Id}/{r.Id} (pixels={delta.DifferentPixels}, " +
+                $"maxRGBA=[{string.Join(",", delta.MaximumChannelDelta)}], " +
+                $"bounds=[{string.Join(",", delta.DifferenceBounds!)}])");
         }
 
         if (!extraImages && !a.Samples.SelectMany(s => s.Rasters.Select(r => s.Id + "/" + r.Id))

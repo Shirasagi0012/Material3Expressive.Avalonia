@@ -11,11 +11,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 using System.Windows.Input;
@@ -266,7 +266,7 @@ public class NavigationBarTests
     static Window Show(Control content)
     {
         var window = new MotionTestWindow { Width = 240, Height = 240 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = new Grid { Children = { content } };
         window.Show(); window.UpdateLayout();
         return window;

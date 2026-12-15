@@ -13,8 +13,9 @@ public partial class TabRowDemo : Window
 {
     public TabRowDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
+        Placement.ItemsSource = Enum.GetValues<Dock>();
+        Placement.SelectedItem = Dock.Top;
         AlbumTabs.ScrollState!.InteractionSource.Interaction += interaction =>
             AlbumDragStatus.Text = interaction switch
             {

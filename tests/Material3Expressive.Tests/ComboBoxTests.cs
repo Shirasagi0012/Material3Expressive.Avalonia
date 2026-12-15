@@ -686,6 +686,56 @@ public class ComboBoxTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MenuTracksWindowInsetsWhileKeepingLiveWidthAndHeightBindings(bool rtl)
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            box.Width = 360;
+            box.MaxDropDownHeight = 100;
+            MaterialComboBox.SetSupportingText(box, "Details");
+            for (var i = 0; i < 6; i++) box.Items.Add($"Item {i}");
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(70, 4, 50, 8));
+            box.Focus();
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            var menu = box.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            Assert.Equal(new Size(300, 100), menu.Bounds.Size);
+            Assert.Equal(70, menu.PhysicalOriginIn(window)!.Value.X);
+            Assert.Equal(box.PhysicalOriginIn(window)!.Value.Y + box.Bounds.Height, menu.PhysicalOriginIn(window)!.Value.Y);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(80, 4, 40, 8));
+            Settle(clock, window);
+            Assert.Equal(80, menu.PhysicalOriginIn(window)!.Value.X);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(80, 10, 40, 190));
+            Settle(clock, window);
+            Assert.Equal(new Size(300, 80), menu.Bounds.Size);
+            Assert.Equal(10, menu.PhysicalOriginIn(window)!.Value.Y);
+            MaterialComboBox.SetUsePlatformInsets(box, false);
+            Settle(clock, window);
+            Assert.Equal(new Size(360, 100), menu.Bounds.Size);
+            box.Width = 240;
+            box.MaxDropDownHeight = 88;
+            Settle(clock, window);
+            Assert.Equal(new Size(240, 88), menu.Bounds.Size);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            Settle(clock, window);
+            Assert.False(box.IsDropDownOpen);
+            MaterialComboBox.SetUsePlatformInsets(box, true);
+            MaterialWindowInsets.SetSystemBarsOverride(window, new Thickness(120, 0, 100, 0));
+            box.IsDropDownOpen = true;
+            Settle(clock, window);
+            Assert.Equal(new Size(200, 88), menu.Bounds.Size);
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void LongMenuTracksAnchorAndWindowAndRespectsExplicitHeightLimit()
     {
@@ -713,6 +763,7 @@ public class ComboBoxTests
             Settle(clock, window);
             Assert.True(scroll.Offset.Y > 0);
             Assert.NotNull(box.ContainerFromIndex(box.ItemCount - 1));
+            Assert.Equal(new CornerRadius(4, 4, 12, 12), ShapeAt(box, box.ItemCount - 1));
 
             box.IsDropDownOpen = false;
             window.Height = 400;
@@ -742,6 +793,8 @@ public class ComboBoxTests
             Settle(clock, window);
             var popup = box.GetVisualDescendants().OfType<Popup>().Single();
             var layer = popup.Child!;
+            var parent = layer.GetVisualParent()!;
+            Assert.True(RenderOptions.GetRequiresFullOpacityHandling(parent));
             var item = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(1));
             var point = item.TranslatePoint(new Point(30, item.Bounds.Height / 2), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
@@ -753,9 +806,16 @@ public class ComboBoxTests
             for (var i = 0; i < 4; i++) clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
             Assert.InRange(layer.Opacity, .001, .999);
             Assert.InRange(Assert.IsType<ScaleTransform>(layer.RenderTransform).ScaleX, .8, .999);
+            var other = Assert.IsType<ComboBoxItem>(box.ContainerFromIndex(0));
+            var exiting = other.TranslatePoint(new Rect(other.Bounds.Size).Center, window)!.Value;
+            window.MouseDown(exiting, MouseButton.Left);
+            window.MouseUp(exiting, MouseButton.Left);
+            Assert.Equal(1, box.SelectedIndex);
+            Assert.False(box.IsDropDownOpen);
             box.IsDropDownOpen = true;
             Settle(clock, window);
             Assert.True(popup.IsOpen);
+            Assert.True(popup.IsHitTestVisible);
             Assert.Equal(1, layer.Opacity);
             Assert.Equal(0, closed);
             box.IsDropDownOpen = false;
@@ -763,6 +823,7 @@ public class ComboBoxTests
             Dispatcher.UIThread.RunJobs();
             Assert.False(popup.IsOpen);
             Assert.Equal(1, closed);
+            Assert.Null(RenderOptions.GetRequiresFullOpacityHandling(parent));
         }
         finally { window.Close(); }
     }
@@ -1023,6 +1084,44 @@ public class ComboBoxTests
             Assert.Equal(180, Assert.IsType<RotateTransform>(arrow.RenderTransform).Angle);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MenuTracksGroupEndsAcrossInsertionRemovalAndDetachedReopen()
+    {
+        using var clock = new MotionTestClockScope();
+        var window = Show(out var box);
+        try
+        {
+            // Keep the complete group within view even after inserting a fourth row.
+            window.Height = 520;
+            box.Items.Add("One");
+            box.Items.Add("Two");
+            box.Items.Add("Three");
+            box.IsDropDownOpen = true;
+            VerifyShapes();
+            box.Items.Insert(0, "Head");
+            VerifyShapes();
+            box.Items.RemoveAt(box.ItemCount - 1);
+            VerifyShapes();
+            box.Items.RemoveAt(0);
+            VerifyShapes();
+            box.IsDropDownOpen = false;
+            Settle(clock, window);
+            box.Items.RemoveAt(0);
+            box.IsDropDownOpen = true;
+            VerifyShapes();
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+
+        void VerifyShapes()
+        {
+            Settle(clock, window);
+            Assert.True(box.IsDropDownOpen);
+            for (var i = 0; i < box.ItemCount; i++)
+                Assert.Equal(MenuDefaults.ItemShape(i, box.ItemCount).Shape, ShapeAt(box, i));
+        }
     }
 
     [AvaloniaFact]

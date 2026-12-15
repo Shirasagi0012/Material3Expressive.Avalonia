@@ -110,7 +110,10 @@ public class WideNavigationRail : ItemsControl
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new WideNavigationRailAutomationPeer(this);
-    internal virtual IEnumerable<WideNavigationRailItem> NavigationItems => this.GetVisualDescendants().OfType<WideNavigationRailItem>();
+    // The items panel follows the presenter into the modal, independent of
+    // header contents and of whether the inline rail is currently mounted.
+    internal IEnumerable<WideNavigationRailItem> NavigationItems =>
+        ItemsPanelRoot?.GetVisualDescendants().OfType<WideNavigationRailItem>() ?? [];
 
     private sealed class WideNavigationRailAutomationPeer(WideNavigationRail owner) : ItemsControlAutomationPeer(owner), ISelectionProvider
     {

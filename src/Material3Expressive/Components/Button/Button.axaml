@@ -53,10 +53,7 @@
       <Setter Property="m3:ButtonThemeProperties.ContainerMinHeight" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.ContainerHeight}}" />
       <Setter Property="Template">
         <ControlTemplate>
-          <m3:ButtonLayout CollectButtonInteractions="True" Width="{TemplateBinding Width}"
-                           Height="{TemplateBinding Height}"
-                           MinWidth="{TemplateBinding MinWidth}"
-                           MinHeight="{TemplateBinding MinHeight}"
+          <m3:ButtonLayout CollectButtonInteractions="True"
                            HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
                            VerticalAlignment="{TemplateBinding VerticalAlignment}"
                            ContainerMinHeight="{TemplateBinding m3:ButtonThemeProperties.ContainerMinHeight}">
@@ -80,7 +77,7 @@
                                    IconSpacing="{m3:Token {x:Static m3:MaterialTokens+Comp+ButtonSmall.IconLabelSpace}}">
                 <!-- Keep the label presenter first for existing template consumers and preserve
                      its full allocation when no icon is set. -->
-                <m3:ButtonContentPresenter x:Name="PART_ContentPresenter"
+                <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter"
                                            Content="{TemplateBinding Content}"
                                            ContentTemplate="{TemplateBinding ContentTemplate}"
                                            Padding="{TemplateBinding Padding}"

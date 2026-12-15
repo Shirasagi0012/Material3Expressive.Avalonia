@@ -35,7 +35,7 @@ Scaffold 的默认 peek，展开锚点与正文占位仍根据实际测量同步
   低速非零位移阈值默认 56 DIP，速度阈值 125 DIP/s；接近底边的向下 fling 在 125 DIP 范围内平方衰减，保留速度下限。
 - Surface 允许弹簧越过顶部锚点，按 overflow 扩大表面并反向缩放内层内容。ContentInsets 先扣除已消费值，再传播实际消费。
   控件外层占满有限宿主，内部 Surface 自然高度并居中；这是 Avalonia 用于承载偏移布局的组件内部包装。
-- 复用动画子作用域、MaterialSurface、VelocityTracker 和 MaterialWindowInsets，不引入公共共享锚点框架。
+- 复用动画子作用域、MaterialSurface、Lsq2VelocityTracker 和 MaterialWindowInsets，不引入公共共享锚点框架。
   同一状态一次挂载一个组件；卸载或换状态取消所有任务。鼠标 slop 0.125 DIP，触屏 18 DIP；子内容先消费移动事件。
 - 手柄点击不受 GesturesEnabled 禁止，默认 TooltipBox + PlainTooltip；关闭完成后通知，调用 HideAsync 本身不产生关闭回调。
 - 父级取消候选拖动时仅释放自己的 capture；子按钮持有的捕获不被手势开关取消，保留原来的 Click 周期。
@@ -57,9 +57,13 @@ Scaffold 的默认 peek，展开锚点与正文占位仍根据实际测量同步
   内层 BottomSheet 不再单独接收窗口返回，避免同次 Escape 同时收起与隐藏。展开且有 partial 时先收起，其余可见状态请求隐藏。
   IsOpen 对应是否保留上游 composition：程序 HideAsync 和 DismissRequested 均不擅自写回它，应用在关闭通知中设 false。
   首次出现 expanded 锚点后在下一帧调用 ShowAsync；已恢复的可见目标保留，随后程序隐藏不会重新触发自动显示。
-  状态替换、模板替换和卸载结束本次呈现及动画；owner 动画作用域重建时重新连接呈现与遮罩。
+  状态替换、模板替换和卸载结束本次呈现及动画。本轮授权按真实挂载管理状态动效和遮罩。
+  旧实现在 owner 动画作用域重建时关闭并重开窗口以重绑动画，导致 `IsOpen` 未变而
+  `IsPresented` 连续变化两次，内容也会误卸载。现在保留本次呈现、内容和正在进行的动效。
+  应用可监听 `IsOpen` 判断打开请求，需要重新呈现时显式关闭再打开。回退可恢复重建时关闭再异步打开。
   模板完成 attach/detach 后再将内容移入 Popup。
 - 模态内容预消费的 top inset 是 offset 物理像素取整数，再与祖先已消费值逐侧取最大；默认 TonalElevation 为 0。
+  固定版 ModalBottomSheet 将正文与遮罩设为同一遍历组，Scrim 的 traversalIndex 为 1。原模板按绘制顺序声明，导致 ControlAutomationPeer 先读关闭动作。本轮授权下将 PART_Scrim 声明在正文后，ZIndex=-1 保持其绘制及命中位置。自定义模板可按此顺序迁移，恢复原声明顺序和默认 ZIndex 即可回退。见 SheetPrecedesScrimInAutomationWhileTheScrimStaysBehindForInput。
   ScrimColor=null 省略遮罩绘制与点击，透明色仍可点击。点击开关不影响 Escape；CloseSheet 来自固定 Core 的 86 份本地化表。
 - 遮罩目标在状态写入后的下一重组帧合并，使用 DefaultEffects。固定两端 `AnimateAsState.kt` 的
   `restartAnimation` 先取消旧 job 再 animateTo，旧任务会清除速度和 LastFrameTime；本地使用既有 Animatable 的
@@ -80,15 +84,16 @@ Scaffold 的默认 peek，展开锚点与正文占位仍根据实际测量同步
 - 未经验证：真实触屏、多指、DPI 切换、非 Windows 桌面、屏幕阅读器及多面板返回仲裁。
 
 - 复用 TooltipBox 已确认的动画目标提交时序差异，确认范围见 [Tooltip INTERNALS](../Tooltip/INTERNALS.md#3-已确认决定与已知差异)。不将此结论扩展到其他视觉差异。
-- 双端仍有严格数值差异：弹簧中断后的 offset 及越界缩放几何出现 Float 量级误差。
-  本地保留上游 Float 运算顺序，再交给 Avalonia 的 Double 矩阵；没有通过修改容差、基准或舍入采样值隐藏差异，亦未将其记为已批准。
+- **本轮授权下复核**。固定两端的 `SheetDefaults.kt` 在表面和正文两个 graphicsLayer 上用各自的物理高度计算拉伸比和倒数。两个分支现共用 Stretch。普通与模态的 reverse 在 96 ms 为 354.8744201660156 DIP，重定向后 192 ms 为 473.60418701171875 DIP，全部 offset 读数相同。固定值与中断后速度见 `ReverseCarriesTheSampledFloatVelocityIntoTheNextSpring`。
+- **保留原生矩阵精度**。原先将残差笼统归为弹簧数值误差。本轮把 offset、逐层变换、合成后的坐标和栅格分开核验。Core localToRoot 每层映射 Float 顶点，Avalonia TranslatePoint 先合并 Double 矩阵。普通及 Scaffold 展开共 5 帧报告的外框或正文边缘存在约 0.00002 DIP 的坐标差。这 5 帧图像逐像素全等。实测缩放值和本地点按 Core 顺序映射，320 ms 的 Scaffold 正文高度精确复现 319.9999694824219 DIP，原生合成得到 319.9999904237734 DIP。见 `OverflowLayersReproduceCoreCoordinatesBeforeDoubleMatrixComposition`。
+  按指定子项边缘补偿父层系数会改变整棵内容树的实际比例，且不能同时保持任意后代顶点。保留 Float 层参数与原生 Double 投影。未修改比较器、采样或精度，使用原始坐标的两例仍报告 different。若平台支持逐层 Float 坐标变换，可用这两例及带 Insets 的返回测试重审。
 
 <a id="本轮双端验证记录"></a>
 
 ## 4. 验证入口
 
 `bottom-sheet-legacy` 比较两种宿主的半屏边界、程序展开、运行中改高及 Scaffold 的 peek。
-连续展开或越界缩放时，正文包围盒仍可能有 Float/Double 几何差异。
+越界回弹的原生坐标差见上面的逐层验证。
 
 - `BottomSheetTests` 检查手柄自然尺寸、外框约束、辅助技术边界与换高后的锚点。
   `sheet-drag-handle` 覆盖自然尺寸、RTL、自定义切角与半透明色、固定大外框和高度小于留白。
@@ -137,3 +142,19 @@ BottomSheetScaffold.kt 额外要求 anchors.size > 1，并仅在 !skipHiddenStat
 固定 Core 的 Skiko handler 将导航事件交给 Compose 导航分发器。Avalonia 的窗口按键只提供完成事件，连续进度由掌握手势的宿主提供；未在真实移动系统导航上验证。
 
 `bottom-sheet-back` 对照连续进度、取消和完成的状态、锚点、关闭请求和过渡几何。
+
+### 子菜单与连续返回（本轮授权）
+
+ModalBottomSheet 在前台且没有接受返回的子菜单时才跟踪连续手势。由 OverlayBack 查询同层宿主优先级。与抽屉和内联搜索共用 PredictiveBack.Transform，仍按 BottomSheet.kt 独立计算整体和内容缩放。
+
+## 物理边距和消费根（本轮授权）
+
+固定两端 `SheetDefaults.kt` 对独立面板选择 safeDrawing.Bottom，模态选择上下，`BottomSheetScaffold.kt` 的 StandardBottomSheet 没有这层留白。常驻模板保留历史非零 Token 覆盖。Core ModalBottomSheetDialog 关掉 Dialog 级的平台和 IME 避让。`ModalBottomSheet.kt` 单独合并当前 offset 对顶部的预消费。测试在采样时读取 `SheetWindowInsets`，首次回调可能早于锚点初始化。
+
+旧规则先把请求当逻辑边，再用 Border 布局，无祖先时两次镜像恰好抵消。固定 Foundation 的 `windowInsetsPadding` 用物理 left、top 定位。新增 `bottom-sheet.static.insets.parent-rtl` 实测父级逻辑 (8,3,2,6) 与请求 (13,7,5,11) 时，子内容 x 为 51，消费 (13,7,8,11)。原实现在 x=45 发布 (5,7,13,11)，旧断言沿用了该错误。现在模板直接复用 `MaterialWindowInsetsPadding` 和[呈现父级](../../../../docs/DECISIONS.md#73-已消费边距沿实际布局传播本轮授权)，布局不再换算边距。迁移见[用法](README.md)。
+
+`bottom-sheet.static.window.parent-modal` 在 480 DIP 窗口和 80 DIP 键盘下，浮层顶部偏移为 32，内容最终消费 (0,32,0,80)。普通面板继续扣除页面消费。回归还覆盖手柄与正文再次申请相同边距、替换内容、关闭再开与键盘切换。
+
+## 窗口手势转发（本轮授权）
+
+原有面板入口依赖宿主选择当前面板。窗口已能识别前台菜单和模态层，故把 `ModalBottomSheet` 注册到同一返回路由。直接入口和窗口入口均只变换一次原始进度，复用同一个 Animatable、取消动画与提交分支。BackRequested 处理器同步结束跟踪，未交给面板处理的手势才需要恢复。子菜单覆盖或禁用返回时，旧会话失效。`OverlayBackTests` 分别验证原生完成与手工提交，以及关闭前从展开退到部分展开的顺序。回退见[直接接入](README.md#预览系统返回)。

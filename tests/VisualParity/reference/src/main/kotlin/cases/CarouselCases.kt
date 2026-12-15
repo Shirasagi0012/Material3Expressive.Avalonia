@@ -24,11 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.PlatformContext
-import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
@@ -45,16 +42,11 @@ data class CarouselConfig(val variant:String="MultiBrowse",val rtl:Boolean=false
 class CarouselCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer)
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=capture(writer)
-    suspend fun capture(writer:CaptureWriter) {
-        val c=writer.readConfig<CarouselConfig>()
+    suspend fun capture(writer:CaptureWriter, pan: PagerPanConfig? = null) {
+        val c=pan?.carousel ?: writer.readConfig<CarouselConfig>()
         val resize=c.action.startsWith("focus-shrink") || c.action=="focus-grow"
         ComposeHost(writer,if(resize)480 else 400,180).use { host ->
             val d=ComposeHost.RenderScale.toFloat()
-            // Fixed Core ComposeSceneMediator.DesktopViewConfiguration converts 18.dp to px.
-            // An offscreen scene otherwise inherits the density-independent empty context's 18px.
-            val desktopViewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18*d
-            }
             val state=CarouselState(currentItem=c.item) { c.count }
             val pager=CarouselState::class.java.getDeclaredField("pagerState").apply { isAccessible=true }.get(state)
             val scrollOffset=PagerState::class.java.getDeclaredMethod("calculateScrollOffset").apply { isAccessible=true }
@@ -65,6 +57,7 @@ class CarouselCases {
             var distanceConsumed=0f
             var focusAccepted=false
             var focusedIndex=-1
+            lateinit var focusManager:FocusManager
             lateinit var scope:CoroutineScope
             lateinit var fling:TargetedFlingBehavior
             var radius by mutableStateOf(c.radius)
@@ -73,10 +66,10 @@ class CarouselCases {
             var enabled by mutableStateOf(c.action!="semantics-disabled" && c.action!="wheel-disabled" && c.action!="key-disabled" && c.action!="focus-disabled" && c.action!="focus-shrink-disabled")
             host.mount {
                 scope=rememberCoroutineScope()
+                focusManager=LocalFocusManager.current
                 MaterialTheme {
                     Box(Modifier.fillMaxSize().background(Color.White).padding(24.dp)) {
-                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            LocalViewConfiguration provides desktopViewConfiguration) {
+                        CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                             fling=when(c.mode) {
                                 "SingleAdvance" -> CarouselDefaults.singleAdvanceFlingBehavior(state)
                                 "MultiBrowse" -> CarouselDefaults.multiBrowseFlingBehavior(state)
@@ -89,7 +82,7 @@ class CarouselCases {
                                 val shape=if(shapeKind=="none")RoundedCornerShape(radius.toFloat().dp) else carouselTestShape(shapeKind)
                                 var itemModifier=if(c.autoHeight)Modifier.fillMaxWidth().height(if(index<10)40.dp else 90.dp) else Modifier.fillMaxSize()
                                 if(c.action.startsWith("key-") || c.action.startsWith("focus-"))itemModifier=itemModifier.focusRequester(requesters[index]).focusable()
-                                if(c.action.startsWith("nav-") && (c.action!="nav-sparse" || index%3==0))
+                                if(c.action.startsWith("nav-") && (!c.action.endsWith("-sparse") || index%3==0))
                                     itemModifier=itemModifier.focusRequester(requesters[index]).onFocusChanged { if(it.isFocused)focusedIndex=index }.focusable()
                                 if(c.border>0)itemModifier=itemModifier.maskBorder(BorderStroke(c.border.toFloat().dp,Color.Black),shape)
                                 Canvas(itemModifier.maskClip(shape)) {
@@ -112,12 +105,7 @@ class CarouselCases {
             }
             host.frame(0)
             if(c.offset!=0.0) { state.dispatchRawDelta((c.offset*d).toFloat());host.draw() }
-            fun semantics(node:Any):List<SemanticsConfiguration> {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single { it.name.startsWith("getChildren$")&&it.parameterCount==0 }.invoke(node) as List<*>
-                return listOfNotNull(own)+children.flatMap { semantics(checkNotNull(it)) }
-            }
-            fun paging()=semantics(checkNotNull(field(checkNotNull(carouselProbe.coordinates),"layoutNode")))
+            fun paging()=semanticsUnder(carouselProbe.coordinates)
                 .singleOrNull { it.contains(SemanticsActions.PageRight) }
             fun sample(id:String) {
                 val points=mutableListOf(ProbePoint("viewport","viewport",null,listOf(
@@ -156,6 +144,10 @@ class CarouselCases {
                 writer.submit(host.snapshot(id,id,points))
             }
             sample("initial")
+            if (pan != null) {
+                pan.replay(host, ::sample)
+                return
+            }
             if(c.action=="none")return
             if(c.action.startsWith("distance-")) {
                 scope.launch {
@@ -199,10 +191,17 @@ class CarouselCases {
                 for(time in 16000L..1280000L step 16000L) {
                     host.advanceTo(time)
                     if(time==16000L || time==336000L || time==656000L || time==976000L) {
-                        val backwards=c.action=="nav-reverse" && time>=656000L
-                        val key=if(c.action!="nav-next")Key.Tab else if(c.rtl)Key.DirectionLeft else Key.DirectionRight
-                        host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown,isShiftPressed=backwards));host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp,isShiftPressed=backwards))
-                        host.scheduler.runCurrent();writer.record(time,"input","focus navigation $key")
+                        val backwards=(c.action=="nav-reverse" || c.action.startsWith("nav-move")) && time>=656000L
+                        if(c.action.startsWith("nav-move")) {
+                            val direction=if(c.rtl!=backwards)FocusDirection.Left else FocusDirection.Right
+                            focusManager.moveFocus(direction)
+                            writer.record(time,"input","move focus $direction")
+                        } else {
+                            val key=if(c.action!="nav-next")Key.Tab else if(c.rtl)Key.DirectionLeft else Key.DirectionRight
+                            host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyDown,isShiftPressed=backwards));host.scene.sendKeyEvent(KeyEvent(key,KeyEventType.KeyUp,isShiftPressed=backwards))
+                            writer.record(time,"input","focus navigation $key")
+                        }
+                        host.scheduler.runCurrent()
                     }
                     host.frame(time)
                     if(time<=96000L || time%80000L==0L || time==336000L || time==656000L || time==976000L)sample("time-$time")
@@ -258,7 +257,7 @@ class CarouselCases {
                         if(c.action=="wheel-start-bound")delta=-3f
                         if(c.rtl)delta=-delta
                         val vector=if(c.action=="wheel-vertical")Offset(0f,3f) else Offset(delta,0f)
-                        host.scene.sendPointerEvent(PointerEventType.Scroll,Offset(184*d,84*d),scrollDelta=vector,timeMillis=1000+time/1000)
+                        host.sendWheelPx(Offset(184*d,84*d), vector)
                         host.scheduler.runCurrent();writer.record(time,"input","wheel $vector")
                     }
                     host.frame(time)
@@ -283,7 +282,7 @@ class CarouselCases {
                         if(time==release)distance=120
                         val point=Offset((24+200+(if(c.rtl)distance else -distance))*d,84*d)
                         val type=if(time==16000L)PointerEventType.Press else if(time==release)PointerEventType.Release else PointerEventType.Move
-                        host.scene.sendPointerEvent(type,point,timeMillis=1000+time/1000,type=PointerType.Touch)
+                        host.sendTouchPx(type, point)
                         host.scheduler.runCurrent();writer.record(time,"input","touch $type ($point)")
                     }
                     if(disable)host.draw() else host.frame(time)

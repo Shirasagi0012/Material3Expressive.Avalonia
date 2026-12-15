@@ -28,11 +28,7 @@
       <Setter Property="Background" Value="{Binding Path=(m3:ButtonThemeProperties.Background), RelativeSource={RelativeSource Self}}" />
       <Setter Property="Foreground" Value="{Binding Path=(m3:ButtonThemeProperties.Foreground), RelativeSource={RelativeSource Self}}" />
       <Setter Property="BorderBrush" Value="{Binding Path=(m3:ButtonThemeProperties.BorderBrush), RelativeSource={RelativeSource Self}}" />
-      <Setter Property="BorderThickness">
-        <MultiBinding Converter="{x:Static m3:SegmentedButtonThemeConverters.OutlineThickness}">
-          <m3:Token Key="{x:Static m3:MaterialTokens+Comp+SegmentedButton.OutlineWidth}" />
-        </MultiBinding>
-      </Setter>
+      <Setter Property="BorderThickness" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.OutlineWidth}}" />
       <!-- SegmentedButton uses the legacy ButtonDefaults.ContentPadding (8dp vertical),
            not expressive contentPaddingFor(SmallContainerHeight). -->
       <Setter Property="Padding" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.ContentPadding}}" />
@@ -46,8 +42,7 @@
       <Setter Property="m3:ButtonThemeProperties.Foreground" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.InactiveContentColor}}" />
       <Setter Property="m3:ButtonThemeProperties.BorderBrush" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.InactiveBorderColor}}" />
       <Setter Property="Template"><ControlTemplate>
-        <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-                        HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
+        <m3:ButtonLayout HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}"
                         ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+SegmentedButton.ContainerHeight}}">
           <m3:MaterialSurface x:Name="PART_Container" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                               FlowDirection="LeftToRight"
@@ -61,7 +56,7 @@
                     IsVisible="{TemplateBinding ShowSelectionIcon}" FlowDirection="{TemplateBinding FlowDirection}"
                     ActiveContent="{TemplateBinding ActiveIcon}" InactiveContent="{TemplateBinding InactiveIcon}"
                     ActiveContentTemplate="{TemplateBinding ActiveIconTemplate}" InactiveContentTemplate="{TemplateBinding InactiveIconTemplate}" />
-                <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           TextWrapping="Wrap" FlowDirection="{TemplateBinding FlowDirection}" />
               </m3:SegmentedButtonContentLayout>
             </Border>

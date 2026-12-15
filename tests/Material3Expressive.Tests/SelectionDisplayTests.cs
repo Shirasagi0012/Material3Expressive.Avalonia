@@ -19,6 +19,51 @@ namespace Material3Expressive.Tests;
 public class SelectionDisplayTests
 {
     [AvaloniaTheory]
+    [InlineData("check", 0, 1)]
+    [InlineData("radio", 0, 6)]
+    [InlineData("switch", 8, 24)]
+    public void SelectionStillAnimatesAfterMovingToAnotherScope(string kind, double start, double end)
+    {
+        using var clock = new MotionTestClockScope();
+        TemplatedControl control = kind switch
+        {
+            "check" => new CheckBoxDisplay(),
+            "radio" => new RadioButtonDisplay(),
+            _ => new SwitchDisplay()
+        };
+        var window = clock.ShowAfterMove(control);
+        T Part<T>() => Assert.Single(control.GetVisualDescendants().OfType<T>());
+        double Value() => control switch
+        {
+            CheckBoxDisplay => Part<CheckBoxIndicator>().DrawFraction,
+            RadioButtonDisplay => Part<RadioButtonIndicator>().DotRadius,
+            _ => Part<SwitchThumbLayout>().PaintedOffset
+        };
+        try
+        {
+            Assert.Equal(start, Value());
+            switch (control)
+            {
+                case CheckBoxDisplay check: check.IsChecked = true; break;
+                case RadioButtonDisplay radio: radio.IsChecked = true; break;
+                case SwitchDisplay toggle: toggle.IsChecked = true; break;
+            }
+            window.UpdateLayout();
+            clock.SendFrame(clock.Now);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(48));
+            window.UpdateLayout();
+            Assert.InRange(Value(), start + .01, end - .01);
+            clock.AdvanceBy(TimeSpan.FromSeconds(2));
+            window.UpdateLayout();
+            Assert.Equal(end, Value());
+            Assert.Null(window.MotionRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void DisplayHasNoInteractiveMinimumFocusOrAutomationAction(bool radio)

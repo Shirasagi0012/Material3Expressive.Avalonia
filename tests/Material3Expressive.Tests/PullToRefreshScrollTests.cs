@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Material3Expressive.Components;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -66,8 +66,8 @@ public class PullToRefreshScrollTests
         behavior.OnPostScroll(200); Flush(window);
         var release = behavior.OnPreFlingAsync(300);
         Frames(clock, window, 16, 1008);
-        await release;
-        Assert.True(release.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release);
+        Assert.True(release.IsCanceled);
         Assert.Equal(1, indicator.State!.DistanceFraction);
         Assert.Equal(80, behavior.DistancePulled); // upstream finally uses threshold, not twice threshold.
         Assert.Equal(0, behavior.OnPreScroll(-40));
@@ -92,8 +92,8 @@ public class PullToRefreshScrollTests
         var release = behavior.OnPreFlingAsync(300);
         Frames(clock, window, 16, 48);
         indicator.ScrollBehavior = new(); Flush(window);
-        await release;
-        Assert.True(release.IsCompletedSuccessfully);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => release);
+        Assert.True(release.IsCanceled);
         Assert.Throws<InvalidOperationException>(() => behavior.OnPostScroll(10));
         Assert.Null(window.MotionRoot.Diagnostics.LastError);
         Assert.Equal(0, indicator.State!.DistanceFraction);
@@ -118,7 +118,7 @@ public class PullToRefreshScrollTests
         var behavior = new PullToRefreshScrollBehavior();
         var indicator = new PullToRefreshIndicator { State = new PullToRefreshState(2), ScrollBehavior = behavior };
         var window = new MotionTestWindow { Width = 240, Height = 320 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = indicator; window.Show(); Flush(window);
         return (window, indicator, behavior);
     }

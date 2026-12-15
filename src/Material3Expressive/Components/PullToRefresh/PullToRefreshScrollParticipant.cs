@@ -30,6 +30,7 @@ internal sealed class PullToRefreshScrollParticipant : IScrollMovementParticipan
     private bool CanConsume(in ScrollMovementContext context) =>
         !_configuration.IsAnimating && _configuration.IsEnabled && context.Source != ScrollMovementSource.Inertia;
 
+    public bool SupportsZoom => true;
     public double PreScroll(in ScrollMovementContext context)
     {
         _publishDistance = false;

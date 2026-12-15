@@ -2,6 +2,8 @@
             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
             xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia">
   <StackPanel.Resources>
+    <m3:TextShadow x:Key="Lift" Offset="1,2" BlurRadius="1.5" Color="#80000000" />
+    <m3:LineHeightStyle x:Key="TrimTop" TopRatio="0.25" Trim="FirstLineTop" />
     <m3:TextStyle x:Key="Custom" FontSize="25" FontWeight="Bold" LineHeight="31" />
   </StackPanel.Resources>
   <StackPanel.Styles>
@@ -13,10 +15,12 @@
   <TextBlock x:Name="Styled" Classes="styled" Text="From setter" />
   <TextBlock x:Name="Sizing" FontSize="26" IsVisible="False" />
   <TextBlock x:Name="Bound" Text="Bound fields"
-             m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography BodyLarge}, FontSize={Binding #Sizing.FontSize}, FontFamily=Roboto, FontStyle=Italic, FontStretch=Condensed, TextAlignment=Center, Foreground=Green}" />
+             m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography BodyLarge}, FontSize={Binding #Sizing.FontSize}, FontFamily=Roboto, FontStyle=Italic, FontStretch=Condensed, TextAlignment=Center, Foreground=Green, TextDecorations=Underline, TextOptions={m3:TextOptions TextRenderingMode=Alias, TextHintingMode=Light}}" />
   <TextBlock x:Name="Role" Text="Role" m3:MaterialText.Style="{m3:Typography TitleLarge}" />
   <TextBlock x:Name="Derived" Text="Derived"
              m3:MaterialText.Style="{m3:TextStyle BasedOn={m3:Typography TitleLarge}, FontWeight=Bold}" />
+  <m3:MaterialTextBlock x:Name="Lead" Text="Title"
+                        m3:MaterialText.Style="{m3:TextStyle LineHeight=30, LineHeightStyle={StaticResource TrimTop}, Shadow={StaticResource Lift}}" />
   <TextBlock x:Name="Resource" Text="Resource" m3:MaterialText.Style="{StaticResource Custom}" />
   <TextBlock x:Name="Colored" Text="Dynamic resource and token"
              m3:MaterialText.Style="{m3:TextStyle BasedOn={DynamicResource Custom}, Foreground={m3:Token {x:Static m3:MaterialTokens+Sys+Color.Primary}}}" />

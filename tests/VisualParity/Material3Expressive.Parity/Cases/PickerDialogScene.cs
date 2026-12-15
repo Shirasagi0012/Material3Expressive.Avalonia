@@ -1,14 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Overlays;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -20,7 +18,6 @@ internal sealed class PickerDialogScene
     readonly AvaloniaHost host;
     readonly PickerDialogConfig config;
     readonly Dictionary<string, Marker> markers = new();
-    readonly IMouseDevice mouse;
     int requests, confirms, dismisses, toggles;
     public Dialog Dialog { get; }
     public Control Root { get; }
@@ -30,15 +27,7 @@ internal sealed class PickerDialogScene
         this.host = host; this.config = config;
         SetTheme(config.Dark);
         host.Window.FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        host.Window.Template = new FuncControlTemplate<Window>((owner, scope) =>
-        {
-            var presenter = new ContentPresenter();
-            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-            presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
-            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-            scope.Register(layers.Name, layers); return layers;
-        });
-        mouse = (IMouseDevice)host.Window.PlatformImpl!.GetType().GetProperty("MouseDevice")!.GetValue(host.Window.PlatformImpl)!;
+        host.UsePopupLayer(registerPresenter: false, bindBackground: true);
         Dialog = config.Date ? new DatePickerDialog() : config.Vibrant ? new VibrantTimePickerDialog() : new TimePickerDialog();
         if (config.Shape != "default")
         {
@@ -105,9 +94,8 @@ internal sealed class PickerDialogScene
     void SetTheme(bool dark)
     {
         CaseDefaults.SetThemeColors(host, dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-        host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
+        CaseDefaults.SetColorRoles(host, dark,
+            Sys.Color.SurfaceContainerHigh, Sys.Color.SurfaceContainer, Sys.Color.Secondary);
         host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FFFBFE");
     }
 
@@ -131,7 +119,7 @@ internal sealed class PickerDialogScene
             // Compose localPositionOf is a physical coordinate. A native RTL
             // parent can expose a mirrored local coordinate while painting the
             // same pixels; remove only that coordinate orientation, not layout.
-            if (container.GetSelfAndVisualAncestors().Aggregate(false, (mirrored, visual) => mirrored ^ visual.HasMirrorTransform))
+            if (container.HasMirroredCoordinates())
                 box = new Rect(container.Bounds.Width - box.Right, box.Y, box.Width, box.Height);
             var color = ((ISolidColorBrush)(marker.FixedBrush ?? TextElement.GetForeground(marker))!).Color;
             points.Add(new(id, id, "container", [
@@ -141,17 +129,6 @@ internal sealed class PickerDialogScene
                     "dialog.slot-inherited-color", "Marker rendered inherited TextElement.Foreground")]));
         }
         return points.ToArray();
-    }
-
-    void Input(string action, Point point)
-    {
-        // Dialog opening changes focus and releases capture. Use the existing headless device
-        // (rather than creating another mouse); provide the same logical time as Compose.
-        var type = action switch { "down" => RawPointerEventType.LeftButtonDown, "up" => RawPointerEventType.LeftButtonUp, _ => RawPointerEventType.Move };
-        var platform = host.Window.PlatformImpl!;
-        var raw = (RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), mouse,
-            (ulong)(1000 + host.TimeUs / 1000), platform.GetType().GetProperty("InputRoot")!.GetValue(platform), type, point, RawInputModifiers.None)!;
-        ((Action<RawInputEventArgs>)platform.GetType().GetProperty("Input")!.GetValue(platform)!)(raw);
     }
 
     public static async Task Capture(CaptureWriter writer, bool dynamic)
@@ -198,8 +175,8 @@ internal sealed class PickerDialogScene
             case "toggle":
                 var point = config.Action == "outside" ? new Point(10, 10) :
                     scene.markers[config.Action].TranslatePoint(new Point(20, 20), host.Window)!.Value;
-                Change(1000, "down", () => { scene.Input("move", point); scene.Input("down", point); });
-                Change(2000, "up", () => scene.Input("up", point)); break;
+                Change(1000, "down", () => { host.SendMouse("move", point); host.SendMouse("down", point); });
+                Change(2000, "up", () => host.SendMouse("up", point)); break;
             case "transition":
                 Change(1000, "open", () => scene.Dialog.IsOpen = true);
                 Times(16000, 32000, 64000, 112000, 208000, 224000);

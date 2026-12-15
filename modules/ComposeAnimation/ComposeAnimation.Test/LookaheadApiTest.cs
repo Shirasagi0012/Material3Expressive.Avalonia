@@ -1,12 +1,58 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
 namespace ComposeAnimation.Test;
 
 public class LookaheadApiTest
 {
+    [Fact]
+    public Task EarlierMarkupAndReadersShareTheExplicitRootAndPropertyStore() => OnUi(() =>
+    {
+        var box = AvaloniaRuntimeXamlLoader.Parse<LookaheadBox>("""
+            <ca:LookaheadBox xmlns="https://github.com/avaloniaui"
+                xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+                Name="Scene" PropagateMinConstraints="False">
+                <ca:AnimatedBounds ReferenceScope="{Binding #Scene}" TargetSize="80,45">
+                    <ca:LookaheadTextBlock Text="ABC"/>
+                </ca:AnimatedBounds>
+            </ca:LookaheadBox>
+            """);
+        var card = Assert.IsType<AnimatedBounds>(Assert.Single(box.Children));
+        using var host = new Fixture(box);
+        // Source binds an inherited field, old binaries require a declaration here.
+        var legacyField = typeof(LookaheadBox).GetField(nameof(LookaheadBox.PropagateMinConstraintsProperty));
+        Assert.Equal(typeof(LookaheadBox), legacyField?.DeclaringType);
+        Assert.Same(ConstraintBox.PropagateMinConstraintsProperty, legacyField!.GetValue(null));
+        Assert.Same(AnimatedBounds.ReferenceElementProperty, AnimatedBounds.ReferenceScopeProperty);
+        Assert.Same(box, card.ReferenceElement);
+        Assert.Same(box, card.ReferenceScope);
+        var snapshot = host.Root.Snapshot!;
+        Assert.Same(host.Root, snapshot.Entry);
+        Assert.Same(host.Root, snapshot.CoordinateReference);
+        Assert.Same(snapshot.Results[box], LookaheadRoot.TargetFor(box));
+        Assert.Equal(new Size(200, 160), snapshot.Results[box].MeasureConstraints);
+        host.Root.InvalidateApproachPlacement();
+        host.Layout();
+        Assert.Same(snapshot, host.Root.Snapshot);
+        host.Root.InvalidateTargetLayout();
+        Assert.Null(LookaheadRoot.TargetFor(card));
+    });
+
+    [Fact]
+    public Task EarlierBoxNameDoesNotCreateAnImplicitPrediction() => OnUi(() =>
+    {
+        var child = new LookaheadTextBlock { Text = "Native only" };
+        var box = new LookaheadBox { Children = { child }, PropagateMinConstraints = true };
+        var slot = LayoutConstraints.Fixed(new Size(132, 65));
+        Assert.Equal(slot.MaxSize, ConstrainedMeasure.Measure(box, slot));
+        Assert.Equal(slot, ConstrainedMeasure.ActualConstraints(child));
+        Assert.Null(Lookahead.GetSnapshot(child));
+        Assert.Null(LookaheadRoot.TargetFor(box));
+    });
+
 
     [Fact]
     public void BuilderSnapshot_UsesExplicitRootAndSuppliedVersion()

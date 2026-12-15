@@ -35,7 +35,19 @@
 
 独立的 `MaterialSymbol`、无固有尺寸的 `MaterialIcon` 和原生 `PathIcon` 的默认框沿用 `Comp.IconButtonSmall.IconSize` Token，
 Standard 为 24 DIP，[Compact](../../../../docs/COMPACT_DENSITY.md) 为 18 DIP。具有固有尺寸的图片仍保留自然大小。
-DrawingImage 内的几何、画笔和 Viewbox 变化自动重测/重绘；自定义可变 IImage 应在变化后通知控件重绘或替换 Source。
+`DrawingImage` 内的几何、画笔和 Viewbox 变化会自动刷新。自定义可变 `IImage` 可以实现 `INotifyPropertyChanged`，每次修改尺寸或画面后发送属性变更。图标在挂载时监听，尺寸不变的换色只会重绘。没有通知的图片仍可替换 `Source` 或主动触发重新测量、绘制。
+
+### 裁剪高 DPI 位图（本轮授权）
+
+`CroppedBitmap.SourceRect` 使用源像素。192 DPI 下的 32 × 16 像素区域占 16 × 8 DIP。改变裁区后图标自动更新，原色和着色使用同一区域。
+
+```csharp
+var crop = new CroppedBitmap(bitmap, new PixelRect(32, 16, 32, 16));
+icon.Source = crop;
+crop.SourceRect = new PixelRect(0, 0, 16, 16);
+```
+
+若旧调用曾手动按 DPI 缩小或放大裁区，请改用原图像素坐标。需要回退到旧版时可以使用提前裁好的独立位图。图标不释放图片，注意 Avalonia 的 `CroppedBitmap.Dispose()` 同时释放其底图。
 
 若需要读取 `MaterialSymbol` 的有效尺寸提示，使用 `MaterialSymbol.GetDefaultSize(symbol)`。直接读取或订阅
 `MaterialSymbol.DefaultSizeProperty` 得到的是槽位提示，未设置时原始值从 24 改为 `double.NaN`（自动）。

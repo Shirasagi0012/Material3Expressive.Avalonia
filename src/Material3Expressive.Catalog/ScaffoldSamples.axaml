@@ -1,0 +1,99 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="using:Material3Expressive.Catalog"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.ScaffoldSamples" Spacing="16">
+    <TextBlock Text="Scaffold" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <WrapPanel>
+        <Button Content="Start" Tag="{x:Static m3:FabPosition.Start}" Click="OnScaffoldPositionClick" />
+        <Button Content="Center" Tag="{x:Static m3:FabPosition.Center}" Click="OnScaffoldPositionClick" />
+        <Button Content="End" Tag="{x:Static m3:FabPosition.End}" Click="OnScaffoldPositionClick" />
+        <Button Content="End overlay" Tag="{x:Static m3:FabPosition.EndOverlay}" Click="OnScaffoldPositionClick" />
+        <Button Content="Bars" Click="OnScaffoldBarsClick" />
+        <Button Content="Show snackbar" Click="OnScaffoldSnackbarClick" />
+        <Button Content="RTL" Click="OnScaffoldDirectionClick" />
+    </WrapPanel>
+    <m3:Scaffold x:Name="DemoScaffold" Height="320" ContentWindowInsets="8,0,12,8">
+        <m3:Scaffold.TopBar>
+            <m3:TopAppBar Title="Screen title" />
+        </m3:Scaffold.TopBar>
+        <m3:Scaffold.BottomBar>
+            <m3:NavigationBar>
+                <m3:NavigationBarItem Label="Home" IsSelected="True" Icon="{m3:Symbol HomeAndGarden}" />
+                <m3:NavigationBarItem Label="Search" Icon="{m3:Symbol Search}" />
+                <m3:NavigationBarItem Label="Settings" Icon="{m3:Symbol Settings}" />
+            </m3:NavigationBar>
+        </m3:Scaffold.BottomBar>
+        <m3:Scaffold.FloatingActionButton>
+            <m3:FloatingActionButton Click="OnScaffoldSnackbarClick" AutomationProperties.Name="Create item" Icon="{m3:Symbol Add}" />
+        </m3:Scaffold.FloatingActionButton>
+        <m3:Scaffold.SnackbarHost>
+            <m3:SnackbarHost x:Name="DemoScaffoldSnackbar" />
+        </m3:Scaffold.SnackbarHost>
+        <ScrollViewer>
+            <!-- Apply/consume padding inside the scroller, as in Compose's sample. -->
+            <Border Padding="{Binding ContentPadding, ElementName=DemoScaffold}"
+                    m3:MaterialWindowInsets.ConsumePadding="{Binding ContentPadding, ElementName=DemoScaffold}">
+                <StackPanel Spacing="12" Margin="16">
+                    <TextBlock Text="Scaffold content" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+                    <TextBlock Text="{Binding ContentPadding, ElementName=DemoScaffold}" />
+                    <Border Height="64" Background="#E8DEF8" />
+                    <Border Height="64" Background="#D0BCFF" />
+                    <Border Height="64" Background="#E8DEF8" />
+                    <Border Height="64" Background="#D0BCFF" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </m3:Scaffold>
+    <TextBlock Text="嵌套窗口 Insets" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <Button Content="切换外层 Insets" Click="OnWindowInsetsClick" HorizontalAlignment="Left" />
+    <Border Height="180" Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SurfaceContainerHighest}}">
+        <m3:MaterialWindowInsetsPadding x:Name="DemoInsetsPadding" Insets="12,24,20,16">
+            <m3:MaterialWindowInsetsPadding Insets="20,32,28,24">
+                <m3:Scaffold x:Name="DemoInsetsScaffold" ContentWindowInsets="20,32,28,24">
+                    <StackPanel Spacing="12" Margin="12">
+                        <TextBlock Text="两层 Insets 按边取最大值，不重复留白。" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ContentPadding, ElementName=DemoInsetsScaffold}" />
+                    </StackPanel>
+                </m3:Scaffold>
+            </m3:MaterialWindowInsetsPadding>
+        </m3:MaterialWindowInsetsPadding>
+    </Border>
+    <TextBlock Text="导航容器消费 Insets" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <m3:MaterialWindowInsetsPadding Insets="{Binding Insets, ElementName=DemoInsetsPadding}">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Height="240">
+            <m3:NavigationRail Grid.RowSpan="2" WindowInsets="20,32,28,24">
+                <m3:NavigationRailItem Label="主页" IsSelected="True">
+                    <m3:NavigationRailItem.Icon><m3:MaterialSymbol Symbol="HomeAndGarden" Width="24" Height="24" /></m3:NavigationRailItem.Icon>
+                </m3:NavigationRailItem>
+            </m3:NavigationRail>
+            <m3:ShortNavigationBar Grid.Column="1" WindowInsets="20,32,28,24">
+                <m3:ShortNavigationBarItem Label="搜索" IsSelected="True">
+                    <m3:ShortNavigationBarItem.Icon><m3:MaterialSymbol Symbol="Search" Width="24" Height="24" /></m3:ShortNavigationBarItem.Icon>
+                </m3:ShortNavigationBarItem>
+            </m3:ShortNavigationBar>
+            <m3:NavigationBar Grid.Column="1" Grid.Row="1" WindowInsets="20,32,28,24">
+                <m3:NavigationBarItem Label="收藏" IsSelected="True">
+                    <m3:NavigationBarItem.Icon><m3:MaterialSymbol Symbol="Favorite" Width="24" Height="24" /></m3:NavigationBarItem.Icon>
+                </m3:NavigationBarItem>
+            </m3:NavigationBar>
+        </Grid>
+    </m3:MaterialWindowInsetsPadding>
+    <m3:MaterialWindowInsetsPadding Insets="{Binding Insets, ElementName=DemoInsetsPadding}" Height="240">
+        <m3:WideNavigationRail x:Name="DemoInsetsWideRail" WindowInsets="20,32,28,24">
+            <m3:WideNavigationRail.State>
+                <local:PageRailState />
+            </m3:WideNavigationRail.State>
+            <m3:WideNavigationRail.Header>
+                <Button Content="展开 / 收起" Click="OnInsetsWideRailClick" />
+            </m3:WideNavigationRail.Header>
+            <m3:WideNavigationRailItem Label="主页" IsSelected="True">
+                <m3:WideNavigationRailItem.Icon>
+                    <m3:MaterialWindowInsetsPadding Insets="20,32,28,24">
+                        <m3:MaterialSymbol Symbol="HomeAndGarden" Width="24" Height="24" />
+                    </m3:MaterialWindowInsetsPadding>
+                </m3:WideNavigationRailItem.Icon>
+            </m3:WideNavigationRailItem>
+        </m3:WideNavigationRail>
+    </m3:MaterialWindowInsetsPadding>
+</StackPanel>

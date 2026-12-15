@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Baseline;
@@ -23,8 +22,7 @@ namespace Material3Expressive.Tests;
 internal static class ButtonThemeFixture
 {
     public static Avalonia.Styling.Styles LoadButtonStyles() =>
-        Assert.IsType<Avalonia.Styling.Styles>(
-            AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Components/Button/Button.axaml")));
+        ComponentStyles.Load("Components/Button/Button.axaml");
 
     public static Color SchemeColor(bool isDark, Func<DynamicScheme, ArgbColor> pick)
     {
@@ -72,8 +70,8 @@ internal static class ButtonThemeFixture
             RequestedThemeVariant = ThemeVariant.Light,
         };
         var styles = LoadButtonStyles();
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Foundation/Typography/Typography.axaml")));
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/Components/Surface/Surface.axaml")));
+        window.Styles.Add(ComponentStyles.Load("Foundation/Typography/Typography.axaml"));
+        window.Styles.Add(ComponentStyles.Load("Components/Surface/Surface.axaml"));
         window.Styles.Add(styles);
 
         button = new Button { Content = "OK" };

@@ -5,7 +5,7 @@
 
 ## 基础用法
 
-加载 MaterialTheme 并初始化窗口动画作用域后，在有限高度中包裹一个纵向 ScrollViewer：
+加载 MaterialTheme 后，在有限高度中包裹一个纵向 ScrollViewer：
 
 ```xml
 <m3:PullToRefreshBox xmlns="https://github.com/avaloniaui"
@@ -33,7 +33,8 @@ private async void RefreshRequested(object? sender, EventArgs e)
 到正文顶部后继续向下拉，严格越过阈值并释放才触发一次请求。`IsRefreshing=false` 自动隐藏。
 系统取消已开始的拖动同样以零速度结束：未越阈值回弹，越阈值仍请求刷新。
 `RefreshEnabled=false` 仅阻止新的拉动消费，不禁用正文；按上游规则，已累积的拉动仍处理释放。
-不指定 `State` 时，`ActualState` 提供容器拥有的内置状态。`IsScrollConnected` 可诊断实际接入状态。
+不指定 `State` 时，`ActualState` 提供容器拥有的内置状态。`IsScrollConnected` 可诊断物理视口的接入状态。
+滚轮选择器和日历纵列也会把到顶后的剩余拖动与释放[直接交给宿主](../../Foundation/Input/README.md#嵌套滚动)。
 容器默认拉伸正文，以便 Avalonia ScrollViewer 得到有限视口；自定义布局可设置内容对齐。
 
 需要把刷新反馈放到工具栏或页眉时，用 `PullToRefreshHost` 包裹正文。它只连接滚动和释放，直接将正文交给内容呈现器。工具栏可以绑定同一宿主的状态：
@@ -174,8 +175,15 @@ behavior.RefreshRequested += (_, _) => Indicator.IsRefreshing = true;
 var preConsumed = behavior.OnPreScroll(availableY, isUserInput);
 // 将 availableY - preConsumed 交给滚动子项；把其剩余量送入 post：
 var postConsumed = behavior.OnPostScroll(childRemainingY, isUserInput);
-var consumedVelocity = await behavior.OnPreFlingAsync(availableVelocityY);
-// 将 availableVelocityY - consumedVelocity 交给后续参与者。
+try
+{
+    var consumedVelocity = await behavior.OnPreFlingAsync(availableVelocityY);
+    // 将 availableVelocityY - consumedVelocity 交给后续参与者。
+}
+catch (OperationCanceledException)
+{
+    // 新动作已经接管滚动，本次释放到此结束。
+}
 // 业务刷新完成后设为 false，behavior 自动执行隐藏弹簧：
 Indicator.IsRefreshing = false;
 ```
@@ -189,6 +197,8 @@ behavior 只能连接一个挂载的指示器；挂载时根据 `IsRefreshing` �
 逻辑滚动内容和其他呈现器不会自动连接。嵌套 ScrollViewer 不作为第二个候选；它自己的滚动仍由原生 chaining 规则处理。
 它可与标准 Scaffold 的普通/搜索 AppBar 共用正文视口，按祖先次序进行 pre、正文、反序 post。
 触摸/笔采用固定 Core 的 18 DIP 纵向阈值，首笔越阈值输入只扣除这段距离。
+启用惯性时，连接的正文使用桌面 Core 样条计算纵向触摸和笔释放。若要恢复旧的指数衰减，
+在 `ScrollViewerPresenter` 上显式设置 `ScrollInertiaDecayRate`，原默认值为 0.865536561006143。
 普通桌面滚轮按 Core 默认行为不产生 pre-fling，不能把滚轮 idle 当作刷新释放。
 鼠标与触控板仍遵循现有滚动呈现器输入能力，不声明未测试设备事件等价。
 
@@ -196,5 +206,12 @@ behavior 只能连接一个挂载的指示器；挂载时根据 `IsRefreshing` �
 Catalog 同时提供真实触摸自动容器、距离滑块和显式 pre/post/release 按钮示例。
 
 动画需在指示器挂载后调用；构造初值或 `SnapToAsync` 可在挂载前使用。操作被新动画、Snap、取消令牌或最后一个消费者卸载中断时，任务取消，保留当前距离。同一 State 可供同窗口的多个指示器使用，不能跨窗口同时使用。
+
+距离快照可由页面状态宿主保存。用 `float saved = state.Save()` 记录当前值，以
+`PullToRefreshState.Restore(saved)` 重建。恢复不重放事件或速度，独立指示器可直接显示快照。
+带滚动策略的宿主首次挂载仍按 `IsRefreshing` 初始化距离，业务刷新标记由应用另存。
+
+本轮授权修复了中断任务可能误报成功的情况。直接等待距离动画、Snap 或释放的调用方应像上例一样处理取消。
+原有返回类型不变，外部状态即使忽略取消并迟到返回，旧释放也不会再报告已消费。
 
 圆箭头需要 Skia 后端。内部映射、未实现范围和实际双端结果见 [INTERNALS.md](INTERNALS.md)。

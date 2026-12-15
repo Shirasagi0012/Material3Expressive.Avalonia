@@ -13,7 +13,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class AnimatedContentTest
+public partial class AnimatedContentTest
 {
     private static TweenSpec<T> Tween<T>(int milliseconds = 100, int delay = 0)
         => new(TimeSpan.FromMilliseconds(milliseconds), TimeSpan.FromMilliseconds(delay), new LinearEasing());
@@ -154,6 +154,43 @@ public class AnimatedContentTest
     });
 
     [Fact]
+    public Task VeilOutKeepsTheLiveContentSlotUntilItsOwnEndpoint() => OnUi(() =>
+    {
+        var host = Host();
+        host.ContentTransform = EnterTransition.None.TogetherWith(new VeilOut { Spec = Tween<Color>(200) });
+        using var f = new Fixture(host);
+        f.Finish();
+        var old = Assert.Single(Slots(host));
+        host.Content = new Border { Width = 80, Height = 40 };
+        f.Step(16);
+        f.Step(100);
+        Assert.Contains(old, Slots(host));
+        var veil = Assert.Single(old.GetVisualDescendants().OfType<EnterExitLayout.VeilLayer>());
+        Assert.Equal(Color.FromArgb(64, 0, 0, 0), veil.Color);
+        f.Finish();
+        Assert.DoesNotContain(old, Slots(host));
+        Assert.Null(veil.GetVisualParent());
+    });
+
+    [Fact]
+    public Task SizeTransform_CanOptOutOfClippingAtEveryLayer() => OnUi(() =>
+    {
+        var host = Host();
+        host.Content = new Border { Width = 100, Height = 80 };
+        host.ContentTransform = LinearFade(exitMs: 200, size: new SizeTransform { Clip = false, Spec = Tween<Size>(200) });
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = new Border { Width = 40, Height = 40 };
+        f.Step(16);
+        f.Step(100);
+        Assert.False(SizeBox(host).ClipToBounds);
+        Assert.False(host.ClipToBounds);
+        host.ClipToBounds = true;
+        f.Finish();
+        Assert.True(host.ClipToBounds);
+    });
+
+    [Fact]
     public Task SizeTransform_Clip_OnStretchedFixedHost() => OnUi(() =>
     {
         var host = Host();
@@ -228,6 +265,53 @@ public class AnimatedContentTest
         f.Finish();
         Assert.Equal(1, host.VisibleSlotCount);
         Assert.Equal("A", host.TargetContent);
+    });
+
+    [Fact]
+    public Task LocalContentWaitsForCommitAcrossRemeasureAndSupportsSameKeyAndNull() => OnUi(() =>
+    {
+        var first = new Border { Tag = "A", Width = 30, Height = 12 };
+        var replacement = new Border { Tag = "A", Width = 60, Height = 12 };
+        var host = Host(first);
+        host.ContentKeySelector = value => (value as Control)?.Tag;
+        host.TargetCommitPhase = AnimationCommitPhase.AfterFrame;
+        using var f = new Fixture(host);
+        f.Finish();
+        host.Content = replacement;
+        host.ContentTransform = LinearFade();
+        first.Width = 45;
+        f.Layout();
+        Assert.Same(first, host.TargetContent);
+        Assert.Null(replacement.GetVisualParent());
+        f.Step(16);
+        Assert.Same(replacement, host.TargetContent);
+        Assert.Null(first.GetVisualParent());
+        Assert.Single(Slots(host));
+        host.Content = null;
+        Assert.Same(replacement, host.TargetContent);
+        f.Step(16);
+        Assert.Null(host.TargetContent);
+        f.Finish();
+        Assert.Null(replacement.GetVisualParent());
+    });
+
+    [Fact]
+    public Task TransitionSpecIsResolvedOnceForEachNewTarget() => OnUi(() =>
+    {
+        var host = Host("A");
+        using var f = new Fixture(host);
+        f.Finish();
+        var segments = new List<(object?, object?)>();
+        host.TransitionSpec = scope =>
+        {
+            segments.Add((scope.InitialState, scope.TargetState));
+            return LinearFade();
+        };
+        host.Content = "B";
+        f.Step(16);
+        host.Content = "C";
+        f.Layout();
+        Assert.Equal([("A", "B"), ("B", "C")], segments);
     });
 
     [Fact]
@@ -485,6 +569,26 @@ public class AnimatedContentTest
         public bool Match(object? data) => data is Keyed;
         public Control? Build(object? data) => data is null ? null : build(data);
     }
+
+    [Fact]
+    public Task ContentKey_NullResultAlsoReusesTheSameSlot() => OnUi(() =>
+    {
+        var first = new Border { Width = 100, Height = 80 };
+        var replacement = new Border { Width = 60, Height = 24 };
+        var host = Host(first);
+        host.ContentKeySelector = state => (state as Control)?.Tag;
+        using var f = new Fixture(host);
+        f.Finish();
+        var scope = host.TargetScope;
+        host.Content = replacement;
+        f.Layout();
+        var slot = Assert.Single(Slots(host));
+        Assert.Same(scope, host.TargetScope);
+        Assert.Same(replacement, slot.State);
+        Assert.Equal(60, host.DesiredSize.Width);
+        Assert.Null(first.Parent);
+        Assert.True(host.IsIdle);
+    });
 
     [Fact]
     public Task ContentKey_SameKey_SnapsSize_NoParentSegment() => OnUi(() =>

@@ -17,7 +17,7 @@ public sealed record NavigationBarConfig(string Labels = "always", bool Selected
     bool Dark = false, bool Rtl = false, bool Insets = false, bool Standalone = false, int Count = 3,
     double Width = 352, double? Height = null, double IconWidth = 24, double IconHeight = 24,
     double LabelWidth = 32, double LabelHeight = 16, string Action = "none", bool CustomColors = false,
-    bool StandardMotion = false, string Container = "default", double TonalElevation = 0, bool NestedSurface = false);
+    bool StandardMotion = false, string Container = "default", double TonalElevation = 0, bool NestedSurface = false, double MinHeight = 0);
 
 [ParitySuite("navigation-bar")]
 public sealed class NavigationBarCases
@@ -36,6 +36,8 @@ public sealed class NavigationBarCases
             yield return Data($"static.dark.{labels}", new(labels, Selected: true, Dark: true));
         foreach (var rtl in new[] { false, true })
             yield return Data($"static.insets.{(rtl ? "rtl" : "ltr")}", new(Selected: true, Insets: true, Rtl: rtl));
+        yield return Data("static.layout.min-height-insets.empty", new(Count: 0, Insets: true, MinHeight: 72));
+        yield return Data("static.layout.min-height-insets.item", new(Count: 1, Insets: true, MinHeight: 72));
         yield return Data("static.layout.empty", new(Count: 0));
         yield return Data("static.layout.single", new(Count: 1, Selected: true));
         yield return Data("static.layout.remainder", new(Count: 3, Width: 351.75, Selected: true));
@@ -149,11 +151,7 @@ public sealed class NavigationBarCases
         {
             this.host = host; this.config = config;
             SetTheme(config.Dark);
-            if (config.StandardMotion)
-            {
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastDamping] = 0.9d;
-                host.Window.Resources[Sys.Motion.Spring.SpatialFastStiffness] = 1400d;
-            }
+            if (config.StandardMotion) CaseDefaults.SetStandardMotion(host);
             icon = new BarMarker(config.IconWidth, config.IconHeight, icon: true);
             label = new BarMarker(config.LabelWidth, config.LabelHeight);
             Item = new NavigationBarItem { Icon = icon, Label = config.Labels == "none" ? null : label,
@@ -177,6 +175,7 @@ public sealed class NavigationBarCases
             {
                 bar = new NavigationBar { Width = config.Width, TonalElevation = config.TonalElevation,
                     WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
+                bar.MinHeight = config.MinHeight;
                 if (config.Height is { } height) bar.Height = height;
                 if (config.Container is "primary" or "ambient" or "override")
                 {
@@ -203,16 +202,11 @@ public sealed class NavigationBarCases
         {
             host.Window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
             // Pair stock Compose colors, not the independently generated MCU palette.
-            host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
-            host.Window.Resources[Sys.Color.Primary] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
-            host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
-            host.Window.Resources[Sys.Color.OnPrimary] = Color.Parse(dark ? "#381E72" : "#FFFFFF");
+            CaseDefaults.SetColorRoles(host, dark,
+                Sys.Color.SurfaceContainer, Sys.Color.Surface, Sys.Color.OnSurface,
+                Sys.Color.Secondary, Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer,
+                Sys.Color.OnSurfaceVariant, Sys.Color.Primary, Sys.Color.SurfaceTint,
+                Sys.Color.OnPrimary);
         }
         public ProbePoint[] Measure()
         {

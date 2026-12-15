@@ -63,14 +63,28 @@ State 替换保留累计距离、不 Snap 新状态；取消旧本地 scope 并�
 ## 3. 已确认决定与已知差异
 
 - **独立滚动宿主**：`PullToRefreshHost` 对应 Modifier.pullToRefresh，仅自动连接一个纵向物理视口；外层跳过内层管理的视口。`PullToRefreshBox` 在此基础上提供指示器。
-- **尚未实现**：自动保存/恢复适配；自动连接逻辑、双轴或多个并列视口。自定义回弹可通过派生或外部状态表达。
+- **本轮授权的保存边界**。固定 `PullToRefreshStateImpl.Saver` 只序列化当前 Float。内置 `Save/Restore` 对应这个值，延续日期选择器由应用持有快照的规则。Avalonia 没有隐式 rememberSaveable 宿主，跨页面持久化由调用方选择。自动连接限于唯一纵向物理视口。逻辑单位、横纵分流和多个并列视口均缺少唯一的纵向物理位移，明确使用显式策略。
 - **显式形状**：IndicatorBox.Shape 对应固定上游 shape，经 Surface 统一背景、阴影和内容裁剪。两种内置指示器继承此属性，双端使用 IndicatorBox 自定义内容组合进行比较。
 - **未经验证**：实体触屏/触控笔、屏幕阅读器客户端和非 Windows 平台。原生 raw-touch 现已覆盖，不能推广为实体设备验收。
 - **换状态**：固定上游的圆箭头由 `remember { derivedStateOf { progress() ... } }` 捕获首次 progress。换源后，绘制和位移读新状态，透明度仍读旧状态。本地所有呈现跟随当前 State，避免继续订阅已替换的 ViewModel。
 
-回弹卸载时，Core 先采样再由重组移除，Avalonia 立即移除。两端均取消动画，但保留的距离可能不同；`pull-refresh-scroll.detach`、`pull-refresh-host` 和 `pull-refresh-box` 保留此边界。自定义 Tween 仍可有 Float 量级尾差。
+本轮授权修正了原先直接将 `Task<AnimationResult>` 当作 `Task` 返回而丢失中断的问题。
+固定 `Animatable.animateTo` 被抢占时会取消协程，`pull-refresh-scroll.callback` 和 `.detach` 均显示 canceled 且 velocity 为零。
+在内置状态的异步边界恢复取消，外部实现完成后再检查释放令牌。回退可一并撤回状态与滚动适配，代价是重新接受旧释放的过期速度。
 
-两种指示器在刷新切换时仍有 Crossfade/不定进度图像超差，Expressive 的外部状态反向切换也需独立比较。自动宿主在反向拖动后的正文惯性位置有差异，SmoothScroll 的合成计时会影响重复捕获。
+回弹卸载时保留最后一个已采样距离，卸载即断开，避免销毁后仍访问关联的窗口。
+`pull-refresh-scroll.detach-commit` 和 `pull-refresh-host.detach-commit` 在同一帧采样后移除，末值与参考相同。
+保留原 `.detach` 检查直接移除，Core 在重组前多采 1 ms 或一帧。业务如需重组顺序，可用
+`AnimationScope.GetRoot(window).ScheduleFrameCommit(...)` 安排移除。自定义 Tween 仍可有 Float 量级尾差。
+
+本轮授权把 Crossfade 的目标写入移到帧末。原本在两次采样之间立即重定向，导致 81 ms 的反向丢掉旧弹簧末次速度。
+`pull-to-refresh.dynamic.{circular,loading}.{refresh,reverse}` 与 `external-pull-state.loading.reverse`
+逐帧读取两个实际图层的顺序、数量与透明度。使用 Float 弹簧后读数相同，图像在原容差内。
+初次装配仍立即使用当前状态，同帧回退和卸载取消排队目标。现在由 `Crossfade.TargetCommitPhase` 管理这三种情况，删除指示器的额外队列。回退时可单独恢复同步目标更新，反向将重现约 0.013 的透明度差。
+
+[正文惯性](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放)由合成线程执行。
+`pull-refresh-host.reverse`、`pull-refresh-box.dynamic.expressive.reverse` 与新增不碰边的
+`pull-refresh-host.body-fling` 重复捕获稳定，三个场景的距离和正文位置逐帧相同。
 
 回调前排空位移快照，等待 UI 状态操作后返回剩余速度；新输入、换源和卸载取消旧事务。祖先 pre、正文、
 反向 post 的次序适用于标准 AppBar 共存；逻辑/双轴/歧义视口明确不连接。普通 Core 滚轮默认不发 pre-fling，

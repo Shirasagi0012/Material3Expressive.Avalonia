@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using ControlCatalog.Services;
 using Material3Expressive.Components;
 
@@ -17,7 +16,6 @@ public partial class SandboxWindow : Window
 
     public SandboxWindow(CatalogEnvironment environment, string title)
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
 
         _environment = environment;

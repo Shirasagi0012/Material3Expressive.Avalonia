@@ -53,13 +53,13 @@
                                 TextElement.Foreground="{TemplateBinding Foreground}" Padding="{TemplateBinding Padding}">
               <m3:FloatingToolbarContentLayout>
                 <m3:FloatingToolbarVisibility SizeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+FloatingToolbar.SideContentAnimation}}" Leading="True" HorizontalAlignment="Left" VerticalAlignment="Top">
-                  <ContentPresenter x:Name="PART_LeadingPresenter" Content="{TemplateBinding LeadingContent}" ContentTemplate="{TemplateBinding LeadingContentTemplate}" />
+                  <m3:FrameCommittedContentPresenter x:Name="PART_LeadingPresenter" Slot="{TemplateBinding LeadingContent}" SlotTemplate="{TemplateBinding LeadingContentTemplate}" />
                 </m3:FloatingToolbarVisibility>
                 <m3:FloatingToolbarBalancedPadding PaddingAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+FloatingToolbar.BalancedPaddingAnimation}}">
                   <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
                 </m3:FloatingToolbarBalancedPadding>
                 <m3:FloatingToolbarVisibility SizeAnimation="{m3:Token {x:Static m3:MaterialTokens+Comp+FloatingToolbar.SideContentAnimation}}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                  <ContentPresenter x:Name="PART_TrailingPresenter" Content="{TemplateBinding TrailingContent}" ContentTemplate="{TemplateBinding TrailingContentTemplate}" />
+                  <m3:FrameCommittedContentPresenter x:Name="PART_TrailingPresenter" Slot="{TemplateBinding TrailingContent}" SlotTemplate="{TemplateBinding TrailingContentTemplate}" />
                 </m3:FloatingToolbarVisibility>
               </m3:FloatingToolbarContentLayout>
             </m3:MaterialSurface>
@@ -116,7 +116,7 @@
                                   CornerRadius="{TemplateBinding CornerRadius}" Shape="{TemplateBinding Shape}" StateLayerBrush="{TemplateBinding Foreground}"
                                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                 <m3:FloatingToolbarFabContentLayout>
-                  <m3:ButtonContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                  <m3:MaterialLabelPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                       Padding="{TemplateBinding Padding}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" />
                 </m3:FloatingToolbarFabContentLayout>
               </m3:MaterialSurface>

@@ -25,9 +25,9 @@ if (result.EndReason != AnimationEndReason.Finished) return;
 
 **症状**：设置了 `Animated.Properties` 或内容切换没有动画效果，也看不到异常。
 
-**原因**：未初始化根环境、规格失败或帧源失败。
+**原因**：控件尚未挂载、规格失败或帧源失败。
 
-**解决**：在加载 XAML 或设置 Content 前调用 `AnimationScope.Initialize`，保存根 Scope 并监听 `AnimationFailed`：
+**解决**：确认控件已挂载。用 `AnimationScope.GetRoot(window)` 取得根 Scope 并监听 `AnimationFailed`：
 
 ```csharp
 root.AnimationFailed += (_, failure) => Log(failure.Host, failure.OperationLabel, failure.Exception);
@@ -51,7 +51,7 @@ For [Sheet](../components/sheet.md), keep the bar and the expanded view in one v
 
 ## AnimatedContentSize rejects a template in a predictive tree
 
-[AnimatedContentSize](../components/animated-content-size.md) accepts ordinary templates in native layout. A participant in an explicit `LookaheadRoot` needs the default template, a direct control as content, stretch content alignment and no content template, padding or border thickness. Keep decoration inside the child. To exclude the whole native subtree from prediction, use a `LookaheadBoundary` at its outer edge.
+[AnimatedContentSize](../components/animated-content-size.md) accepts ordinary templates in native layout. In a predictive tree use its default template with a direct control. Host [padding, borders and alignment](../components/animated-content-size.md#在预布局中使用装饰本轮授权) are supported. To use a data template, put a regular `ContentControl` inside a `LookaheadBoundary`.
 
 Call `ResetAnimation()` when reusing the host for unrelated data. The next measurement initializes the size silently. `AnimationCompleted` reports the initial and target sizes only after a natural completion.
 
@@ -139,7 +139,7 @@ Scope 已结束（控件脱离、窗口关闭、父 Scope 结束或子 Scope 已
 2. `AnimatedBounds`：坐标参考祖先或运动帧是否变了（Q-H，基准改变时释放）。
 3. 控件是否在本次排空前挂回；先移除、过一帧再添加会在排空时释放。
 4. 自建运行：是否在 `ScopeChanged` 处理程序里重新启动，并让状态对象从当前值继续，而不是新建对象。
-5. 处理程序是否反复让宿主过期：每帧至多重建一次（D18），数值会保持一帧。
+5. 检查处理程序是否反复让宿主过期。每帧至多重建一次（D18），同一时钟内的过渡继续推进。见[连续重建](../animation-scope.md#连续重建中的播放时间本轮授权o3)。
 
 ## 测试中的帧与等待
 

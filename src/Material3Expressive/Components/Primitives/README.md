@@ -9,7 +9,7 @@
 | 控件 | 说明 |
 | --- | --- |
 | `ItemsControl` | Border + `PART_ItemsPresenter`，无默认画刷 |
-| `ListBox` / `ListBoxItem` | Material 列表外观，使用 Material ScrollViewer 和原生虚拟面板 |
+| [ListBox / ListBoxItem](../ListBox/README.md) | Material 列表外观，使用 Material ScrollViewer 和原生虚拟面板 |
 | `HeaderedContentControl` | Header/Content 两段，无默认画刷 |
 | `Label` | 单 ContentPresenter，`RecognizesAccessKey` |
 | `TransitioningContentControl` | 双 ContentPresenter，供原生过渡 |
@@ -61,9 +61,7 @@
 
 ## 原生列表
 
-可直接声明 `ListBoxItem`，也可通过 `ItemsSource` 和 `ItemTemplate` 绑定数据。
-Material 提供默认外观，选择、键盘导航、容器生成和回收由 Avalonia 管理。用有限的列表高度
-或 Grid 行高提供滚动视口。可通过 `Theme` 和 `ItemContainerTheme` 指定自定义主题。
+列表项、数据绑定、选择和虚拟化见 [ListBox / ListBoxItem](../ListBox/README.md)。
 原生日期和时间选择器的滚轮行继续使用自己的命名主题、行高和选中配色。见[原生选择器](../DateTimePicker/README.md)。
 Compact 下，默认 `ListBoxItem` 的最小高度为 32 DIP，水平和垂直留白分别为 8、4 DIP。
 
@@ -142,7 +140,7 @@ Compact 卡片宽 300 DIP，卡片之间相隔 4 DIP，较高的内容可撑开�
 选择器和覆写确认应用隐式主题。平台提供的系统文件选择器由系统绘制。ControlCatalog 和 Reply
 继续使用各自的默认平台提供者。
 
-可在应用资源中覆盖 `StringManagedFileChooser…` 字符串。覆写消息模板通过 `{0}`
+本轮授权让默认文案采用创建主题时的界面语言。需要旧文案时仍可在应用资源中覆盖 `StringManagedFileChooser…` 字符串。覆写消息模板通过 `{0}`
 插入实际文件名。保存选择器返回选中的路径，应用自行决定何时写入文件。
 
 ## 定制

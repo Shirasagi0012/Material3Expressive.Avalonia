@@ -207,9 +207,9 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   </ItemsControl>
                 </DockPanel>
-                <CommandBarButton x:Name="PART_OverflowButton" Grid.Column="1" Label="More" Icon="{m3:Symbol MoreHoriz}"
-                    Width="{m3:Token {x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinWidth}}"
-                    ToolTip.Tip="More commands" AutomationProperties.Name="More commands"
+                <CommandBarButton x:Name="PART_OverflowButton" Grid.Column="1" Icon="{m3:Symbol MoreHoriz}" Width="{m3:Token {x:Static m3:MaterialTokens+Comp+CommandBar.ItemMinWidth}}"
+                    Label="{m3:ThemeText CommandBar.OverflowAutomation, MoreCommands}"
+                    AutomationProperties.Name="{CompiledBinding $self.Label}"
                     LabelPosition="Collapsed"
                     IsCompact="True"
                     IsVisible="{TemplateBinding IsOverflowButtonVisible}" />
@@ -217,12 +217,7 @@
                     PlacementTarget="{Binding #PART_OverflowButton}" Placement="BottomEdgeAlignedRight"
                     IsLightDismissEnabled="True" ShouldUseOverlayLayer="True" WindowManagerAddShadowHint="False">
                   <Popup.Styles>
-                    <Style Selector="OverlayPopupHost">
-                      <Setter Property="ClipToBounds" Value="False" />
-                    </Style>
-                    <Style Selector="OverlayPopupHost /template/ LayoutTransformControl">
-                      <Setter Property="ClipToBounds" Value="False" />
-                    </Style>
+                    <m3:OverlayOverflowStyle />
                   </Popup.Styles>
                   <m3:MaterialSurface Background="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.StandardContainer}}"
                       CornerRadius="{m3:Token {x:Static m3:MaterialTokens+Comp+Menu.VerticalShape}}"

@@ -57,9 +57,7 @@
           <!-- TextElement.Foreground re-asserts the owner's content color onto the part, same as
                the Button template: a standalone MaterialSurface's implicit theme would otherwise
                shadow the IconButton.Foreground inheritance. -->
-          <m3:ButtonLayout Width="{TemplateBinding Width}" Height="{TemplateBinding Height}"
-                           MinWidth="{TemplateBinding MinWidth}" MinHeight="{TemplateBinding MinHeight}"
-                           ContainerMinWidth="{TemplateBinding m3:IconButtonThemeProperties.ContainerWidth}" ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.ContainerHeight}}"
+          <m3:ButtonLayout ContainerMinWidth="{TemplateBinding m3:IconButtonThemeProperties.ContainerWidth}" ContainerMinHeight="{m3:Token {x:Static m3:MaterialTokens+Comp+IconButtonSmall.ContainerHeight}}"
                            HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}">
           <m3:MaterialSurface x:Name="PART_Container"
                               Background="{TemplateBinding Background}"

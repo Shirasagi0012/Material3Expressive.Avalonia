@@ -47,7 +47,11 @@ public class SegmentedButtonIconTests
         Assert.Equal(new Size(26, 14), icon.DesiredSize);
         Assert.Contains(content, icon.GetVisualDescendants());
         icon.IsActive = false;
-        Advance(clock, window, 2);
+        // Exit.None keeps the old measurement on the mutation frame (401 ms in Core).
+        Advance(clock, window, 1);
+        Assert.Equal(new Size(26, 14), icon.DesiredSize);
+        Assert.Contains(content, icon.GetVisualDescendants());
+        Advance(clock, window, 1);
         Assert.Equal(default, icon.DesiredSize);
         Assert.IsType<AnimatedVisibility>(icon.Child);
         icon.IsActive = true;

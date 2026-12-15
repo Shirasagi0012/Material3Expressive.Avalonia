@@ -8,16 +8,17 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Foundation.Overlays;
 using Material3Expressive.Components;
 using Material3Expressive.Styles;
 using Xunit;
 using System.Runtime.InteropServices;
 using Avalonia.Media.Imaging;
+using static Material3Expressive.Tests.RenderedPixels;
 
 namespace Material3Expressive.Tests;
 
@@ -82,6 +83,103 @@ public class DialogTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ScopeRebuildDuringDialogMotion_PreservesEntryAndReleasesExit(bool duringEntry)
+    {
+        using var clock = new MotionTestClockScope();
+        var dialog = new Dialog { Content = new Border { Width = 120, Height = 80, Background = Brushes.Red } };
+        var window = Show(new Grid { Children = { dialog } });
+        dialog.IsOpen = true;
+        Advance(clock, window, 4);
+        Assert.InRange(dialog.AppearanceProgress, .01f, .99f);
+        if (duringEntry) await AnimationScope.Get(dialog).Diagnostics.EndAsync();
+        Advance(clock, window, 16);
+        Assert.Equal(1, dialog.AppearanceProgress);
+        dialog.IsOpen = false;
+        Advance(clock, window, 3);
+        Assert.Equal(1, dialog.ExitingPresentationCount);
+        var snapshot = Assert.Single(window.GetVisualDescendants().OfType<DialogSnapshot>());
+        if (!duringEntry) await AnimationScope.Get(dialog).Diagnostics.EndAsync();
+        Advance(clock, window, 1);
+        Assert.Same(snapshot, Assert.Single(window.GetVisualDescendants().OfType<DialogSnapshot>()));
+        Advance(clock, window, 10);
+        Assert.False(dialog.IsPresented);
+        Assert.Equal(0, dialog.ExitingPresentationCount);
+        Assert.Empty(window.GetVisualDescendants().OfType<DialogSnapshot>());
+        Assert.Equal(0, clock.PendingFrameCount);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+    }
+
+    [AvaloniaFact]
+    public void DetachingFromPresentedNotification_LeavesNoEntrance()
+    {
+        using var clock = new MotionTestClockScope();
+        var dialog = new Dialog { Content = new Button { Content = "Close" } };
+        var window = Show(new Grid { Children = { dialog } });
+        dialog.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Dialog.IsPresentedProperty && dialog.IsPresented)
+                window.Content = null;
+        };
+        dialog.IsOpen = true;
+        Flush(window);
+        Assert.Null(window.Content);
+        Assert.False(dialog.IsPresented);
+        Assert.Equal(0, clock.PendingFrameCount);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+    }
+
+    [AvaloniaFact]
+    public void ClosingFromInitialFocus_WithdrawsThePendingOpen()
+    {
+        using var clock = new MotionTestClockScope();
+        var action = new Button { Content = "Dismiss" };
+        var dialog = new Dialog { Content = action };
+        action.GotFocus += (_, _) => dialog.IsOpen = false;
+        var window = Show(new Grid { Children = { dialog } });
+        dialog.IsOpen = true;
+        Advance(clock, window, 24);
+        Assert.False(dialog.IsOpen);
+        Assert.False(dialog.IsPresented);
+        Assert.False(dialog.Popup.IsOpen);
+        Assert.Equal(0, clock.PendingFrameCount);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReopeningFromClosedNotification_KeepsTheNewPresentation(bool animate)
+    {
+        using var clock = new MotionTestClockScope();
+        var dialog = new Dialog { AnimateTransition = animate, Content = new Button { Content = "Next" } };
+        var window = Show(new Grid { Children = { dialog } });
+        dialog.IsOpen = true;
+        Advance(clock, window, 20);
+        var closed = 0;
+        dialog.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Dialog.IsPresentedProperty && !dialog.IsPresented && ++closed == 1)
+                dialog.IsOpen = true;
+        };
+        dialog.IsOpen = false;
+        Advance(clock, window, 30);
+        Assert.Equal(1, closed);
+        Assert.True(dialog.IsOpen);
+        Assert.True(dialog.IsPresented);
+        Assert.True(dialog.Popup.IsOpen);
+        Assert.Equal(1, dialog.AppearanceProgress);
+        Assert.True(Assert.Single(window.GetVisualDescendants().OfType<DialogPresenter>()).IsEffectivelyVisible);
+        dialog.IsOpen = false;
+        Advance(clock, window, 12);
+        Assert.Equal(2, closed);
+        Assert.False(dialog.IsPresented);
+        Assert.False(dialog.Popup.IsOpen);
+        Assert.Equal(0, clock.PendingFrameCount);
+        Assert.Null(window.MotionRoot.Diagnostics.LastError);
+    }
+
     [AvaloniaFact]
     public void RepeatedReopen_DetachDisposesAllFrozenLayers()
     {
@@ -111,15 +209,6 @@ public class DialogTests
         using (var frame = window.CaptureRenderedFrame()!) Assert.Equal((255, 0, 0), PixelAt(frame, 260, 150));
         dialog.IsOpen = true; Advance(clock, window, 20);
         using (var frame = window.CaptureRenderedFrame()!) Assert.Equal((0, 0, 255), PixelAt(frame, 260, 150));
-
-        static (int R, int G, int B) PixelAt(WriteableBitmap frame, int x, int y)
-        {
-            using var buffer = frame.Lock();
-            var pixel = new byte[4];
-            Marshal.Copy(buffer.Address + y * buffer.RowBytes + x * 4, pixel, 0, 4);
-            return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-                ? (pixel[0], pixel[1], pixel[2]) : (pixel[2], pixel[1], pixel[0]);
-        }
     }
 
     [AvaloniaFact]
@@ -338,7 +427,7 @@ public class DialogTests
             scope.Register(layers.Name, layers);
             return layers;
         });
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content; window.Show(); Flush(window); return window;
     }
 

@@ -86,6 +86,46 @@ public class LookaheadOptInTest
     });
 
     [Fact]
+    public Task ExplicitRootPropagatesNestedInsetsAndTracksChangesAtConstantSize() => OnUi(() =>
+    {
+        var leaf = new Probe { UseLayoutRounding = false };
+        var size = new LookaheadSize
+        {
+            TargetSize = new Size(90, 50), Padding = new Thickness(3, 4),
+            Child = leaf, UseLayoutRounding = false
+        };
+        var position = new LookaheadPosition { Padding = new Thickness(5, 7), Child = size, UseLayoutRounding = false };
+        var host = new LookaheadRoot
+        {
+            Width = 110, Height = 84, Padding = new Thickness(10, 20, 0, 0),
+            Child = position, UseLayoutRounding = false
+        };
+        using var fixture = new Fixture(host);
+        var original = Lookahead.GetSnapshot(position)!;
+        Assert.Equal(LayoutConstraints.Fixed(new Size(84, 42)), leaf.Target);
+        Assert.Equal(leaf.Target, leaf.Actual);
+        Assert.Equal(new Rect(18, 31, 84, 42), original.Results[leaf].Bounds);
+        Assert.Equal(new Rect(3, 4, 84, 42), leaf.Bounds);
+        size.Padding = new Thickness(3, 12, 3, 1);
+        Assert.Null(Lookahead.GetSnapshot(position));
+        fixture.Layout();
+        Assert.Equal(LayoutConstraints.Fixed(new Size(84, 37)), leaf.Target);
+        Assert.Equal(leaf.Target, leaf.Actual);
+        Assert.Equal(new Rect(18, 39, 84, 37), Lookahead.GetSnapshot(position)!.Results[leaf].Bounds);
+        Assert.Equal(new Rect(18, 31, 84, 42), original.Results[leaf].Bounds);
+        Assert.Same(host, position.Parent);
+    });
+
+    [Fact]
+    public Task InvalidInsetsFailBeforeRoundingCanEraseTheSign() => OnUi(() =>
+    {
+        var size = new LookaheadSize { Padding = new Thickness(-.1), UseLayoutRounding = true };
+        Assert.Throws<ArgumentOutOfRangeException>("padding",
+            () => new LookaheadLayoutBuilder(new LookaheadRoot().Context).Measure(size, LayoutConstraints.AtMost(new Size(10, 20))));
+        Assert.Throws<ArgumentOutOfRangeException>("padding", () => BoundsLayout.Padding(size.Padding));
+    });
+
+    [Fact]
     public Task RootlessControls_UseOrdinaryLayoutWithNoPrediction() => OnUi(() =>
     {
         var leaf = new Probe();

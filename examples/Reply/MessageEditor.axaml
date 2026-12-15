@@ -1,0 +1,23 @@
+<m3:AlertDialog xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+                xmlns:local="using:Reply" x:Class="Reply.MessageEditor" x:DataType="local:ReplyViewModel"
+                Title="{Binding Draft.Title}" DismissRequested="KeepDraft">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="12">
+      <TextBlock Text="Local demo only. No email will be sent." TextWrapping="Wrap" />
+      <m3:StateTextField x:Name="Recipients" EditingState="{Binding Draft.To}"
+                         Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="To" />
+      <m3:StateTextField x:Name="Subject" EditingState="{Binding Draft.Subject}"
+                         Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Subject" />
+      <m3:StateTextField x:Name="Body" EditingState="{Binding Draft.Body}"
+                         Theme="{StaticResource MaterialOutlinedTextFieldTheme}" m3:MaterialTextField.Label="Message" />
+    </StackPanel>
+  </ScrollViewer>
+  <m3:AlertDialog.DismissButton>
+    <Button Content="Keep draft" Click="CloseEditor" Theme="{StaticResource MaterialTextButtonTheme}" />
+  </m3:AlertDialog.DismissButton>
+  <m3:AlertDialog.ConfirmButton>
+    <Button Content="Add to Sent" IsEnabled="{Binding Draft.CanSave}" Click="Save" Theme="{StaticResource MaterialTextButtonTheme}" />
+  </m3:AlertDialog.ConfirmButton>
+</m3:AlertDialog>

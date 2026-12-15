@@ -20,6 +20,10 @@ public sealed class SearchShapeCases
                 new(Expanded: false, Gap: variant == "gap", NoScrim: true, FullScreen: variant is "full" or "contained",
                     Contained: variant == "contained", Shape: "asymmetric", DropdownShape: "percent", FilledInput: true, Action: action));
         foreach (var contained in new[] { false, true })
+            yield return new($"dynamic.{(contained ? "contained" : "full")}.shape-to-default", "Restore Circle while the dialog is open",
+                new(Expanded: false, NoScrim: true, FullScreen: true, Contained: contained,
+                    Shape: "asymmetric", FilledInput: true, Action: "reset-shape"));
+        foreach (var contained in new[] { false, true })
         foreach (var stableDefaults in new[] { false, true })
             yield return new($"dynamic.{(contained ? "contained" : "full")}.default-to-shape{(stableDefaults ? "-stable-defaults" : "")}", "Remember default Circle before replacing input shape",
                 new(Expanded: false, NoScrim: true, FullScreen: true, Contained: contained,

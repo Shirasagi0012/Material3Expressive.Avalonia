@@ -27,137 +27,72 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
 {
     public Point Center { get; }
 
-    private readonly ImmutableArray<CubicBezier> _cubics;
-    private readonly ImmutableArray<Feature> _features;
-
     public double CenterX => Center.X;
     public double CenterY => Center.Y;
 
-    public IReadOnlyList<CubicBezier> Cubics => _cubics;
-    public IReadOnlyList<Feature> Features => _features;
+    public IReadOnlyList<CubicBezier> Cubics { get; }
+    public IReadOnlyList<Feature> Features { get; }
 
     private ImmutableArray<CubicBezier> BuildCubicsList()
     {
-        // The first/last mechanism here ensures that the final anchor point in the shape
-        // exactly matches the first anchor point. There can be rendering artifacts introduced
-        // by those points being slightly off, even by much less than a pixel
-        var cubics = new List<CubicBezier>();
-
-        CubicBezier? firstCubic = null;
-        CubicBezier? lastCubic = null;
-
-        List<CubicBezier>? firstFeatureSplitStart = null;
-        List<CubicBezier>? firstFeatureSplitEnd = null;
-
-        if (_features.Length > 0 && _features[0].Cubics.Count == 3)
+        // Start in the middle of the first rounded corner. Either half can become
+        // negligible after splitting, so count and emit the same ordered curves.
+        var first = Features.Count > 0 && Features[0].Cubics.Count == 3 ? Features[0].Cubics : null;
+        var (start, end) = first is null ? default : first[1].Split(.5);
+        IEnumerable<CubicBezier> OrderedCubics()
         {
-            var centerCubic = _features[0].Cubics[1];
-            var (start, end) = centerCubic.Split(0.5);
-            firstFeatureSplitStart = [_features[0].Cubics[0], start];
-            firstFeatureSplitEnd = [end, _features[0].Cubics[2]];
-        }
-
-        // Iterating one past the features list size allows us to insert the initial split cubic if it exists.
-        for (var i = 0; i <= _features.Length; i++)
-        {
-            IReadOnlyList<CubicBezier> featureCubics;
-
-            if (i == 0 && firstFeatureSplitEnd is { })
+            if (first is not null)
             {
-                featureCubics = firstFeatureSplitEnd;
-            }
-            else if (i == _features.Length)
-            {
-                if (firstFeatureSplitStart is { })
-                    featureCubics = firstFeatureSplitStart;
-                else
-                    break;
-            }
-            else
-            {
-                featureCubics = _features[i].Cubics;
+                yield return end;
+                yield return first[2];
             }
 
-            foreach (var cubic in featureCubics)
-                // Skip zero-length curves; they add nothing and can trigger rendering artifacts.
-                if (!cubic.IsZeroLength)
-                {
-                    if (lastCubic is { })
-                        cubics.Add(lastCubic.Value);
+            for (var i = first is null ? 0 : 1; i < Features.Count; i++)
+            {
+                var curves = Features[i].Cubics;
+                for (var j = 0; j < curves.Count; j++)
+                    yield return curves[j];
+            }
 
-                    lastCubic = cubic;
-                    firstCubic ??= cubic;
-                }
-                else
-                {
-                    // Dropping several zero-ish length curves in a row can lead to enough discontinuity
-                    // to throw an exception later, even though the distances are quite small.
-                    // Account for that by making the last cubic use the latest anchor point, always.
-                    if (lastCubic is null)
-                        continue;
-
-                    var updated = new CubicBezier(lastCubic.Value)
-                    {
-                        Anchor1 = cubic.Anchor1
-                    };
-                    lastCubic = updated;
-                }
+            if (first is not null)
+            {
+                yield return first[0];
+                yield return start;
+            }
         }
 
-        if (lastCubic is { } && firstCubic is { })
+        var count = OrderedCubics().Count(static cubic => !cubic.IsZeroLength);
+        var cubics = ImmutableArray.CreateBuilder<CubicBezier>(Math.Max(1, count));
+        foreach (var cubic in OrderedCubics())
         {
-            var last = lastCubic.Value;
-            var first = firstCubic.Value;
-
-            cubics.Add(new CubicBezier(
-                last.Anchor0,
-                last.Control0,
-                last.Control1,
-                first.Anchor0
-            ));
+            if (!cubic.IsZeroLength)
+                cubics.Add(cubic);
+            else if (cubics.Count > 0)
+                // A run of negligible curves can accumulate a visible gap.
+                cubics[^1] = cubics[^1] with { Anchor1 = cubic.Anchor1 };
         }
+
+        if (cubics.Count == 0)
+            cubics.Add(CubicBezier.Empty(CenterX, CenterY));
         else
-        {
-            // Empty / 0-sized polygon.
-            cubics.Add(new CubicBezier(
-                Center,
-                Center,
-                Center,
-                Center));
-        }
+            cubics[^1] = cubics[^1] with { Anchor1 = cubics[0].Anchor0 };
 
-        // TODO (perf): Use ImmutableArray.Builder to avoid copy.
-        return cubics.ToImmutableArray();
+        return cubics.MoveToImmutable();
     }
 
     public RoundedPolygon(IReadOnlyList<Feature> features, Point? center = null)
     {
-        var featuresArray = features.ToImmutableArray();
-        if (center == null)
-        {
-            if (featuresArray.Length < 2)
-                throw new ArgumentException("Polygons must have at least 2 features", nameof(features));
+        Features = features.ToImmutableArray();
+        if (center is null && Features.Count < 2)
+            throw new ArgumentException("Polygons must have at least 2 features", nameof(features));
 
-            var vertices = new List<double>(featuresArray.Length * 2);
-            foreach (var feature in featuresArray)
-            foreach (var cubic in feature.Cubics)
-            {
-                vertices.Add(cubic.Anchor0.X);
-                vertices.Add(cubic.Anchor0.Y);
-            }
+        Center = center ?? CalculateCenter(Features.SelectMany(static feature => feature.Cubics,
+            static (_, cubic) => cubic.Anchor0));
+        var contour = BuildCubicsList();
+        Cubics = contour;
 
-            center = CalculateCenter(vertices.ToArray());
-        }
-        
-        Center = center.Value;
-        _features = featuresArray;
-        _cubics = BuildCubicsList();
-
-        if (_cubics.Length == 0)
-            throw new ArgumentException("RoundedPolygon cannot be empty.");
-
-        var prevCubic = _cubics[^1];
-        foreach (var cubic in _cubics)
+        var prevCubic = contour[^1];
+        foreach (var cubic in contour)
         {
             if (Math.Abs(cubic.Anchor0.X - prevCubic.Anchor1.X) > Utils.DistanceEpsilon ||
                 Math.Abs(cubic.Anchor0.Y - prevCubic.Anchor1.Y) > Utils.DistanceEpsilon)
@@ -194,10 +129,12 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
     {
     }
 
-    public RoundedPolygon(RoundedPolygon source) : this(source._features, source.Center)
+    public RoundedPolygon(RoundedPolygon source)
     {
+        Features = source.Features;
+        Cubics = source.Cubics;
+        Center = source.Center;
     }
-
 
     private static (ImmutableArray<Feature> features, Point center) BuildFromVertices(
         Point[] vertices,
@@ -214,20 +151,18 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
                 "perVertexRounding list should be either null or the same size as the number of vertices (vertices.Length)",
                 nameof(perVertexRounding));
 
-        var corners = new List<List<CubicBezier>>();
         var n = vertices.Length;
-        var roundedCorners = new List<RoundedCorner>(n);
+        var roundedCorners = new RoundedCorner[n];
         for (var i = 0; i < n; i++)
         {
             var vtxRounding = perVertexRounding is null ? rounding : perVertexRounding[i];
             var prevIndex = (i + n - 1) % n;
             var nextIndex = (i + 1) % n;
-            roundedCorners.Add(
-                new RoundedCorner(
-                    vertices[prevIndex],
-                    vertices[i],
-                    vertices[nextIndex],
-                    vtxRounding));
+            roundedCorners[i] = new RoundedCorner(
+                vertices[prevIndex],
+                vertices[i],
+                vertices[nextIndex],
+                vtxRounding);
         }
 
         var cutAdjusts = new (double roundCutRatio, double cutRatio)[n];
@@ -248,67 +183,48 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
                 cutAdjusts[ix] = (1, 1);
         }
 
+        var corners = new ImmutableArray<CubicBezier>[n];
         for (var i = 0; i < n; i++)
         {
-            var allowedCuts = new double[2];
-            for (var delta = 0; delta <= 1; delta++)
-            {
-                var (roundCutRatio, cutRatio) = cutAdjusts[(i + n - 1 + delta) % n];
-                allowedCuts[delta] =
-                    roundedCorners[i].ExpectedRoundCut * roundCutRatio +
-                    (roundedCorners[i].ExpectedCut - roundedCorners[i].ExpectedRoundCut) * cutRatio;
-            }
+            var corner = roundedCorners[i];
+            double AllowedCut((double roundCutRatio, double cutRatio) ratios) =>
+                corner.ExpectedRoundCut * ratios.roundCutRatio +
+                (corner.ExpectedCut - corner.ExpectedRoundCut) * ratios.cutRatio;
 
-            corners.Add(roundedCorners[i].GetCubics(allowedCuts[0], allowedCuts[1]));
+            corners[i] = corner.GetCubics(AllowedCut(cutAdjusts[(i + n - 1) % n]), AllowedCut(cutAdjusts[i]));
         }
 
-        var tempFeatures = new List<Feature>(n * 2);
+        var features = ImmutableArray.CreateBuilder<Feature>(n * 2);
         for (var i = 0; i < n; i++)
         {
-            var prevVtxIndex = (i + n - 1) % n;
-            var nextVtxIndex = (i + 1) % n;
-
-            var currVertex = vertices[i];
-            var prevVertex = vertices[prevVtxIndex];
-            var nextVertex = vertices[nextVtxIndex];
-
-            var convex = Utils.Convex(prevVertex, currVertex, nextVertex);
-            tempFeatures.Add(new CornerFeature(corners[i], convex));
-
-            tempFeatures.Add(new EdgeFeature([
-                CubicBezier.StraightLine(corners[i].Last().Anchor1, corners[(i + 1) % n].First().Anchor0)
-            ]));
+            var next = (i + 1) % n;
+            var convex = Utils.Convex(vertices[(i + n - 1) % n], vertices[i], vertices[next]);
+            features.Add(new CornerFeature(corners[i], convex));
+            features.Add(Feature.BuildEdge(CubicBezier.StraightLine(corners[i][^1].Anchor1, corners[next][0].Anchor0)));
         }
 
-        var vertexArray = new double[vertices.Length * 2];
-        for (var i = 0; i < vertices.Length; i++)
-        {
-            vertexArray[i * 2] = vertices[i].X;
-            vertexArray[i * 2 + 1] = vertices[i].Y;
-        }
-
-        return (tempFeatures.ToImmutableArray(), center ?? CalculateCenter(vertexArray));
+        return (features.MoveToImmutable(), center ?? CalculateCenter(vertices));
     }
 
-    private static Point CalculateCenter(double[] vertices)
+    private static Point CalculateCenter(IEnumerable<Point> vertices)
     {
         double cumulativeX = 0;
         double cumulativeY = 0;
-        var index = 0;
-        while (index < vertices.Length)
+        var count = 0;
+        foreach (var vertex in vertices)
         {
-            cumulativeX += vertices[index++];
-            cumulativeY += vertices[index++];
+            cumulativeX += vertex.X;
+            cumulativeY += vertex.Y;
+            count++;
         }
 
-        var count = vertices.Length / 2.0;
         return new Point(cumulativeX / count, cumulativeY / count);
     }
 
     public RoundedPolygon Transformed(Func<Point, Point> f)
     {
         var center = f(Center);
-        var features = _features.Select(x => x.Transformed(f)).ToImmutableArray();
+        var features = Features.Select(x => x.Transformed(f)).ToImmutableArray();
         return new RoundedPolygon(features, center);
     }
 
@@ -321,6 +237,8 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
     {
         var bounds = CalculateBounds();
         var side = Math.Max(bounds.Width, bounds.Height);
+        // A collapsed contour is still a valid morph endpoint.
+        if (side == 0) return Transformed(static _ => new Point(.5, .5));
         var offsetX = (side - bounds.Width) / 2 - bounds.X;
         var offsetY = (side - bounds.Height) / 2 - bounds.Y;
         return Transformed(p => new Point(
@@ -333,9 +251,9 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
     {
         var sb = new StringBuilder();
         sb.Append("[RoundedPolygon. Cubics = ");
-        sb.Append(String.Join(", ", _cubics));
+        sb.Append(String.Join(", ", Cubics));
         sb.Append(" || Features = ");
-        sb.Append(String.Join(", ", _features));
+        sb.Append(String.Join(", ", Features));
         sb.Append(" || Center = (");
         sb.Append(CenterX);
         sb.Append(", ");
@@ -348,8 +266,9 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
     public Rect CalculateMaxBounds()
     {
         double maxDistSquared = 0;
-        foreach (var cubic in _cubics)
+        for (var i = 0; i < Cubics.Count; i++)
         {
+            var cubic = Cubics[i];
             var anchorDistance = (cubic.Anchor0 - Center).GetDistanceSquared();
             var middlePoint = cubic.PointOnCurve(0.5);
             var middleDistance = (middlePoint - Center).GetDistanceSquared();
@@ -368,14 +287,13 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
 
     public Rect CalculateBounds(bool approximate = true)
     {
-        Rect bounds;
         var minX = Double.MaxValue;
         var minY = Double.MaxValue;
         var maxX = Double.MinValue;
         var maxY = Double.MinValue;
-        foreach (var cubic in _cubics)
+        for (var i = 0; i < Cubics.Count; i++)
         {
-            bounds = cubic.CalculateBounds(approximate);
+            var bounds = Cubics[i].CalculateBounds(approximate);
             minX = Math.Min(minX, bounds.Left);
             minY = Math.Min(minY, bounds.Top);
             maxX = Math.Max(maxX, bounds.Right);
@@ -395,7 +313,7 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
             return false;
         if (ReferenceEquals(this, other))
             return true;
-        return _features.SequenceEqual(other._features);
+        return Features.SequenceEqual(other.Features);
     }
 
     public override bool Equals(object? obj)
@@ -406,7 +324,7 @@ public sealed partial class RoundedPolygon : IEquatable<RoundedPolygon>
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var feature in _features)
+        foreach (var feature in Features)
             hash.Add(feature);
         return hash.ToHashCode();
     }
@@ -450,26 +368,20 @@ file sealed class RoundedCorner
     private readonly Point _p0;
     private readonly Point _p1;
     private readonly Point _p2;
-    private readonly CornerRounding _rounding;
 
     private readonly Point _d1;
     private readonly Point _d2;
     private readonly double _cornerRadius;
     private readonly double _smoothing;
-    private readonly double _cosAngle;
-    private readonly double _sinAngle;
 
     internal double ExpectedRoundCut { get; }
     internal double ExpectedCut => (1 + _smoothing) * ExpectedRoundCut;
-
-    private Point _center;
 
     internal RoundedCorner(Point p0, Point p1, Point p2, CornerRounding rounding)
     {
         _p0 = p0;
         _p1 = p1;
         _p2 = p2;
-        _rounding = rounding;
 
         var v01 = p0 - p1;
         var v21 = p2 - p1;
@@ -483,36 +395,23 @@ file sealed class RoundedCorner
             _cornerRadius = rounding.Radius;
             _smoothing = rounding.Smoothing;
 
-            _cosAngle = _d1.DotProduct(_d2);
-            _sinAngle = Math.Sqrt(Math.Max(0, 1 - Utils.Square(_cosAngle)));
+            var cosAngle = _d1.DotProduct(_d2);
+            var sinAngle = Math.Sqrt(Math.Max(0, 1 - Utils.Square(cosAngle)));
 
             ExpectedRoundCut =
-                _sinAngle > 1e-3
-                    ? _cornerRadius * (_cosAngle + 1) / _sinAngle
+                sinAngle > 1e-3
+                    ? _cornerRadius * (cosAngle + 1) / sinAngle
                     : 0;
         }
-        else
-        {
-            _d1 = default;
-            _d2 = default;
-            _cornerRadius = 0;
-            _smoothing = 0;
-            _cosAngle = 0;
-            _sinAngle = 0;
-            ExpectedRoundCut = 0;
-        }
-
-        _center = default;
     }
 
-    internal List<CubicBezier> GetCubics(double allowedCut0, double allowedCut1)
+    internal ImmutableArray<CubicBezier> GetCubics(double allowedCut0, double allowedCut1)
     {
         var allowedCut = Math.Min(allowedCut0, allowedCut1);
         if (ExpectedRoundCut < Utils.DistanceEpsilon ||
             allowedCut < Utils.DistanceEpsilon ||
             _cornerRadius < Utils.DistanceEpsilon)
         {
-            _center = _p1;
             return [CubicBezier.StraightLine(_p1, _p1)];
         }
 
@@ -523,7 +422,7 @@ file sealed class RoundedCorner
         var actualR = _cornerRadius * actualRoundCut / ExpectedRoundCut;
         var centerDistance = Math.Sqrt(Utils.Square(actualR) + Utils.Square(actualRoundCut));
 
-        _center = _p1 + ((_d1 + _d2) / 2).GetDirection() * centerDistance;
+        var center = _p1 + ((_d1 + _d2) / 2).GetDirection() * centerDistance;
 
         var circleIntersection0 = _p1 + _d1 * actualRoundCut;
         var circleIntersection2 = _p1 + _d2 * actualRoundCut;
@@ -536,7 +435,7 @@ file sealed class RoundedCorner
                 _p0,
                 circleIntersection0,
                 circleIntersection2,
-                _center,
+                center,
                 actualR);
 
         var flanking2 =
@@ -547,14 +446,14 @@ file sealed class RoundedCorner
                     _p2,
                     circleIntersection2,
                     circleIntersection0,
-                    _center,
+                    center,
                     actualR)
                 .Reversed();
 
         return
         [
             flanking0,
-            CubicBezier.CircularArc(_center, flanking0.Anchor1, flanking2.Anchor0),
+            CubicBezier.CircularArc(center, flanking0.Anchor1, flanking2.Anchor0),
             flanking2
         ];
     }

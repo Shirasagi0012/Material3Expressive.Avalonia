@@ -37,7 +37,7 @@ internal sealed class MenuItemShapeMotion : IDisposable
     internal MenuItemShapeMotion(TemplatedControl owner, MaterialSurface surface, MenuItemChrome? nativeChrome = null)
     {
         _owner = owner; _surface = surface; _nativeChrome = nativeChrome;
-        _scope = AnimationScope.Get(owner).CreateChild("Menu item shape");
+        _scope = AnimationScope.CreateAttachment(owner, "Menu item shape");
         surface.PropertyChanged += SurfaceChanged;
         Observe(); Update();
     }

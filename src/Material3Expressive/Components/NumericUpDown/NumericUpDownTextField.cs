@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
-using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace Material3Expressive.Components;
 
@@ -15,10 +15,10 @@ namespace Material3Expressive.Components;
 // with the same AllowSpin / ValidSpinDirection rules ButtonSpinner applies.
 internal static class NumericUpDownTextField
 {
-    public static readonly AttachedProperty<ButtonSpinner?> SpinnerProperty =
-        AvaloniaProperty.RegisterAttached<TextBox, ButtonSpinner?>("Spinner", typeof(NumericUpDownTextField));
-    public static ButtonSpinner? GetSpinner(TextBox owner) => owner.GetValue(SpinnerProperty);
-    public static void SetSpinner(TextBox owner, ButtonSpinner? value) => owner.SetValue(SpinnerProperty, value);
+    public static readonly AttachedProperty<NumericUpDownSpinner?> SpinnerProperty =
+        AvaloniaProperty.RegisterAttached<TextBox, NumericUpDownSpinner?>("Spinner", typeof(NumericUpDownTextField));
+    public static NumericUpDownSpinner? GetSpinner(TextBox owner) => owner.GetValue(SpinnerProperty);
+    public static void SetSpinner(TextBox owner, NumericUpDownSpinner? value) => owner.SetValue(SpinnerProperty, value);
 
     public static readonly AttachedProperty<Location> SpinnerLocationProperty =
         AvaloniaProperty.RegisterAttached<TextBox, Location>("SpinnerLocation", typeof(NumericUpDownTextField), Location.Right);
@@ -45,12 +45,12 @@ internal static class NumericUpDownTextField
     {
         SpinnerProperty.Changed.AddClassHandler<TextBox>((box, e) =>
         {
-            if (e.OldValue is ButtonSpinner && e.NewValue is null)
+            if (e.OldValue is NumericUpDownSpinner && e.NewValue is null)
             {
                 box.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
                 box.RemoveHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged);
             }
-            else if (e.OldValue is null && e.NewValue is ButtonSpinner)
+            else if (e.OldValue is null && e.NewValue is NumericUpDownSpinner)
             {
                 box.AddHandler(InputElement.KeyDownEvent, OnKeyDown);
                 box.AddHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged, handledEventsToo: true);
@@ -91,32 +91,38 @@ internal static class NumericUpDownTextField
 
     static void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || sender is not TextBox box || GetSpinner(box) is not { } spinner) return;
-        SpinDirection? direction = e.Key switch { Key.Up => SpinDirection.Increase, Key.Down => SpinDirection.Decrease, _ => null };
-        if (direction is { } value && spinner.AllowSpin)
-        {
-            Spin(spinner, value, false);
-            e.Handled = true;
-        }
+        if (sender is TextBox box)
+            GetSpinner(box)?.HandleEditorKey(e);
     }
 
     static void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        // The editor's (smooth) ScrollViewer may mark vertical wheel input handled even though a
-        // single-line NumericUpDown editor never scrolls vertically, so handled input is accepted.
-        if (sender is not TextBox box || GetSpinner(box) is not { } spinner) return;
-        if (spinner.AllowSpin && box.IsKeyboardFocusWithin && e.Delta.Y != 0)
-        {
-            Spin(spinner, e.Delta.Y < 0 ? SpinDirection.Decrease : SpinDirection.Increase, true);
-            e.Handled = true;
-        }
-    }
+        if (sender is not TextBox { IsFocused: true } box || e.Delta.Y == 0) return;
 
-    // Spinner.OnSpin: raise only for a currently valid direction.
-    static void Spin(ButtonSpinner spinner, SpinDirection direction, bool usingMouseWheel)
+        // Only the single-line editor's own scroller can consume a wheel intended for the
+        // spinner. Respect actions already handled by controls in the accessory slots.
+        if (e.Handled && (e.Source is not Visual hit ||
+            hit.FindAncestorOfType<ScrollViewer>(includeSelf: true) is not { Name: "PART_ScrollViewer" } viewer ||
+            viewer.TemplatedParent != box))
+            return;
+
+        GetSpinner(box)?.HandleEditorWheel(e);
+    }
+}
+
+internal sealed class NumericUpDownSpinner : ButtonSpinner
+{
+    protected override Type StyleKeyOverride => typeof(ButtonSpinner);
+
+    // Use the native device-specific XY navigation, AllowSpin and ValidSpinDirection rules.
+    internal void HandleEditorKey(KeyEventArgs e) => base.OnKeyDown(e);
+
+    internal void HandleEditorWheel(PointerWheelEventArgs e)
     {
-        var valid = direction == SpinDirection.Increase ? ValidSpinDirections.Increase : ValidSpinDirections.Decrease;
-        if ((spinner.ValidSpinDirection & valid) == valid)
-            spinner.RaiseEvent(new SpinEventArgs(Spinner.SpinEvent, direction, usingMouseWheel));
+        // The focused editor is a parent of this spinner, so IsKeyboardFocusWithin on the
+        // spinner would always be false. The caller has checked the actual editor instead.
+        if (!AllowSpin) return;
+        OnSpin(new SpinEventArgs(SpinEvent, e.Delta.Y < 0 ? SpinDirection.Decrease : SpinDirection.Increase, true));
+        e.Handled = true;
     }
 }

@@ -9,7 +9,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class SharedTransitionHostTest
+public partial class SharedTransitionHostTest
 {
     private static TimeSpan Ms(int value) => TimeSpan.FromMilliseconds(value);
     private static readonly Rect Start = new(10, 20, 100, 80);

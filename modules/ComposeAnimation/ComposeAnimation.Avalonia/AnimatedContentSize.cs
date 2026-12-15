@@ -65,7 +65,7 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         {
             ReleaseAnimator();
             _runScope = null;
-        });
+        }, binding => binding.Preserve(_animatable));
     }
 
     static AnimatedContentSize()
@@ -205,7 +205,7 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         foreach (var child in this.GetVisualChildren().OfType<Control>())
         {
             var childSize = child.DesiredSize;
-            var offset = EnterExitMotion.Align(childSize, finalSize, ContentAlignment, FlowDirection);
+            var offset = ContentAlignment.Align(childSize, finalSize, FlowDirection);
             LookaheadPlacement.ArrangeChild(this, child, new Rect(offset, childSize));
         }
         return finalSize;
@@ -326,8 +326,16 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         => Content is Control child ? new[] { child } : Array.Empty<Control>();
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [ContentAlignmentProperty];
 
-    // The experimental target policy permits only this undecorated, stretch presenter.
-    // Ordinary/custom-template layout keeps the native ContentPresenter behavior.
+    // ContentPresenter rounds border and padding separately, before adding the two.
+    private static Thickness Insets(Control owner, Thickness padding, Thickness border)
+    {
+        if (!owner.UseLayoutRounding) return padding + border;
+        var scale = LayoutHelper.GetLayoutScale(owner);
+        return LayoutHelper.RoundLayoutThickness(padding, scale) + LayoutHelper.RoundLayoutThickness(border, scale);
+    }
+
+    // ArrangeOverride always gives this presenter its entire desired size. Content alignment
+    // therefore has no spare space to distribute inside it, even during an outer size animation.
     private sealed class ApproachContentPresenter : ContentPresenter, ILookaheadPlacementHost
     {
         protected override Size MeasureOverride(Size availableSize)
@@ -335,7 +343,9 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
             if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetForCurrentPass(host) is not null &&
                 Child is { } child)
             {
-                return ConstrainedMeasure.MeasureChild(child, LayoutConstraints.AtMost(availableSize));
+                var insets = Insets(this, Padding, BorderThickness);
+                var inner = LayoutConstraints.AtMost(availableSize.Deflate(insets));
+                return ConstrainedMeasure.MeasureChild(child, inner).Inflate(insets);
             }
             return base.MeasureOverride(availableSize);
         }
@@ -344,7 +354,8 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         {
             if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetForCurrentPass(host) is not null)
             {
-                if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
+                if (Child is { } child)
+                    LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(Insets(this, Padding, BorderThickness)));
                 return finalSize;
             }
             return base.ArrangeOverride(finalSize);
@@ -353,23 +364,36 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
 
     Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
-        if (!ReferenceEquals(Template, DefaultTemplate) || ContentTemplate is not null || Content is not null and not Control ||
-            Padding != default || BorderThickness != default ||
-            HorizontalContentAlignment != HorizontalAlignment.Stretch ||
-            VerticalContentAlignment != VerticalAlignment.Stretch)
-            throw new NotSupportedException("Experimental AnimatedContentSize lookahead requires the default template, direct Control content, " +
-                "stretch content alignment, and no ContentTemplate/Padding/BorderThickness. Put decoration inside a sized leaf.");
-        // The container consumes the minimum. Content keeps its natural destination size.
-        var measured = Content is Control child ? builder.MeasureChild(child, constraints.Loosen()) : default;
-        return constraints.Constrain(measured);
+        if (!ReferenceEquals(Template, DefaultTemplate) || ContentTemplate is not null || Content is not null and not Control)
+            throw new NotSupportedException("AnimatedContentSize lookahead requires the default template, direct Control content, " +
+                "and no ContentTemplate. Use a LookaheadBoundary for native content.");
+
+        var insets = Insets(this, Padding, BorderThickness);
+        // The minimum belongs to the host. Its presenter keeps its natural destination
+        // size even when alignment leaves spare space in the animated outer box.
+        var content = Content is Control child ? builder.MeasureChild(child, constraints.Loosen().Deflate(insets)) : default;
+        var natural = content.Inflate(insets).Constrain(constraints.MaxSize);
+        var presenter = UseLayoutRounding
+            ? LayoutHelper.RoundLayoutSizeUp(natural, LayoutHelper.GetLayoutScale(this)).Constrain(constraints.MaxSize)
+            : natural;
+        builder.SetLayoutData(this, presenter);
+        return constraints.Constrain(natural);
     }
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
         if (Content is not Control child) return;
-        var size = builder.Desired(child);
-        var offset = EnterExitMotion.Align(size, bounds.Size, ContentAlignment, FlowDirection);
-        builder.Place(child, new Rect(bounds.TopLeft + new Vector(offset.X, offset.Y), size));
+        var scale = LayoutHelper.GetLayoutScale(this);
+        var size = (Size)builder.GetLayoutData(this)!;
+        var offset = ContentAlignment.Align(size, bounds.Size, FlowDirection);
+        if (UseLayoutRounding)
+        {
+            // Native Arrange rounds again when the maximum lies between device pixels.
+            size = LayoutHelper.RoundLayoutSizeUp(size, scale);
+            offset = LayoutHelper.RoundLayoutPoint(offset, scale);
+        }
+        var presenter = new Rect(bounds.TopLeft + new Vector(offset.X, offset.Y), size);
+        builder.Place(child, presenter.Deflate(Insets(this, Padding, BorderThickness)));
     }
 }
 

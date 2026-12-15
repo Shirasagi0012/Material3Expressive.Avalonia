@@ -58,7 +58,10 @@ public abstract class ContentSource
         internal override ContentConnection Connect(string? label)
         {
             transition.VerifyAccess();
-            return new(transition.CreateChildTransition(content, label ?? "AnimatedContent"), false);
+            return new(transition.CreateChildTransition(content, label ?? "AnimatedContent"), false)
+            {
+                IsDeferred = transition is DeferredTransition<T>
+            };
         }
     }
 }
@@ -77,6 +80,7 @@ internal sealed class ContentConnection : IDisposable
     }
     public Transition<object?> Transition { get; }
     public bool OwnsLoop { get; }
+    internal bool IsDeferred { get; init; }
     public Transition Loop => _loopRoot ?? Transition;
     public void Dispose()
     {

@@ -30,6 +30,7 @@ public sealed partial class PaneExpansionDragHandle : Border
 
     private IPointer? _pointer;
     private float _down, _last;
+    private MouseDragObserver? _mouse;
     private readonly VelocityTracker _velocity = new();
     private PaneExpansionState? _dragState;
     private MaterialInteractionEvent.DragStart? _start;
@@ -79,21 +80,27 @@ public sealed partial class PaneExpansionDragHandle : Border
         _velocity.Move(e.Timestamp, x, root.PointToScreen(default).X);
         if (_start is null)
         {
-            var slop = (float)((e.Pointer.Type == PointerType.Mouse ? .125 : 18) * LayoutHelper.GetLayoutScale(this));
-            var displacement = x - _down;
             if (!new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget))) EndClick(true);
-            if (MathF.Abs(displacement) < slop) return;
+            if (!PointerSlop.TryCross(e.Pointer.Type, x - _down, out var slop, LayoutHelper.GetLayoutScale(this))) return;
             EndClick(true);
             if (_pointer != e.Pointer) return;
-            _last = _down + MathF.CopySign(slop, displacement);
+            _last = _down + (float)slop;
             state.BeginDrag();
             _dragSource = ActiveSource;
             _start = new MaterialInteractionEvent.DragStart();
             _dragSource.Emit(_start);
             if (_pointer != e.Pointer || _start is null) return;
+            if (e.Pointer.Type == PointerType.Mouse)
+                _mouse = new(InputTarget, null, () =>
+                {
+                    _velocity.RepeatLast();
+                    state.DragBy(0);
+                });
         }
-        state.DragBy(x - _last);
+        _mouse?.Moved(e);
+        var delta = x - _last;
         _last = x;
+        state.DragBy(delta);
         e.Handled = true;
     }
 
@@ -101,11 +108,10 @@ public sealed partial class PaneExpansionDragHandle : Border
     {
         base.OnPointerReleased(e);
         if (_pointer != e.Pointer) return;
-        var limit = (float)(8000 * LayoutHelper.GetLayoutScale(this));
         var click = _clicking && new Rect(InputTarget.Bounds.Size).Contains(e.GetPosition(InputTarget)) ? Semantics?.OnClick : null;
         EndClick(click is null);
         e.Handled |= _start is not null || click is not null;
-        Finish(false, Math.Clamp(_velocity.Calculate(e.Timestamp), -limit, limit), true);
+        Finish(false, _velocity.Calculate(e.Timestamp), true);
         click?.Invoke();
     }
 
@@ -123,6 +129,8 @@ public sealed partial class PaneExpansionDragHandle : Border
         var state = _dragState;
         var start = _start;
         var source = _dragSource;
+        _mouse?.Dispose();
+        _mouse = null;
         _pointer = null;
         _dragState = null;
         _dragSource = null;

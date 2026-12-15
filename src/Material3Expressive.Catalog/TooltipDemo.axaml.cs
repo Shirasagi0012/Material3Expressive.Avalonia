@@ -1,7 +1,6 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
 
@@ -11,7 +10,6 @@ public partial class TooltipDemo : Window
 {
     public TooltipDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         Opened += UpdateLegacyPlacement;
         ScalingChanged += UpdateLegacyPlacement;

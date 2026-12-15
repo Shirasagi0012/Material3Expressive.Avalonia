@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml;
+using Avalonia.Input.Raw;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -13,6 +16,7 @@ using System.Reflection;
 using ComposeAnimation.TestSupport;
 using MaterialSymbols.Avalonia;
 using MaterialTypography.Roboto;
+using Material3Expressive.Styles;
 using Material3Expressive.TestSupport;
 
 namespace Material3Expressive.Parity;
@@ -28,7 +32,9 @@ public sealed class AvaloniaHost : IAsyncDisposable
     readonly CaptureWriter writer;
     readonly ManualFrameSource clock = new(Dispatcher.UIThread.VerifyAccess);
     readonly ManualTimeProvider? delayTime;
+    readonly DispatcherClock? dispatcherClock;
     readonly HeadlessMouseInput mouseInput;
+    HeadlessTouchInput? touchInput;
     public AnimationTestWindow Window { get; }
     public long TimeUs { get; private set; } = -2000;
     bool hasFrame;
@@ -53,21 +59,48 @@ public sealed class AvaloniaHost : IAsyncDisposable
         AdvanceDelays(timeUs);
         writer.Record(timeUs, "advance", delayTime is null
             ? "logical event time only; no animation frame; framework delay timers are not virtualized"
-            : "logical event time and coroutine delay scheduler (1ms); no animation frame");
+            : dispatcherClock is null ? "logical event time and coroutine delay scheduler (1ms); no animation frame"
+            : "logical event time, coroutine delays and DispatcherTimer (1ms); no animation frame");
     }
 
-    public AvaloniaHost(CaptureWriter writer, int width = 240, int height = 160, ManualTimeProvider? delayTime = null)
+    public AvaloniaHost(CaptureWriter writer, int width = 240, int height = 160, ManualTimeProvider? delayTime = null,
+        bool useDispatcherClock = false)
     {
         this.writer = writer;
+        if (useDispatcherClock) delayTime ??= new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         this.delayTime = delayTime;
         Window = new(clock, delayTime ?? TimeProvider.System) { Width = width, Height = height, Background = Brushes.White, RequestedThemeVariant = ThemeVariant.Light };
         mouseInput = new(Window);
-        // Load the theme assembly even when the first case mounts only native Avalonia controls.
-        // A URI string alone does not ensure that the test runner has loaded this dependency.
-        var themeAssembly = typeof(Components.MaterialSurface).Assembly.GetName().Name;
-        Window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri($"avares://{themeAssembly}/MaterialTheme.axaml")));
+        Window.Styles.Add(new MaterialTheme());
         Window.AnimationRoot.DurationScale = 1;
         Window.AnimationRoot.AnimationFailed += (_, e) => writer.Errors.Add($"{e.OperationLabel}: {e.Exception}");
+        if (useDispatcherClock)
+        {
+            if (Window.PlatformImpl?.GetType() != HeadlessWindowType)
+                throw new NotSupportedException("The scenario dispatcher clock is only available on Avalonia.Headless.");
+            dispatcherClock = new DispatcherClock(delayTime!);
+        }
+    }
+
+    /// <summary>Mount in-window popups in the real Window layer manager.
+    /// Registration and background binding are inputs to the captured host.</summary>
+    public void UsePopupLayer(bool registerPresenter = true, bool bindBackground = false)
+    {
+        Window.Template = new FuncControlTemplate<Window>((owner, names) =>
+        {
+            var presenter = new ContentPresenter();
+            presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
+            if (registerPresenter)
+            {
+                presenter.Name = "PART_ContentPresenter";
+                names.Register(presenter.Name, presenter);
+            }
+            if (bindBackground)
+                presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
+            var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
+            names.Register(layers.Name, layers);
+            return layers;
+        });
     }
 
     public void Mount(Control content)
@@ -75,6 +108,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         Window.Content = content;
         Window.SetRenderScaling(RenderScale);
         Window.Show();
+        dispatcherClock?.PauseAutomaticRendering();
         if (Window.RenderScaling != RenderScale) throw new NotSupportedException("Headless render scale was not applied.");
         Draw();
         writer.Record(TimeUs, "mount", $"{Window.Width}x{Window.Height} DIP; density={RenderScale}; no animation frame");
@@ -101,6 +135,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
         while (delayTime.Elapsed < target)
         {
             delayTime.AdvanceBy(TimeSpan.FromTicks(Math.Min(TimeSpan.TicksPerMillisecond, (target - delayTime.Elapsed).Ticks)));
+            dispatcherClock?.Pump();
             Dispatcher.UIThread.RunJobs();
         }
     }
@@ -150,17 +185,38 @@ public sealed class AvaloniaHost : IAsyncDisposable
         return field;
     }
 
-    public void Input(string operation, Point position)
+    // Match ComposeHost's scene origin. A raw injection must not introduce a
+    // dispatcher drain between events that the scenario groups in one mutation.
+    ulong PointerTimeMs => checked((ulong)(1000 + Math.Max(0, TimeUs) / 1000));
+    public void SendTouch(RawPointerEventType type, Point position, long pointerId = 1) =>
+        (touchInput ??= new(Window)).Send(PointerTimeMs, type, position, pointerId);
+    public void SendWheel(Point position, Vector delta) => mouseInput.Wheel(PointerTimeMs, position, delta);
+    public void SendMouse(string operation, Point position) => mouseInput.Send(PointerTimeMs, operation, position);
+
+    public void Input(string operation, Point position) => Input(operation, position, touch: false);
+
+    public void Input(string operation, Point position, bool touch)
     {
-        var pointerTimeMs = checked((ulong)(1000 + Math.Max(0, TimeUs) / 1000));
-        mouseInput.Send(pointerTimeMs, operation, position);
+        var pointerTimeMs = PointerTimeMs;
+        if (touch)
+            SendTouch(operation switch
+            {
+                "down" => RawPointerEventType.TouchBegin,
+                "move" => RawPointerEventType.TouchUpdate,
+                "up" => RawPointerEventType.TouchEnd,
+                _ => throw new ArgumentOutOfRangeException(nameof(operation))
+            }, position);
+        else
+            SendMouse(operation, position);
         Dispatcher.UIThread.RunJobs();
 
-        writer.Record(TimeUs, "input", $"{operation} ({position.X},{position.Y})",
+        var prefix = touch ? "touch " : "";
+        writer.Record(TimeUs, "input", $"{prefix}{operation} ({position.X},{position.Y})",
             new
             {
-                action = operation, x = position.X, y = position.Y, unit = "dip", space = "scene", pointerType = "mouse", pointerTimeMs,
-                button = operation == "move" ? null : "primary"
+                action = operation, x = position.X, y = position.Y, unit = "dip", space = "scene",
+                pointerType = touch ? "touch" : "mouse", pointerTimeMs,
+                button = touch || operation == "move" ? null : "primary"
             });
     }
 
@@ -214,9 +270,11 @@ public sealed class AvaloniaHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        Window.Close();
         try
         {
+            dispatcherClock?.Dispose();
+            touchInput?.Dispose();
+            Window.Close();
             await Window.AnimationRoot.Diagnostics.EndAsync().WaitAsync(TimeSpan.FromSeconds(5));
             if (!Window.AnimationRoot.Diagnostics.IsEnding || Window.AnimationRoot.Diagnostics.ActiveTaskCount != 0
                                                || Window.AnimationRoot.Diagnostics.ActiveChildCount != 0 ||

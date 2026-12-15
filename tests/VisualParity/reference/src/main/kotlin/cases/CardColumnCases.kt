@@ -16,7 +16,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CardColumnConfig(val height:Double=101.0,val width:Double=101.0,val firstWeight:Double=1.0,
     val secondWeight:Double=2.0,val thirdWeight:Double=3.0,val fill:Boolean=true,val allUnfilled:Boolean=false,
-    val fixedHeight:Double=13.0,val rtl:Boolean=false,val unbounded:Boolean=false,val minimum:Double=0.0,val action:String="none")
+    val fixedHeight:Double=13.0,val rtl:Boolean=false,val unbounded:Boolean=false,val minimum:Double=0.0,val action:String="none",
+    val direct:Boolean=false, val intrinsic:Boolean=false)
 
 @ParitySuite("card-column")
 class CardColumnCases {
@@ -36,14 +37,18 @@ class CardColumnCases {
                         Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                             val body:@Composable ()->Unit={
                                 Card(modifier=card.modifier(),shape=RectangleShape,colors=CardDefaults.cardColors(containerColor=Color.White)) {
-                                    Column(column.modifier().width(width.dp).heightIn(min=c.minimum.dp,max=if(c.unbounded)Dp.Infinity else height.dp)) {
+                                    val sizing = column.modifier().width(width.dp)
+                                        .heightIn(min=c.minimum.dp, max=if(c.unbounded) Dp.Infinity else height.dp)
+                                    Column(if (c.intrinsic) sizing.height(IntrinsicSize.Max) else sizing) {
                                         val weights=listOf(firstWeight,c.secondWeight.toFloat(),c.thirdWeight.toFloat())
                                         val colors=listOf(Color(0xff336699),Color(0xff996633),Color(0xff339966))
                                         for(i in 0..2) {
                                             val weighted=if(weights[i]>0) Modifier.weight(weights[i],if(i==0)fill else if(i==1)secondFill else !c.allUnfilled) else Modifier
-                                            Box(items[i].modifier().then(weighted).align(listOf(Alignment.Start,Alignment.CenterHorizontally,Alignment.End)[i])) {
-                                                Box(content[i].modifier().size((20+i*10).dp,(10+i).dp).background(colors[i]))
-                                            }
+                                            val item = items[i].modifier().then(weighted)
+                                                .align(listOf(Alignment.Start, Alignment.CenterHorizontally, Alignment.End)[i])
+                                            val marker = content[i].modifier().size((20+i*10).dp,(10+i).dp).background(colors[i])
+                                            if (c.direct) Box(item.then(marker))
+                                            else Box(item) { Box(marker) }
                                             if(i==0)Box(fixed.modifier().size(51.dp,c.fixedHeight.dp).background(Color(0xff888888)))
                                         }
                                     }

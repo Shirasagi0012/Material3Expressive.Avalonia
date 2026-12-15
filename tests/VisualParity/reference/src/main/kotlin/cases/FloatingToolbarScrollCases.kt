@@ -28,12 +28,7 @@ class FloatingToolbarScrollCases {
         val scroll=ScrollState((if(c.action=="fling-up")840 else if(c.action=="fling-down")40 else 0)*ComposeHost.RenderScale)
         var connected by mutableStateOf(true)
         var present by mutableStateOf(true)
-        val context=object:PlatformContext by PlatformContext.Empty() {
-            override val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration {
-                override val touchSlop=18f*d
-            }
-        }
-        ComposeHost(writer,280,320,context).use { host ->
+        ComposeHost(writer,280,320).use { host ->
             host.mount {
                 MaterialTheme(colorScheme=lightColorScheme(),motionScheme=MotionScheme.expressive()) {
                     CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -79,7 +74,7 @@ class FloatingToolbarScrollCases {
                 if(y!=null) {
                     val cancel=(time==64000L&&!c.action.startsWith("fling"))||time==176000L
                     val type=if(time==16000L||time==112000L)PointerEventType.Press else if(time==64000L||time==176000L)PointerEventType.Release else PointerEventType.Move
-                    if(cancel)host.scene.cancelPointerInput() else host.scene.sendPointerEvent(type,Offset(140*d,y*d),timeMillis=1000+time/1000,type=PointerType.Touch)
+                    if(cancel)host.scene.cancelPointerInput() else host.sendTouchPx(type, Offset(140*d,y*d))
                     host.scheduler.runCurrent();writer.record(time,"input",if(cancel)"touch cancel" else "touch $type (140,$y)")
                 }
                 if(time==112000L&&c.action=="disconnect"){connected=false;writer.record(time,"mutation","disconnect source")}

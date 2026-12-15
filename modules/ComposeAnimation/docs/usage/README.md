@@ -6,17 +6,7 @@ Start with the control that already owns the change. A native panel can animate 
 
 Reference `ComposeAnimation.Avalonia` from the project in this repository or use the `Shirasagi0012.ComposeAnimation.Avalonia` package. It includes a dependency on `Shirasagi0012.ComposeAnimation.Runtime`. Use the Runtime package alone for a timeline without a visual host. The projects target .NET 10. The [repository README](../../../../README.md) describes packaging.
 
-Initialize one animation environment per window before loading its contents.
-
-```csharp
-using ComposeAnimation;
-
-public MainWindow()
-{
-    AnimationScope.Initialize(this);
-    InitializeComponent();
-}
-```
+A window creates its default clock on first use. Supply a custom source with `AnimationScope.Initialize(this, source)` before loading the contents. See [window setup](animation-scope.md#建立根环境). When updating custom layouts, see [the 0.5.0 migration guide](../../../../docs/GETTING_STARTED.md#composeanimation-050-迁移本轮授权).
 
 Declare the XAML namespace once on the view.
 
@@ -70,3 +60,7 @@ Use [AnimationScope](animation-scope.md) for lifetime, frame delivery, cancellat
 - [Transition and InfiniteTransition](runtime/transitions.md)
 - [Troubleshooting](advanced/troubleshooting.md)
 - [Scope API migration guide](migration-from-visual-animation-scope.md)
+
+## 旧文档说明
+
+`docs/draft/` 下是 2026-10 动画基础重构之前的设计与记录文档，每页顶部都有“历史设计稿”横幅：名称与行为可能已过时，仅作背景参考。现行行为以本目录为准。

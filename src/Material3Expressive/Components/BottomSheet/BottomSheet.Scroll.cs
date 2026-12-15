@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -70,6 +69,7 @@ internal sealed class BottomSheetScrollParticipant : IScrollMovementParticipant
 
     internal void Configure(SheetScrollConfiguration configuration) => _configuration = configuration;
     internal void SetOffset(float offset, long generation) { _offset = offset; _generation = generation; }
+    public bool SupportsZoom => true;
     public double PreScroll(in ScrollMovementContext context) => context.Delta > 0 ? Consume(in context) : 0;
     public double PostScroll(in ScrollMovementContext context, double selfConsumed) => Consume(in context);
     private double Consume(in ScrollMovementContext context)
@@ -97,7 +97,6 @@ internal sealed class BottomSheetScrollConnection : IDisposable
     private readonly ScrollViewer _viewer;
     private readonly ScrollViewerPresenter _presenter;
     private readonly IDisposable _registration;
-    private readonly IDisposable? _touchSlop;
     private MaterialScrollCoordinator.Registration? _participant;
     private SheetScrollConfiguration? _configuration;
     private long _generation, _lastSequence;
@@ -106,7 +105,6 @@ internal sealed class BottomSheetScrollConnection : IDisposable
     internal BottomSheetScrollConnection(BottomSheet owner, ScrollViewer viewer, ScrollViewerPresenter presenter)
     {
         _owner = owner; _state = owner.State; _viewer = viewer; _presenter = presenter;
-        _touchSlop = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, 18d, BindingPriority.Template);
         viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerMovedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
@@ -185,6 +183,6 @@ internal sealed class BottomSheetScrollConnection : IDisposable
         _viewer.RemoveHandler(InputElement.PointerPressedEvent, BeforeInput);
         _viewer.RemoveHandler(InputElement.PointerMovedEvent, BeforeInput);
         _viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, BeforeInput);
-        _registration.Dispose(); _touchSlop?.Dispose();
+        _registration.Dispose();
     }
 }

@@ -58,7 +58,7 @@ public sealed class MutableThreePaneScaffoldState : INotifyPropertyChanged
     {
         if (_owner == owner) return;
         if (_owner is not null) throw new InvalidOperationException("A scaffold transition can drive one layout at a time.");
-        _scope = AnimationScope.Get(owner).CreateChild("Three pane scaffold state");
+        _scope = AnimationScope.CreateAttachment(owner, "Three pane scaffold state");
         _owner = owner;
     }
 

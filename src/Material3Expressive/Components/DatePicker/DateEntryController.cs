@@ -18,6 +18,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation;
+using Material3Expressive.Foundation;
+using Material3Expressive.Foundation.Input;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
 using static Material3Expressive.Foundation.Tokens.LocalTokenBinding;
@@ -59,13 +61,17 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
     private Button? _toggle;
     private bool _updating, _years;
     private DateOnly _month;
-    private readonly List<WeakReference<DateMonthPanel>> _months = [];
     private StackPanel? _calendar;
     private DateMonthStrip? _monthStrip;
     private Button? _previousMonth, _nextMonth;
     private Button? _monthButton;
-    private DatePickerLazyColumn? _yearRows;
+    private DateYearGrid? _yearRows;
     private AnimatedVisibility? _yearPane;
+
+    // Use the live hosts, including any pinned row. A recycled month may still
+    // be reachable through an automation peer or a delayed focus request.
+    private IEnumerable<Control> MonthContent => _monthStrip is { } strip ? strip.Children :
+        _rangeList?.Children.OfType<StackPanel>().SelectMany(row => row.Children) ?? [];
 
     private DateRange Selection => owner switch {
         DateRangePicker picker => picker.SelectedRange,
@@ -132,13 +138,10 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             NormalizeSelection();
             UpdateHeader();
 
-            foreach (WeakReference<DateMonthPanel> reference in _months)
-            {
-                if (reference.TryGetTarget(out DateMonthPanel? month))
-                    month.UpdateSelection(Selection);
-            }
+            foreach (var month in MonthContent.OfType<DateMonthPanel>())
+                month.UpdateSelection(Selection);
 
-            if (!_writingInput) UpdateInputs();
+            UpdateInputs();
         }
         else if (property == DatePicker.DisplayedMonthProperty)
         {
@@ -150,7 +153,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                 ShowDisplayedMonth();
             else if (range && _rangeList is { } list && Mode == DatePickerDisplayMode.Picker)
                 PositionRangeMonth(list, _month);
-            else if (Mode != DatePickerDisplayMode.Input || _state is null)
+            else if (Mode != DatePickerDisplayMode.Input)
                 Build();
         }
         else if (property == DatePicker.DisplayModeProperty)
@@ -166,12 +169,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             // Formatting is presentation only: preserve the editor draft, focus, month strip and scroll position.
             UpdateHeader();
             if (_monthButton is not null) _monthButton.Content = FormatMonth(_month);
-            foreach (var reference in _months)
-                if (reference.TryGetTarget(out var month)) month.UpdateDescriptions(date => FormatDate(date, true) ?? "");
-            if (_rangeList is not null)
-                foreach (var label in _rangeList.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("date-month-title")))
-                    if (label.Tag is DateOnly month) label.Text = FormatMonth(month);
-            RefreshRejectedDates();
+            foreach (var item in MonthContent)
+            {
+                if (item is DateMonthPanel panel) panel.UpdateDescriptions(date => FormatDate(date, true) ?? "");
+                if (item is DateRangeMonthHeading { Tag: DateOnly month } label) label.Text = FormatMonth(month);
+            }
+            UpdateInputs(revalidate: true);
         }
         else if (property == DatePicker.CultureProperty
               || property == DatePicker.MinYearProperty
@@ -181,7 +184,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         {
             _month = ClampMonth(_month);
             NormalizeSelection();
-            Build();
+            if (Mode == DatePickerDisplayMode.Input && property != DatePicker.CultureProperty)
+            {
+                if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
+                UpdateInputs(revalidate: true);
+            }
+            else Build();
         }
         else if (property == DatePicker.TitleProperty
               || property == DatePicker.HeadlineProperty
@@ -217,12 +225,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             : current with { End = date });
     }
 
-    private bool Selectable(DateOnly date)
-    {
-        return date.Year >= FirstYear && date.Year <= LastYear
-         && (owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(date.Year) ?? true)
-         && (owner.GetValue(DatePicker.IsDateSelectableProperty)?.Invoke(date) ?? true);
-    }
+    private bool YearAllowed(int year) => year >= FirstYear && year <= LastYear &&
+        (owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true);
+
+    private bool DayAllowed(DateOnly date) => owner.GetValue(DatePicker.IsDateSelectableProperty)?.Invoke(date) ?? true;
+
+    private bool Selectable(DateOnly date) => YearAllowed(date.Year) && DayAllowed(date);
 
     private void UpdateHeader()
     {
@@ -287,7 +295,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             _yearPane = null;
             _monthStrip = null;
             _calendar = null;
-            _months.Clear();
+            // AnimatedContent keeps the outgoing editor attached during exit.
+            _inputs.FirstOrDefault()?.CancelPendingFocus();
             _inputs.Clear();
             UpdateHeader();
             if (_state is null) owner.SetCurrentValue(DatePicker.DisplayedMonthProperty, _month);
@@ -323,12 +332,8 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         BindGridLengthToken(navigation.ColumnDefinitions[2], ColumnDefinition.WidthProperty,
             navigation, Comp.DatePickerModal.NavigationButtonSize);
         var calendar = new StackPanel();
-        var firstYear = FirstYear;
-        var lastYear = LastYear;
-        var rowCount = (lastYear - firstYear) / DateYearRow.Columns + 1;
-        int InitialRow() => Math.Max(0, _month.Year - firstYear - DateYearRow.Columns) / DateYearRow.Columns;
         var yearDivider = new Separator { Focusable = true };
-        var label = new TextBlock { Text = FormatMonth(_month), VerticalAlignment = VerticalAlignment.Center };
+        var label = new MaterialTextBlock { Text = FormatMonth(_month), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Polite);
         BindToken(label, TextBlock.ForegroundProperty, Sys.Color.OnSurfaceVariant);
         var caret = NavigationIcon("MaterialDateDropDownIcon", false);
@@ -351,15 +356,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
                 navigation.Children.Add(nextTip);
             }
         }
-        var years = new DatePickerLazyColumn(rowCount, InitialRow(), CreateYearRow);
-        void FocusDisplayedYear()
-        {
-            years.BringRowIntoView((_month.Year - firstYear) / DateYearRow.Columns);
-            years.UpdateLayout();
-            var selected = years.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => Equals(button.Tag, _month.Year));
-            if (selected?.Focus(NavigationMethod.Tab) != true)
-                TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(NavigationDirection.Down);
-        }
+        var years = new DateYearGrid(FirstYear, LastYear, _month.Year, YearAllowed, CreateYear);
         void ExitYears(bool backwards)
         {
             if (backwards) month?.Focus(NavigationMethod.Tab, KeyModifiers.Shift);
@@ -368,24 +365,12 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         }
         yearDivider.GotFocus += (_, e) =>
         {
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) FocusDisplayedYear();
-            else ExitYears(false);
+            var backwards = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (!backwards || !years.FocusVisibleYear(_month.Year, yearDivider, backwards: true)) ExitYears(backwards);
         };
         BindToken(years, Layoutable.HeightProperty, Comp.DatePickerModal.YearScrollHeight);
         BindToken(years, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
-        Control CreateYearRow(int index)
-        {
-            var row = new DateYearRow();
-            // Arrangement.spacedBy has no trailing gap after the final row.
-            if (index + 1 < rowCount) BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.YearRowSpacing);
-            for (var column = 0; column < DateYearRow.Columns; column++)
-            {
-                var year = firstYear + index * DateYearRow.Columns + column;
-                if (year <= lastYear) row.Children.Add(CreateYear(year));
-            }
-            return row;
-        }
-        Button CreateYear(int year)
+        DateCellButton CreateYear(int year)
         {
             var localizedYear = DateTimeStrings.LocalizeDigits(year.ToString(Culture), Culture);
             var button = new DateCellButton { Content = localizedYear, Tag = year };
@@ -401,43 +386,32 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.SelectionYearContainerHeight);
             button.SetSelection(year == _month.Year);
             button.Classes.Set("today", year == DateTime.Today.Year);
-            button.IsEnabled = owner.GetValue(DatePicker.IsYearSelectableProperty)?.Invoke(year) ?? true;
             AutomationProperties.SetName(button, Text("DatePickerNavigateToYearDescription", localizedYear));
-            button.KeyDown += (_, e) =>
-            {
-                if (e.Key == Key.Tab && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
-                {
-                    ExitYears(e.KeyModifiers.HasFlag(KeyModifiers.Shift)); e.Handled = true;
-                }
-                else if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
-                {
-                    var direction = e.Key switch { Key.Left => NavigationDirection.Left, Key.Right => NavigationDirection.Right,
-                        Key.Up => NavigationDirection.Up, _ => NavigationDirection.Down };
-                    if (e.Key is Key.Up or Key.Down)
-                    {
-                        var row = (year - firstYear) / DateYearRow.Columns;
-                        var step = e.Key == Key.Up ? -1 : 1;
-                        var enabled = owner.GetValue(DatePicker.IsYearSelectableProperty);
-                        for (var i = row + step; i >= 0 && i < rowCount; i += step)
-                        {
-                            var start = firstYear + i * DateYearRow.Columns;
-                            var preferred = start + (year - firstYear) % DateYearRow.Columns;
-                            var target = Enumerable.Range(start, Math.Min(DateYearRow.Columns, lastYear - start + 1))
-                                .Where(y => enabled?.Invoke(y) ?? true)
-                                .OrderBy(y => Math.Abs(y - preferred)).FirstOrDefault();
-                            if (target == 0) continue;
-                            var container = (DateYearRow)button.FindAncestorOfType<DatePickerLazyColumn>()!.RowForDirectionalFocus(i);
-                            ((Button)container.Children[target - start]).Focus(NavigationMethod.Directional);
-                            e.Handled = true;
-                            return;
-                        }
-                    }
-                    TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(direction);
-                    e.Handled = true;
-                }
-            };
             return button;
         }
+        years.KeyDown += (_, e) =>
+        {
+            if (e.Handled || e.Source is not DateCellButton button) return;
+            if (e.Key == Key.Tab && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
+            {
+                ExitYears(e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+                e.Handled = true;
+            }
+            else if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+            {
+                var direction = e.Key switch
+                {
+                    Key.Left => NavigationDirection.Left, Key.Right => NavigationDirection.Right,
+                    Key.Up => NavigationDirection.Up, _ => NavigationDirection.Down
+                };
+                if (!years.MoveFrom(button, direction))
+                {
+                    if (e.Key is Key.Up or Key.Down) ExitYears(e.Key == Key.Up);
+                    else TopLevel.GetTopLevel(owner)?.FocusManager?.TryMoveFocus(direction);
+                }
+                e.Handled = true;
+            }
+        };
 
         var yearContent = new StackPanel { Children = { years, yearDivider } };
         yearContent.Bind(Panel.BackgroundProperty, new Binding(nameof(TemplatedControl.Background)) { Source = owner });
@@ -453,10 +427,13 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             UpdateNavigation();
             if (_years)
             {
+                var manager = TopLevel.GetTopLevel(owner)?.FocusManager;
+                var previousFocus = manager?.GetFocusedElement();
                 Dispatcher.UIThread.Post(() => {
-                    if (!_years || !years.IsAttachedToVisualTree()) return;
-                    years.ScrollToRow(InitialRow());
-                    FocusDisplayedYear();
+                    if (!_years || !ReferenceEquals(_yearRows, years) || !years.IsAttachedToVisualTree()) return;
+                    years.ShowYear(_month.Year);
+                    if (ReferenceEquals(previousFocus, manager?.GetFocusedElement()))
+                        years.FocusVisibleYear(_month.Year, month!);
                 });
             }
         });
@@ -466,14 +443,17 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         {
             if (_years && e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None)
             {
-                FocusDisplayedYear(); e.Handled = true;
+                if (!years.FocusVisibleYear(_month.Year, month!)) ExitYears(false);
+                e.Handled = true;
             }
         };
         month.HorizontalAlignment = HorizontalAlignment.Left;
         previous.IsEnabled = _month > new DateOnly(FirstYear, 1, 1);
         next.IsEnabled = _month < new DateOnly(LastYear, 12, 1);
         MaterialButton.SetShape(month, new RoundedCornerShape(new RelativeScalar(.5, RelativeUnit.Relative)));
-        BindToken(month, TemplatedControl.ForegroundProperty, Sys.Color.OnSurface);
+        // YearPickerMenuButton inherits the ambient tint. Its text (above) and
+        // the month navigation arrows retain their separate navigation color.
+        month.Bind(TemplatedControl.ForegroundProperty, owner.GetObservable(TemplatedControl.ForegroundProperty));
         AutomationProperties.SetName(yearVisibility, Text("DatePickerYearPickerPaneTitle"));
         navigation.Children.Add(month);
         UpdateNavigation();
@@ -504,9 +484,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         // is partly scrolled and the strip can still move back to its leading edge.
         _previousMonth.IsEnabled = _month > new DateOnly(FirstYear, 1, 1);
         _nextMonth.IsEnabled = _month < new DateOnly(LastYear, 12, 1);
-        if (_yearRows is null) return;
-        foreach (var button in _yearRows.GetVisualDescendants().OfType<DateCellButton>())
-            button.SetSelection(button.Tag is int year && year == _month.Year);
+        _yearRows?.UpdateSelection(_month.Year);
     }
 
     private static MaterialIcon NavigationIcon(string resource, bool mirror)
@@ -527,12 +505,20 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
         BindToken(button, Layoutable.HeightProperty, Comp.DatePickerModal.NavigationButtonSize);
         button.Bind(StyledElement.ThemeProperty, new DynamicResourceExtension("MaterialStandardIconButtonTheme"));
         button.Click += (_, _) => click();
-        return (button, new TooltipBox { Content = button, Tooltip = new PlainTooltip { Content = description }, AnchorPosition = TooltipAnchorPosition.Above });
+        var anchor = new TooltipBox {
+            Content = button, Tooltip = new PlainTooltip { Content = description },
+            AnchorPosition = TooltipAnchorPosition.Above, VerticalAlignment = VerticalAlignment.Center
+        };
+        // Both the standard icon and its indication resolve LocalContentColor outside the button.
+        BindToken(anchor, TemplatedControl.ForegroundProperty, Sys.Color.OnSurfaceVariant);
+        return (button, anchor);
     }
 
     private void BuildRange()
     {
         var content = new DateRangeCalendarPanel { RowDefinitions = new RowDefinitions("Auto,*") };
+        // DateRangePickerContent pads the whole column, including the list and its month headings.
+        BindToken(content, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         Control weekdays = WeekDays();
         content.Children.Add(weekdays);
         BindGridLengthToken(content.RowDefinitions[0], RowDefinition.HeightProperty,
@@ -542,6 +528,7 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             var panel = new StackPanel();
             var label = new DateRangeMonthHeading(ScrollRangeMonth, CanScrollRangeMonth, () => Culture)
                 { Text = FormatMonth(date), Tag = date };
+            BindToken(label, TextBlock.ForegroundProperty, Comp.DatePickerModal.RangeSelectionMonthSubheadColor);
             BindToken(label, Layoutable.MarginProperty, Comp.DatePickerModal.RangeMonthTitleMargin);
             label.Classes.Add("date-month-title");
             panel.Children.Add(label);
@@ -594,18 +581,22 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
 
     private Control WeekDays()
     {
-        var row = new UniformGrid { Rows = 1, Columns = 7 };
+        var row = new DateWeekdayRow();
+        BindToken(row, DateWeekdayRow.DayCellWidthProperty, Comp.DatePickerModal.DayCellWidth);
         BindToken(row, Layoutable.HeightProperty, Comp.DatePickerModal.WeekdayRowHeight);
-        BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
-        int first = (int)Culture.DateTimeFormat.FirstDayOfWeek;
+        if (!range) BindToken(row, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
+        var week = DesktopDateFormat.WeekFor(Culture);
         for (int day = 0; day < 7; day++)
         {
-            string name = Culture.DateTimeFormat.GetShortestDayName((DayOfWeek)((first + day) % 7));
-            var text = new TextBlock {
-                Text = name, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            var index = (week.First + day) % 7;
+            var text = new MaterialTextBlock {
+                Text = week.Narrow[index], TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
+            AutomationProperties.SetName(text, week.Full[index]);
+            BindToken(text, TextBlock.ForegroundProperty, Comp.DatePickerModal.WeekdaysLabelTextColor);
             text.Classes.Add("date-weekday");
-            row.Children.Add(text);
+            row.Children.Add(new MaterialCenter { Child = text });
         }
 
         return row;
@@ -617,37 +608,78 @@ internal sealed partial class DateEntryController(TemplatedControl owner, bool r
             range ? null : () => _nextMonth?.Focus(NavigationMethod.Tab, KeyModifiers.Shift),
             range ? null : () => _monthStrip?.IsScrollInProgress == true,
             date => FormatDate(date, true) ?? "");
-        // HorizontalMonthsList owns the inset on its viewport. Only range
-        // months in the vertical list need a margin on each page.
-        if (range) BindToken(panel, Layoutable.MarginProperty, Comp.DatePickerModal.CalendarHorizontalPadding);
         panel.UpdateSelection(Selection);
-        _months.RemoveAll(reference => !reference.TryGetTarget(out _));
-        _months.Add(new WeakReference<DateMonthPanel>(panel));
         return panel;
     }
 
     private async void FocusDate(DateOnly date)
     {
-        if (date.Year < FirstYear || date.Year > LastYear) return;
+        if (date.Year < FirstYear || date.Year > LastYear ||
+            TopLevel.GetTopLevel(owner)?.FocusManager is not { } focus) return;
+
         var month = new DateOnly(date.Year, date.Month, 1);
-        if (range) _rangeList?.BringMonthIntoView(month);
-        else if (month != _month && _monthStrip is { } strip)
+        DateMonthPanel? Page() => MonthContent.OfType<DateMonthPanel>().FirstOrDefault(panel => panel.Month == month);
+
+        if (range || month == _month)
         {
-            var forward = month > _month;
-            await strip.AnimateToAsync(month);
-            if (!Selectable(date))
+            // BringMonthIntoView realizes the requested row synchronously.
+            if (range) _rangeList?.BringMonthIntoView(month);
+            Page()?.FocusTarget(date.Day, 0)?.Focus(NavigationMethod.Directional);
+            return;
+        }
+
+        if (_monthStrip is not { } strip) return;
+        var source = focus.GetFocusedElement();
+        var direction = month > _month ? 1 : -1;
+        // Removing the old page may clear focus. A new owner always wins.
+        bool Current() => strip == _monthStrip && !_years && strip.IsAttachedToVisualTree() &&
+            strip.IsEffectivelyEnabled && !strip.IsScrollInProgress && strip.FirstVisibleMonth == month &&
+            (focus.GetFocusedElement() is not { } current || current == source);
+
+        if (!await strip.AnimateToAsync(month) || !Current()) return;
+        strip.UpdateLayout();
+        if (!Current() || Page() is not { } page) return;
+        if (page.FocusTarget(date.Day, direction) is { } day)
+        {
+            day.Focus(NavigationMethod.Directional);
+            return;
+        }
+
+        // Compose can search beyond the visible list. Check filters without
+        // constructing a control for every intervening disabled month.
+        var enabled = FindBeyondMonth(month, direction);
+        if (!Current()) return;
+        if (enabled is null)
+        {
+            page.MovePastMonth(focus, direction > 0);
+            return;
+        }
+
+        // Bring the entire month into view so the heading identifies the date
+        // an Enter press will choose, even after skipping a completely empty page.
+        date = enabled.Value;
+        month = new DateOnly(date.Year, date.Month, 1);
+        strip.JumpToMonth(month);
+        strip.UpdateLayout();
+        if (Current()) Page()?.FocusTarget(date.Day, 0)?.Focus(NavigationMethod.Directional);
+    }
+
+    private DateOnly? FindBeyondMonth(DateOnly month, int direction)
+    {
+        var limit = direction > 0 ? new DateOnly(LastYear, 12, 1) : new DateOnly(FirstYear, 1, 1);
+        // Each month fills exactly one horizontal viewport.
+        for (var i = 0; i < LazyLayoutFocus.ExtraItemLimit(1) && month != limit; i++)
+        {
+            month = month.AddMonths(direction);
+            if (!YearAllowed(month.Year)) continue;
+            var count = DateTime.DaysInMonth(month.Year, month.Month);
+            for (var day = 0; day < count; day++)
             {
-                var days = Enumerable.Range(1, DateTime.DaysInMonth(month.Year, month.Month))
-                    .Select(day => new DateOnly(month.Year, month.Month, day));
-                var enabled = (forward ? days : days.Reverse()).Where(Selectable).Select(day => (DateOnly?)day).FirstOrDefault();
-                if (enabled is null) return;
-                date = enabled.Value;
+                var date = month.AddDays(direction > 0 ? day : count - 1 - day);
+                if (DayAllowed(date)) return date;
             }
         }
-        Dispatcher.UIThread.Post(() => _body?.GetVisualDescendants()
-           .OfType<Button>()
-           .FirstOrDefault(button => Equals(button.Tag, date))
-          ?.Focus());
+        return null;
     }
 
     private void MoveMonth(int delta)

@@ -40,6 +40,12 @@ public class TimeInput : TemplatedControl
     public TimeSelection Selection { get => GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
     public object? Toggle { get => GetValue(ToggleProperty); set => SetValue(ToggleProperty, value); }
     public IDataTemplate? ToggleTemplate { get => GetValue(ToggleTemplateProperty); set => SetValue(ToggleTemplateProperty, value); }
+    /// <summary>
+    /// Refreshes generated digits, labels and accessibility names after a change to the
+    /// current formatting or UI culture. Retains typed digits, selection and validation.
+    /// </summary>
+    public void RefreshCulture() => Controller.RefreshCulture();
+
     internal TimeEntryController Controller { get; }
     public TimeInput()
     {

@@ -8,15 +8,17 @@ namespace Material3Expressive.Parity;
 public sealed class ReferenceProducer : IAsyncDisposable
 {
     readonly Process process;
+    readonly BuildSnapshot build;
     readonly StringBuilder errors = new();
     readonly Task drainErrors;
     public ScenarioIdentity[] Scenarios { get; private set; } = [];
     public Dictionary<string, string> Environment { get; private set; } = [];
     static readonly JsonSerializerOptions Wire = new(ParityJson.Options) { WriteIndented = false };
 
-    ReferenceProducer(Process process)
+    ReferenceProducer(Process process, BuildSnapshot build)
     {
         this.process = process;
+        this.build = build;
         drainErrors = Task.Run(async () =>
         {
             while (await process.StandardError.ReadLineAsync() is { } line)
@@ -31,23 +33,29 @@ public sealed class ReferenceProducer : IAsyncDisposable
     public static async Task<ReferenceProducer> Start(string root)
     {
         var library = Path.Combine(root, "tests/VisualParity/reference/build/install/Material3ParityReference/lib");
-        var frozen = BuildSnapshot.Create(root, library, "compose");
         var start = new ProcessStartInfo("java")
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             UseShellExecute = false, CreateNoWindow = true
         };
-        foreach (var arg in new[] { "-Djava.awt.headless=true", "-cp", Path.Combine(frozen, "*"), "parity.MainKt", "--worker", root })
-            start.ArgumentList.Add(arg);
-        var producer = new ReferenceProducer(Process.Start(start) ?? throw new IOException("Could not start Compose producer."));
+        var build = BuildSnapshot.ForRun(root, library, "compose");
+        ReferenceProducer? producer = null;
         try
         {
+            foreach (var arg in new[] { "-Djava.awt.headless=true", "-cp", Path.Combine(build.DirectoryPath, "*"), "parity.MainKt", "--worker", root })
+                start.ArgumentList.Add(arg);
+            producer = new ReferenceProducer(Process.Start(start) ?? throw new IOException("Could not start Compose producer."), build);
             var hello = await producer.ReadResponse();
             producer.Scenarios = hello.GetProperty("scenarios").Deserialize<ScenarioIdentity[]>(Wire)!;
             producer.Environment = hello.GetProperty("environment").Deserialize<Dictionary<string, string>>(Wire)!;
             return producer;
         }
-        catch { await producer.DisposeAsync(); throw; }
+        catch
+        {
+            if (producer is null) build.Dispose();
+            else await producer.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task<Capture> Capture(string input, string output, bool extraImages = false)
@@ -84,7 +92,11 @@ public sealed class ReferenceProducer : IAsyncDisposable
         process.StandardInput.Close();
         try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
         catch (TimeoutException) { if (!process.HasExited) process.Kill(entireProcessTree: true); await process.WaitForExitAsync(); }
-        await drainErrors;
-        process.Dispose();
+        try { await drainErrors; }
+        finally
+        {
+            process.Dispose();
+            build.Dispose();
+        }
     }
 }

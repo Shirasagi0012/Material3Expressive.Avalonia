@@ -2,7 +2,7 @@
 
 # AnimatedContent 与 Crossfade 落地实现设计
 
-> 生命周期、时钟与诊断条目已由 [VisualAnimationScope](usage/visual-animation-scope.md) 替代；下文旧附加 API 仅保留为设计历史。
+> 生命周期、时钟与诊断条目已由 [VisualAnimationScope](../usage/migration-from-visual-animation-scope.md) 替代；下文旧附加 API 仅保留为设计历史。
 
 | 字段 | 值 |
 | --- | --- |

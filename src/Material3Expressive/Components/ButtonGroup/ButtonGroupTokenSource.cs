@@ -14,9 +14,9 @@ public sealed class ButtonGroupTokenSource : ITokenSource
     {
         [Comp.ButtonGroup.ExpandedRatio] = 0.15d,
         [Comp.ButtonGroup.WidthAnimation] = new TokenRef(Sys.Motion.Spring.SpatialFast),
-        [Comp.ButtonGroup.ContentPadding] = new Thickness(24, 8),
-        [Comp.ButtonGroup.IconContentPadding] = new Thickness(16, 8, 24, 8),
-        [Comp.ButtonGroup.CompressionLimit] = 24d,
+        [Comp.ButtonGroup.ContentPadding] = ButtonDefaults.ContentPadding,
+        [Comp.ButtonGroup.IconContentPadding] = ButtonDefaults.ButtonWithIconContentPadding,
+        [Comp.ButtonGroup.CompressionLimit] = ButtonDefaults.ContentPadding.Right,
         [Comp.ButtonGroup.HorizontalArrangement] = MaterialHorizontalArrangement.SpacedBy(12),
         [Comp.ConnectedButtonGroup.Spacing] = 2d,
         [Comp.ConnectedButtonGroup.InnerCornerRadius] = new TokenRef(Sys.Shape.Small),

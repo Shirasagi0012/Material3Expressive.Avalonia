@@ -198,7 +198,8 @@ internal sealed class LookaheadContext(LookaheadRoot owner)
         try
         {
             _step = Step.Preparing;
-            EnsureTarget(viewport);
+            var slot = new Rect(viewport).Deflate(ConstrainedMeasure.Padding(Owner));
+            EnsureTarget(viewport, slot);
             // A listener may have changed the participating tree while handling
             // publication. Only apply a destination that still belongs to that tree.
             if (_targetDirty || Snapshot is null || Child is not { } child)
@@ -212,11 +213,11 @@ internal sealed class LookaheadContext(LookaheadRoot owner)
             // before its alignment or placement origin are calculated.
             if (!arrange || !child.IsMeasureValid)
             {
-                ConstrainedMeasure.MeasureChild(child, LayoutConstraints.AtMost(viewport));
+                ConstrainedMeasure.MeasureChild(child, LayoutConstraints.AtMost(slot.Size));
             }
             if (arrange)
             {
-                LookaheadPlacement.ArrangeChild(Owner, child, new Rect(viewport));
+                LookaheadPlacement.ArrangeChild(Owner, child, slot);
             }
         }
         catch (Exception error)
@@ -232,12 +233,8 @@ internal sealed class LookaheadContext(LookaheadRoot owner)
         }
     }
 
-    private void EnsureTarget(Size viewport)
+    private void EnsureTarget(Size viewport, Rect slot)
     {
-        if (Owner.Padding != default)
-        {
-            throw new NotSupportedException("LookaheadRoot does not support Padding. Use Margin on its child.");
-        }
         if (!double.IsFinite(viewport.Width) || !double.IsFinite(viewport.Height))
         {
             throw new NotSupportedException("LookaheadRoot requires a finite viewport. Set Width/Height on axes unconstrained by its parent.");
@@ -267,8 +264,8 @@ internal sealed class LookaheadContext(LookaheadRoot owner)
         _buildInvalidated = false;
         if (Child is { } content)
         {
-            builder.MeasureChild(content, LayoutConstraints.AtMost(viewport));
-            builder.Place(content, new Rect(viewport));
+            builder.MeasureChild(content, LayoutConstraints.AtMost(slot.Size));
+            builder.Place(content, slot);
         }
         if (IsBuildStale(inputs))
         {
@@ -521,9 +518,8 @@ internal sealed class LookaheadContext(LookaheadRoot owner)
     private void InputChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         var p = e.Property;
-        if (p == Control.WidthProperty || p == Control.HeightProperty || p == Control.MinWidthProperty || p == Control.MaxWidthProperty ||
-            p == Control.MinHeightProperty || p == Control.MaxHeightProperty || p == Control.MarginProperty || p == Control.IsVisibleProperty ||
-            p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty || p == Control.UseLayoutRoundingProperty ||
+        if (ConstrainedMeasure.IsSizeInput(p) ||
+            p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty ||
             p == Control.FlowDirectionProperty || p == Decorator.ChildProperty || p == ContentControl.ContentProperty || p == ContentControl.ContentTemplateProperty ||
             p == Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty ||
             p == ContentControl.PaddingProperty || p == Decorator.PaddingProperty || p == ContentControl.BorderThicknessProperty ||

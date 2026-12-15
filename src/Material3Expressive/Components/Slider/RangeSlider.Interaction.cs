@@ -55,17 +55,17 @@ public sealed partial class RangeSlider
 
     private void OnStartInteraction(MaterialInteractionEvent interaction)
     {
-        SetAndRaise(StartInteractionProperty, ref _startInteraction, SliderInteraction.Update(_startEvents, interaction));
-        RefreshVisuals();
+        if (SetAndRaise(StartInteractionProperty, ref _startInteraction, SliderInteraction.Update(_startEvents, interaction)))
+            RefreshVisuals();
     }
 
     private void OnEndInteraction(MaterialInteractionEvent interaction)
     {
-        SetAndRaise(EndInteractionProperty, ref _endInteraction, SliderInteraction.Update(_endEvents, interaction));
-        RefreshVisuals();
+        if (SetAndRaise(EndInteractionProperty, ref _endInteraction, SliderInteraction.Update(_endEvents, interaction)))
+            RefreshVisuals();
     }
 
-    private void SetFocusInteraction(bool start, bool focused)
+    private void SetFocusInteraction(bool start, bool focused, bool fromComposition = false)
     {
         ref var active = ref (start ? ref _startFocus : ref _endFocus);
         var source = start ? _observedStart : _observedEnd;
@@ -77,7 +77,7 @@ public sealed partial class RangeSlider
         else if (!focused && active is { } focus)
         {
             active = null;
-            source?.Emit(new MaterialInteractionEvent.Unfocus(focus));
+            source?.Emit(new MaterialInteractionEvent.Unfocus(focus) { FromComposition = fromComposition || !IsEffectivelyEnabled });
         }
     }
 
@@ -107,8 +107,12 @@ public sealed partial class RangeSlider
         var source = _gestureSource;
         var press = _pressInteraction; var drag = _dragInteraction;
         _gestureSource = null; _pressInteraction = null; _dragInteraction = null;
-        if (press is not null) source?.Emit(cancelled ? new MaterialInteractionEvent.CancelPress(press) : new MaterialInteractionEvent.Release(press));
-        if (drag is not null) source?.Emit(cancelled ? new MaterialInteractionEvent.DragCancel(drag) : new MaterialInteractionEvent.DragStop(drag));
+        if (press is not null) source?.Emit(cancelled
+            ? new MaterialInteractionEvent.CancelPress(press) { FromComposition = !IsEffectivelyEnabled }
+            : new MaterialInteractionEvent.Release(press));
+        if (drag is not null) source?.Emit(cancelled
+            ? new MaterialInteractionEvent.DragCancel(drag) { FromComposition = !IsEffectivelyEnabled }
+            : new MaterialInteractionEvent.DragStop(drag));
     }
 }
 
@@ -117,23 +121,7 @@ internal static class SliderInteraction
     // ThumbContent keeps start identities, including overlapping events of the same type.
     public static InteractionState Update(List<MaterialInteractionEvent> active, MaterialInteractionEvent interaction)
     {
-        var ended = interaction switch
-        {
-            MaterialInteractionEvent.Release e => e.Start,
-            MaterialInteractionEvent.CancelPress e => e.Start,
-            MaterialInteractionEvent.DragStop e => e.Start,
-            MaterialInteractionEvent.DragCancel e => e.Start,
-            MaterialInteractionEvent.Unfocus e => e.Start,
-            MaterialInteractionEvent.HoverExit e => e.Start,
-            _ => null as MaterialInteractionEvent
-        };
-        if (ended is null) active.Add(interaction); else active.Remove(ended);
-        return active.Aggregate(InteractionState.None, (state, next) => state | (next switch
-        {
-            MaterialInteractionEvent.Press => InteractionState.Pressed,
-            MaterialInteractionEvent.DragStart => InteractionState.Dragged,
-            MaterialInteractionEvent.Focus => InteractionState.Focused,
-            _ => InteractionState.None
-        }));
+        interaction.UpdateActive(active, InteractionState.Pressed | InteractionState.Dragged | InteractionState.Focused);
+        return active.Aggregate(InteractionState.None, (state, next) => state | next.StartState);
     }
 }

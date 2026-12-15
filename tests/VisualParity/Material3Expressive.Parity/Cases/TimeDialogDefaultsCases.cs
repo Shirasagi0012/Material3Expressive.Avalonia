@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -41,8 +42,7 @@ public sealed class TimeDialogDefaultsCases
         var c = writer.Metadata.ReadConfig<TimeDialogDefaultsConfig>();
         await using var host = new AvaloniaHost(writer, 320, 240);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseSurface] = Color.Parse(c.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.InverseOnSurface] = Color.Parse(c.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         if (!c.PlatformAmbient) Avalonia.Controls.Documents.TextElement.SetForeground(host.Window, Brushes.Black);
         var culture = CultureInfo.GetCultureInfo(c.Culture);
         var title = new TimePickerDialogTitle { Culture = culture, Width = 200 };

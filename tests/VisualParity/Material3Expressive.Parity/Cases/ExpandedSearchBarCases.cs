@@ -6,6 +6,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Foundation.Overlays;
 using ComposeAnimation.Runtime;
 using Avalonia.Animation.Easings;
 using static Material3Expressive.Tokens.MaterialTokens;
@@ -16,7 +18,7 @@ public sealed record ExpandedSearchBarConfig(bool Expanded = true, bool Dark = f
     int HostWidth = 420, int HostHeight = 600, double ContentHeight = 40, double InputWidth = 360,
     double InputHeight = 56, bool Custom = false, string Action = "none", string Motion = "default", bool Anchor = true,
     double TonalElevation = 0, double ShadowElevation = 0, bool Gap = false, bool NoScrim = false, bool FullScreen = false, bool Insets = false, bool Contained = false, bool FilledInput = false, bool AppBar = false, string Shape = "none", string DropdownShape = "none", bool StableShapeDefaults = false,
-    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true, string? Query = null);
+    bool DismissOnEscape = true, bool DismissOnPointerOutside = true, bool EnableDismissalAfterAttempt = false, bool ClippingEnabled = false, int AnchorTop = 24, bool PlatformWidth = false, bool ConsumeOutside = true, string? Query = null, bool PopupFirst = false);
 
 [ParitySuite("expanded-search-bar")]
 public sealed class ExpandedSearchBarCases
@@ -27,6 +29,8 @@ public sealed class ExpandedSearchBarCases
         foreach (var dark in new[] { false, true })
         foreach (var rtl in new[] { false, true })
             yield return new($"static.{(expanded ? "expanded" : "collapsed")}.{(dark ? "dark" : "light")}.{(rtl ? "rtl" : "ltr")}", "search surface and anchored popup", new(expanded, dark, rtl));
+        yield return new("dynamic.popup-focus", "Keyboard routing, live focusability and escape",
+            new(Action: "popup-focus", ConsumeOutside: false));
         yield return new("static.tall-results", "whole popup window maximum", new(ContentHeight: 700));
         yield return new("static.small-window", "height minimum constrained to maximum", new(HostWidth: 240, HostHeight: 240, ContentHeight: 700));
         yield return new("static.input-size", "custom input intrinsic size", new(InputWidth: 280, InputHeight: 72));
@@ -47,10 +51,14 @@ public sealed class ExpandedSearchBarCases
     {
         var c = writer.Metadata.ReadConfig<ExpandedSearchBarConfig>();
         await using var host = new AvaloniaHost(writer, c.HostWidth, c.HostHeight);
+        if (c.Action is "system-bars" or "safe-drawing")
+        {
+            MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(18.25, 24.75, 21.25, 12));
+            MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new Thickness(0, 0, 0, 225));
+        }
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Sys.Color.SurfaceContainerHigh] = Color.Parse(c.Dark ? "#2B2930" : "#ECE6F0");
-        host.Window.Resources[Sys.Color.Outline] = Color.Parse(c.Dark ? "#938F99" : "#79747E");
-        if (c.AppBar) host.Window.Resources[Sys.Color.Surface] = Color.Parse(c.Dark ? "#141218" : "#FEF7FF");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.SurfaceContainerHigh, Sys.Color.Outline);
+        if (c.AppBar) CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.Surface);
         var initial = c.Expanded ? SearchBarValue.Expanded : SearchBarValue.Collapsed;
         var state = c.Motion switch
         {
@@ -94,6 +102,16 @@ public sealed class ExpandedSearchBarCases
             shapedGap.DropdownShape = MaterialShapeCases.CreateShape(c.DropdownShape);
         popup.State = state; popup.InputField = input; popup.Content = results;
         if (popup is ExpandedFullScreenSearchBar fullScreen) fullScreen.DismissOnEscape = c.DismissOnEscape;
+        var rootKeys = 0;
+        var popupKeys = 0;
+        if (c.Action == "popup-focus")
+        {
+            popup.IsPopupFocusable = false;
+            collapsed.Focusable = input.Focusable = true;
+            collapsed.FocusAdorner = input.FocusAdorner = null;
+            collapsed.KeyDown += (_, e) => { if (e.Key == Key.A) { rootKeys++; e.Handled = true; } };
+            input.KeyDown += (_, e) => { if (e.Key == Key.A) { popupKeys++; e.Handled = true; } };
+        }
         popup.UsePlatformDefaultWidth = c.PlatformWidth;
         popup.ConsumePointerInputOutside = c.ConsumeOutside;
         popup.ClippingEnabled = c.ClippingEnabled;
@@ -107,6 +125,8 @@ public sealed class ExpandedSearchBarCases
         bar.TonalElevation = popup.TonalElevation = c.TonalElevation;
         bar.ShadowElevation = popup.ShadowElevation = c.ShadowElevation;
         var root = new Grid { FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        if (c.Action is "parent-consumption" or "safe-drawing")
+            MaterialWindowInsets.SetConsumeInsets(root, new Thickness(4, 8, 6, 10));
         // Core's surrounding Box has LocalContentColor's Black default (it is not a Surface).
         // A themed Avalonia Window supplies OnSurface; make the fixture's ambient scope explicit.
         root.SetValue(Avalonia.Controls.Documents.TextElement.ForegroundProperty, Brushes.Black);
@@ -127,8 +147,9 @@ public sealed class ExpandedSearchBarCases
             target.Click += (_, _) => clicks++;
             root.Children.Add(target);
         }
+        if (c.PopupFirst) root.Children.Add(popup);
         if (c.Anchor) root.Children.Add(appBar is not null ? appBar : bar);
-        root.Children.Add(popup);
+        if (!c.PopupFirst) root.Children.Add(popup);
         if (c.Custom)
         {
             bar.Background = popup.Background = Brushes.Yellow;
@@ -137,6 +158,7 @@ public sealed class ExpandedSearchBarCases
         }
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         if (appBar is not null) bar = appBar.CollapsedBar!;
+        if (c.Action == "popup-focus") collapsed.Focus();
         void Sample(string id)
         {
             var points = new List<ProbePoint> { new("state", "search-state", null, [
@@ -150,15 +172,20 @@ public sealed class ExpandedSearchBarCases
             if (appBar is not null)
                 points.Add(new("app-bar-state", "search-app-bar-state", "state", [
                     Measurement.Flag("full-screen", state.ExpandsToFullScreen),
-                    Measurement.Flag("search-visible", bar.Opacity != 0, definition: "search.visibility.requested",
-                        source: "SearchBar.Opacity != 0 (not retained raster alpha)")]));
+                    Measurement.Flag("search-visible", state.IsCollapsedBarVisible, definition: "search.visibility.requested",
+                        source: "AppBarWithSearch visibility expression"),
+                    Measurement.Numeric("search-layer-alpha", bar.Opacity, "ratio", category: "motion",
+                        definition: "search.visibility.layer-alpha", source: "SearchBar.Opacity")]));
             if (popup.IsPresented)
             {
-                points.Add(new("popup", "expanded-search-bar", "state", AvaloniaMeasurements.Geometry((c.FullScreen ? popup.PresentationLayout : popup.Presentation)!, host.Window).ToArray()));
+                points.Add(new("popup", "expanded-search-bar", "state", AvaloniaMeasurements.Geometry(popup.PresentationLayout!, host.Window).ToArray()));
                 points.Add(new("input", "input-slot", "popup", AvaloniaMeasurements.Geometry(input, host.Window).ToArray()));
                 if (!c.Gap || results.IsAttachedToVisualTree())
                     points.Add(new("results", "results-slot", "popup", AvaloniaMeasurements.Geometry(results, host.Window).ToArray()));
             }
+            if (c.Action == "popup-focus")
+                points.Add(new("keyboard", "key-down", null,
+                    [Measurement.Numeric("root", rootKeys, "count"), Measurement.Numeric("popup", popupKeys, "count")]));
             if (c.Action == "outside-consumption")
                 points.Add(new("behind", "button", null, [Measurement.Numeric("presses", presses, "count"),
                     Measurement.Numeric("releases", releases, "count"), Measurement.Numeric("clicks", clicks, "count")]));
@@ -169,13 +196,75 @@ public sealed class ExpandedSearchBarCases
         void At(params long[] times) { foreach (var time in times) { host.AdvanceWithFrames(time); host.Draw(); Sample($"time-{time}"); } }
         Sample("initial");
         if (c.Action == "none") return;
+        if (c.Action == "popup-focus")
+        {
+            void Send(Key key = Key.A)
+            {
+                var physical = key == Key.A ? PhysicalKey.A : PhysicalKey.Escape;
+                host.Window.KeyPress(key, 0, physical, null);
+                host.Window.KeyRelease(key, 0, physical, null);
+            }
+            Change(1000, "root", () => Send());
+            Change(17000, "enable", () => { popup.IsPopupFocusable = true; Send(); });
+            Change(33000, "popup", () => Send());
+            Change(49000, "disable", () => { popup.IsPopupFocusable = false; Send(); });
+            Change(65000, "root-again", () => Send());
+            Change(81000, "escape", () => Send(Key.Escape));
+            At(96000, 800000);
+            return;
+        }
+        if (c.Action == "back-layout")
+        {
+            OverlayBackGesture Begin() => OverlayBackGesture.TryBegin(host.Window, out var gesture)
+                ? gesture : throw new InvalidOperationException("Expected a full-screen search back target.");
+            void Step(long time, string id, Action dispatch)
+            {
+                host.AdvanceWithFrames(time);
+                dispatch();
+                writer.Record(time, "mutation", id);
+                At(time + 15000);
+            }
+            using var left = Begin();
+            Step(1000, "left-start", () => left.Update(0, true, 100));
+            Step(17000, "left-drag", () => left.Update(.5f, true, 400));
+            Step(33000, "left-end", () => left.Update(1, true, 400));
+            Step(49000, "cancel", left.Cancel);
+            using var right = Begin();
+            Step(65000, "right-start", () => right.Update(0, false, 400));
+            Step(81000, "right-drag", () => right.Update(.7f, false, 220));
+            Step(97000, "right-end", () => right.Update(1, false, 100));
+            Step(113000, "commit", () => right.Commit());
+            At(160000, 224000);
+            return;
+        }
+        if (c.Action == "parent-consumption") return;
+        if (c.Action == "safe-drawing")
+        {
+            Change(1000, "hide-keyboard", () => MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, default(Thickness)));
+            At(16000);
+            Change(17000, "change-bars", () => MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(29, 17, 45, 31)));
+            At(32000);
+            return;
+        }
+        if (c.Action == "system-bars")
+        {
+            Change(1000, "disable", () => popup.UsePlatformInsets = false);
+            At(16000);
+            Change(17000, "restore", () =>
+            {
+                MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(29, 17, 45, 31));
+                popup.UsePlatformInsets = true;
+            });
+            At(32000);
+            return;
+        }
         if (c.Action == "outside-wheel")
         {
             var point = new Point(c.HostWidth - 4, c.HostHeight - 4);
-            Change(1000, "wheel", () => { host.Input("move", point); host.Window.MouseWheel(point, new Vector(0, -1)); });
+            Change(1000, "wheel", () => { host.Input("move", point); host.SendWheel(point, new Vector(0, -1)); });
             Change(17000, "toggle", () => popup.ConsumePointerInputOutside = !c.ConsumeOutside);
             At(32000);
-            Change(33000, "second-wheel", () => host.Window.MouseWheel(point, new Vector(0, 1)));
+            Change(33000, "second-wheel", () => host.SendWheel(point, new Vector(0, 1)));
             At(64000);
             return;
         }
@@ -222,10 +311,11 @@ public sealed class ExpandedSearchBarCases
             At(272000, 368000, 544000);
             return;
         }
-        if (c.Action == "replace-shape")
+        if (c.Action is "replace-shape" or "reset-shape")
         {
             Change(1000, "partial", () => _ = state.SnapToAsync(.25f)); At(16000);
-            Change(17000, "replace-shape", () => bar.Shape = popup.Shape = MaterialShapeCases.CreateShape("percent")); At(32000);
+            Change(17000, c.Action, () => bar.Shape = popup.Shape = c.Action == "reset-shape"
+                ? null : MaterialShapeCases.CreateShape("percent")); At(32000);
             Change(33000, "half", () => _ = state.SnapToAsync(.5f)); At(48000);
             Change(49000, "reverse", () => _ = state.SnapToAsync(.25f)); At(64000);
             Change(65000, "close", () => _ = state.SnapToAsync(0)); At(80000);

@@ -1,31 +1,27 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Layout;
+using Material3Expressive.Foundation;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
-// The default custom-item template contributes no padding or border. Participating
-// layouts receive the lower bound in measurement; other controls use native layout.
-internal sealed class ButtonGroupContentPresenter : ContentPresenter, IButtonHeightHost
+// The custom slot has no padding. A constrained child can consume the full
+// range directly, including propagation to its own children during measurement.
+internal sealed class ButtonGroupContentPresenter : ConstrainedContentPresenter
 {
-    public double ButtonMinimumHeight => GetValue(ButtonGroupSlot.ContentMinimumHeightProperty);
+    public ButtonGroupContentPresenter() => PropagateMinimum = true;
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Child is not IConstrainedLayout)
-        {
-            return base.MeasureOverride(availableSize);
-        }
-        var minimum = Math.Min(ButtonMinimumHeight, availableSize.Height);
-        if (minimum == 0)
-        {
-            return ConstrainedMeasure.Measure(Child, availableSize);
-        }
-        return ConstrainedMeasure.Measure(Child, new LayoutConstraints(0, availableSize.Width, minimum, availableSize.Height));
+        if (Child is not IConstrainedLayout) return base.MeasureOverride(availableSize);
+        var min = LayoutHelper.ApplyLayoutConstraints(this, default).Constrain(availableSize);
+        if (min == default) return ConstrainedMeasure.Measure(Child, availableSize);
+        return ConstrainedMeasure.Measure(Child,
+            new LayoutConstraints(min.Width, availableSize.Width, min.Height, availableSize.Height));
     }
 }
 

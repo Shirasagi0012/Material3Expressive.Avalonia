@@ -2,7 +2,7 @@
 
 `DatePickerDialog` 是库提供的日期编辑器对话框容器，继承 BasicAlertDialog。
 编辑器由调用方放入 Content。对话框不持有日期选择状态，也不校验输入。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)，包括 Window 的动画初始化和
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)及
 [Dialog 宿主模板](../../Foundation/Overlays/README.md#接入)。维护说明见 [INTERNALS](INTERNALS.md)。
 
 ## 使用

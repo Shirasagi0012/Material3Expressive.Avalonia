@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -36,8 +37,7 @@ public sealed class SearchInputFocusRingCases
         var c = writer.Metadata.ReadConfig<SearchInputFocusRingConfig>();
         await using var host = new AvaloniaHost(writer, 420, 160);
         CaseDefaults.SetThemeColors(host, c.Dark);
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.Secondary] = Color.Parse(c.Dark ? "#CCC2DC" : "#625B71");
-        host.Window.Resources[Material3Expressive.Tokens.MaterialTokens.Sys.Color.OnSecondary] = Color.Parse(c.Dark ? "#332D41" : "#FFFFFF");
+        CaseDefaults.SetColorRoles(host, c.Dark, Sys.Color.Secondary, Sys.Color.OnSecondary);
         var source = new MaterialInteractionSource();
         var field = new SearchBarInputField { State = new(), InteractionSource = source, IsReadOnly = c.ReadOnly, Width = 360, Height = 56,
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };

@@ -14,13 +14,14 @@ using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using ComposeAnimation;
 using Material3Expressive.Foundation.Input;
+using SmoothScroll.Avalonia.Interaction;
 
 using Material3Expressive.Foundation.Rendering;
 
 namespace Material3Expressive.Components;
 
 /// <summary>A bottom sheet in the current visual tree. Place it in a finite-height overlay host.</summary>
-public partial class BottomSheet : ContentControl
+public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnection
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<BottomSheet>();
     /// <summary>Explicit outline; null uses the themed CornerRadius.</summary>
@@ -48,7 +49,7 @@ public partial class BottomSheet : ContentControl
     public bool BackHandlerEnabled { get => GetValue(BackHandlerEnabledProperty); set => SetValue(BackHandlerEnabledProperty, value); }
     public object? DragHandle { get => GetValue(DragHandleProperty); set => SetValue(DragHandleProperty, value); }
     public IDataTemplate? DragHandleTemplate { get => GetValue(DragHandleTemplateProperty); set => SetValue(DragHandleTemplateProperty, value); }
-    /// <summary>Logical start/top/end/bottom content insets, excluding ancestor consumption.</summary>
+    /// <summary>Physical content insets. Defaults to the safe bottom edge. Ancestor consumption is deducted automatically.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     public double TonalElevation { get => GetValue(TonalElevationProperty); set => SetValue(TonalElevationProperty, value); }
     public double ShadowElevation { get => GetValue(ShadowElevationProperty); set => SetValue(ShadowElevationProperty, value); }
@@ -130,15 +131,15 @@ public partial class BottomSheet : ContentControl
         if (change.Property == AutoConnectScrollProperty && this.IsAttachedToVisualTree()) UpdateScrollConnection(null, EventArgs.Empty);
         if (change.Property == GesturesEnabledProperty || change.Property == IsEffectivelyEnabledProperty)
             _scrollConnection?.UpdateConfiguration();
-        if (change.Property == SheetMaxWidthProperty || change.Property == WindowInsetsProperty || change.Property == FlowDirectionProperty || change.Property == StandardPeekHeightProperty
-            || change.Property == Foundation.Rendering.MaterialWindowInsets.ConsumedPaddingProperty) _layout?.InvalidateMeasure();
+        if (change.Property == SheetMaxWidthProperty || change.Property == StandardPeekHeightProperty)
+            _layout?.InvalidateMeasure();
     }
     private void AttachState()
     {
         if (!this.IsAttachedToVisualTree() || _attachedState == State) return;
         if (_attachedState is { } old) { old.PropertyChanged -= StateChanged; old.Detach(this); }
         ReleaseBackProgress();
-        _effects?.Dispose(); _effects = AnimationScope.Get(this).CreateChild("Bottom sheet effects");
+        _effects?.Dispose(); _effects = AnimationScope.CreateAttachment(this, "Bottom sheet effects");
         State.Attach(this); _attachedState = State; State.PropertyChanged += StateChanged;
         _layout?.InvalidateArrange();
     }
@@ -184,24 +185,56 @@ public partial class BottomSheet : ContentControl
         finally { if (StandardPeekHeight is null && _attachedState == state && !state.IsVisible) RaiseEvent(new RoutedEventArgs(DismissRequestedEvent)); }
     }
     /// <summary>Nested scroll connection: consumes upward user scroll before the child, in DIP.</summary>
-    public double OnPreScroll(double availableY, bool isUserInput = true) => GesturesEnabled && isUserInput && availableY < 0
-        ? State.DispatchRawDelta((float)(availableY * LayoutHelper.GetLayoutScale(this))) / LayoutHelper.GetLayoutScale(this) : 0;
+    public double OnPreScroll(double availableY, bool isUserInput = true) =>
+        availableY < 0 ? OnPostScroll(availableY, isUserInput) : 0;
+
     /// <summary>Nested scroll connection: consumes the child's remaining user scroll, in DIP.</summary>
-    public double OnPostScroll(double availableY, bool isUserInput = true) => GesturesEnabled && isUserInput && availableY != 0
-        ? State.DispatchRawDelta((float)(availableY * LayoutHelper.GetLayoutScale(this))) / LayoutHelper.GetLayoutScale(this) : 0;
+    public double OnPostScroll(double availableY, bool isUserInput = true)
+    {
+        var scale = LayoutHelper.GetLayoutScale(this);
+        return ConsumePixels((float)(availableY * scale), isUserInput) / scale;
+    }
+
+    private float ConsumePixels(float available, bool isUserInput) =>
+        GesturesEnabled && isUserInput && available != 0 ? State.DispatchRawDelta(available) : 0;
+
+    private bool ExpandBeforeChild(double velocity) =>
+        GesturesEnabled && velocity < 0 && State.OffsetPx > State.MinimumAnchor;
+
     public async Task<double> OnPreFlingAsync(double availableY, CancellationToken cancellationToken = default)
     {
-        if (!GesturesEnabled || availableY >= 0 || State.OffsetPx <= State.MinimumAnchor) return 0;
-        await Fling((float)(availableY * LayoutHelper.GetLayoutScale(this)), false, cancellationToken); return availableY;
+        if (!ExpandBeforeChild(availableY)) return 0;
+        await Fling((float)(availableY * LayoutHelper.GetLayoutScale(this)), false, cancellationToken);
+        return availableY;
     }
+
     public async Task<double> OnPostFlingAsync(double availableY, CancellationToken cancellationToken = default) => !GesturesEnabled ? 0
         : await Fling((float)(availableY * LayoutHelper.GetLayoutScale(this)), false, cancellationToken) / LayoutHelper.GetLayoutScale(this);
+
+    float IMaterialNestedScrollConnection.OnPreScroll(Orientation axis, float available, bool isUserInput) =>
+        AutoConnectScroll && axis == Orientation.Vertical && available < 0 ? ConsumePixels(available, isUserInput) : 0;
+
+    float IMaterialNestedScrollConnection.OnPostScroll(Orientation axis, float consumed, float available, bool isUserInput) =>
+        AutoConnectScroll && axis == Orientation.Vertical ? ConsumePixels(available, isUserInput) : 0;
+
+    async Task<float> IMaterialNestedScrollConnection.OnPreFlingAsync(Orientation axis, float available, CancellationToken token)
+    {
+        if (!AutoConnectScroll || axis != Orientation.Vertical || !ExpandBeforeChild(available)) return 0;
+        await Fling(available, false, token);
+        return available;
+    }
+
+    Task<float> IMaterialNestedScrollConnection.OnPostFlingAsync(Orientation axis, float consumed, float available,
+        CancellationToken token) => AutoConnectScroll && axis == Orientation.Vertical && GesturesEnabled
+            ? Fling(available, false, token) : Task.FromResult(0f);
+
     private void PointerDown(object? sender, PointerPressedEventArgs e)
     {
         if (!CanDrag || _pointer is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || _topLevel is not { } root) return;
         // The physical child owns touch slop, capture and velocity. Its nested connection
         // moves the sheet before/after body consumption; do not run a second parent drag.
-        if (e.Pointer.Type is PointerType.Touch or PointerType.Pen && _scrollConnection?.Contains(e.Source) == true) return;
+        if (e.Pointer.Type is PointerType.Touch or PointerType.Pen &&
+            (_scrollConnection?.Contains(e.Source) == true || IScrollGestureSource.IsReserved(this, e.Source, Orientation.Vertical))) return;
         _pointer = e.Pointer; _down = _last = e.GetPosition(root);
         _velocity.Begin(e.Timestamp, (float)(_down.Y * LayoutHelper.GetLayoutScale(this)), root.PointToScreen(default).Y);
         if (State.IsAnimationRunning) StartDrag(e);
@@ -212,9 +245,12 @@ public partial class BottomSheet : ContentControl
         if (_pointer != e.Pointer || !CanDrag || _topLevel is not { } root) return;
         var point = e.GetPosition(root); var density = LayoutHelper.GetLayoutScale(this);
         _velocity.Move(e.Timestamp, (float)(point.Y * density), root.PointToScreen(default).Y);
-        var total = point.Y - _down.Y; var slop = e.Pointer.Type == PointerType.Mouse ? .125 : 18;
-        if (!_dragging && Math.Abs(total) <= slop) return;
-        if (!_dragging) { StartDrag(e); _last = new Point(_down.X, _down.Y + Math.Sign(total) * slop); }
+        if (!_dragging)
+        {
+            if (!PointerSlop.TryCross(e.Pointer.Type, point.Y - _down.Y, out var slop)) return;
+            StartDrag(e);
+            _last = new Point(_down.X, _down.Y + slop);
+        }
         State.DragBy((float)((point.Y - _last.Y) * density)); _last = point; e.Handled = true;
     }
     private void PointerUp(object? sender, PointerReleasedEventArgs e)

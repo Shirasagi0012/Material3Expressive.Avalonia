@@ -80,10 +80,10 @@ public class NavigationRailItem : Button
     public NavigationRailItem()
     {
         _presenters = new(this, () => (IsSelected, IconTarget, TextTarget), UpdateIconSemantics);
-        // MappedInteractionSource uses the token widths, not actual item/ripple positions.
-        // Its vertical delta is zero even when the pill has moved with the icon.
         MaterialInteraction.GetOrCreate(this).PressPositionMapper = origin =>
-            _presenters.Layout is { } layout ? new Point(origin.X - (layout.ItemMinWidth - layout.IndicatorWidth) / 2, origin.Y) : origin;
+            _presenters.Layout is { } layout
+                ? NavigationItemPress.RegularRail(this, origin, layout.ItemMinWidth, layout.IndicatorWidth)
+                : origin;
         LostFocus += (_, _) => _activation.Cancel();
     }
 

@@ -8,20 +8,25 @@ import androidx.compose.material3.adaptive.navigationsuite.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
-@Serializable data class NavigationSuitePageConfig(val rtl: Boolean, val rail: Boolean)
+@Serializable data class NavigationSuitePageConfig(val rtl: Boolean, val rail: Boolean, val window: Boolean = false)
 
 @ParitySuite("navigation-suite-scaffold")
 class NavigationSuiteScaffoldCases {
     @ParityScenario("page")
     suspend fun capture(writer: CaptureWriter) {
         val c = writer.readConfig<NavigationSuitePageConfig>()
-        ComposeHost(writer,337,247).use { host ->
+        val platform = object : PlatformContext by PlatformContext.Empty() {
+            override val windowInsets = CaptureWindowInsets({
+                if (c.window) PlatformInsets(52, 28, 20, 44) else PlatformInsets.Zero
+            })
+        }
+        ComposeHost(writer,337,247,platform).use { host ->
             val body = Probe()
             val action = Probe()
             val icon = Probe()

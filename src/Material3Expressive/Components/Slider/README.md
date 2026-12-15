@@ -190,10 +190,13 @@ var slider = new RangeSlider
 };
 ```
 
-`SliderThumb.InteractionSource` 消费活动事件并在自身布局盒内产生 hover；按压、拖动和焦点只缩小绘制宽度，
-不改变布局尺寸。Catalog 的 “Tooltips” 页面展示两个随区间值更新的 Label。
+`SliderThumb.InteractionSource` 消费活动事件并在自身布局盒内产生 hover；按压、拖动和焦点使绘制宽度减半。
+紧约束下内缩焦点环还会影响测量，见下文。Catalog 的 “Tooltips” 页面展示两个随区间值更新的 Label。
 固定上游在拖动中换源会保留 Thumb 已收集的活动状态，因此应保持每个端点源的身份稳定；
-换源不是清除反馈的入口。禁用和释放跳跃时的 Label 呈现帧仍有双端差异，见维护说明。
+换源不是清除反馈的入口。松开时才移动到新位置，布局后的悬停在帧末提交，标签在下一帧显示。
+本轮授权调整了这一时序。读取交互时，按真实的 HoverEnter 和 HoverExit 配对，避免从当前区间值推断标签已经显示。
+禁用或替换焦点源仍同步取消旧交互。拇指与标签的绘制可晚一帧收尾，卸载则立即清空。父级的
+`StartInteraction` 和 `EndInteraction` 跟随端点，重新挂载的默认拇指只接收此后发出的事件。
 
 若两端重合，或按下点到两端的距离都小于拖动阈值（鼠标 0.125 DIP，触摸 18 DIP），
 首次有效水平拖动按方向选择端点。LTR 左拉起点、右拉终点，RTL 相反。
@@ -220,7 +223,7 @@ var label = new TooltipLabel
 保持源身份稳定；换源会结束本适配器在旧源产生的事件，外部事件仍由调用者负责配对。
 Label 响应 hover、press、drag，Focus 本身不显示 Label。Catalog 的 Tooltips 页面有单值组合示例。
 自定义整个 Slider/Track 模板需要自行接入；共享源不改变原生键盘、捕获、数值更新或完成回调约定。
-同帧 hover 后按下的 Label 显示、48 DIP 横截面下的焦点环仍有双端差异，详见维护说明的当前验证结果。
+同一帧内先悬停再按下时，标签在该帧提交后显示。
 
 通过可继承的焦点配置启用；默认仍使用透明度反馈：
 
@@ -232,11 +235,17 @@ Label 响应 hover、press、drag，Focus 本身不显示 Label。Catalog 的 To
 </StackPanel>
 ```
 
-焦点时环在核心拇指外扩 4 DIP，轨道两侧间距同步增加；滑块尺寸、值与拇指核心尺寸不变。
+焦点环向外各占 4 DIP。宽松布局可容纳默认 44 DIP 的拇指，固定 48 DIP 横截面下聚焦端会缩至 40 DIP。
+本轮授权调整了这项紧约束行为，轨道间隙也随实际测量更新。需要保留 44 DIP 核心时请至少预留 52 DIP，
+横向设置高度，纵向设置宽度。已有绑定、值、模板和自动化 API 可继续使用。
 范围滑块两端独立聚焦，支持外部交互源和自定义拇指。单值环属于原生 Track 的拇指槽，替换 Thumb 内容模板仍可保留反馈；替换整个 Slider/Track 模板需自行接入。
-焦点环支持共享的颜色、描边参数和弹簧配置；桌面指针聚焦仍受输入模式过滤，Tab 导航显示焦点环。
+焦点环支持共享的颜色、描边参数和弹簧配置。单值滑块仍会在指针按下时获得原生焦点并发送焦点事件。
+本轮授权将指针聚焦的过滤同时应用到间距和缩窄效果，移出松开后不再另留半宽拇指。需要自行显示原生焦点时可绑定
+`Slider.IsFocused`。Tab 导航继续显示焦点环。
 
 ## 使用限制与注意事项
+
+本轮授权修正 `RangeSlider` 两端的自动化边界。依赖确切数值的工具，请用自动化节点返回的矩形。125% 缩放时各侧水平扩展 13 个物理像素。点击区域和单值 Slider 不变。
 
 - 旧 `m3:Slider` / `m3:VerticalSlider` 改为原生 Slider / `Orientation`；单值 SliderState、`State`、`ActualState` 已移除，状态交给 ViewModel
 - 旧单值 `Steps` 可换为 `TickFrequency=(Maximum-Minimum)/(Steps+1)`，按需打开吸附；TopToBottom 改为 `IsDirectionReversed`

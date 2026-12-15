@@ -1,0 +1,57 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.FloatingActionButtonSamples" Spacing="16">
+    <StackPanel.Resources>
+        <m3:MaterialInteractionSource x:Key="FabElevationPreviewSource" />
+    </StackPanel.Resources>
+    <TextBlock Text="FloatingActionButton" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <m3:FloatingActionButton Size="Small" Icon="{m3:Symbol Add}" />
+        <m3:FloatingActionButton Icon="{m3:Symbol Add}" />
+        <m3:FloatingActionButton Size="Medium" Icon="{m3:Symbol Add}" />
+        <m3:FloatingActionButton Size="Large" Icon="{m3:Symbol Add}" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="16">
+        <m3:ExtendedFloatingActionButton x:Name="DemoExtendedFab" Content="Create" Icon="{m3:Symbol Add}">
+            <m3:ExtendedFloatingActionButton.Shape>
+                <m3:CutCornerShape TopStart="25%" TopEnd="8" BottomEnd="25%" BottomStart="8" />
+            </m3:ExtendedFloatingActionButton.Shape>
+        </m3:ExtendedFloatingActionButton>
+        <Button Content="Expand / collapse" Click="OnToggleExtendedFab" />
+        <Button Content="Show / hide" Click="OnToggleFabVisibility" />
+        <m3:FloatingActionButtonVisibility AnimatedVisible="{Binding AnimatedVisible, ElementName=DemoExtendedFab}"
+                                           VisibilityAlignment="0%,50%" HiddenScale="0.4">
+            <Border Background="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.SecondaryContainer}}" Padding="12,6" CornerRadius="8">
+                <TextBlock Text="Custom action label"/>
+            </Border>
+        </m3:FloatingActionButtonVisibility>
+    </StackPanel>
+    <WrapPanel ItemSpacing="16" LineSpacing="12">
+        <m3:FloatingActionButton x:Name="DemoElevationFab" Icon="{m3:Symbol Add}"
+            InteractionSource="{StaticResource FabElevationPreviewSource}" AutomationProperties.Name="Elevation preview" />
+        <Button Content="Hold / release hover" Click="OnFabElevationHover" />
+        <Button Content="Change hover elevation" Click="OnFabElevationChange" />
+        <Button Content="Replace interaction source" Click="OnFabElevationSourceChange" />
+    </WrapPanel>
+    <m3:FloatingActionButtonMenu x:Name="DemoFabMenu" HorizontalAlignment="Left">
+        <m3:FloatingActionButtonMenu.Button>
+            <m3:ToggleFloatingActionButton x:Name="DemoToggleFab" Size="Medium" CheckedChangeRequested="OnFabCheckedChange">
+                <m3:ToggleFloatingActionButtonIcon ContentDescription="More actions">
+                    <m3:ToggleFloatingActionButtonIcon.Child>
+                        <Viewbox>
+                            <Grid Width="24" Height="24">
+                                <Path Fill="Red" Data="M 2,10 L 10,10 L 10,2 L 14,2 L 14,10 L 22,10 L 22,14 L 14,14 L 14,22 L 10,22 L 10,14 L 2,14 Z" />
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2" Width="8" Height="8"
+                                        Background="#800000FF" IsVisible="{Binding #DemoToggleFab.IsChecked}" />
+                            </Grid>
+                        </Viewbox>
+                    </m3:ToggleFloatingActionButtonIcon.Child>
+                </m3:ToggleFloatingActionButtonIcon>
+            </m3:ToggleFloatingActionButton>
+        </m3:FloatingActionButtonMenu.Button>
+        <m3:FloatingActionButtonMenuItem Content="Create" Click="OnFabMenuItem" Icon="{m3:Symbol Add}" />
+        <m3:FloatingActionButtonMenuItem Content="Edit" Click="OnFabMenuItem" Icon="{m3:Symbol Edit}" />
+    </m3:FloatingActionButtonMenu>
+    <CheckBox Content="自定义菜单按钮的尺寸、圆角和颜色" IsCheckedChanged="OnFabEndpointsChanged" />
+</StackPanel>

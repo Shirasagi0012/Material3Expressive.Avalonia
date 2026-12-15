@@ -154,11 +154,74 @@ public class TokenResolverTests
     }
 
     [AvaloniaFact]
+    public void AliasAndDerivationLimitsAreIndependentOnEachPath()
+    {
+        var host = HostIn();
+        var keys = Enumerable.Range(0, 6).Select(i => new MaterialTokenKey<Color>($"level{i}")).ToArray();
+        var root = keys[0];
+        for (var i = 0; i < keys.Length - 1; ++i)
+        {
+            var alias = keys[i];
+            for (var redirect = 0; redirect < 4; ++redirect)
+            {
+                var next = new MaterialTokenKey<Color>("alias");
+                host.Resources[alias] = new TokenRef(next);
+                alias = next;
+            }
+            host.Resources[alias] = new WithAlpha(keys[i + 1], 0.5);
+        }
+        host.Resources[keys[5]] = Colors.Red;
+        Assert.False(TokenResolver.TryResolve(host, root, null, out _));
+        Assert.True(TokenResolver.TryResolve(host, keys[1], null, out var value));
+        Assert.Equal(Color.FromArgb(16, 255, 0, 0), value);
+
+        host.Resources[keys[5]] = new TokenRef(keys[2]);
+        Assert.False(TokenResolver.TryResolve(host, keys[1], null, out value));
+        Assert.Null(value);
+    }
+
+    [AvaloniaFact]
     public void MissingKey_ReturnsFalse()
     {
         var host = HostIn(new ColorScheme());
 
         Assert.False(TokenResolver.TryResolve(host, CompColor, null, out _));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(-1, 800, .01)]
+    [InlineData(double.NaN, 800, .01)]
+    [InlineData(1, double.PositiveInfinity, .01)]
+    [InlineData(1, double.Epsilon, .01)]
+    [InlineData(1, 0, .01)]
+    [InlineData(1, 800, double.MaxValue)]
+    [InlineData(1, 800, -1)]
+    public void SpringTokensRejectInvalidValuesAtBothEntryPoints(double damping, double stiffness, double threshold)
+    {
+        var host = HostIn(new MotionTokenSource());
+        var key = MaterialTokens.Sys.Motion.Spring.EffectsDefault;
+        host.Resources[key] = new SpringSpec(damping, stiffness, threshold);
+        Assert.False(TokenResolver.TryResolve(host, key, null, out var literal));
+        Assert.Null(literal);
+
+        var d = MaterialTokens.Sys.Motion.Spring.EffectsDefaultDamping;
+        var s = MaterialTokens.Sys.Motion.Spring.EffectsDefaultStiffness;
+        host.Resources[d] = damping;
+        host.Resources[s] = stiffness;
+        host.Resources[key] = new SpringSpecRef(d, s, threshold);
+        Assert.False(TokenResolver.TryResolve(host, key, null, out var derived));
+        Assert.Null(derived);
+    }
+
+    [AvaloniaFact]
+    public void SpringTokensKeepZeroDampingAndUnspecifiedThreshold()
+    {
+        var host = HostIn(new MotionTokenSource());
+        var key = MaterialTokens.Sys.Motion.Spring.EffectsDefault;
+        var spring = new SpringSpec(0, 800, 0);
+        host.Resources[key] = spring;
+        Assert.True(TokenResolver.TryResolve(host, key, null, out var literal));
+        Assert.Equal(spring, literal);
     }
 
     [AvaloniaFact]

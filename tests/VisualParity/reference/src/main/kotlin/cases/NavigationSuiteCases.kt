@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import kotlinx.serialization.Serializable
 
-@Serializable data class NavigationSuiteConfig(val kind: String, val rtl: Boolean)
+@Serializable data class NavigationSuiteConfig(val kind: String, val rtl: Boolean, val fixedInputs: Boolean = false)
 
 @ParitySuite("navigation-suite")
 class NavigationSuiteCases {

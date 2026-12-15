@@ -16,45 +16,64 @@ public enum MutatePriority
 /// </summary>
 public sealed class MutatorMutex
 {
-    private sealed class Current(MutatePriority priority, CancellationTokenSource cancellation)
-    {
-        public MutatePriority Priority { get; } = priority;
-        public CancellationTokenSource Cancellation { get; } = cancellation;
-
-        /// <summary>Task of the in-flight mutation body. Assigned before MutateAsync returns.</summary>
-        public Task? Task { get; set; }
-    }
-
+    // Only the latest accepted request may enter. The previous body can still be unwinding.
     private readonly Lock _gate = new();
-    private readonly Lock _sectionGate = new(); // TODO: Verify this Lock usage
-    private readonly Queue<SectionWaiter> _sectionWaiters = new();
-    private bool _sectionHeld;
     private Current? _current;
-    // A caller preparing a mutation can run user code (e.g. vectorizing an animation).
-    // Only accepted mutations and explicit stops supersede that preparation.
+    private Current? _writer;
+
+    // User converters and specs can stop or replace a run during preparation.
+    // A rejected lower-priority request does not invalidate that preparation.
     internal long Revision { get; private set; }
 
+    private sealed class Current(MutatePriority priority, CancellationToken token, Task completion, bool waiting)
+    {
+        public MutatePriority Priority { get; } = priority;
+        public Task Completion { get; } = completion;
+        public TaskCompletionSource? Ready { get; } = waiting ? new() : null;
+        private readonly CancellationTokenSource _cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        public CancellationToken Token => _cancellation.Token;
+
+        // Completion can race with or run synchronously inside Cancel. Reserve under _gate
+        // while this request is still published, then call user registrations outside it.
+        private int _references = 1;
+        public void ReserveCancellation() => Interlocked.Increment(ref _references);
+        public void Cancel()
+        {
+            try { _cancellation.Cancel(); }
+            finally { Release(); }
+        }
+
+        public void Release()
+        {
+            if (Interlocked.Decrement(ref _references) == 0) _cancellation.Dispose();
+        }
+    }
+
     /// <summary>
-    /// Completion task of the mutation currently in flight, or null when idle. Callers that
-    /// cancel via <see cref="CancelCurrent"/> can await this to observe the cleanup.
+    /// Completion task of the latest accepted request, or of the previous writer if a waiting
+    /// request stopped while it was still unwinding. Null when idle. Capture this before
+    /// calling <see cref="CancelCurrent"/> to observe the selected operation's cleanup.
     /// </summary>
     public Task? CurrentCompletion
     {
         get
         {
             lock (_gate)
-                return _current?.Task;
+                return (_current ?? _writer)?.Completion;
         }
     }
 
     /// <summary>Cancels the mutation currently in flight, if any, without waiting for it.</summary>
     public void CancelCurrent()
     {
+        Current? request;
         lock (_gate)
         {
             ++Revision;
-            _current?.Cancellation.Cancel();
+            request = _current ?? _writer;
+            request?.ReserveCancellation();
         }
+        request?.Cancel();
     }
 
     /// <summary>Runs a mutation with exclusive access, subject to its priority.</summary>
@@ -78,164 +97,115 @@ public sealed class MutatorMutex
         Func<TResult>? interruptedResult = null)
     {
         ArgumentNullException.ThrowIfNull(mutation);
-        Current current;
+        Current? previous;
+        Current? current = null;
+        var completion = new TaskCompletionSource<TResult>();
         lock (_gate)
         {
-            var previous = _current;
-            if (previous is not null && priority < previous.Priority)
+            previous = _current;
+            if (previous is null || priority >= previous.Priority)
             {
-                return interruptedResult is null
-                    ? Task.FromCanceled<TResult>(new CancellationToken(true))
-                    : Task.FromResult(interruptedResult());
-            }
-
-            // Publish the new priority first. Synchronous cancellation listeners
-            // must compete with this request, even before its body can run.
-            current = new Current(priority, CancellationTokenSource.CreateLinkedTokenSource(cancellationToken));
-            _current = current;
-            ++Revision;
-            try
-            {
-                previous?.Cancellation.Cancel();
-            }
-            catch
-            {
-                if (ReferenceEquals(_current, current))
-                {
-                    _current = null;
-                }
-                current.Cancellation.Dispose();
-                throw;
+                current = new Current(priority, cancellationToken, completion.Task, _writer is not null);
+                // As in InternalMutatorMutex.tryMutateOrCancel, publish before canceling.
+                // A cancellation handler may immediately compete for this very mutex.
+                _current = current;
+                ++Revision;
+                previous?.ReserveCancellation();
             }
         }
 
-        var task = interruptedResult is null
-            ? ExecuteCoroutineAsync(current, mutation)
-            : ExecuteResultAsync(current, mutation, interruptedResult);
-        current.Task = task;
-        return task;
-    }
-
-    private async Task<TResult> ExecuteCoroutineAsync<TResult>(Current current,
-        Func<CancellationToken, Task<TResult>> mutation)
-    {
-        // Ordinary coroutine callers retain the original exception, cancellation token and
-        // canceled task status. Explicit stop results use the nonthrowing management path below.
-        try
+        if (current is null)
         {
-            var token = current.Cancellation.Token;
-            if (!await WaitSectionAsync(token).ConfigureAwait(true))
-                throw new OperationCanceledException(token);
-            try
-            {
-                return await mutation(token).ConfigureAwait(true);
-            }
-            finally { ReleaseSection(); }
+            if (interruptedResult is null) completion.SetCanceled(new CancellationToken(true));
+            else completion.SetResult(interruptedResult());
+            return completion.Task;
         }
-        finally
-        {
-            lock (_gate) { if (ReferenceEquals(_current, current)) _current = null; }
-            current.Cancellation.Dispose();
-        }
-    }
 
-    private Task<TResult> ExecuteResultAsync<TResult>(Current current,
-        Func<CancellationToken, Task<TResult>> mutation, Func<TResult> interruptedResult)
-    {
-        var completion = new TaskCompletionSource<TResult>();
+        try { previous?.Cancel(); }
+        catch (Exception error)
+        {
+            Finish(current, entered: false);
+            completion.SetException(error);
+            _ = completion.Task.Exception; // propagated synchronously to the invoking caller
+            throw;
+        }
+
         _ = Execute();
         return completion.Task;
 
         async Task Execute()
         {
+            var token = current.Token;
             Task<TResult>? operation = null;
             Exception? failure = null;
             var entered = false;
             try
             {
-                entered = await WaitSectionAsync(current.Cancellation.Token).ConfigureAwait(true);
+                if (current.Ready is { } ready && !ready.Task.IsCompleted)
+                {
+                    using var registration = token.UnsafeRegister(static state =>
+                        ((TaskCompletionSource)state!).TrySetResult(), ready);
+                    await ready.Task.ConfigureAwait(true);
+                }
+
+                lock (_gate)
+                {
+                    // Another request can take over between the wakeup and this continuation.
+                    if (ReferenceEquals(current, _current) && !token.IsCancellationRequested)
+                    {
+                        _writer = current;
+                        entered = true;
+                    }
+                }
+
                 if (entered)
                 {
-                    operation = mutation(current.Cancellation.Token);
-                    // Inspect status without rethrowing through management layers. In particular,
-                    // a faulted OperationCanceledException remains a failure, not a stop result.
-                    await ((Task)operation).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+                    operation = interruptedResult is null ? RunCoroutine(token) : mutation(token);
+                    await ((Task)operation).ConfigureAwait(
+                        ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
                 }
             }
             catch (Exception error) { failure = error; }
-            finally
+            finally { Finish(current, entered); }
+
+            if (failure is not null) completion.SetException(failure);
+            else if (operation is null)
             {
-                try { if (entered) ReleaseSection(); }
-                catch (Exception error) { failure = failure is null ? error : new AggregateException(failure, error); }
-                lock (_gate) { if (ReferenceEquals(_current, current)) _current = null; }
+                if (interruptedResult is null) completion.SetCanceled(token);
+                else
+                {
+                    try { completion.SetResult(interruptedResult()); }
+                    catch (Exception error) { completion.SetException(error); }
+                }
             }
-            current.Cancellation.Dispose();
-            if (failure is not null) completion.TrySetException(failure);
-            else if (operation?.IsFaulted == true) completion.TrySetException(operation.Exception!.InnerExceptions);
-            else if (operation?.IsCompletedSuccessfully == true) completion.TrySetResult(operation.Result);
-            else if (operation?.IsCanceled == true)
+            else if (interruptedResult is not null && operation.IsCanceled)
             {
-                // An async body turns even an unrelated OCE into a canceled Task. Bodies using
-                // the explicit-state contract return their stop result; never hide their throws.
+                // Explicit stops are results. An unrelated cancellation thrown by an async
+                // body must stay a failure, even though its Task has canceled status.
                 try { operation.GetAwaiter().GetResult(); }
-                catch (Exception error) { completion.TrySetException(error); }
+                catch (Exception error) { completion.SetException(error); }
             }
-            else
-            {
-                try { completion.TrySetResult(interruptedResult()); }
-                catch (Exception error) { completion.TrySetException(error); }
-            }
+            else completion.SetFromTask(operation);
         }
+
+        // Ordinary callers keep the original cancellation exception, token and task status
+        // even if the body throws synchronously, before returning a Task.
+        async Task<TResult> RunCoroutine(CancellationToken token) => await mutation(token).ConfigureAwait(true);
     }
 
-    private Task<bool> WaitSectionAsync(CancellationToken token)
+    private void Finish(Current current, bool entered)
     {
-        if (token.IsCancellationRequested)
-            return Task.FromResult(false);
-
-        SectionWaiter waiter;
-        lock (_sectionGate)
+        TaskCompletionSource? wake = null;
+        lock (_gate)
         {
-            if (!_sectionHeld)
+            if (ReferenceEquals(current, _current)) _current = null;
+            if (entered)
             {
-                _sectionHeld = true;
-                return Task.FromResult(true);
+                _writer = null;
+                wake = _current?.Ready;
             }
-
-            waiter = new SectionWaiter();
-            _sectionWaiters.Enqueue(waiter);
-            if (token.CanBeCanceled)
-                waiter.Registration = token.Register(() => waiter.Completion.TrySetResult(false));
         }
-
-        return waiter.Completion.Task;
-    }
-
-    private void ReleaseSection()
-    {
-        SectionWaiter? next = null;
-        lock (_sectionGate)
-        {
-            while (_sectionWaiters.Count > 0)
-            {
-                var candidate = _sectionWaiters.Dequeue();
-                candidate.Registration.Dispose();
-                if (candidate.Completion.Task.IsCompleted)
-                    continue;
-                next = candidate;
-                break;
-            }
-
-            if (next is null)
-                _sectionHeld = false;
-        }
-
-        next?.Completion.TrySetResult(true);
-    }
-
-    private sealed class SectionWaiter
-    {
-        public readonly TaskCompletionSource<bool> Completion = new();
-        public CancellationTokenRegistration Registration;
+        current.Release();
+        wake?.TrySetResult();
     }
 }

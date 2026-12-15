@@ -5,87 +5,81 @@ using System.Text;
 
 namespace Material3Expressive.Components;
 
-public partial class SecureTextField
+public partial class SecureTextField : IPasswordProjection
 {
-    private AnimationChildScope? _revealScope;
     private CancellationTokenSource? _hideCancellation;
     private int _revealIndex = -1;
-    private bool _revealingPreedit;
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == TextObfuscationModeProperty)
-        {
-            if (TextObfuscationMode is TextObfuscationMode.Hidden or TextObfuscationMode.Visible)
-                HideRevealedCharacter();
-            _presenter?.RefreshDisplay();
-        }
-    }
+    // UTF-16 offset in Text, or in the composition for a preedit reveal.
+    // Keep only the accepted unit until expiry, never a copy of the password.
+    private char? _revealedUnit;
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         HideRevealedCharacter();
+        _keyboardRequested = false;
         base.OnLostFocus(e);
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _revealScope = AnimationScope.Get(this).CreateChild("SecureTextField.Reveal");
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        Edits.InvalidateInput();
+        _keyboardRequested = false;
+        _reportedLayout = null;
         HideRevealedCharacter();
-        _revealScope?.Dispose();
-        _revealScope = null;
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal void PreeditChanged(string? text)
+    bool IPasswordProjection.UnderlinePreedit => TextObfuscationMode is TextObfuscationMode.Visible or TextObfuscationMode.Hidden;
+
+    void IPasswordProjection.PreeditChanged(string? text)
     {
-        if (_suppressPreeditReveal || !IsFocused || IsReadOnly || !IsEffectivelyEnabled || text?.Length != 1 || SelectionStart != SelectionEnd)
+        if (_suppressPreeditReveal || text?.Length != 1 || SelectionStart != SelectionEnd)
             HideRevealedCharacter();
-        else ApplyUserChange(CaretIndex, preedit: true);
+        else ApplyUserChange(CaretIndex);
     }
 
-    private void ApplyUserChange(int insertion, bool preedit = false)
+    private void ApplyUserChange(int insertion, char? committedUnit = null)
     {
-        if (insertion < 0 || TextObfuscationMode != TextObfuscationMode.RevealLastTyped)
+        if (insertion < 0 || Edits.StatePending || !IsFocused || IsReadOnly || !IsEffectivelyEnabled ||
+            TextObfuscationMode != TextObfuscationMode.RevealLastTyped ||
+            committedUnit is { } unit && (char.IsSurrogate(unit) || Text is not { } current ||
+                insertion >= current.Length || current[insertion] != unit))
         {
             HideRevealedCharacter();
             return;
         }
         // Upstream deliberately leaves the deadline unchanged for replacement at the
         // same insertion index; it is not a debounce of every TextChanged notification.
-        _revealingPreedit = preedit;
+        _revealedUnit = committedUnit;
         if (_revealIndex == insertion)
         {
             _presenter?.RefreshDisplay();
             return;
         }
         CancelHide();
-        _revealIndex = insertion;
-        _presenter?.RefreshDisplay();
-        if (_revealScope is null)
-        {
-            HideRevealedCharacter();
-            return;
-        }
+        // The visual can acquire a new scope without detaching. Resolve only for a new
+        // deadline and revoke synchronously if the environment ends before the delay.
+        var scope = AnimationScope.Get(this);
         var cancellation = _hideCancellation = new CancellationTokenSource();
-        var scope = _revealScope;
-        _ = scope.Launch(async _ =>
+        _revealIndex = insertion;
+        _ = scope.Launch(async lifetime =>
         {
-            if (await scope.DelayAsync(TimeSpan.FromMilliseconds(1500), cancellation.Token)
-                && ReferenceEquals(_hideCancellation, cancellation)) HideRevealedCharacter();
+            void HideIfCurrent()
+            {
+                if (ReferenceEquals(_hideCancellation, cancellation)) HideRevealedCharacter();
+            }
+
+            using var ending = lifetime.Register(HideIfCurrent);
+            try { await scope.DelayAsync(TimeSpan.FromMilliseconds(1500), cancellation.Token); }
+            finally { HideIfCurrent(); }
         }, "SecureTextField.HideLastTyped");
+        _presenter?.RefreshDisplay();
     }
 
     private void HideRevealedCharacter()
     {
         CancelHide();
-        _revealingPreedit = false;
+        _revealedUnit = null;
         if (_revealIndex == -1) return;
         _revealIndex = -1;
         _presenter?.RefreshDisplay();
@@ -101,37 +95,30 @@ public partial class SecureTextField
 
     // The presenter supplies its composition and caret together with the composed text.
     // A mask represents one code point. Record the UTF-16 source boundary of each display unit.
-    internal (string Text, List<int>? Offsets) ProjectPassword(string source, int caretIndex, string? preeditText)
+    (string Text, List<int>? Offsets) IPasswordProjection.ProjectPassword(string source, int caretIndex, string? preeditText)
     {
         if (TextObfuscationMode == TextObfuscationMode.Visible) return (source, null);
         var offsets = new List<int> { 0 };
         var display = new StringBuilder();
         var sourceIndex = 0;
-        var codepointIndex = 0;
         var preeditLength = preeditText?.Length ?? 0;
-        var preeditCodepoints = preeditText?.EnumerateRunes().Count() ?? 0;
         foreach (var rune in source.EnumerateRunes())
         {
             var inPreedit = preeditLength != 0 && sourceIndex >= caretIndex && sourceIndex < caretIndex + preeditLength;
-            var committedIndex = codepointIndex - (preeditLength != 0 && sourceIndex >= caretIndex + preeditLength
-                ? preeditCodepoints : 0);
-            // A preedit reveal is confined to the composition. Its UTF-16 insertion
-            // point must never expose a committed character after a surrogate pair.
+            // Input change ranges and the native caret both count UTF-16 units.
+            // An offset alone is insufficient after a replacement or undo.
+            var committedIndex = sourceIndex >= caretIndex + preeditLength ? sourceIndex - preeditLength : sourceIndex;
             if (TextObfuscationMode is TextObfuscationMode.RevealLastTyped or TextObfuscationMode.System
-                && (_revealingPreedit
-                    ? inPreedit && sourceIndex == _revealIndex
-                    : !inPreedit && committedIndex == _revealIndex))
+                && rune.Utf16SequenceLength == 1
+                && (_revealedUnit is { } unit
+                    ? !inPreedit && committedIndex == _revealIndex && rune.Value == unit
+                    : inPreedit && sourceIndex == _revealIndex))
             {
-                display.Append(rune.ToString());
-                for (var index = 1; index <= rune.Utf16SequenceLength; index++) offsets.Add(sourceIndex + index);
+                display.Append((char)rune.Value);
             }
-            else
-            {
-                display.Append(PasswordChar);
-                offsets.Add(sourceIndex + rune.Utf16SequenceLength);
-            }
+            else display.Append(PasswordChar);
             sourceIndex += rune.Utf16SequenceLength;
-            codepointIndex++;
+            offsets.Add(sourceIndex);
         }
         return (display.ToString(), offsets);
     }

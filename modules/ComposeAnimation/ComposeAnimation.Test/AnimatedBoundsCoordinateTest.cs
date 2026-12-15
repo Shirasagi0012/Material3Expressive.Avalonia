@@ -15,6 +15,30 @@ public partial class AnimatedBoundsTest
     };
 
     [Fact]
+    public Task PaddingScrollsWithTheContent() => OnUi(() =>
+    {
+        var card = Bounds(Text());
+        var content = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var scroll = Scroll(content);
+        scroll.Padding = new Thickness(7, 11, 13, 19);
+        using var f = new Fixture(scroll);
+        var snapshot = f.Root.Snapshot!;
+        Assert.Equal(new Size(300, 200), scroll.Viewport);
+        Assert.Equal(new Size(300, 630), scroll.Extent);
+        Assert.Equal(new Rect(7, 11, 280, 600), snapshot.Results[content].Bounds);
+        scroll.Offset = new Vector(0, 800);
+        f.Layout();
+        Assert.Equal(new Vector(0, 430), scroll.Offset);
+        Equal(new Rect(7, -419, 120, 160), f.Actual(card));
+        Assert.Same(snapshot, f.Root.Snapshot);
+        scroll.Padding = default;
+        f.Layout();
+        Assert.NotSame(snapshot, f.Root.Snapshot);
+        Assert.Equal(new Vector(0, 400), scroll.Offset);
+        Assert.Equal(new Size(300, 600), scroll.Extent);
+    });
+
+    [Fact]
     public Task MotionFrame_DefaultScrollFollowsImmediatelyWithoutAnimationOrTargetRebuild() => OnUi(() =>
     {
         var text = Text();

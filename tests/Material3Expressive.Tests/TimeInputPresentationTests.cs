@@ -7,13 +7,13 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Styles;
 using Xunit;
 
 namespace Material3Expressive.Tests;
@@ -368,6 +368,42 @@ public sealed class TimeInputPresentationTests
     }
 
     [AvaloniaFact]
+    public void UnfocusedVibrantEditorUsesTransparentBlackAsTheAnimatedEndpoint()
+    {
+        var mode = new Button();
+        var input = new TimeInput { Variant = TimePickerVariant.Vibrant, Toggle = mode };
+        var window = Show(input);
+        try
+        {
+            Assert.True(mode.Focus());
+            Flush(window);
+            var field = Part<TextBox>(input, "HourInput");
+            Assert.False(field.IsFocused);
+            Assert.Equal(Color.FromUInt32(0), Assert.IsAssignableFrom<ISolidColorBrush>(field.BorderBrush).Color);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(TimePickerVariant.Standard)]
+    [InlineData(TimePickerVariant.Vibrant)]
+    public void PeriodButtonsStartAtTheTopOfTheNumericFieldDespiteSupportingText(TimePickerVariant variant)
+    {
+        var input = new TimeInput { Variant = variant, SelectedTime = new TimeOnly(2, 30), Is24Hour = false };
+        var window = Show(input);
+        try
+        {
+            var hour = Part<TextBox>(input, "HourInput");
+            var periods = input.GetVisualDescendants().OfType<TimePeriodGroup>().Single();
+            hour.Text = "99";
+            Flush(window);
+            Assert.False(input.IsInputValid);
+            Assert.Equal(hour.TranslatePoint(default, input)!.Value.Y, periods.TranslatePoint(default, input)!.Value.Y);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void SupportingTextReservesTwoLinesWithAutomaticLineHeight()
     {
         var picker = new TimeInput();
@@ -389,7 +425,7 @@ public sealed class TimeInputPresentationTests
     {
         var window = new MotionTestWindow { Width = 800, Height = 800 };
         window.Styles.Add(new Avalonia.Themes.Fluent.FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = control; window.Show(); Flush(window); return window;
     }
     private static void Flush(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }

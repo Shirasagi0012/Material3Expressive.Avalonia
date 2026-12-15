@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
-using Avalonia.VisualTree;
 using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Typography;
@@ -58,7 +57,7 @@ internal sealed class ListItemLayout : Panel
         Measure(4, remaining, height - _sizes[2].Height);
         Measure(3, remaining, height - _sizes[2].Height - _sizes[4].Height);
         var supporting = Slot(3);
-        var (first, last) = Baselines(supporting);
+        var (first, last) = MaterialTextBaseline.Read(supporting, scale);
         var three = Slot(2).IsVisible && supporting.IsVisible || supporting.IsVisible && first != last;
         var defaultHeight = three ? owner.ThreeLineHeight : Slot(2).IsVisible || supporting.IsVisible ? owner.TwoLineHeight : owner.OneLineHeight;
         var verticalPadding = owner.Padding.Top + owner.Padding.Bottom;
@@ -77,19 +76,6 @@ internal sealed class ListItemLayout : Panel
             slot.IsVisible = i == 4 || slot.Content is not null || slot.ContentTemplate is not null;
             slot.UpdateChild();
         }
-    }
-    private static (double First, double Last) Baselines(ContentPresenter presenter)
-    {
-        if (presenter.Child is not { } child) return (double.NegativeInfinity, double.NegativeInfinity);
-        var controls = new[] { child }.Concat(child.GetVisualDescendants().OfType<Control>());
-        foreach (var control in controls)
-        {
-            if (control.IsSet(TextBlock.BaselineOffsetProperty))
-                return (TextBlock.GetBaselineOffset(control), TextBlock.GetBaselineOffset(control));
-            if (control is TextBlock { TextLayout: { } text } && text.TextLines.Count > 0)
-                return (text.TextLines[0].Baseline, text.TextLines.Take(text.TextLines.Count - 1).Sum(line => line.Height) + text.TextLines[^1].Baseline);
-        }
-        return (double.NegativeInfinity, double.NegativeInfinity);
     }
     protected override Size ArrangeOverride(Size finalSize)
     {

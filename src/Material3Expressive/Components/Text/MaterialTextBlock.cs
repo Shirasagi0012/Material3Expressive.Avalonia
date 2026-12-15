@@ -7,37 +7,16 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
+using Material3Expressive.Foundation.Typography;
 
 namespace Material3Expressive.Components;
 
-/// <summary>Results of the final text measure. Dimensions and baselines are in content-local DIP.</summary>
-public sealed class MaterialTextLayoutEventArgs : EventArgs
-{
-    internal MaterialTextLayoutEventArgs(TextLayout layout, Size size)
-    {
-        Layout = layout;
-        Size = size;
-        var lines = layout.TextLines;
-        LineCount = lines.Count;
-        if (LineCount == 0) return;
-        FirstBaseline = lines[0].Baseline;
-        LastBaseline = lines.Take(LineCount - 1).Sum(line => line.Height) + lines[^1].Baseline;
-        IsLastLineEllipsized = lines[^1].HasCollapsed;
-    }
-
-    /// <summary>The native layout for synchronous line, glyph and hit-test queries during the callback.
-    /// Avalonia owns this instance and may dispose it on its next layout pass.</summary>
-    public TextLayout Layout { get; }
-    public Size Size { get; }
-    public int LineCount { get; }
-    public double FirstBaseline { get; }
-    public double LastBaseline { get; }
-    public bool IsLastLineEllipsized { get; }
-}
-
 /// <summary>Material text with a minimum number of lines reserved in layout.</summary>
-public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>
+public partial class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropertyChangedEventArgs>, IMaterialTextBaselineProvider
 {
+    // SkikoText.nonAndroid.kt uses grayscale antialiasing on every desktop backend.
+    public MaterialTextBlock() => TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
+
     /// <summary>Raised synchronously after measuring the selected font size and applying minimum lines.</summary>
     public event EventHandler<MaterialTextLayoutEventArgs>? TextLayoutChanged;
     private TextLayout? _reportedLayout;
@@ -52,7 +31,7 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
     public int MinLines { get => GetValue(MinLinesProperty); set => SetValue(MinLinesProperty, value); }
 
     private readonly record struct MetricsStyle(Typeface Typeface, double FontSize, double LineHeight,
-        double LineSpacing, double LetterSpacing, FontFeatureCollection? Features, FlowDirection Direction, float Scale);
+        double LineSpacing, double LetterSpacing, FontFeatureCollection? Features, FlowDirection Direction, float Scale, bool Native, LineHeightStyle LineStyle);
     private MetricsStyle? _metricsStyle;
     private float _firstLine, _lineIncrement;
 
@@ -93,6 +72,9 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == UseNativeLineMetricsProperty || change.Property == MaterialText.ProjectedLineHeightProperty ||
+            change.Property == MaterialText.LineHeightStyleProperty)
+            InvalidateTextLayout();
         if (change.Property == AutoSizeProperty && AutoSize is null)
         {
             WatchFontParent(null);
@@ -145,6 +127,7 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
     static MaterialTextBlock()
     {
         AffectsMeasure<MaterialTextBlock>(MinLinesProperty, AutoSizeProperty);
+        AffectsRender<MaterialTextBlock>(MaterialText.ShadowProperty);
         // An active animation-priority fit masks base FontSize notifications.
         // Metadata sees local/style candidates before Avalonia stores the new base value.
         FontSizeProperty.OverrideMetadata<MaterialTextBlock>(new StyledPropertyMetadata<double>(FontSizeProperty.GetDefaultValue(typeof(TextBlock)), coerce: (owner, value) =>
@@ -204,22 +187,32 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
             }
         }
         var measured = ApplyMinLines(availableSize, MeasureParagraph(availableSize));
+        _minLinesOffset = 0;
+        var constrained = LayoutHelper.ApplyLayoutConstraints(this, measured).Constrain(availableSize);
+        if (MinLines > 1)
+        {
+            // MinLinesConstrainer replaces the incoming minimum. A fixed-size parent still
+            // centers that smaller measured placeable, using integer division in pixels.
+            if (_boxes is not null && constrained.Height > measured.Height)
+            {
+                var scale = LayoutHelper.GetLayoutScale(this);
+                _minLinesOffset = Math.Truncate((constrained.Height - measured.Height) * scale / 2) / scale;
+            }
+            constrained = constrained.WithHeight(Math.Min(availableSize.Height, measured.Height));
+        }
         _fittedPolicy = AutoSize;
         _fittedConstraint = availableSize;
         _fittedLayout = AutoSize is null ? null : TextLayout;
         if (TextLayoutChanged is { } changed)
         {
             var padding = UseLayoutRounding ? LayoutHelper.RoundLayoutThickness(Padding, LayoutHelper.GetLayoutScale(this)) : Padding;
-            var constrained = LayoutHelper.ApplyLayoutConstraints(this, measured);
-            // MinLinesConstrainer replaces the incoming minimum height, even for a fixed-height parent.
-            if (MinLines > 1) constrained = constrained.WithHeight(measured.Height);
-            var size = constrained.Constrain(availableSize).Deflate(padding);
+            var size = constrained.Deflate(padding);
             var layout = TextLayout;
             if (!ReferenceEquals(layout, _reportedLayout) || size != _reportedSize)
             {
                 _reportedLayout = layout;
                 _reportedSize = size;
-                changed(this, new MaterialTextLayoutEventArgs(layout, size));
+                changed(this, new MaterialTextLayoutEventArgs(this, size, _boxes, measuring: true));
             }
         }
         return measured;
@@ -245,7 +238,6 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
 
     // A component that positions its own lines supplies their total extent before
     // the common MinLines constraint, auto-size trials and layout notification.
-    private protected virtual Size MeasureParagraph(Size availableSize) => base.MeasureOverride(availableSize);
 
     internal TextAutoSizeLayoutResult MeasureAtFontSize(Size availableSize, double fontSize)
     {
@@ -256,9 +248,10 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
             ? availableSize.WithHeight(double.PositiveInfinity) : availableSize);
         var lines = TextLayout.TextLines;
         var sourceLength = _textRuns?.Sum(run => run.Length) ?? Text?.Length ?? 0;
-        var omitted = lines.Count > 0 && lines[^1].FirstTextSourceIndex + lines[^1].Length < sourceLength;
+        var last = lines.LastOrDefault();
+        var omitted = MaterialTextLayoutEventArgs.OmitsText(last, sourceLength);
         return new(ApplyMinLines(availableSize, measured).Constrain(availableSize), lines.Count, measured.Width > availableSize.Width,
-            measured.Height > availableSize.Height || omitted, lines.Count > 0 && lines[^1].HasCollapsed);
+            measured.Height > availableSize.Height || omitted, last?.HasCollapsed == true);
     }
 
     private Size ApplyMinLines(Size availableSize, Size size)
@@ -269,7 +262,7 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
         var layoutScale = LayoutHelper.GetLayoutScale(this);
         var scale = (float)layoutScale;
         var style = new MetricsStyle(new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
-            FontSize, LineHeight, LineSpacing, LetterSpacing, FontFeatures, FlowDirection, scale);
+            FontSize, LineHeight, LineSpacing, LetterSpacing, FontFeatures, FlowDirection, scale, UseNativeLineMetrics, LineStyle);
         if (_metricsStyle != style)
         {
             var run = new GenericTextRunProperties(style.Typeface, FontSize, fontFeatures: FontFeatures);
@@ -278,9 +271,11 @@ public class MaterialTextBlock : TextBlock, IWeakEventSubscriber<AvaloniaPropert
             const string sample = "HHHHHHHHHH";
             using var one = new TextLayout(new SimpleTextSource(sample, run), paragraph);
             using var two = new TextLayout(new SimpleTextSource(sample + "\n" + sample, run), paragraph);
-            // Avalonia adds LineSpacing to each formatted line after applying LineHeight.
-            _firstLine = (float)(one.Height + LineSpacing) * scale;
-            _lineIncrement = (float)(two.Height + 2 * LineSpacing) * scale - _firstLine;
+            // Each paragraph rounds its first and last lines independently before subtraction.
+            _firstLine = SampleHeight(one, 1);
+            _lineIncrement = SampleHeight(two, 2) - _firstLine;
+            float SampleHeight(TextLayout layout, int count) => (float)(MeasureLines(layout, scale, empty: false)
+                is { Length: > 0 } lines ? lines[^1].Bottom : layout.Height + count * LineSpacing) * scale;
             _metricsStyle = style;
         }
         var pixels = Math.Clamp(MathF.Floor(_firstLine + _lineIncrement * (MinLines - 1) + .5f), 0, int.MaxValue);

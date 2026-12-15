@@ -1,8 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -10,6 +8,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
+using Material3Expressive.Foundation.Overlays;
+using Material3Expressive.Foundation.Rendering;
 using static Material3Expressive.Tokens.MaterialTokens;
 
 namespace Material3Expressive.Parity;
@@ -55,6 +55,8 @@ public sealed class ModalWideNavigationRailCases
             yield return Data($"dynamic.retained.rtl-{action}", new(Expanded: action == "collapse", Header: true, Rtl: true, Action: action));
         foreach (bool rtl in new[] { false, true })
             yield return Data($"dynamic.retained.{(rtl ? "rtl" : "ltr")}-rapid-reopen", new(Header: true, Rtl: rtl, Action: "rapid-reopen"));
+        foreach (var rtl in new[] { false, true })
+            yield return Data($"back-layout.{(rtl ? "rtl" : "ltr")}", new(true, true, true, Rtl: rtl, Action: "back-layout"));
         yield return Data("external-state.escape", new(false, true, true, Action: "escape-external"));
         foreach (var action in new[] { "drag-close", "drag-return", "fling-close", "fling-return" })
             yield return Data($"dynamic.hidden.{action}", new(true, true, true, Action: action));
@@ -80,6 +82,7 @@ public sealed class ModalWideNavigationRailCases
     {
         var config = writer.Metadata.ReadConfig<ModalWideNavigationRailConfig>();
         await using var host = new AvaloniaHost(writer, 520, 360);
+        if (config.Action == "window-insets") MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(13, 7, 5, 11));
         var scene = new Scene(host, config);
         host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
         if (config.Action.StartsWith("escape")) { ((Control)scene.Rail.ExpandedHeader!).Focus(NavigationMethod.Tab); host.Draw(); }
@@ -94,6 +97,32 @@ public sealed class ModalWideNavigationRailCases
         Sample("initial");
         switch (config.Action)
         {
+            case "back-layout":
+            {
+                using var gesture = OverlayBackGesture.TryBegin(host.Window, out var active)
+                    ? active : throw new InvalidOperationException("The modal rail did not accept the preview.");
+                void Update(float progress, bool left)
+                {
+                    if (!gesture.Update(progress, left, 100)) throw new InvalidOperationException("The rail lost its preview.");
+                }
+                Mutate(1000, "same-edge", () => Update(.35f, !config.Rtl));
+                Times(16000);
+                Mutate(17000, "opposite-edge", () => Update(.35f, config.Rtl));
+                Times(32000);
+                Mutate(33000, "full", () => Update(1f, config.Rtl));
+                Times(48000);
+                Mutate(49000, "cancel", gesture.Cancel);
+                Times(64000, 80000, 112000, 160000, 400000);
+                break;
+            }
+            case "window-insets":
+                Mutate(1000, "keyboard", () => MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, new Thickness(0, 0, 0, 80)));
+                Times(16000);
+                Mutate(17000, "new-bars", () => MaterialWindowInsets.SetSystemBarsOverride(host.Window, new Thickness(21, 14, 17, 19)));
+                Times(32000);
+                Mutate(33000, "hide", () => MaterialWindowInsets.SetSoftwareKeyboardOverride(host.Window, null));
+                Times(48000);
+                break;
             case "insets-change":
                 Mutate(1000, "changed-insets", () => scene.ChangeInsets(true)); Times(16000);
                 Mutate(17000, "restored-insets", () => scene.ChangeInsets(false)); Times(32000); break;
@@ -128,7 +157,8 @@ public sealed class ModalWideNavigationRailCases
                 Times(80000, 160000, 400000, 800000); break;
             case "scrim":
                 Input(1000, "move", new Point(500, 340)); Input(2000, "down", new Point(500, 340)); Sample("scrim-down");
-                Input(5000, "up", new Point(500, 340)); Sample("scrim-up"); Times(16000, 64000, 160000, 400000, 800000, 1200000); break;
+                Input(5000, "up", new Point(500, 340)); Sample("scrim-up");
+                Times(16000, 64000, 160000, 400000, 736000, 752000, 768000, 784000, 800000, 816000, 1200000); break;
             default:
                 var direction = config.Rtl ? -1 : 1;
                 var origin = new Point(config.Rtl ? 410 : 110, 300);
@@ -139,7 +169,10 @@ public sealed class ModalWideNavigationRailCases
                 if (config.Action == "fling-return") Input(50000, "move", origin + new Point(-120 * direction, 0));
                 var release = config.Action.StartsWith("fling") ? 51000 : 90000;
                 var end = origin + new Point(-(config.Action == "fling-return" ? 120 : distance) * direction, 0);
-                Input(release, "up", end); Sample("drag-up"); Times(96000, 160000, 240000, 400000, 800000, 1200000); break;
+                Input(release, "up", end); Sample("drag-up");
+                Times(96000, 160000, 240000);
+                if (config.Action == "drag-close") Times(272000, 288000, 304000, 320000, 336000, 352000, 368000, 384000);
+                Times(400000, 800000, 1200000); break;
         }
     }
 
@@ -158,26 +191,19 @@ public sealed class ModalWideNavigationRailCases
             _host = host; _config = config; SetTheme(config.Dark);
             // Window enables its PopupOverlayLayer in this named template part.
             // A VisualLayerManager placed in Content only enables the ordinary overlay.
-            host.Window.Template = new FuncControlTemplate<Window>((owner, scope) =>
-            {
-                var presenter = new ContentPresenter();
-                presenter.Bind(ContentPresenter.ContentProperty, owner.GetObservable(ContentControl.ContentProperty));
-                presenter.Bind(ContentPresenter.BackgroundProperty, owner.GetObservable(TemplatedControl.BackgroundProperty));
-                var layers = new VisualLayerManager { Name = "PART_VisualLayerManager", Child = presenter };
-                scope.Register(layers.Name, layers);
-                return layers;
-            });
+            host.UsePopupLayer(registerPresenter: false, bindBackground: true);
             // Headless's existing mouse device, through its public runtime property.
             // The normal raw pipeline receives the same logical timestamps as Compose.
             _icon = new NavigationMarker(24, 24, icon: true);
             _label = new NavigationMarker(config.LabelWidth, 16);
             Item = new WideNavigationRailItem { Icon = _icon, Label = _label, IsSelected = true };
-            if (config.NestedInsets) Item.Icon = new Material3Expressive.Foundation.Rendering.MaterialWindowInsetsPadding
+            if (config.NestedInsets) Item.Icon = new MaterialWindowInsetsPadding
                 { Insets = new Thickness(13, 7, 5, 11), Child = _icon };
             Item.Click += (_, _) => _clicks++;
             Rail = new ModalWideNavigationRail { CollapsedShape = BottomSheetCases.ResolveShape(config.Shape), ExpandedShape = BottomSheetCases.ResolveShape(config.Shape), HideOnCollapse = config.Hide, State = config.Action == "escape-external" ? new ImmediateRailState(WideNavigationRailValue.Expanded) : new WideNavigationRailState(config.Expanded ? WideNavigationRailValue.Expanded : WideNavigationRailValue.Collapsed),
                 Arrangement = WideNavigationRailCases.Arrange(config.Arrangement), ExpandedHeaderTopPadding = config.HeaderTopPadding,
-                ShouldDismissOnBackPress = config.Action != "escape-no-back", WindowInsets = config.Insets ? new Thickness(13, 7, 5, 11) : default };
+                ShouldDismissOnBackPress = config.Action != "escape-no-back" };
+            if (config.Insets) Rail.WindowInsets = new Thickness(13, 7, 5, 11);
             if (config.Header)
             {
                 Rail.Header = new NavigationMarker(48, 40);
@@ -185,8 +211,8 @@ public sealed class ModalWideNavigationRailCases
             }
             if (config.CustomPadding) Rail.ContentPadding = new Thickness(7, 13, 11, 5);
             if (config.Width is { } width) Rail.Width = width;
-            if (config.OwnPadding) Material3Expressive.Foundation.Rendering.MaterialWindowInsets.SetConsumePadding(Rail, new Thickness(3, 2, 9, 1));
-            if (config.OwnInsets) Material3Expressive.Foundation.Rendering.MaterialWindowInsets.SetConsumeInsets(Rail, new Thickness(30));
+            if (config.OwnPadding) MaterialWindowInsets.SetConsumePadding(Rail, new Thickness(3, 2, 9, 1));
+            if (config.OwnInsets) MaterialWindowInsets.SetConsumeInsets(Rail, new Thickness(30));
             if (config.CustomColors)
             {
                 Rail.Background = Brush.Parse("#E0F0E8"); Rail.Foreground = Brush.Parse("#126E60");
@@ -203,26 +229,23 @@ public sealed class ModalWideNavigationRailCases
             Root = new VisualLayerManager { EnableOverlayLayer = true, Child = new Border { Padding = new Thickness(16),
                 FlowDirection = config.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
                 Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { Rail, _page } } } };
-            if (config.ParentInsets) Material3Expressive.Foundation.Rendering.MaterialWindowInsets.SetConsumeInsets(Root, new Thickness(40));
+            if (config.ParentInsets) MaterialWindowInsets.SetConsumeInsets(Root, new Thickness(40));
         }
         public void ChangeInsets(bool changed)
         {
             Rail.WindowInsets = changed ? new Thickness(36, 34, 32, 38) : _config.Insets ? new Thickness(13, 7, 5, 11) : default;
-            Material3Expressive.Foundation.Rendering.MaterialWindowInsets.SetConsumePadding(Rail,
+            MaterialWindowInsets.SetConsumePadding(Rail,
                 changed ? new Thickness(18, 4, 2, 3) : _config.OwnPadding ? new Thickness(3, 2, 9, 1) : default);
-            Material3Expressive.Foundation.Rendering.MaterialWindowInsets.SetConsumeInsets(Root, new Thickness(changed ? 60 : 40));
+            MaterialWindowInsets.SetConsumeInsets(Root, new Thickness(changed ? 60 : 40));
         }
         public void Input(string action, Point position) => _host.Input(action, position);
         public void SetTheme(bool dark)
         {
-            _host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            _host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            _host.Window.Resources[Sys.Color.OnSurface] = Color.Parse(dark ? "#E6E0E9" : "#1D1B20");
-            _host.Window.Resources[Sys.Color.Secondary] = Color.Parse(dark ? "#CCC2DC" : "#625B71");
-            _host.Window.Resources[Sys.Color.SecondaryContainer] = Color.Parse(dark ? "#4A4458" : "#E8DEF8");
-            _host.Window.Resources[Sys.Color.OnSecondaryContainer] = Color.Parse(dark ? "#E8DEF8" : "#1D192B");
-            _host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse(dark ? "#CAC4D0" : "#49454F");
-            _host.Window.Resources[Sys.Color.Scrim] = Colors.Black;
+            CaseDefaults.SetColorRoles(_host, dark,
+                Sys.Color.Surface, Sys.Color.SurfaceContainer, Sys.Color.OnSurface,
+                Sys.Color.Secondary, Sys.Color.SecondaryContainer, Sys.Color.OnSecondaryContainer,
+                Sys.Color.OnSurfaceVariant);
+            CaseDefaults.SetColorRoles(_host, false, Sys.Color.Scrim);
         }
         public ProbePoint[] Measure()
         {
@@ -237,7 +260,7 @@ public sealed class ModalWideNavigationRailCases
             points.Add(_label.Probe(_host.Window, "label"));
             if (_config.ObserveInsets)
             {
-                var consumed = _icon.GetValue(Material3Expressive.Foundation.Rendering.MaterialWindowInsets.ConsumedPaddingProperty);
+                var consumed = _icon.GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
                 points.Add(new("consumption", "consumption", "item", [Measurement.Vector("insets", "rect", [consumed.Left, consumed.Top, consumed.Right, consumed.Bottom],
                     "dip", "physical", "properties", "window-insets.consumed", "MaterialWindowInsets.ConsumedPadding", ["left", "top", "right", "bottom"])]));
             }

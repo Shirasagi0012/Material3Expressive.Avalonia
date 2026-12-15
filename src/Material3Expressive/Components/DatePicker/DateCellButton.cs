@@ -86,7 +86,7 @@ internal sealed class DateCellButton : Button
 
     private void Apply(ref AnimatedState<Color>? state, SolidColorBrush brush, Color target, bool animate)
     {
-        if (!animate || Effects is not { Stiffness: > 0, DampingRatio: > 0 } spring)
+        if (!animate || Effects is not { IsReady: true, DampingRatio: > 0 } spring)
         {
             state?.Dispose(); state = null;
             brush.Color = target;

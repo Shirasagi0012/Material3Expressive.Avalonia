@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation;
+using Sys = Material3Expressive.Tokens.MaterialTokens.Sys;
 
 namespace Material3Expressive.Parity;
 
@@ -14,7 +15,7 @@ public sealed record ButtonGroupConfig(bool Rtl = false, int Space = 400, bool F
     string Arrangement = "SpacedBy", string Weights = "none", string Alignment = "Top",
     string Content = "blocks", string Action = "none", int PressIndex = 1,
     double Ratio = .15, double Compression = 24, bool Checked = false, string SpacingAlignment = "Left",
-    int GroupHeight = -1, int MinimumHeight = 0, int MaximumHeight = -1, bool UnboundedWidth = false);
+    int GroupHeight = -1, int MinimumHeight = 0, int MaximumHeight = -1, bool UnboundedWidth = false, bool ExplicitBounds = false);
 
 [ParitySuite("button-group")]
 public sealed class ButtonGroupCases
@@ -61,6 +62,10 @@ public sealed class ButtonGroupCases
                     new(rtl, width, MinimumHeight: height));
             }
             yield return new($"static.{direction}.maxheight-16", "Maximum height limits child measurement", new(rtl, MaximumHeight: 16));
+            yield return new($"static.{direction}.explicit.minimum", "Explicit sizes inherit the row minimum",
+                new(rtl, MinimumHeight: 64, ExplicitBounds: true));
+            yield return new($"static.{direction}.explicit.weight", "Explicit sizes inherit the allocated width and height cap",
+                new(rtl, 241, Weights: "all", MaximumHeight: 16, ExplicitBounds: true));
         }
     }
 
@@ -105,7 +110,7 @@ public sealed class ButtonGroupCases
         var config = writer.Metadata.ReadConfig<ButtonGroupConfig>();
         await using var host = new AvaloniaHost(writer, 420, 240);
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Tokens.MaterialTokens.Sys.Color.SurfaceContainer] = Color.Parse("#F3EDF7");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainer);
         var group = new ButtonGroup
         {
             MaxWidth = config.UnboundedWidth ? double.PositiveInfinity : config.Space,
@@ -142,7 +147,15 @@ public sealed class ButtonGroupCases
             var item = new ButtonGroupCustomItem { CompressionLimit = config.Compression };
             if (config.Content == "blocks")
             {
-                item.Content = new Marker(sizes[index].Width, sizes[index].Height, Brushes.Blue);
+                var marker = new Marker(sizes[index].Width, sizes[index].Height, Brushes.Blue);
+                if (config.ExplicitBounds)
+                {
+                    marker.Width = sizes[index].Width;
+                    marker.Height = sizes[index].Height;
+                    marker.VerticalAlignment = VerticalAlignment.Center;
+                    contentMarkers.Add(marker);
+                }
+                item.Content = marker;
             }
             else
             {

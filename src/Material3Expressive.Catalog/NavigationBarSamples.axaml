@@ -1,0 +1,37 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
+            x:Class="Material3Expressive.Catalog.NavigationBarSamples" Spacing="16">
+    <TextBlock Text="NavigationBar" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <m3:NavigationBar x:Name="DemoNavigationBar">
+        <m3:NavigationBarItem Label="Home" IsSelected="True" Icon="{m3:Symbol HomeAndGarden}" />
+        <m3:NavigationBarItem Label="Search">
+            <m3:NavigationBarItem.Icon>
+                <m3:BadgedBox Content="{m3:Symbol Search}">
+                    <m3:BadgedBox.Badge><m3:Badge Content="99+" /></m3:BadgedBox.Badge>
+                </m3:BadgedBox>
+            </m3:NavigationBarItem.Icon>
+        </m3:NavigationBarItem>
+        <m3:NavigationBarItem Label="Settings" Icon="{m3:Symbol Settings}" />
+    </m3:NavigationBar>
+    <TextBlock Text="Selected labels" m3:MaterialText.Style="{m3:Typography TitleSmall}" />
+    <m3:NavigationBar>
+        <m3:NavigationBarItem Label="Home" AlwaysShowLabel="False" IsSelected="True" Icon="{m3:Symbol HomeAndGarden}" />
+        <m3:NavigationBarItem Label="Search" AlwaysShowLabel="False" Icon="{m3:Symbol Search}" />
+        <m3:NavigationBarItem Label="Settings" AlwaysShowLabel="False" Icon="{m3:Symbol Settings}" />
+        <m3:NavigationBarItem Label="Disabled" AlwaysShowLabel="False" IsEnabled="False" Icon="{m3:Symbol Favorite}" />
+    </m3:NavigationBar>
+    <TextBlock Text="ShortNavigationBar — Top / EqualWeight" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <m3:ShortNavigationBar x:Name="DemoShortNavigationBar">
+        <m3:ShortNavigationBarItem Label="Home" IsSelected="True" Icon="{m3:Symbol HomeAndGarden}" />
+        <m3:ShortNavigationBarItem Label="Search" IsSelected="False" Icon="{m3:Symbol Search}" />
+        <m3:ShortNavigationBarItem Label="Settings" IsSelected="False" Icon="{m3:Symbol Settings}" />
+    </m3:ShortNavigationBar>
+    <TextBlock Text="ShortNavigationBar — Start / Centered" m3:MaterialText.Style="{m3:Typography TitleMedium}" />
+    <m3:ShortNavigationBar Arrangement="Centered">
+        <m3:ShortNavigationBarItem Label="Home" IconPosition="Start" IsSelected="True" IsEnabled="True" Icon="{m3:Symbol HomeAndGarden}" />
+        <m3:ShortNavigationBarItem Label="Search" IconPosition="Start" IsSelected="False" IsEnabled="True" Icon="{m3:Symbol Search}" />
+        <m3:ShortNavigationBarItem Label="Settings" IconPosition="Start" IsSelected="False" IsEnabled="True" Icon="{m3:Symbol Settings}" />
+        <m3:ShortNavigationBarItem Label="Disabled" IconPosition="Start" IsSelected="False" IsEnabled="False" Icon="{m3:Symbol Favorite}" />
+    </m3:ShortNavigationBar>
+</StackPanel>

@@ -5,7 +5,6 @@ using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -16,6 +15,7 @@ using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Foundation.Tokens;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using MaterialSymbols;
 using System.Runtime.InteropServices;
@@ -595,7 +595,7 @@ public class CommandBarThemeTests
             window.RequestedThemeVariant = themeVariant;
         if (includeFluentTheme)
             window.Styles.Add(new FluentTheme());
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         bar.Theme = (ControlTheme)window.FindResource(themeKey)!;
         window.Content = bar;
         window.Show();

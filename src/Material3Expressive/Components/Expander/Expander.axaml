@@ -118,6 +118,7 @@
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}">
             <DockPanel>
+              <Separator x:Name="PART_Divider" DockPanel.Dock="Bottom" />
               <ToggleButton x:Name="ExpanderHeader"
                             Theme="{StaticResource MaterialExpanderHeaderTheme}"
                             DockPanel.Dock="Top"
@@ -144,6 +145,9 @@
           </Border>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^ /template/ Separator#PART_Divider">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
       <!-- Compose AnimatedVisibility in a Column/Row: expand + fade in, shrink + fade out along the
            expand axis, anchored at the header. Specs are the declarations' defaults, i.e. the
            springs Compose's fadeIn/expandVertically/... use. -->
@@ -174,6 +178,11 @@
       <Style Selector="^:right /template/ ca|AnimatedVisibility#PART_ContentHost">
         <Setter Property="Enter"><ca:EnterTransitionGroup><ca:FadeIn /><ca:ExpandHorizontally ExpandFrom="Start" /></ca:EnterTransitionGroup></Setter>
         <Setter Property="Exit"><ca:ExitTransitionGroup><ca:FadeOut /><ca:ShrinkHorizontally ShrinkTowards="Start" /></ca:ExitTransitionGroup></Setter>
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="MaterialDividedExpanderTheme" TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+      <Style Selector="^ /template/ Separator#PART_Divider">
+        <Setter Property="IsVisible" Value="True" />
       </Style>
     </ControlTheme>
   </Styles.Resources>

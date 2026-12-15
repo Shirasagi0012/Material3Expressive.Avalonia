@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 
 namespace Material3Expressive.Catalog;
 
@@ -11,7 +10,6 @@ public partial class DateTimePickerDemo : Window
 {
     public DateTimePickerDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
         Date.SelectedDate=DateOnly.FromDateTime(DateTime.Today);
         Range.SelectedRange=new(Date.SelectedDate,Date.SelectedDate?.AddDays(7));

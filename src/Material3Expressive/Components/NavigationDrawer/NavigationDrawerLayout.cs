@@ -29,13 +29,12 @@ internal sealed class NavigationDrawerLayout : Panel
         var page = Children[0]; var scrim = Children[1]; var sheet = Children[2];
         if (scrim is Border border) border.Background = (Owner as ModalNavigationDrawer)?.ScrimBrush;
         var width = sheet.DesiredSize.Width; var scale = LayoutHelper.GetLayoutScale(this);
-        Owner.AnimatedState?.UpdateAnchors(width, scale);
         var state = Owner.AnimatedState;
-        var offset = state is null ? 0 : MathUtils.RoundToInt(state.OffsetPx) / scale;
+        var offset = state is null ? 0 : MathUtils.RoundToInt(state.LayoutOffset(Owner, width, scale)) / scale;
         var contentX = Owner is ModalNavigationDrawer ? 0 : width + offset;
         page.Arrange(new Rect(contentX, 0, Owner is PermanentNavigationDrawer ? Math.Max(0, finalSize.Width - width) : finalSize.Width, finalSize.Height));
         sheet.Arrange(new Rect(offset, 0, width, sheet.DesiredSize.Height));
-        var fraction = state is null ? 1 : Math.Clamp((state.OffsetPx - state.ClosedPx) / -state.ClosedPx, 0, 1);
+        var fraction = state is null ? 1 : state.ClosedPx == 0 ? 0 : Math.Clamp((state.OffsetPx - state.ClosedPx) / -state.ClosedPx, 0, 1);
         var visible = state is null || (Owner is ModalNavigationDrawer ? fraction != 0 : contentX != 0);
         sheet.Opacity = visible ? 1 : 0;
         sheet.IsHitTestVisible = visible;

@@ -43,7 +43,7 @@ Compose Multiplatform Core `81dc27113bb08670ce8db88a70bdb2bff2328c06`（v1.13.0�
   目标合并、反向中断与 Scope 连接由 AnimatedState 管理；不再由组件手动等帧或启动动画任务。
   detach / 模板替换释放作用域，重挂载按当前目标初始化。
   与普通 Bar 共用[布局属性和模板订阅](../NavigationBar/INTERNALS.md#共享选择动画)。Rail 自行测量与放置，并按最小宽度映射按压位置。
-- 复用共享 ripple 与状态层。MappedInteractionSource 按 token 宽度差的一半映射横坐标，
+- 复用共享 ripple 与状态层。[按压位置](../NavigationItem/INTERNALS.md)按分别舍入的 token 宽度差映射，标准尺寸在整数密度为 `(12, 0)`，
   不减去实际 pill 位置。无标签的 pill/ripple 为圆形；有标签使用 ActiveIndicatorShape。
   透明度在独立合成层处理，避免把 graphicsLayer alpha 提前量化进背景或标签画刷。
   模板布局容器使用透明背景，让整个 Item 矩形参与 hover 与点击命中，包括图标与标签之间的空隙、
@@ -62,7 +62,7 @@ ISelectionProvider 报告状态，不替应用维护互斥。
 
 ## 已确认适配
 
-应用持有选择状态，以内容或模板提供图标和标签。宿主传入物理 WindowInsets，Item 的按压坐标使用固定 `(12, 0)` 偏移。
+应用持有选择状态，以内容或模板提供图标和标签。WindowInsets 采用[窗口默认值](../../../../docs/DECISIONS.md#72-窗口边距的默认来源与选边本轮授权)或宿主的显式物理值。Item 的按压坐标使用固定 `(12, 0)` 偏移。
 
 <a id="2026-11-09窗口-insets-消费接入"></a>
 

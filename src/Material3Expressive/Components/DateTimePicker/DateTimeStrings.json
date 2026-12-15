@@ -2468,7 +2468,7 @@
     "TimePickerMinuteSelection": "Pasirinkite minutes",
     "TimePickerHourSuffix": "{0} val.",
     "TimePicker24HourSuffix": "{0} val.",
-    "TimePickerMinuteSuffix": "%d min.",
+    "TimePickerMinuteSuffix": "{0} min.",
     "TimePickerMinute": "Minutė",
     "TimePickerHour": "Valanda",
     "TimePickerMinuteTextField": "minutės",

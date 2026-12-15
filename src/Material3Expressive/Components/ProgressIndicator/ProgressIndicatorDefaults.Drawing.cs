@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Rendering.SceneGraph;
 using Avalonia.Skia;
 using Avalonia.VisualTree;
+using Material3Expressive.Foundation;
 
 namespace Material3Expressive.Components;
 
@@ -24,8 +25,7 @@ public static partial class ProgressIndicatorDefaults
         ArgumentNullException.ThrowIfNull(owner);
         // Ordinary Avalonia controls mirror their drawing coordinates in RTL. ProgressIndicator
         // bypasses that policy. Account for native mirroring so both receive one physical flip.
-        var mirrored = owner.HasMirrorTransform;
-        foreach (var ancestor in owner.GetVisualAncestors()) mirrored ^= ancestor.HasMirrorTransform;
+        var mirrored = owner.HasMirroredCoordinates();
         context.Custom(new StopIndicatorDrawOperation(owner.Bounds.Size, (float)LayoutHelper.GetLayoutScale(owner),
             (float)stopSize, color, strokeCap, (owner.FlowDirection == FlowDirection.RightToLeft) ^ mirrored));
     }

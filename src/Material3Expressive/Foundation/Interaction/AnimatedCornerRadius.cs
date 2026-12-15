@@ -149,7 +149,7 @@ public sealed class AnimatedCornerRadius : IDisposable
     {
         // Compose's corner interpolation and progress are Float, including each lerp operation.
         var fraction = (float)progress;
-        float Interpolate(double start, double end) => (1f - fraction) * (float)start + fraction * (float)end;
+        float Interpolate(double start, double end) => MathUtils.Lerp((float)start, (float)end, fraction);
         return new CornerRadius(
             Interpolate(from.TopLeft, to.TopLeft),
             Interpolate(from.TopRight, to.TopRight),

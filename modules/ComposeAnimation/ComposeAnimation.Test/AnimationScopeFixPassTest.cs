@@ -96,6 +96,32 @@ public sealed class AnimationScopeFixPassTest
     });
 
     [Fact]
+    public Task AttachedDescendantsAreRebuiltEvenWhenDrainRunsBeforeGet() => OnUi(async () =>
+    {
+        var child = new Border();
+        var parent = new Decorator { Child = child };
+        var window = Show(new StackPanel { Children = { parent } });
+        try
+        {
+            var original = AnimationScope.Get(parent);
+            var oldChild = AnimationScope.Get(child);
+            var changes = new List<AnimationScopeChangedEventArgs>();
+            AnimationScope.AddScopeChangedHandler(child, (_, e) => changes.Add(e));
+
+            await original.Diagnostics.EndAsync();
+            Dispatcher.UIThread.RunJobs();
+            var replacement = AnimationScope.Get(parent);
+            var change = Assert.Single(changes);
+            Assert.Same(oldChild, change.OldScope);
+            Assert.Same(AnimationScope.Get(child), change.NewScope);
+            Assert.Same(replacement, change.NewScope!.Diagnostics.Parent);
+            Assert.Equal(0, window.AnimationRoot.Diagnostics.WindowStaleCount);
+            Assert.Null(window.AnimationRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task Get_FromAHandlerDuringTheDrain_NeverReturnsAnEndedScope() => OnUi(() =>
     {
         var control = new Border();

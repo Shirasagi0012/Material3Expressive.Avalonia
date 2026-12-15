@@ -31,6 +31,24 @@ public class CubicBezierTest
     }
 
     [Fact]
+    public void OppositeArcDirectionsKeepFiniteTangentControlsAtTheCosineLimit()
+    {
+        // In double precision 26 / (sqrt(26) * sqrt(26)) is greater than one.
+        var arc = CubicBezier.CircularArc(Zero, new Point(1, 5), new Point(-1, -5));
+        Assert.Equal(1 - 5 * 4d / 3, arc.Control0.X, 12);
+        Assert.Equal(5 + 4d / 3, arc.Control0.Y, 12);
+        Assert.Equal(-1 - 5 * 4d / 3, arc.Control1.X, 12);
+        Assert.Equal(-5 + 4d / 3, arc.Control1.Y, 12);
+    }
+
+    [Fact]
+    public void CircularArcRejectsAnEndpointAtItsCenter()
+    {
+        Assert.Throws<ArgumentException>(() => CubicBezier.CircularArc(Zero, Zero, P3));
+        Assert.Throws<ArgumentException>(() => CubicBezier.CircularArc(Zero, P0, Zero));
+    }
+
+    [Fact]
     public void DivTest()
     {
         var divCubic = _cubic / 1d;
@@ -110,6 +128,18 @@ public class CubicBezierTest
         Assert.Equal(P3, lineCubic.Anchor1);
         AssertBetween(P0, P3, lineCubic.Control0);
         AssertBetween(P0, P3, lineCubic.Control1);
+    }
+
+    [Fact]
+    public void SamplingAndSplittingKeepAPointExactWithoutFlatteningLoops()
+    {
+        var p = new Point(.5, .5);
+        var constant = new CubicBezier(p, p, p, p);
+        Assert.Equal(p, constant.PointOnCurve(.2));
+        Assert.Equal((constant, constant), constant.Split(.2));
+        var loop = new CubicBezier(p, new Point(0, 0), new Point(1, 0), p);
+        Assert.NotEqual(p, loop.PointOnCurve(.2));
+        Assert.NotEqual(p, loop.Split(.2).Item1.Anchor1);
     }
 
     [Fact]

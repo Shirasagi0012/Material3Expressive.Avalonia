@@ -164,7 +164,7 @@ internal sealed class ComboBoxField : Panel
         foreach (var slot in new[] { _leading, _trailingContent, _prefix, _suffix, _supporting, _placeholder })
             slot.PropertyChanged += SlotChanged;
         UpdateAccessibility();
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("ComboBox");
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "ComboBox");
         _phase = Phase;
         _labelProgress = new Animatable<float>(new FloatConverter(), LabelTarget, VisibilityThresholds.Float);
         _placeholderAlpha = new Animatable<float>(new FloatConverter(), _phase.PlaceholderOpacity(ShowExpandedLabel), VisibilityThresholds.Float);

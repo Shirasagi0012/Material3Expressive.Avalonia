@@ -1,0 +1,12 @@
+<Project>
+    <!-- Raw platform input and the capture dispatcher require the implementation
+         assemblies. Recheck both adapters before accepting another SDK version. -->
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+        <MSBuildWarningsNotAsErrors Condition="'$(AvaloniaPackageVersion)' == '12.1.5'">$(MSBuildWarningsNotAsErrors);AVA3001</MSBuildWarningsNotAsErrors>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="$(MSBuildThisFileDirectory)Input/*.cs" Link="TestSupport/Input/%(Filename)%(Extension)" />
+    </ItemGroup>
+</Project>

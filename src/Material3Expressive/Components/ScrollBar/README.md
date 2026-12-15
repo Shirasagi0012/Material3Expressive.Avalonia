@@ -46,7 +46,8 @@ Compact 下厚度为 6 DIP，最小滑块长为 12 DIP，圆角为 3 DIP。
 
 `MaterialScrollBarTheme` 可通过 BasedOn 派生；特殊形状、反向轨道等需要定制 ControlTheme。
 Material 主题提供水平、垂直右键菜单，沿用原生滚动命令。应用可用 ContextFlyout 替换菜单，
-也可通过资源覆盖菜单文案，例如设置 `StringScrollBarScrollHere` 或 `StringScrollBarPageDown`。
+菜单按主题的界面语言显示。可通过资源覆盖菜单文案，例如设置 `StringScrollBarScrollHere` 或 `StringScrollBarPageDown`。
+本轮授权让翻页按钮的辅助名称也使用对应菜单资源。按部件名或菜单的 AutomationId 定位，英文大小写以菜单为准。
 仅加载 MaterialTheme 不会创建这些基础菜单。无需滚动时的可见性和占位规则由原生
 ScrollViewer 决定，不由颜色反馈改变。
 

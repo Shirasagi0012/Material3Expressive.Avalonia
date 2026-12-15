@@ -24,7 +24,7 @@ public class TooltipPositionTests
     [InlineData(5, true, 52, 100)]
     public void PreferredSide_AndRelativeSides(int side, bool rtl, int x, int y) =>
         Assert.Equal(new PixelPoint(x, y), TooltipPosition.Calculate(new(100, 100, 20, 20),
-            new(300, 240), new(44, 20), (TooltipSide)side, 4, rtl));
+            new(300, 240), new(44, 20), (TooltipAnchorPosition)side, 4, rtl));
 
     [Theory]
     [InlineData(0, 100, 0, 88, 24)]
@@ -37,15 +37,15 @@ public class TooltipPositionTests
     [InlineData(2, 100, 230, 52, 220)]
     public void WindowEdges_FlipPreferredSideThenClamp(int side, int left, int top, int x, int y) =>
         Assert.Equal(new PixelPoint(x, y), TooltipPosition.Calculate(new(left, top, 20, 20),
-            new(300, 240), new(44, 20), (TooltipSide)side, 4, false));
+            new(300, 240), new(44, 20), (TooltipAnchorPosition)side, 4, false));
 
     [Fact]
     public void OversizedPopup_AndZeroViewport_ClampToOrigin()
     {
         Assert.Equal(default, TooltipPosition.Calculate(new(10, 10, 20, 20), new(40, 40),
-            new(80, 80), TooltipSide.Above, 4, false));
+            new(80, 80), TooltipAnchorPosition.Above, 4, false));
         Assert.Equal(default, TooltipPosition.Calculate(new(0, 0, 0, 0), default,
-            new(40, 24), TooltipSide.Right, 4, false));
+            new(40, 24), TooltipAnchorPosition.Right, 4, false));
     }
 
     [Theory]
@@ -73,5 +73,5 @@ public class TooltipPositionTests
     [Fact]
     public void OddPixelExtent_UsesKotlinIntegerDivision() =>
         Assert.Equal(new PixelPoint(96, 72), TooltipPosition.Calculate(new(100, 100, 20, 20),
-            new(300, 240), new(29, 24), TooltipSide.Above, 4, false));
+            new(300, 240), new(29, 24), TooltipAnchorPosition.Above, 4, false));
 }

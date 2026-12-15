@@ -6,12 +6,14 @@ using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Tokens;
 using Material3Expressive.Foundation.Typography;
+using Material3Expressive.Styles;
 using Material3Expressive.Tokens;
 using Xunit;
 using TypographyApi = Material3Expressive.Foundation.Typography.Typography;
@@ -23,7 +25,7 @@ public class TypographyTests
     private static Window Show(Control content)
     {
         var window = new MotionTestWindow { Width = 600, Height = 500 };
-        window.Styles.Add((Avalonia.Styling.Styles)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive/MaterialTheme.axaml")));
+        window.Styles.Add(new MaterialTheme());
         window.Content = content;
         window.Show();
         return window;
@@ -45,6 +47,55 @@ public class TypographyTests
     }
 
     [AvaloniaFact]
+    public void AllStyleFieldsMergeBindAndReachInheritedText()
+    {
+        // Add a non-default value when extending the public style. Discover fields in the
+        // test only, so production projection and compiled bindings remain reflection-free.
+        var expected = new TextStyle
+        {
+            FontFamily = new FontFamily("Roboto"), FontSize = 27, FontWeight = FontWeight.Bold,
+            FontStyle = FontStyle.Italic, FontStretch = FontStretch.Condensed,
+            LineHeight = 34, LineHeightStyle = new LineHeightStyle { TopRatio = .2f },
+            LetterSpacing = 1.25, TextAlignment = TextAlignment.Center, Foreground = Brushes.Blue,
+            TextDecorations = TextDecorations.Underline,
+            Shadow = new TextShadow { Color = Colors.Blue, Offset = new(3, 4), BlurRadius = 1 },
+            TextOptions = new TextOptions { TextRenderingMode = TextRenderingMode.Alias, TextHintingMode = TextHintingMode.Light },
+            FontFeatures = new FontFeatureCollection { FontFeature.Parse("tnum") },
+        };
+        var extension = new TextStyleExtension();
+        var fields = typeof(TextStyle).GetProperties().Where(p => p.CanWrite).ToArray();
+        foreach (var field in fields)
+        {
+            var value = field.GetValue(expected);
+            Assert.True(value is not null, $"Supply a value for {field.Name}.");
+            var input = typeof(TextStyleExtension).GetProperty(field.Name);
+            Assert.NotNull(input);
+            input.SetValue(extension, value);
+        }
+        Assert.Equal(expected, TextStyle.Empty.Merge(expected));
+        Assert.Equal(expected, expected.Merge(TextStyle.Empty));
+
+        var child = new MaterialTextBlock { Text = "42" };
+        var parent = new StackPanel { Children = { child } };
+        using var binding = parent.Bind(MaterialText.StyleProperty, extension.ProvideValue(new StubServiceProvider()));
+        var window = Show(parent);
+        try
+        {
+            Assert.Equal(expected, MaterialText.GetStyle(parent));
+            foreach (var field in fields)
+            {
+                var property = typeof(MaterialText).GetField(field.Name + "Property")?.GetValue(null) as AvaloniaProperty
+                    ?? AvaloniaPropertyRegistry.Instance.FindRegistered(typeof(TextBlock), field.Name);
+                Assert.NotNull(property);
+                Assert.Equal(field.GetValue(expected), child.GetValue(property));
+                if (property != TextElement.ForegroundProperty) // Label color has its own animation.
+                    Assert.True(TextFieldLabelPresenter.IsEndpointProperty(property), field.Name);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void CompiledXaml_RolesResourcesDerivationAndNestedDefaults()
     {
         var panel = (StackPanel)AvaloniaXamlLoader.Load(new Uri("avares://Material3Expressive.Tests/Fixtures/Typography.axaml"));
@@ -53,6 +104,9 @@ public class TypographyTests
         {
             var bound = panel.FindControl<TextBlock>("Bound")!;
             Assert.Equal(26, bound.FontSize);
+            Assert.Equal(TextRenderingMode.Alias, TextOptions.GetTextRenderingMode(bound));
+            Assert.Equal(TextHintingMode.Light, TextOptions.GetTextHintingMode(bound));
+            Assert.Equal(TextDecorationLocation.Underline, Assert.Single(bound.TextDecorations!).Location);
             Assert.Equal(FontStyle.Italic, bound.FontStyle);
             Assert.Equal(FontStretch.Condensed, bound.FontStretch);
             Assert.Equal(TextAlignment.Center, bound.TextAlignment);
@@ -66,6 +120,10 @@ public class TypographyTests
             Assert.Equal(22, panel.FindControl<TextBlock>("Derived")!.FontSize);
             Assert.Equal(25, panel.FindControl<TextBlock>("Resource")!.FontSize);
             Assert.Equal(31, panel.FindControl<TextBlock>("Resource")!.LineHeight);
+            Assert.Equal(new LineHeightStyle { TopRatio = .25f, Trim = LineHeightTrim.FirstLineTop },
+                panel.FindControl<MaterialTextBlock>("Lead")!.LineStyle);
+            Assert.Equal(new TextShadow { Offset = new(1, 2), BlurRadius = 1.5, Color = Color.FromUInt32(0x80000000) },
+                MaterialText.GetShadow(panel.FindControl<MaterialTextBlock>("Lead")!));
             var colored = panel.FindControl<TextBlock>("Colored")!;
             Assert.Equal(25, colored.FontSize);
             panel.Resources["Custom"] = new TextStyle { FontSize = 28 };
@@ -82,6 +140,42 @@ public class TypographyTests
             Assert.Equal(27, panel.FindControl<TextBlock>("Derived")!.FontSize);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void DecorationCollectionCanBeOverriddenClearedAndRestoredOnALiveRun()
+    {
+        var run = new Run("42");
+        var text = new MaterialTextBlock();
+        text.Inlines!.Add(run);
+        var panel = new StackPanel { Children = { text } };
+        MaterialText.SetStyle(panel, new TextStyle { TextDecorations = TextDecorations.Underline });
+        var window = Show(panel);
+        try
+        {
+            Assert.Same(TextDecorations.Underline, Decorations());
+            text.TextDecorations = TextDecorations.Overline;
+            MaterialText.SetStyle(panel, new TextStyle { TextDecorations = TextDecorations.Strikethrough });
+            Assert.Same(TextDecorations.Overline, Decorations());
+            text.ClearValue(TextBlock.TextDecorationsProperty);
+            Assert.Same(TextDecorations.Strikethrough, Decorations());
+            MaterialText.SetStyle(text, new TextStyle { TextDecorations = [] });
+            Assert.Empty(Decorations()!);
+            MaterialText.SetStyle(text, TextStyle.Empty);
+            Assert.Same(TextDecorations.Strikethrough, Decorations());
+            MaterialText.SetStyle(panel, null);
+            Assert.Null(Decorations());
+        }
+        finally { window.Close(); }
+
+        TextDecorationCollection? Decorations()
+        {
+            window.UpdateLayout();
+            var line = Assert.Single(text.TextLayout.TextLines);
+            var shaped = Assert.Single(line.TextRuns.OfType<ShapedTextRun>());
+            Assert.Equal("42", shaped.Text.ToString());
+            return shaped.Properties.TextDecorations;
+        }
     }
 
     [AvaloniaFact]
@@ -255,6 +349,39 @@ public class TypographyTests
         var window = Show(text);
         try { Assert.Equal(23, text.FontSize); }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ButtonAndRoleAgreeWhenEmSpacingUsesAnAliasedFontScale()
+    {
+        var label = new TextBlock { Text = "Preview" };
+        var button = new Button { Content = label };
+        var preference = new MaterialTokenKey<double>("app.font-scale");
+        button.Resources[preference] = 1.5d;
+        button.Resources[MaterialTokens.Sys.TypeScale.FontScale] = new TokenRef(preference);
+        button.Resources[MaterialTokens.Sys.TypeScale.LabelLarge.LetterSpacing] =
+            TextUnit.Em(0.1, MaterialTokens.Sys.TypeScale.LabelLarge.Size);
+        var window = Show(button);
+        try
+        {
+            Verify(21);
+            button.Resources[preference] = 2d;
+            Flush();
+            Verify(28);
+            button.Resources.Remove(MaterialTokens.Sys.TypeScale.FontScale);
+            Flush();
+            Verify(14);
+        }
+        finally { window.Close(); }
+
+        void Verify(double size)
+        {
+            var role = TypographyApi.GetStyle(button, TypographyRole.LabelLarge);
+            Assert.Equal(size, role.FontSize);
+            Assert.Equal(size * 0.1, role.LetterSpacing);
+            Assert.Equal(size, label.FontSize);
+            Assert.Equal(size * 0.1, label.LetterSpacing);
+        }
     }
 
     [AvaloniaFact]

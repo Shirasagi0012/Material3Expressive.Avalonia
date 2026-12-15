@@ -29,7 +29,7 @@ public sealed class TooltipLabelCases
 
     public static IEnumerable<CaseData<TooltipLabelConfig>> DynamicConfigurations()
     {
-        foreach (var action in new[] { "overlap", "cancel", "identity", "focus", "source", "outside", "persistent", "resize", "transform", "ancestor-transform", "detach" })
+        foreach (var action in new[] { "composition", "overlap", "cancel", "identity", "focus", "source", "outside", "persistent", "resize", "transform", "ancestor-transform", "detach" })
         foreach (var rtl in new[] { false, true })
             yield return Data($"dynamic.{action}.{(rtl ? "rtl" : "ltr")}",
                 new(Persistent: action is "persistent" or "resize" or "transform" or "ancestor-transform", Rtl: rtl, Action: action));
@@ -46,8 +46,7 @@ public sealed class TooltipLabelCases
         var config = writer.Metadata.ReadConfig<TooltipLabelConfig>();
         await using var host = new AvaloniaHost(writer, 256, 192);
         CaseDefaults.SetThemeColors(host, config.Dark);
-        host.Window.Resources[Sys.Color.InverseSurface] = Color.Parse(config.Dark ? "#E6E0E9" : "#322F35");
-        host.Window.Resources[Sys.Color.InverseOnSurface] = Color.Parse(config.Dark ? "#322F35" : "#F5EFF7");
+        CaseDefaults.SetColorRoles(host, config.Dark, Sys.Color.InverseSurface, Sys.Color.InverseOnSurface);
         var source = new MaterialInteractionSource();
         var marker = new Marker { PreferredSize = new Size(config.ContentWidth, config.ContentHeight) };
         var tip = new PlainTooltip { Content = marker };
@@ -87,6 +86,28 @@ public sealed class TooltipLabelCases
         void Emit(string id, MaterialInteractionEvent interaction) => Change(id, () => source.Emit(interaction));
         switch (config.Action)
         {
+            case "composition":
+                void Request(string id, Action action)
+                {
+                    time += 16000;
+                    host.AdvanceTo(time);
+                    action();
+                    writer.Record(time, "mutation", id);
+                    host.Draw();
+                    Sample($"{id}-requested");
+                    host.Frame(time);
+                    Sample($"{id}-committed");
+                }
+                Request("open", () => source.Emit(hover));
+                Request("close", () => source.Emit(new MaterialInteractionEvent.HoverExit(hover)));
+                Request("cancel", () =>
+                {
+                    source.Emit(press);
+                    source.Emit(new MaterialInteractionEvent.CancelPress(press));
+                });
+                Request("drag", () => source.Emit(drag));
+                Request("replace", () => label.InteractionSource = new MaterialInteractionSource());
+                break;
             case "overlap":
                 Emit("hover", hover); Emit("press", press); Emit("drag", drag);
                 Emit("hover-exit", new MaterialInteractionEvent.HoverExit(hover));

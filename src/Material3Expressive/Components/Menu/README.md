@@ -1,7 +1,7 @@
 # Menu
 
 库提供独立 DropdownMenu / DropdownMenuPopup、带开闭动画的 MaterialMenuFlyout，以及 Avalonia 原生 ContextMenu / MenuFlyout / Menu 的 Material 主题。
-先完成[公共接入](../../../../docs/GETTING_STARTED.md)并初始化窗口动画作用域。
+先完成[公共接入](../../../../docs/GETTING_STARTED.md)。
 
 ## 基础用法
 
@@ -54,7 +54,8 @@ private void Copy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 ```xml
 <Button Content="原生菜单">
   <Button.Flyout>
-    <m3:MaterialMenuFlyout m3:MenuAppearance.ColorStyle="Vibrant">
+    <m3:MaterialMenuFlyout m3:MenuAppearance.ColorStyle="Vibrant"
+                           m3:MenuAppearance.AnimateSubmenus="True">
       <MenuItem Header="只读" ToggleType="CheckBox" IsChecked="True" StaysOpenOnClick="True"
                 m3:MenuAppearance.SupportingText="保护文件内容"
                 m3:MenuAppearance.TrailingContent="{m3:Symbol Lock}" />
@@ -69,10 +70,14 @@ private void Copy(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
 
 后续片段沿用基础示例命名空间。Baseline 的资源名为 MaterialBaselineMenuTheme，默认 Vertical 为 MaterialVerticalMenuTheme。
 `MaterialMenuFlyout` 继承 `MenuFlyout`，可继续使用 `Button.Flyout`、`ContextFlyout`、`ShowAt(anchor)`、
-`Hide()` 和 `IsOpen` 绑定。`IsOpen` 表达目标状态；只读 `IsPresented` 在退出完成前保持 true。
+`Hide()` 和 `IsOpen` 绑定。`IsOpen` 表达目标状态，只读 `IsPresented` 在退出完成前保持 true。
+
+本轮授权将交互结束时机与关闭请求对齐。接受关闭后，退出层不会再次响应点击或 Enter，已展开的子菜单也开始关闭。需要继续交互的应用可取消 Closing 或重新打开菜单。
 退出中向同一锚点 `ShowAt` 或将 `IsOpen` 设为 true 会反向进入；向另一个锚点 `ShowAt` 会结束旧呈现，
 再从新锚点进入。`Closing` 可取消关闭，`Closed` 在退出完成后触发；锚点卸载立即释放弹层。
-无需修改菜单项目、命令或选择模型；从原生 `MenuFlyout` 迁移仅需更换 flyout 类型。
+无需修改菜单项目、命令或选择模型。从原生 `MenuFlyout` 迁移仅需更换 flyout 类型。
+本轮授权修正了入场中关闭又重开的焦点丢失。同一锚点反向打开时，键盘可继续操作先前聚焦的项目。
+关闭时若已把焦点移到其他控件，菜单不会夺回焦点。
 `Opening` 会在退出中重开时触发，`Opened` 只表示实际弹层建立，不随同一弹层的反向过渡再次触发。
 原生项目的业务选择使用 IsChecked，IsSelected 表达导航位置。InputGesture、Command、StaysOpenOnClick 和 GroupName 遵循原生语义。
 Vertical 项的 CheckBox / Radio 在未提供 Icon 时会展开、淡入选中勾，取消选择时反向退出；快速切换保留正在运行的过渡。
@@ -181,6 +186,12 @@ MenuAppearance.ColorStyle 可从 Popup 传到组和项目。Padding、CornerRadi
 Offset 使用 DIP，X 随 RTL 反向，PositionProvider 使用物理像素。AnchorPosition 的 Left / Right 与逻辑 Start / End 行为一致。
 DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
+本轮授权变更让 DropdownMenuPopup、DropdownMenu 和 ExposedDropdownMenu 默认避开系统栏，软键盘不影响菜单的可用范围。
+自定义 PositionProvider 收到的锚点和返回的位置均以安全区的物理左上角为原点，WindowSize 为其像素尺寸。
+需要窗口捕获保护时，可在打开前设置 [RequireCaptureProtection](../../Foundation/Overlays/README.md#窗口捕获保护本轮授权)。系统无法确认保护时，IsCaptureBlocked 为 true，菜单不接管焦点也不呈现。保护作用于整个窗口，持续至销毁。
+原先自行扣除边距的应用可移除重复转换，或设置 `UsePlatformInsets="False"` 保留整个客户区坐标。
+`ClippingEnabled="False"` 只关闭最终裁剪。[自定义宿主可覆盖系统边距](../../Foundation/Overlays/README.md#系统安全区与软件键盘本轮授权)。
+
 原生 Vertical 项支持 `MenuAppearance.SupportingText` / `SupportingTextTemplate` 和
 `MenuAppearance.TrailingContent` / `TrailingContentTemplate`。辅助文字使用 BodyMedium，位于标题下方；
 尾部小内容居中。只设置模板也会显示对应槽。
@@ -192,6 +203,20 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 原生菜单保留 ItemsSource、ItemTemplate、显式 ItemContainerTheme 和 MenuItem.Theme。
 菜单栏可直接组合原生 MenuItem，标签中的下划线定义访问键。
+同一窗口只放一个主菜单，以免后挂载的 Menu 接管原生 Alt 入口。
+
+本轮授权保留 `MaterialMenuBarItemTheme` 作为公开的顶级项目主题。菜单栏默认透明。
+需要容器外观时，直接在原生 Menu 上指定可选主题即可。
+
+```xml
+<Menu Theme="{DynamicResource MaterialContainedMenuBarTheme}">
+  <MenuItem Header="_File"><MenuItem Header="_Open" Command="{Binding OpenCommand}" /></MenuItem>
+</Menu>
+```
+
+菜单栏使用 `Comp.Menu.ContainedBarContainer`、`ContainedBarShape`、`ContainedBarPadding`。
+原来手写外观的应用可移除对应的 Background、CornerRadius 和 Padding，让主题生效。
+保留的局部值仍优先，清除 Theme 即可恢复默认外观。
 
 ```xml
 <Menu>
@@ -205,10 +230,14 @@ DropdownMenu.ScrollOffset 可双向绑定，MaxHeight 限制视口。
 
 ## 使用限制与注意事项
 
-独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。平台系统 inset 和预测返回尚未提供。
-原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的开闭动画仅覆盖顶级弹层，
-子菜单开闭动画及原生 flyout 的组级形变尚未提供。普通 MenuFlyout 保留原有静态弹层。
-菜单栏沿用 Alt 访问键与方向键，当前原生版本的 F10 激活尚未实现。菜单栏主题的维护状态见 [INTERNALS.md](INTERNALS.md)。
+独立菜单使用当前窗口的 PopupOverlayLayer，自定义窗口模板需提供 PART_VisualLayerManager。本轮授权让可聚焦菜单先于父对话框处理系统返回。
+设 `DismissOnBack="False"` 会消费本次返回且不请求关闭。需要同步关闭父层时，可在菜单的 DismissRequested 中显式更新父层状态。
+有连续返回事件的宿主可接入 [OverlayBackGesture](../../Foundation/Overlays/README.md#连续返回本轮授权)，在实际菜单轴心预览缩放，取消不触发关闭请求。
+原生菜单主层和子菜单采用无阴影外观，独立菜单保留 Material 阴影。MaterialMenuFlyout 的顶层使用开合动画。普通 MenuFlyout 保留原有静态顶层。子菜单动画可分别启用。
+菜单栏沿用原生 Alt、访问键和方向键。本轮授权增加可选的 F10 激活，在主菜单设置
+`<Menu m3:MenuAppearance.ActivateOnF10="True">` 即可。按下并松开 F10 进入菜单，再次按 F10 或 Escape 退出。
+焦点仍在菜单内时返回原控件。已处理的按键、应用 KeyBinding、Shift+F10 和其他弹层内的输入保持原行为。
+默认值为 False，清除此属性即可停用。
 
 [MenuDemo](../../../Material3Expressive.Catalog/MenuDemo.axaml)展示独立和原生菜单，[MenuBarDemo](../../../Material3Expressive.Catalog/MenuBarDemo.axaml)展示菜单栏。
 内部机制、已确认适配和验证范围见 [INTERNALS.md](INTERNALS.md)。
@@ -237,3 +266,35 @@ Catalog Standard 的 Read only 项展示切角选中动画。
 原生 Expressive 项还支持 `m3:MenuAppearance.HorizontalArrangement="SpaceBetween"`，
 或与独立项相同的 SpacedHorizontalArrangement 对象。它排列真实存在的 leading、正文和尾部组合槽，
 不拆分尾部快捷键与子菜单箭头。null 恢复默认首尾布局，Baseline/MenuBar 忽略此属性。
+
+### 半透明时的边缘
+
+本轮授权修正了 DropdownMenuPopup 和 MaterialMenuFlyout 淡入淡出时的像素边界。需要始终显示的阴影或装饰应在内容内留出空间。
+完全不透明时撤销这层临时裁剪。已有自定义 Clip 仍生效。
+
+本轮授权让窗口内 MaterialMenuFlyout 的弹簧放大部分完整显示。需要原有硬边界时，在
+`flyout.Popup.Styles` 中显式为 `OverlayPopupHost` 设置 `ClipToBounds=True`。系统独立窗口仍受其客户区限制。
+
+MaterialMenuFlyout 在动画中整体淡入淡出，重叠内容不会透出下层颜色。自定义呈现器若曾为逐层混色补偿，
+请移除补偿并对照中间帧。指定的原生 Placement 仍生效，即使独立菜单在同一锚点选择其他方向。
+
+## 原生分组（本轮授权）
+
+为 `MenuFlyout` 或 `MaterialMenuFlyout` 设置分组主题。每个可见的 `Separator` 或 `Header="-"` 开始下一组。连续、首尾和隐藏的分隔符不会生成空组。位置、数据绑定、命令和选择仍使用原生项目索引，包括分隔符所占的位置。
+
+```xml
+<m3:MaterialMenuFlyout FlyoutPresenterTheme="{StaticResource MaterialGroupedMenuTheme}">
+    <MenuItem Header="打开" Command="{Binding OpenCommand}" />
+    <MenuItem Header="保存" Command="{Binding SaveCommand}" />
+    <Separator />
+    <MenuItem Header="只读" ToggleType="CheckBox" StaysOpenOnClick="True" />
+</m3:MaterialMenuFlyout>
+```
+
+分组主题将原分隔线替换为组间距和独立形变的圆角背景。指针离开经过的组后，该组变为非活动形状。移除 FlyoutPresenterTheme 或使用 MaterialVerticalMenuTheme 即恢复原分隔线。子菜单独立使用原主题，也可开启下文的开合动画。
+
+## 原生子菜单开合（本轮授权）
+
+在使用 Material 主题的 `Menu`、`ContextMenu`、`MenuFlyout` 或单个 `MenuItem` 上设置 `m3:MenuAppearance.AnimateSubmenus="True"`。整棵子树继承设置，单项可设为 False 覆盖。设置在下一次打开弹层时读取。
+
+使用 `MenuItem.IsSubMenuOpen` 观察请求。关闭请求立即取消选中并停止命中，实际 `Popup.Closed` 在动画结束后触发一次。退出途中重开复用原来的弹层。依赖即时关闭事件的调用方保留默认 False 即可。自定义菜单项模板仍可使用普通 Popup。

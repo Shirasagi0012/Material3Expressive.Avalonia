@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -15,7 +14,7 @@ namespace Material3Expressive.Components;
 /// <summary>Applies pull-to-refresh input to scrollable content without adding an indicator.</summary>
 /// <remarks>Automatically connects the unique physical Material ScrollViewer in its content.
 /// RefreshEnabled gates pulling independently of the enabled state of the content.</remarks>
-public class PullToRefreshHost : ContentControl, IPullToRefreshScrollHost
+public class PullToRefreshHost : ContentControl, IPullToRefreshScrollHost, IMaterialNestedScrollConnection
 {
     public static readonly StyledProperty<IPullToRefreshState?> StateProperty =
         AvaloniaProperty.Register<PullToRefreshHost, IPullToRefreshState?>(nameof(State));
@@ -47,6 +46,24 @@ public class PullToRefreshHost : ContentControl, IPullToRefreshScrollHost
     Control IPullToRefreshScrollHost.Control => this;
     IPullToRefreshState IPullToRefreshScrollHost.EffectiveState => ActualState;
     internal PullToRefreshScrollBehavior ScrollBehavior => _behavior;
+
+    float IMaterialNestedScrollConnection.OnPreScroll(Orientation axis, float available, bool isUserInput)
+    {
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        return _attachedState is not null && axis == Orientation.Vertical ? _behavior.OnPreScroll(available / scale, isUserInput) * scale : 0;
+    }
+
+    float IMaterialNestedScrollConnection.OnPostScroll(Orientation axis, float consumed, float available, bool isUserInput)
+    {
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        return _attachedState is not null && axis == Orientation.Vertical ? _behavior.OnPostScroll(available / scale, isUserInput) * scale : 0;
+    }
+
+    async Task<float> IMaterialNestedScrollConnection.OnPreFlingAsync(Orientation axis, float available, CancellationToken token)
+    {
+        var scale = (float)LayoutHelper.GetLayoutScale(this);
+        return _attachedState is not null && axis == Orientation.Vertical ? await _behavior.OnPreFlingAsync(available / scale, token) * scale : 0;
+    }
 
     static PullToRefreshHost()
     {
@@ -170,7 +187,6 @@ internal sealed class PullToRefreshScrollConnection : IDisposable
     private readonly ScrollViewerPresenter _presenter;
     private readonly PullToRefreshScrollBehavior _behavior;
     private readonly IDisposable _registration;
-    private readonly IDisposable? _touchSlopContribution;
     private MaterialScrollCoordinator.Registration? _participant;
     private PullScrollConfiguration? _configuration;
     private long _generation;
@@ -182,7 +198,6 @@ internal sealed class PullToRefreshScrollConnection : IDisposable
         ScrollViewerPresenter presenter, PullToRefreshScrollBehavior behavior)
     {
         _owner = owner; _viewer = viewer; _presenter = presenter; _behavior = behavior;
-        _touchSlopContribution = presenter.SetValue(ScrollPresenter.VerticalTouchSlopProperty, 18d, BindingPriority.Template);
         viewer.AddHandler(InputElement.PointerPressedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerMovedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, BeforeInput, RoutingStrategies.Tunnel, true);
@@ -220,12 +235,8 @@ internal sealed class PullToRefreshScrollConnection : IDisposable
 
     internal async Task<double> ConsumeReleaseAsync(double velocity, CancellationToken cancellationToken)
     {
-        var offered = (float)-velocity;
-        var consumed = await _behavior.OnPreFlingAsync(offered, cancellationToken);
-        // Pull consumes either zero or the whole offered velocity. Preserve that
-        // relation across Float conversion instead of returning its rounded magnitude.
-        return consumed == offered && offered != 0 ? velocity :
-            Math.Clamp(-(double)consumed, Math.Min(0, velocity), Math.Max(0, velocity));
+        var consumed = await _behavior.OnPreFlingAsync((float)-velocity, cancellationToken);
+        return MaterialScrollCoordinator.ConsumedVelocity(velocity, consumed);
     }
 
     private PullScrollConfiguration ReadConfiguration()
@@ -275,6 +286,5 @@ internal sealed class PullToRefreshScrollConnection : IDisposable
         _viewer.RemoveHandler(InputElement.PointerMovedEvent, BeforeInput);
         _viewer.RemoveHandler(InputElement.PointerWheelChangedEvent, BeforeInput);
         _registration.Dispose();
-        _touchSlopContribution?.Dispose();
     }
 }

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -30,8 +29,7 @@ public sealed class BottomSheetScrollCases
         var c = writer.Metadata.ReadConfig<BottomSheetScrollConfig>();
         await using var host = new AvaloniaHost(writer, 240, 480, new ManualTimeProvider());
         CaseDefaults.SetThemeColors(host, false);
-        host.Window.Resources[Sys.Color.SurfaceContainerLow] = Color.Parse("#F7F2FA");
-        host.Window.Resources[Sys.Color.OnSurfaceVariant] = Color.Parse("#49454F");
+        CaseDefaults.SetColorRoles(host, false, Sys.Color.SurfaceContainerLow, Sys.Color.OnSurfaceVariant);
         host.Window.FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         var state = new SheetState(c.Action == "fling-down" ? SheetValue.Expanded : SheetValue.PartiallyExpanded);
         var viewer = new ScrollViewer
@@ -60,10 +58,6 @@ public sealed class BottomSheetScrollCases
         var root = new Grid { Background = Brushes.White, Children = { owner } };
         host.Mount(root); host.Frame(-1000); host.Frame(0);
         if (c.Action == "fling-down") { viewer.Offset = new Vector(0, 80); host.Draw(); }
-        using var touch = Activator.CreateInstance<TouchDevice>();
-        var impl = typeof(TopLevel).GetProperty("PlatformImpl", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(host.Window)!;
-        var inputRoot = (IInputRoot)impl.GetType().GetProperty("InputRoot")!.GetValue(impl)!;
-        var input = (Action<RawInputEventArgs>)impl.GetType().GetProperty("Input")!.GetValue(impl)!;
         void Sample(string id) => writer.Submit(host.Snapshot(id, id,
             [new ProbePoint("sheet", "bottom-sheet-scroll", null,
                 [Measurement.Numeric("offset", state.CurrentOffset, "dip"), Measurement.Numeric("body-offset", viewer.Offset.Y, "dip"),
@@ -86,8 +80,7 @@ public sealed class BottomSheetScrollCases
             if (y is { } position)
             {
                 var type = time == 16000 ? RawPointerEventType.TouchBegin : time == release ? RawPointerEventType.TouchEnd : RawPointerEventType.TouchUpdate;
-                input((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), touch,
-                    (ulong)(1000 + time / 1000), inputRoot, type, new Point(60, position), RawInputModifiers.None, 1L)!);
+                host.SendTouch(type, new Point(60, position));
                 writer.Record(time, "input", $"touch {type} (60,{position})"); host.Draw();
             }
             if (time == 208000 && c.Action == "detach") { root.Children.Clear(); writer.Record(time, "mutation", "detach sheet"); }

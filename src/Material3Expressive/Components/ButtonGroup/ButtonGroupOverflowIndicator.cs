@@ -1,10 +1,9 @@
 // ButtonGroup.kt / ButtonGroupDefaults.OverflowIndicator. Apache-2.0.
-using System.Globalization;
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using Material3Expressive.Foundation;
 using Material3Expressive.Foundation.Interaction;
 using Material3Expressive.Foundation.Rendering;
 
@@ -46,21 +45,8 @@ public class ButtonGroupOverflowIndicator : TemplatedControl
 
 internal static class ButtonGroupOverflowDescription
 {
-    // Fixed Core material3/l10n/Translations.kt and ButtonGroupMoreOptions entries.
-    private static readonly Dictionary<string, string> Translations = Load();
+    private static readonly MaterialTranslations Strings = new("Material3Expressive.Components.ButtonGroup.ButtonGroupStrings.json");
 
-    private static Dictionary<string, string> Load()
-    {
-        using var stream = typeof(ButtonGroupOverflowIndicator).Assembly.GetManifestResourceStream(
-            "Material3Expressive.Components.ButtonGroup.ButtonGroupMoreOptions.json")!;
-        return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
-    }
-
-    public static readonly FuncValueConverter<string?, string> Localize = new(description =>
-    {
-        if (description is not null) return description;
-        for (var culture = CultureInfo.CurrentUICulture; culture.Name.Length > 0; culture = culture.Parent)
-            if (Translations.TryGetValue(culture.Name, out var value)) return value;
-        return Translations["en"];
-    });
+    public static readonly FuncValueConverter<string?, string> Localize =
+        new(description => description ?? Strings.Get("ButtonGroupMoreOptions"));
 }

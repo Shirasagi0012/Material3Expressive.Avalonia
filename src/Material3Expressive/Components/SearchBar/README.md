@@ -4,7 +4,7 @@
 
 ## 基础用法
 
-加载 `MaterialTheme`，窗口按项目约定初始化动画作用域后使用：
+先加载 `MaterialTheme`。
 
 ```xml
 <m3:DockedSearchBar xmlns:m3="https://github.com/Shirasagi0012/Material3Expressive.Avalonia"
@@ -51,6 +51,11 @@
 输入字段自动展开共享状态，也可调用 `await state.AnimateToExpandedAsync()`；选中结果后调用 `await state.AnimateToCollapsedAsync()`。Escape 和弹层外按下自动收起；结束后恢复之前的焦点。弹层声明本身不占布局空间。Catalog 的 **Search popup** 展示过滤、选中、主题及 RTL 切换，可用 `--search-popup` 单独启动。
 
 停靠弹层默认跟随锚点。设置 `ClippingEnabled="True"` 后，靠近窗口边缘时会整体向内移动，以保留输入和结果区域。带间隙变体使用透明遮罩时遵循同一规则；有色遮罩覆盖窗口时，输入和结果仍相对遮罩按锚点定位。
+
+停靠弹层默认在系统栏内定位，另在表面外侧为软键盘留白。宿主已完成其中某一步时，分别设置
+`UsePlatformInsets="False"` 或 `UseSoftwareKeyboardInset="False"`。两项都关闭可恢复先前的客户区坐标和高度。
+本轮授权下，替换停靠模板时请保留包裹 `PART_Surface` 的 `PART_KeyboardPadding` Border，
+将显式宽高和上下限绑定在这层。全屏搜索仍通过 `WindowInsets` 控制内部留白。
 
 `UsePlatformDefaultWidth="True"` 可限制停靠弹层宽度。窗口短边不足 480 DIP 时上限为 320 DIP，达到 480 / 600 DIP 后分别为 440 / 580 DIP，均受实际可用宽度约束。有色遮罩随弹层一起限宽；按下遮罩外部遵循 `DismissOnPointerOutside`。全屏搜索始终使用整个客户区。
 
@@ -103,7 +108,9 @@ FullScreenSearch.State = state;
 输入和结果槽按前面示例提供，返回按钮调用状态的收起方法。停靠与间隙变体沿固定上游内部返回处理器始终响应 Escape/返回，不提供这两个开关。
 `WithGap` 的有色遮罩属于弹层内部的可点击内容，
 仍在点击释放时关闭，不受 `DismissOnPointerOutside` 控制；将 `DropdownScrimColor="Transparent"` 后，外部按下才由该开关控制。
-全屏覆盖客户区，因此同一窗口内通常没有可供点击的“弹层外”区域。停靠弹层默认拦截边界外的输入。将 `ConsumePointerInputOutside="False"` 后，底层按钮可以收到同一次按下、释放和点击；`DismissOnPointerOutside` 独立决定是否同时请求关闭。有色遮罩属于弹层，点击遮罩仍由遮罩处理。
+全屏覆盖客户区，因此同一窗口内通常没有可供点击的“弹层外”区域。
+
+普通停靠和带间隙停靠搜索默认接管键盘。若希望保留页面输入框的焦点，设置 `IsPopupFocusable="False"`。未处理的 Escape 和返回仍可收起搜索。全屏搜索始终接管键盘。停靠弹层的 `ConsumePointerInputOutside` 未设置时跟随 `IsPopupFocusable`。将 `ConsumePointerInputOutside="False"` 后，底层按钮可以收到同一次按下、释放和点击；`DismissOnPointerOutside` 独立决定是否同时请求关闭。有色遮罩属于弹层，点击遮罩仍由遮罩处理。
 Catalog 各新版搜索窗口提供外部点击策略开关，全屏窗口同时启用 Escape 开关。
 
 搜索顶栏可代替上述收起表面，继续和独立展开弹层共享状态：
@@ -141,13 +148,10 @@ null 使用原有 `CornerRadius`。`AppBarWithSearch.Shape` 定义内部搜索�
 </m3:SearchBar>
 ```
 
-全屏两种变体把 `Shape` 作为收起形状：输入裁剪始终跟随当前 Shape，动画表面在进度小于 0.5
-使用本次打开时记住的 Shape，达到 0.5 切换为矩形。运行中替换 Shape 不更新这个已记住的表面；
-关闭重开或密度变化后重新捕获。即使显式设置 50% 圆角，也按自定义形状分支处理；
-只有默认 Full 形状连续收为矩形，起始圆角半径在 Standard 下为 28 DIP，Compact 下为 16 DIP。Catalog 各搜索弹层示例提供“切角 / 默认形状”切换。
-
-已知边界：打开期间从默认 Shape 切为自定义 Shape，固定 Core 的表面更新与上述本地记忆行为仍有差异；
-关闭后设置并重新打开可重新捕获。切角之间的替换已验证；此默认到自定义的运行中迁移尚未达到双端一致。
+全屏两种变体都用当前 `Shape` 裁剪输入。动画表面在默认与显式形状之间切换时同步更新，
+输入焦点不变。两种显式形状之间替换时，表面继续使用进入显式分支时的轮廓，重开或密度变化后重新取得。
+显式形状（包括 50% 圆角）在进度达到 0.5 时切换为矩形。默认 Full 从 28 DIP 连续收为矩形。
+Catalog 搜索弹层示例提供“切角 / 默认形状”切换。若需整次打开沿用默认外观，可在关闭后再设置 `Shape`。
 
 `MaterialInteraction.FocusFeedback="InsetRing"` 为新版输入启用键盘内缩焦点环；可继承容器配置，圆角跟随输入的 `CornerRadius`，描边颜色和尺寸沿用共享焦点环配置。Catalog 搜索弹层示例可切换焦点反馈。
 
@@ -173,9 +177,13 @@ null 使用原有 `CornerRadius`。`AppBarWithSearch.Shape` 定义内部搜索�
 | `ExpandedFullScreenSearchBar` | 表面从锚点扩展至客户区；含分隔线 | Escape、应用返回按钮或选中结果 |
 | `ExpandedFullScreenContainedSearchBar` | 全客户区表面淡入；输入左右 8 DIP、顶部 4 DIP；无分隔线 | 同上 |
 
-全屏的 `WindowInsets` 为物理左/上/右/下安全边距，桌面默认零；排除祖先已经消费的边距，再把消费结果传递给嵌套内容。顶部边距随进度插值，左右和底部边距保留上游布局顺序。全屏内的空白区域不会触发外部关闭。contained 表面默认 SurfaceContainerLow，输入颜色由输入槽配置。
+全屏的 `WindowInsets` 为物理左/上/右/下安全边距。两种全屏搜索默认取当前窗口安全区与停靠键盘遮挡的逐边最大值。可以分别关闭 `UsePlatformInsets` 和 `UseSoftwareKeyboardInset`，也可以显式提供 `WindowInsets`。顶部边距随进度插值，左右和底部边距保留上游布局顺序。全屏内的空白区域不会触发外部关闭。contained 表面默认 SurfaceContainerLow，输入颜色由输入槽配置。
 
-`new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到已初始化动画作用域的窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。
+全屏和 contained 支持[窗口连续返回](../../Foundation/Overlays/README.md#连续返回本轮授权)。应用已经获得平台手势时，在起始和移动点调用 `gesture.Update(progress, fromLeftEdge, touchY)`。取消恢复展开布局，完成时保持最后一帧的边缘和位移并收起。手势不会覆盖搜索自身的 `State.Progress`。禁止返回时也会结束预览。不提供手势的窗口仍可直接发送系统返回。
+
+本轮授权下，页面祖先消费的边距不再抵扣独立弹层的安全区。需要恢复原来扣减效果的应用，把原有的 `MaterialWindowInsets.ConsumePadding` 或 `ConsumeInsets` 数值也设置在全屏搜索声明上。子内容收到本弹层的累计消费。非零的 `FullScreenWindowInsets` 主题值仍优先于自动值。主题默认的全零值启用自动计算；需要无留白请显式设置 `WindowInsets="0"`，或在控件样式中设置同一属性。
+
+`new SearchBarState(SearchBarValue.Expanded)` 可初始化展开状态；`SnapToAsync(fraction)` 可在挂载前设定进度。动画需要挂载到窗口。默认展开采用 SlowSpatial，收起采用 DefaultSpatial；构造函数也可接收 ComposeAnimation 的自定义动画规格。
 
 `CreateWithGap(initialValue)` 改用 DefaultSpatial 展开、FastSpatial 收起，内容进入为 50ms 延迟后的 100ms 淡入，退出为 100ms 淡出；`CreateContained(initialValue)` 的主进度两个方向均为 FastSpatial。两个工厂的运动配置继续响应主题 Token。
 
@@ -205,8 +213,10 @@ Catalog 可切换模拟 Insets，并在设置图标槽中演示嵌套消费。
 
 主视口需使用库的物理滚动主题、填满扣除 `ContentPadding` 的正文区域；内嵌滚动器独立处理自己的输入。
 不支持原生 snap points、逻辑滚动、固定高度正文或额外变换时保留视口自身滚动。
-正文惯性由平滑滚动器拥有；`FlingAnimationSpec` 用于直接拖动与显式 `OnPostFlingAsync`，
-自动正文吸附支持默认或显式 spring，其他 snap 规格使用下面的显式接入。自定义宿主仍可按顺序调用：
+正文惯性由平滑滚动器拥有。触摸或笔松开后，`FlingAnimationSpec` 处理正文留下的速度，随后按 `SnapAnimationSpec` 吸附。
+本轮授权增加非 spring 规格的自动连接。已有标准布局若为此手动转发滚动或松手事件，请移除重复转发。需要保留手动转发时可[关闭该视口的自动联动](../../Foundation/Input/README.md#嵌套滚动)。
+滚轮仍使用合成端的 spring 吸附。非 spring 规格只作用于拖动释放和显式调用。
+自定义宿主仍可按顺序调用下列方法。
 
 ```csharp
 var scrolling = new SearchBarScrollBehavior();
@@ -235,6 +245,7 @@ float remainingVelocity = await scrolling.OnPostFlingAsync(availableVelocityY, c
 </m3:InlineSearchBar>
 ```
 
+`AppBarWithSearch` 和 `InlineSearchBar` 默认避开左右和顶部系统栏。如需原来的零留白，设 `WindowInsets="0"`。
 由宿主在两个请求处理器中更新 `SearchOpen`。`WindowInsets` 指定窗口边距，输入槽上方保留尚未消费的顶部边距与 8 DIP 间距。展开进度可从只读属性 `ExpansionProgress` 观察。
 
 ## 内容槽与定制
@@ -259,11 +270,11 @@ interactions.Interaction += interaction => Debug.WriteLine(interaction.GetType()
 
 `SearchBarInputField.State` 非空时直接控制共享状态；`IsExpanded` 和 `ExpansionRequested` 仅在 `State=null` 时生效。输入字段用于无标签、无错误状态的单行搜索。自动滚动仅连接标准 Scaffold 的主正文；自定义宿主使用上述显式回调并按真实嵌套滚动顺序调用。
 
-独立弹层采用可聚焦的窗口内桌面弹层，形状通过 `Shape` 或 `CornerRadius` 配置；目前不提供移动端软键盘抑制、自动键盘避让和预测返回手势。一个状态应配对同一窗口内一个收起表面和一个展开弹层。仅移动已存在的收起表面不会立即重定位静止弹层；重新打开或进度/窗口尺寸更新时读取最新位置。结果模板在弹层移除时释放，业务状态应保存在视图模型中。
+独立弹层位于同一窗口内，形状通过 `Shape` 或 `CornerRadius` 配置。收起输入的原生输入法会话和停靠弹层的键盘避让已接入，系统键盘及连续返回事件的实际派发仍需设备验证。一个状态应配对同一窗口内一个收起表面和一个展开弹层。仅移动已存在的收起表面不会立即重定位静止弹层；重新打开或进度/窗口尺寸更新时读取最新位置。结果模板在弹层移除时释放，业务状态应保存在视图模型中。
 
 同一窗口存在多个展开的布尔 `DockedSearchBar` 时，Escape 请求交给视觉树中最后一个可见的容器，其结果在退出动画完成后移出视觉树。独立弹层则由当前顶层弹层处理 Escape。
 
-查询结果可以作为一批数据赋给 `DockedSearchBar.Content`，并用 `ContentTemplate` 显示。开闭过程中，同一帧内多次发布的数据只呈现最后一批，结果区在当前动画采样后采用新高度。Catalog 的 Docked 示例用这一方式筛选建议；滚动区域由模板持有。
+查询结果可以作为一批数据赋给 `DockedSearchBar.Content`，并用 `ContentTemplate` 显示。开闭过程中，同一帧内多次发布的数据只呈现最后一批，结果区在当前动画采样后采用新高度。已挂载子项自身的高度变化仍会立即触发重测。Catalog 的 Docked 示例用这一方式筛选建议；滚动区域由模板持有。
 
 内部移植差异和验证范围见 [INTERNALS.md](INTERNALS.md)。
 
@@ -303,3 +314,10 @@ bar.State = input.State = popup.State = restored;
 搜索输入默认使用 `TextFieldLineLimits.SingleLine`，按 Enter 发出 `SearchRequested`。需要多行查询时可给收起与展开的输入同时设置 `TextFieldLineLimits.MultiLine(1, 3)`，此时 Enter 写入换行。Catalog 的搜索弹层提供“多行查询”开关。程序可始终从 `EditingState.Text` 获取原始查询，包括粘贴的换行。
 
 收起和展开的输入可以分别指定 `OutputTransformation`。例如显示带分隔符的预订编号时，从 `EditingState.Text` 提交原始编号。回调与选区规则见[状态式文本框](../TextField/README.md)。
+
+### 应用栏和间隙弹层的提交时机
+
+本轮授权调整了全屏关闭时的应用栏透明度和带间隙搜索的结果滑出时机。
+发出关闭请求后，`TargetValue` 立即可读，应用栏中的收起输入和结果滑动目标随下一帧提交。
+旧的手动时钟代码若要断言视觉效果，请在请求后送一帧。应用代码继续等待
+`AnimateToCollapsedAsync()` 完成即可。回退此批时同时恢复收起栏的即时透明度和结果槽的原提交阶段。

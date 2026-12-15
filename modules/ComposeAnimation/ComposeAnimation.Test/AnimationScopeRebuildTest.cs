@@ -41,6 +41,137 @@ public sealed class AnimationScopeRebuildTest
         window.Close();
     });
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task AttachmentKeepsNewWorkThroughOwnerOrAncestorRebuild(bool nested, bool discardOldContainer) => OnUi(() =>
+    {
+        using var clock = new ManualFrameSource();
+        var leaf = new Border();
+        var moved = nested ? new Border { Child = leaf } : leaf;
+        var left = new Decorator { Child = moved };
+        var right = new Decorator();
+        var panel = new StackPanel { Children = { left, right } };
+        var window = Show(panel, clock);
+        try
+        {
+            _ = AnimationScope.Get(left);
+            var destination = AnimationScope.Get(right);
+            destination.DurationScale = 3;
+            destination.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
+            _ = AnimationScope.Get(moved);
+            var owner = AnimationScope.Get(leaf);
+            var ended = AnimationScope.CreateAttachment(leaf);
+            var commits = new List<int>();
+            ended.ScheduleFrameCommit(() => commits.Add(0));
+
+            if (discardOldContainer) panel.Children.Remove(left);
+            left.Child = null;
+            Assert.True(ended.Lifetime.IsCancellationRequested);
+            Assert.Throws<InvalidOperationException>(() => AnimationScope.CreateAttachment(leaf));
+            right.Child = moved;
+            using var attachment = AnimationScope.CreateAttachment(leaf);
+            using var ordinary = AnimationScope.Get(leaf).CreateChild();
+            using var effect = attachment.CreateChild();
+            // The first launch can consult policy before either the frame or
+            // the dispatcher fallback has a chance to rebuild the Get owner.
+            Assert.Same(destination.InfiniteAnimationPolicy, effect.InfiniteAnimationPolicy);
+            Assert.Equal(3, effect.DurationScale);
+            effect.ScheduleFrameCommit(() => commits.Add(1));
+            ordinary.ScheduleFrameCommit(() => commits.Add(2));
+            Assert.Same(owner, AnimationScope.Get(leaf));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(ordinary.Lifetime.IsCancellationRequested);
+            Assert.NotSame(owner, AnimationScope.Get(leaf));
+            Assert.Same(AnimationScope.Get(leaf), attachment.Diagnostics.Parent);
+            Assert.Same(destination.InfiniteAnimationPolicy, effect.InfiniteAnimationPolicy);
+            Assert.Equal(3, effect.DurationScale);
+            Assert.Equal(0, owner.Diagnostics.ActiveChildCount);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([1], commits);
+            attachment.Dispose();
+            Assert.True(effect.Lifetime.IsCancellationRequested);
+            Assert.False(AnimationScope.Get(leaf).Lifetime.IsCancellationRequested);
+            Assert.Null(window.AnimationRoot.Diagnostics.LastError);
+        }
+        finally { window.Close(); }
+        Assert.Equal(0, clock.PendingFrameCount);
+    });
+
+    [Fact]
+    public Task VisualFrameCommitKeepsItsOrderAcrossRebuildAndStopsOnDetach() => OnUi(() =>
+    {
+        using var clock = new ManualFrameSource();
+        var control = new Border();
+        var left = new Decorator { Child = control };
+        var right = new Decorator();
+        var window = Show(new StackPanel { Children = { left, right } }, clock);
+        try
+        {
+            var events = new List<int>();
+            _ = AnimationScope.Get(right);
+            control.ScheduleFrameCommit(() => events.Add(0));
+            Assert.False(control.IsSet(AnimationScope.ScopeProperty));
+            var original = AnimationScope.Get(control);
+            left.Child = null;
+            Assert.Throws<InvalidOperationException>(() => control.ScheduleFrameCommit(() => events.Add(-1)));
+            right.Child = control;
+            window.AnimationRoot.ScheduleFrameCommit(() => events.Add(1));
+            control.ScheduleFrameCommit(() => events.Add(2));
+            window.AnimationRoot.ScheduleFrameCommit(() => events.Add(3));
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotSame(original, AnimationScope.Get(control));
+            Assert.Empty(events);
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([1, 2, 3], events);
+
+            window.AnimationRoot.ScheduleFrameCommit(() => right.Child = null);
+            control.ScheduleFrameCommit(() => events.Add(4));
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal([1, 2, 3], events);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task AttachmentUsesDestinationClockBeforeOldWindowDrains() => OnUi(() =>
+    {
+        using var oldClock = new ManualFrameSource();
+        using var newClock = new ManualFrameSource();
+        var control = new Border();
+        var left = new Decorator { Child = control };
+        var right = new Decorator();
+        var first = Show(left, oldClock);
+        var second = Show(right, newClock);
+        try
+        {
+            _ = AnimationScope.Get(control);
+            left.Child = null;
+            right.Child = control;
+            var current = AnimationScope.CreateAttachment(control);
+            var committed = false;
+            current.ScheduleFrameCommit(() => committed = true);
+            Assert.Equal(0, oldClock.PendingFrameCount);
+            Assert.Equal(1, newClock.PendingFrameCount);
+            oldClock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(committed);
+            Assert.Same(AnimationScope.Get(control), current.Diagnostics.Parent);
+            first.Close();
+            newClock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(committed);
+            second.Close();
+            Assert.True(current.Lifetime.IsCancellationRequested);
+        }
+        finally { first.Close(); second.Close(); }
+    });
+
     [Fact]
     public Task NestedControl_ParentsToNearestAncestorScope_OrFallsBackToRoot() => OnUi(() =>
     {
@@ -296,6 +427,32 @@ public sealed class AnimationScopeRebuildTest
     });
 
     [Fact]
+    public Task ConsecutiveHandlerMovesRequestEachDeferredFrameEvenWithoutOtherAnimations() => OnUi(() =>
+    {
+        var host = new Border();
+        using var scene = new ReparentFixture(host);
+        var changes = 0;
+        AnimationScope.AddScopeChangedHandler(host, (_, _) =>
+        {
+            if (++changes == 5) return;
+            if ((changes & 1) == 1) scene.MoveBack();
+            else scene.Move();
+        });
+
+        scene.Move();
+        Dispatcher.UIThread.RunJobs();
+        for (var i = 1; i < 5; i++)
+        {
+            Assert.Equal(i, changes);
+            Assert.Equal(1, scene.Frames.PendingFrameCount);
+            scene.Step(16);
+        }
+        Assert.Equal(5, changes);
+        Assert.False(AnimationScope.Get(host).Diagnostics.IsStale);
+        Assert.Equal(0, scene.Frames.PendingFrameCount);
+    });
+
+    [Fact]
     public Task IdleDrain_ReturnsImmediately_WithoutAllocating() => OnUi(() =>
     {
         var clock = new ManualFrameSource();
@@ -346,7 +503,7 @@ public sealed class AnimationScopeRebuildTest
     });
 
     [Fact]
-    public Task GetRoot_ReturnsTheExistingRoot_WithoutCreatingOrReparenting() => OnUi(() =>
+    public Task GetRoot_ReusesAnExplicitRoot_WithoutCreatingAControlScopeOrReparenting() => OnUi(() =>
     {
         var control = new Border();
         var window = Show(new StackPanel { Children = { control } });
@@ -359,7 +516,10 @@ public sealed class AnimationScopeRebuildTest
         Assert.Same(root, AnimationScope.Get(control).Diagnostics.Parent);
         using var shared = root.CreateChild("Shared");
         Assert.Same(root, shared.Diagnostics.Parent);
-        Assert.Throws<InvalidOperationException>(() => AnimationScope.GetRoot(new Window()));
+        var other = new Window();
+        Assert.NotSame(root, AnimationScope.GetRoot(other));
+        Assert.Null(other.GetValue(AnimationScope.ScopeProperty));
+        other.Close();
         window.Close();
     });
 

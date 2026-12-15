@@ -15,7 +15,7 @@ class Probe {
     var coordinates:LayoutCoordinates?=null
     var layout:TextLayoutResult?=null
     fun modifier()=Modifier.onGloballyPositioned { coordinates=it }
-    fun geometry(c:LayoutCoordinates=checkNotNull(coordinates), physicalCorners:Boolean=false):List<Measurement> {
+    fun geometry(c:LayoutCoordinates=checkNotNull(coordinates), physicalCorners:Boolean=true):List<Measurement> {
         // LayoutDirection affects placement. LayoutCoordinates always takes physical local points.
         val corners=listOf(Offset.Zero,Offset(c.size.width.toFloat(),0f),Offset(c.size.width.toFloat(),c.size.height.toFloat()),Offset(0f,c.size.height.toFloat()))
             .map { c.localToRoot(it)/density }

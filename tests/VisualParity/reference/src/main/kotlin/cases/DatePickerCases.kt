@@ -2,6 +2,8 @@
 package parity
 
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.*
@@ -15,66 +17,123 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
-import androidx.compose.ui.platform.PlatformContext
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@Serializable data class DatePickerConfig(val range:Boolean=false,val input:Boolean=false,val selected:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val culture:String="en-US",val width:Double=400.0,val action:String="none")
+@Serializable data class DatePickerConfig(val range:Boolean=false,val input:Boolean=false,val selected:Boolean=true,val dark:Boolean=false,val rtl:Boolean=false,val culture:String="en-US",val width:Double=400.0,val action:String="none",val fixedInputs:Boolean=false)
 
 @ParitySuite("date-picker")
 class DatePickerCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer,false)
     @ParityScenario("changes") suspend fun changes(writer:CaptureWriter)=capture(writer,true)
     suspend fun capture(writer:CaptureWriter,dynamic:Boolean) {
-        val c=writer.readConfig<DatePickerConfig>()
-        // Explicit locale avoids JVM-global state leaking between cases.
-        val locale=Locale.forLanguageTag(c.culture)
+        val c = writer.readConfig<DatePickerConfig>()
+        val locale = Locale.forLanguageTag(c.culture)
+        // The state locale controls dates. Ambient locale also controls Material strings.
+        withReferenceLocale(if (c.fixedInputs) locale else null) {
+            capture(writer, dynamic, c, locale)
+        }
+    }
+
+    private suspend fun capture(writer: CaptureWriter, dynamic: Boolean, c: DatePickerConfig, locale: Locale) {
         val start=if(c.selected)1707523200000L else null // 2024-02-10 UTC
         val end=if(c.selected)1708387200000L else null
-        val single=DatePickerState(locale=locale,initialSelectedDateMillis=start,initialDisplayedMonthMillis=1706745600000L,yearRange=2023..2025,initialDisplayMode=if(c.input)DisplayMode.Input else DisplayMode.Picker)
+        val dayKeys = c.action.startsWith("day-")
+        val previous = c.action.startsWith("day-previous")
+        val selectable = if (!dayKeys) DatePickerDefaults.AllDates else object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                val date = LocalDate.ofEpochDay(utcTimeMillis / 86400000)
+                if (c.action.endsWith("-end")) return date.year == 2024 && date.monthValue == 2
+                if (c.action == "day-next-two") return date < LocalDate.of(2024, 3, 1) || date >= LocalDate.of(2024, 5, 1)
+                if (c.action == "day-next-gap") return date < LocalDate.of(2024, 3, 1) || date >= LocalDate.of(2024, 6, 1)
+                val target = if (previous) 1 else 3
+                return date.year != 2024 || date.monthValue != target ||
+                    !c.action.endsWith("-empty") && (if (previous) date.dayOfMonth < 30 else date.dayOfMonth > 2)
+            }
+        }
+        val single=DatePickerState(locale=locale,initialSelectedDateMillis=start,initialDisplayedMonthMillis=1706745600000L,yearRange=2023..2025,initialDisplayMode=if(c.input)DisplayMode.Input else DisplayMode.Picker,selectableDates=selectable)
         val range=DateRangePickerState(locale=locale,initialSelectedStartDateMillis=start,initialSelectedEndDateMillis=end,initialDisplayedMonthMillis=1706745600000L,yearRange=2023..2025,initialDisplayMode=if(c.input)DisplayMode.Input else DisplayMode.Picker)
         val probe=Probe()
+        val after = FocusRequester()
         var afterFocused=false
         val d=ComposeHost.RenderScale.toFloat()
-        val viewConfiguration=object:ViewConfiguration by PlatformContext.DefaultViewConfiguration { override val touchSlop=18*d }
         ComposeHost(writer,440,680).use { host ->
             host.mount {
-                MaterialTheme(colorScheme=if(c.dark)darkColorScheme() else lightColorScheme()) {
-                    CompositionLocalProvider(LocalViewConfiguration provides viewConfiguration, LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                val typography = if (c.fixedInputs) Typography(fontFamily = remember { CaseDefaults.font(writer) })
+                    else MaterialTheme.typography
+                MaterialTheme(colorScheme = if (c.dark) darkColorScheme() else lightColorScheme(), typography = typography) {
+                    CompositionLocalProvider(LocalLayoutDirection provides if(c.rtl)LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Box(Modifier.fillMaxSize().background(Color.White).padding(16.dp)) {
                             Box(Modifier.width(c.width.toFloat().dp)) {
-                                if(c.action=="year-keys")Column {
+                                if(dayKeys || c.action=="year-keys")Column {
                                     DatePicker(single,probe.modifier())
-                                    Box(Modifier.size(40.dp,24.dp).background(Color.Blue).onFocusChanged {afterFocused=it.isFocused}.focusable())
+                                    Box(Modifier.size(40.dp,24.dp).background(Color.Blue).focusRequester(after).onFocusChanged {afterFocused=it.isFocused}.focusable())
                                 } else if(c.range)DateRangePicker(range,probe.modifier()) else DatePicker(single,probe.modifier())
                             }
                         }
                     }
                 }
             };host.frame(0)
-            fun focusedYear(node:Any):Int? {
-                val own=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
-                val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                if(own?.getOrNull(SemanticsProperties.Focused)==true) {
-                    // Year semantics contain the localized navigation description, not just digits.
-                    return own.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.let {Regex("[0-9]{4}").find(it)?.value?.toIntOrNull()}
-                }
-                return children.firstNotNullOfOrNull {focusedYear(checkNotNull(it))}
+            fun focused() = semanticsUnder(probe.coordinates).firstOrNull {
+                it.getOrNull(SemanticsProperties.Focused) == true
+            }
+            // Year semantics contain a localized navigation description.
+            fun focusedYear() = focused()?.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+                ?.let { Regex("[0-9]{4}").find(it)?.value?.toIntOrNull() }
+            // Day.clearAndSetSemantics suppresses the numeral. The focusable
+            // surface carries the full date in the configured US locale.
+            fun calendarDate(semantics: SemanticsConfiguration): LocalDate? {
+                val text = semantics.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ?: return null
+                val date = Regex("[A-Z][a-z]+ [0-9]{1,2}, [0-9]{4}$").find(text)?.value ?: return null
+                return LocalDate.parse(date, DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.US))
             }
             fun sample(id:String,image:Boolean=true) {
                 fun day(millis:Long?)=if(millis==null)-1.0 else (millis/86400000+719162).toDouble()
                 val a=if(c.range)range.selectedStartDateMillis else single.selectedDateMillis
                 val b=if(c.range)range.selectedEndDateMillis else null
-                val keyboard=if(c.action=="year-keys")listOf(
-                    number("focused-year",(focusedYear(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))?.toDouble()?:-1.0,"year",definition="date-picker.focused-year"),
+                val keyboard = if (dayKeys) {
+                    val focused = focused()
+                    val date = focused?.let(::calendarDate)
+                    listOf(
+                        number("focused-date", date?.let { (it.toEpochDay() + 719162).toDouble() } ?: -1.0,
+                            "day", definition = "date-picker.focused-day-number"),
+                        flag("picker-focused", focused != null, definition = "date-picker.focus-within"),
+                        flag("after-focused", afterFocused, definition = "date-picker.after-focused")
+                    )
+                } else if(c.action=="year-keys")listOf(
+                    number("focused-year",(focusedYear())?.toDouble()?:-1.0,"year",definition="date-picker.focused-year"),
                     flag("after-focused",afterFocused,definition="date-picker.after-focused"))else emptyList()
                 writer.submit(host.snapshot(id,id,listOf(ProbePoint("picker","date-picker",null,probe.geometry().filter{it.name=="box"||it.name=="size"}+listOf(
                     number("month",day(if(c.range)range.displayedMonthMillis else single.displayedMonthMillis),"day",definition="date-picker.displayed-month-day-number"),number("start",day(a),"day",definition="date-picker.selected-start-day-number"),number("end",day(b),"day",definition="date-picker.selected-end-day-number"))+keyboard)),image))
             }
             sample("initial")
-            if(c.action=="year-keys") {
+            if (dayKeys) {
+                val grid = FrameGrid(host)
+                grid.advanceTo(32000)
+                val date = LocalDate.of(2024, 2, if (previous) 1 else 29)
+                val day = semanticsUnder(probe.coordinates).single { calendarDate(it) == date }
+                check(day.getOrNull(SemanticsActions.RequestFocus)?.action?.invoke() == true)
+                writer.record(32000, "input", "Focus $date")
+                host.draw(); grid.advanceTo(64000); sample("day-focused")
+                fun press(time: Long, key: Key) {
+                    grid.advanceTo(time)
+                    host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
+                    host.scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
+                    writer.record(time, "input", key.toString())
+                    host.scheduler.runCurrent(); host.draw()
+                }
+                press(65000, if (previous != c.rtl) Key.DirectionLeft else Key.DirectionRight)
+                grid.advanceTo(128000); sample("moving")
+                if (c.action == "day-next-takeover") {
+                    check(after.requestFocus())
+                    writer.record(128000, "input", "Focus after the picker")
+                }
+                grid.advanceTo(1024000); sample("settled")
+                press(1537000, Key.Enter)
+                grid.advanceTo(1920000); sample("confirmed")
+            } else if(c.action=="year-keys") {
                 for(t in 16000L..512000L step 16000L)host.frame(t)
                 val origin=checkNotNull(probe.coordinates).localToRoot(Offset.Zero)/d
                 val width=checkNotNull(probe.coordinates).size.width/d
@@ -86,12 +145,11 @@ class DatePickerCases {
                 // Keep the automatic-entry observation above, then explicitly focus the real year
                 // through its accessibility action to exercise the grid's own key handlers.
                 fun focusYear(node:Any):Boolean {
-                    val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration?
+                    val semantics=cachedSemantics(node)
                     if(semantics?.getOrNull(SemanticsProperties.Selected)==true &&
                         semantics.getOrNull(SemanticsProperties.Text)?.any {it.text.contains("2024")}==true)
                         return semantics.getOrNull(SemanticsActions.RequestFocus)?.action?.invoke()==true
-                    val children=node.javaClass.methods.single {it.name.startsWith("getChildren$")&&it.parameterCount==0}.invoke(node) as List<*>
-                    return children.any {focusYear(checkNotNull(it))}
+                    return layoutChildren(node).any(::focusYear)
                 }
                 host.advanceTo(1152000)
                 check(focusYear(checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))))
@@ -119,7 +177,7 @@ class DatePickerCases {
                             if(t==release)distance=120
                             val point=(origin+Offset(200f+(if(c.rtl)distance else -distance),300f))*d
                             val type=if(t==0L)PointerEventType.Press else if(t==release)PointerEventType.Release else PointerEventType.Move
-                            host.scene.sendPointerEvent(type,point,timeMillis=1600+t/1000,type=PointerType.Touch)
+                            host.sendTouchPx(type, point)
                             host.scheduler.runCurrent()
                         }
                     } else if(t==0L) {

@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Material3Expressive.Foundation.Input;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
@@ -17,7 +19,7 @@ public sealed class FloatingToolbarState(float initialOffsetLimit = -float.MaxVa
 }
 
 /// <summary>Fixed Compose exit-always scroll policy. A behavior owns one attached toolbar's settling lifetime.</summary>
-public sealed class FloatingToolbarScrollBehavior
+public sealed class FloatingToolbarScrollBehavior : IMaterialNestedScrollConnection
 {
     private FloatingToolbar? _owner;
     private AnimationChildScope? _scope;
@@ -50,6 +52,28 @@ public sealed class FloatingToolbarScrollBehavior
         if (availableY > 0 && (State.Offset == 0 || State.Offset == State.OffsetLimit)) State.ContentOffset = 0;
         return await SettleAsync(availableY, cancellationToken);
     }
+    float IMaterialNestedScrollConnection.OnPreScroll(Orientation axis, float available, bool isUserInput)
+    {
+        if (axis == Orientation.Vertical && isUserInput) Interrupt();
+        return 0;
+    }
+
+    float IMaterialNestedScrollConnection.OnPostScroll(Orientation axis, float consumed, float available, bool isUserInput)
+    {
+        if (axis == Orientation.Vertical && _owner is { IsEffectivelyEnabled: true } owner)
+            OnPostScroll(consumed / (float)LayoutHelper.GetLayoutScale(owner));
+        return 0;
+    }
+
+    async Task<float> IMaterialNestedScrollConnection.OnPostFlingAsync(Orientation axis, float consumed, float available,
+        CancellationToken token)
+    {
+        if (axis != Orientation.Vertical || _owner is not { IsEffectivelyEnabled: true } owner) return 0;
+        var scale = (float)LayoutHelper.GetLayoutScale(owner);
+        // The pinned connection returns the settle result as its velocity consumption.
+        return await OnPostFlingAsync(available / scale, token) * scale;
+    }
+
     internal void Interrupt() => _settling?.Cancel();
     internal async Task<float> SettleAsync(float velocity, CancellationToken cancellationToken = default)
     {
@@ -87,7 +111,7 @@ public sealed class FloatingToolbarScrollBehavior
             if (State.Offset < 0 && State.Offset > State.OffsetLimit)
             {
                 var units = SnapAnimationSpec is null ? density : 1;
-                if (SnapAnimationSpec is null && _owner.ScrollSnapAnimation.Stiffness <= 0)
+                if (SnapAnimationSpec is null && !_owner.ScrollSnapAnimation.IsReady)
                     throw new InvalidOperationException("FloatingToolbar scroll-snap configuration is not ready. Provide a valid animation before settling.");
                 var state = new AnimationState<float>(new FloatConverter(), State.Offset * units);
                 await SuspendAnimation.AnimateToAsync(scope, state, State.CollapsedFraction < .5f ? 0 : State.OffsetLimit * units,

@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
-using Material3Expressive.Foundation.Interaction;
+using Avalonia.Platform;
 
 namespace Material3Expressive.Foundation.Rendering;
 
@@ -20,19 +20,22 @@ public sealed class RoundedCornerShape : MaterialShape
     public RoundedCornerShape(double size) : this(new RelativeScalar(size, RelativeUnit.Absolute)) { }
     public RoundedCornerShape(RelativeScalar size) => TopStart = TopEnd = BottomEnd = BottomStart = size;
 
-    public override PathGeometry CreateOutline(Size size, FlowDirection layoutDirection, double density)
+    internal LogicalCorners Corners => new(TopStart, TopEnd, BottomEnd, BottomStart);
+
+    public override PathGeometry CreateOutline(Size size, FlowDirection layoutDirection, double density) =>
+        RoundedRectangleGeometry.Create(new Rect(size), Resolve(Corners, size, layoutDirection, density));
+
+    internal override Action<IGeometryContext, Rect> CaptureOutline(FlowDirection direction, double density)
     {
-        // CornerSize.toPx and CornerBasedShape's two independent vertical-pair fits.
-        var scale = (float)density;
-        var physical = new Size((float)size.Width * scale, (float)size.Height * scale);
-        var minimum = (float)Math.Min(physical.Width, physical.Height);
-        float Pixels(RelativeScalar corner) => corner.Unit == RelativeUnit.Relative
-            ? minimum * (((float)corner.Scalar * 100f) / 100f) : (float)corner.Scalar * scale;
-        var corners = CornerShape.Normalize(new(Pixels(TopStart), Pixels(TopEnd), Pixels(BottomEnd), Pixels(BottomStart)), physical);
-        corners = new((float)corners.TopLeft / scale, (float)corners.TopRight / scale,
-            (float)corners.BottomRight / scale, (float)corners.BottomLeft / scale);
-        if (layoutDirection == FlowDirection.RightToLeft)
-            corners = new(corners.TopRight, corners.TopLeft, corners.BottomLeft, corners.BottomRight);
-        return RoundedRectangleGeometry.Create(new Rect(size), corners);
+        var snapshot = Corners;
+        return (path, rect) => RoundedRectangleGeometry.Draw(path, rect, Resolve(snapshot, rect.Size, direction, density));
+    }
+
+    private static CornerRadius Resolve(LogicalCorners logical, Size size, FlowDirection direction, double density)
+    {
+        var corners = logical.Resolve(size, (float)density, normalize: true);
+        return direction == FlowDirection.RightToLeft
+            ? new(corners.TopRight, corners.TopLeft, corners.BottomLeft, corners.BottomRight)
+            : corners;
     }
 }

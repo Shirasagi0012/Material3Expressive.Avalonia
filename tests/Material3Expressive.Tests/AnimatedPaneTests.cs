@@ -6,8 +6,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
-using Material3Expressive.Components;
 using Material3Expressive.Foundation.Rendering;
+using Material3Expressive.Components;
 using Xunit;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
@@ -114,6 +114,83 @@ public class AnimatedPaneTests
     }
 
     [AvaloniaFact]
+    public async Task LevitatedPaneClipsContentInsideTheUnclippedShadow()
+    {
+        using var clock = new MotionTestClockScope();
+        var closed = new ThreePaneScaffoldValue(PaneAdaptedValue.Hidden, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden);
+        var open = closed with { Primary = new PaneAdaptedValue.Levitated(Avalonia.RelativePoint.Center) };
+        var state = new MutableThreePaneScaffoldState(closed);
+        var overlay = new AnimatedPane { Shape = new RoundedCornerShape(12), Child = new Border() };
+        var layout = new ListDetailPaneScaffold { ScaffoldState = state, ListPane = new Border(), DetailPane = overlay };
+        var window = DialogTests.Show(layout);
+        try
+        {
+            await state.SeekToAsync(.2f, open);
+            window.UpdateLayout();
+            var surface = Assert.Single(overlay.GetVisualChildren().OfType<MaterialSurface>());
+            Assert.False(overlay.ClipToBounds);
+            Assert.Equal(15, surface.ShadowElevation);
+            var contentClip = Assert.IsType<Border>(overlay.Visibility.GetVisualParent());
+            Assert.True(contentClip.ClipToBounds);
+            Assert.Equal(new Avalonia.CornerRadius(12), contentClip.CornerRadius);
+            Assert.NotNull(overlay.Visibility.Clip);
+            Assert.Null(overlay.Clip);
+
+            await state.SnapToAsync(open);
+            var cut = new CutCornerShape(8);
+            overlay.Shape = cut;
+            window.UpdateLayout();
+            var first = Assert.IsType<Avalonia.Media.PathGeometry>(overlay.Visibility.Clip);
+            Assert.Same(surface.ContainerGeometry, first);
+            cut.TopStart = new(.75, Avalonia.RelativeUnit.Relative);
+            var changed = Assert.IsType<Avalonia.Media.PathGeometry>(overlay.Visibility.Clip);
+            Assert.NotSame(first, changed);
+            Assert.Same(surface.ContainerGeometry, changed);
+            overlay.Shape = null;
+            Assert.Null(overlay.Visibility.Clip);
+            overlay.Shape = cut;
+            Assert.Same(surface.ContainerGeometry, overlay.Visibility.Clip);
+            await state.SeekToAsync(.2f, closed);
+            window.UpdateLayout();
+            Assert.Equal(0, surface.ShadowElevation);
+            Assert.Null(overlay.Visibility.Clip);
+            Assert.True(overlay.Visibility.IsContentPresent);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task FirstSeekMeasuresBothPanesBeforeSamplingTheTimeline()
+    {
+        using var clock = new MotionTestClockScope();
+        var directive = PaneScaffoldDirective.Default with { MaxHorizontalPartitions = 1 };
+        var strategies = ThreePaneAdaptStrategies.ListDetail;
+        var list = ThreePaneScaffoldValue.Calculate(directive, strategies, Role.Secondary);
+        var detail = ThreePaneScaffoldValue.Calculate(directive, strategies, Role.Primary);
+        var state = new MutableThreePaneScaffoldState(list);
+        var incoming = new AnimatedPane { Child = new Border() };
+        var outgoing = new AnimatedPane { Child = new Border() };
+        var window = DialogTests.Show(new ListDetailPaneScaffold
+        {
+            Directive = directive, ScaffoldState = state, ListPane = outgoing, DetailPane = incoming
+        }, width: 300);
+        try
+        {
+            await state.SeekToAsync(.35f, detail);
+            var beforeLayout = state.Transition.TotalDuration;
+            window.UpdateLayout();
+            // Equal-width incoming and outgoing slides start together. Layout cannot
+            // charge 35% of the first slide again as a delay on the second one.
+            Assert.Equal(beforeLayout, state.Transition.TotalDuration);
+            var first = Assert.Single(incoming.Visibility.Scope!.Transition.Animations);
+            var second = Assert.Single(outgoing.Visibility.Scope!.Transition.Animations);
+            Assert.Equal(first.Duration, second.Duration);
+            Assert.True(beforeLayout > TimeSpan.Zero);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void PaneBoundsFollowTheScaffoldFractionAndForgetThePreviousRole()
     {
         var pane = new AnimatedPane
@@ -184,15 +261,18 @@ public class AnimatedPaneTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void ValueDrivenScaffoldRetainsExitingContentUntilTheLastFrame()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ValueDrivenScaffoldRetainsExitingContentUntilTheLastFrame(bool move)
     {
         using var clock = new MotionTestClockScope();
         var list = new AnimatedPane { Child = new Border() };
         var detail = new AnimatedPane { Child = new Border() };
         var initial = ThreePaneScaffoldValue.Calculate(PaneScaffoldDirective.Default, ThreePaneAdaptStrategies.ListDetail, Role.Secondary);
         var layout = new ListDetailPaneScaffold { ListPane = list, DetailPane = detail, Value = initial };
-        var window = DialogTests.Show(layout);
+        if (move) layout.Height = 300; // Match the window inside the move helper's vertical stack.
+        var window = move ? clock.ShowAfterMove(layout) : DialogTests.Show(layout);
         try
         {
             layout.Value = ThreePaneScaffoldValue.Calculate(layout.Directive, ThreePaneAdaptStrategies.ListDetail, Role.Primary);

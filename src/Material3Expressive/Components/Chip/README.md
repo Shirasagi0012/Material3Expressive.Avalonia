@@ -44,14 +44,19 @@ Enter 按下激活，`Space` 沿用原生 ClickMode；`IsEnabled="False"` 禁止
 
 ### 共享交互源
 
+本轮授权调整运行中的订阅切换。挂载前设置来源，挂载后在输入回调里发送事件。运行期间重新赋值要等到帧末才连接新来源。[迁移与示例](../../Foundation/Interaction/README.md#运行中更换交互源本轮授权)
+
 `InteractionSource` 可注入共享 `MaterialInteractionSource`，null 使用私有流。原生鼠标/键盘向同一流
 发送 Press/Release/Cancel、Hover 和 Focus；外部事件改变反馈，不自动 Click 或修改 IsSelected。
 
 ```csharp
 using Material3Expressive.Foundation.Interaction;
 
+// 在控件挂载前配置。
 var source = new MaterialInteractionSource();
 chip.InteractionSource = source;
+
+// 在挂载后的拖动回调中发送。
 var drag = new MaterialInteractionEvent.DragStart();
 source.Emit(drag);
 // 宿主负责移动；取消时发 DragCancel(drag)。

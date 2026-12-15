@@ -6,7 +6,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Material3Expressive.Foundation.Interaction;
 
@@ -23,7 +22,7 @@ public partial class ExpandedSearchBarDemo : Window
     internal ExpandedSearchBarDemo(SearchPresentation presentation)
     {
         _presentation = presentation;
-        AnimationScope.Initialize(this); InitializeComponent();
+        InitializeComponent();
         if (presentation != SearchPresentation.Docked)
         {
             ExpandedDockedSearchBar popup = presentation switch

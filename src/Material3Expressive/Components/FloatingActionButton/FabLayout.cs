@@ -49,8 +49,8 @@ internal sealed class FabLayout : Decorator, IMinimumInteractiveLayout
         var width = double.IsNaN(Width) && HorizontalAlignment != HorizontalAlignment.Stretch && final.Width <= interactive ? Math.Min(_container.Width, final.Width) : final.Width;
         var height = double.IsNaN(Height) && VerticalAlignment != VerticalAlignment.Stretch && final.Height <= interactive ? Math.Min(_container.Height, final.Height) : final.Height;
         var scale = LayoutHelper.GetLayoutScale(this);
-        double Center(double outer, double inner) => (MathUtils.RoundToInt((Math.Max(outer, interactive) - inner) * scale / 2) + Math.Truncate((outer - Math.Max(outer, interactive)) * scale / 2)) / scale;
-        Child?.Arrange(new Rect(Center(final.Width, width), Center(final.Height, height), width, height));
+        var measured = new Size(Math.Max(final.Width, interactive), Math.Max(final.Height, interactive));
+        Child?.Arrange(MaterialInteractiveSize.ContentBounds(this, final, measured, new Size(width, height), scale));
         return final;
     }
 }

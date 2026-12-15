@@ -129,8 +129,8 @@ class FocusRingCases {
                     while(coordinator!=null) {
                         val layer=field(coordinator,"layer")
                         if(layer!=null) {
-                            val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                            elevation=maxOf(elevation,(graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble())
+                            val graphics = ownedGraphicsLayer(layer)
+                            elevation=maxOf(elevation,graphics.shadowElevation.toDouble())
                         }
                         coordinator=field(coordinator,"wrapped")
                     }

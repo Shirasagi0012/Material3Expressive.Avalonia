@@ -50,10 +50,7 @@ public abstract class BoundsLayout
     public static BoundsLayout FixedSize(Size size) => new SizeLayout(LayoutConstraints.Fixed(size));
     public static BoundsLayout Padding(Thickness padding)
     {
-        if (!double.IsFinite(padding.Left) || !double.IsFinite(padding.Top) ||
-            !double.IsFinite(padding.Right) || !double.IsFinite(padding.Bottom) ||
-            padding.Left < 0 || padding.Top < 0 || padding.Right < 0 || padding.Bottom < 0)
-            throw new ArgumentOutOfRangeException(nameof(padding));
+        ConstrainedMeasure.ValidatePadding(padding);
         return new PaddingLayout(padding);
     }
     /// <summary>Physical DIP offset; does not change reported size or perform RTL mirroring.</summary>

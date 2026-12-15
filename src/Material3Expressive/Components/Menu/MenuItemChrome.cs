@@ -78,12 +78,13 @@ internal sealed class MenuItemChrome : Decorator
             MaterialInteraction.GetOrCreate(owner).ConnectSource(owner.GetValue(MenuAppearance.InteractionSourceProperty) ?? _localSource);
             if (owner is MenuItem)
             {
-                owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+                // A consumed Enter cannot activate the item. Always pair key-up
+                // with an earlier press, even when dismissal consumes the key.
+                owner.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel);
                 owner.AddHandler(InputElement.KeyUpEvent, OnOwnerKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
             }
         }
-        var motion = _attachScope = AnimationScope.Get(this).CreateChild("Menu item chrome");
-        AnimationScope.AddScopeChangedHandler(this, ScopeRebuilt);
+        var motion = _attachScope = AnimationScope.CreateAttachment(this, "Menu item chrome");
         RefreshShape();
         PaintedBrush = TargetBrush;
         if (TargetBrush is ISolidColorBrush { Opacity: 1 } brush)
@@ -96,7 +97,6 @@ internal sealed class MenuItemChrome : Decorator
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _shapeMotion?.Dispose(); _shapeMotion = null;
-        AnimationScope.RemoveScopeChangedHandler(this, ScopeRebuilt);
         if (_sourceOwner is { } owner)
         {
             owner.PropertyChanged -= OnOwnerPropertyChanged;
@@ -111,18 +111,6 @@ internal sealed class MenuItemChrome : Decorator
         _attachScope?.Dispose(); _attachScope = null;
         _color = null; _pending = false;
         base.OnDetachedFromVisualTree(e);
-    }
-
-    private void ScopeRebuilt(object? sender, AnimationScopeChangedEventArgs e)
-    {
-        if (e.NewScope is not { } scope || !this.IsAttachedToVisualTree()) return;
-        _shapeMotion?.Dispose(); _shapeMotion = null;
-        _attachScope?.Dispose();
-        var motion = _attachScope = scope.CreateChild("Menu item chrome");
-        _pending = false;
-        if (_color is { } color) motion.SubscribeValue(color, value => PaintedBrush = new SolidColorBrush(value));
-        RefreshShape();
-        ScheduleColor();
     }
 
     private void OnOwnerKeyDown(object? sender, KeyEventArgs e)

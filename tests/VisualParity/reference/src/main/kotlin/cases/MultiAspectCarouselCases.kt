@@ -28,6 +28,7 @@ data class MultiAspectCarouselConfig(val vertical:Boolean=false,val rtl:Boolean=
 class MultiAspectCarouselCases {
     @ParityScenario("static") suspend fun static(writer:CaptureWriter)=capture(writer)
     @ParityScenario("dynamic") suspend fun dynamic(writer:CaptureWriter)=capture(writer)
+    @ParityScenario("smooth") suspend fun smooth(writer:CaptureWriter)=capture(writer)
 
     suspend fun capture(writer:CaptureWriter) {
         val config=writer.readConfig<MultiAspectCarouselConfig>()

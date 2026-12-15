@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Automation;
@@ -12,7 +13,8 @@ using DatePicker = Material3Expressive.Components.DatePicker;
 
 namespace Material3Expressive.Parity;
 
-public sealed record DateYearGridConfig(int InitialYear = 2024, bool Rtl = false, bool Wheel = false);
+public sealed record DateYearGridConfig(int InitialYear = 2024, bool Rtl = false, bool Wheel = false,
+    int MoveRows = 0, int Width = 360, int[]? DisabledYears = null, bool TrackMotion = false);
 
 [ParitySuite("date-year-grid")]
 public sealed class DateYearGridCases
@@ -23,17 +25,32 @@ public sealed class DateYearGridCases
         yield return new("end", "Backfill final partial row", new(2099));
         yield return new("wheel.ltr", "Wheel over a middle year", new(Wheel: true));
         yield return new("wheel.rtl", "Wheel over a middle year in RTL", new(Rtl: true, Wheel: true));
+        yield return new("focus.motion", "Relocate a partially visible year and then a new row", new(MoveRows: 6, TrackMotion: true));
+        yield return new("focus.end-column", "Move down from the last visible column", new(2025, MoveRows: 6));
+        yield return new("focus.disabled-edge", "Skip disabled years just beyond the viewport",
+            new(MoveRows: 6, DisabledYears: [2041, 2042]));
+        yield return new("focus.limit", "Stop generating rows when the beyond-bounds search is exhausted",
+            new(MoveRows: 6, DisabledYears: Enumerable.Range(2041, 12).ToArray()));
+        foreach (var rtl in new[] { false, true })
+        {
+            var suffix = rtl ? "rtl" : "ltr";
+            yield return new($"focus.up.{suffix}", "Move above the initial viewport", new(Rtl: rtl, MoveRows: -3));
+            yield return new($"focus.down.{suffix}", "Move below the initial viewport", new(Rtl: rtl, MoveRows: 7));
+            yield return new($"focus.wide.{suffix}", "Choose between a diagonal and a later aligned year",
+                new(2023, rtl, MoveRows: 2, Width: 456, DisabledYears: [2026, 2027]));
+        }
     }
 
     [ParityScenario("years", Data = nameof(Configurations))]
     public async Task Capture(CaptureWriter writer)
     {
         var c = writer.Metadata.ReadConfig<DateYearGridConfig>();
-        await using var host = new AvaloniaHost(writer, 400, 560);
+        await using var host = new AvaloniaHost(writer, c.Width + 40, 560);
         CaseDefaults.SetThemeColors(host, false);
         var picker = new DatePicker
         {
-            Width = 360, MinYear = 1900, MaxYear = 2099, Culture = CultureInfo.GetCultureInfo("en-US"),
+            IsYearSelectable = c.DisabledYears is { } disabled ? year => !disabled.Contains(year) : null,
+            Width = c.Width, MinYear = 1900, MaxYear = 2099, Culture = CultureInfo.GetCultureInfo("en-US"),
             DisplayedMonth = new(c.InitialYear, 2, 1), Margin = new Thickness(16),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
             FlowDirection = c.Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
@@ -46,7 +63,7 @@ public sealed class DateYearGridCases
         host.AdvanceTo(528000); host.Input("up", center); host.Frame(528000);
         for (long time = 544000; time <= 1168000; time += 16000) host.Frame(time);
         var grid = picker.GetVisualDescendants().OfType<DatePickerLazyColumn>().Single();
-        void Sample(string id)
+        void Sample(string id, bool image = true)
         {
             var origin = grid.TranslatePoint(default, host.Window)!.Value;
             var end = grid.TranslatePoint(new Point(grid.Bounds.Width, 0), host.Window)!.Value;
@@ -67,16 +84,50 @@ public sealed class DateYearGridCases
             points.Add(new ProbePoint("viewport", "year-viewport", null, [
                 Measurement.Numeric("top", origin.Y, "dip", definition: "year-viewport.top"),
                 Measurement.Numeric("height", grid.Bounds.Height, "dip", definition: "year-viewport.height")]));
-            writer.Submit(host.Snapshot(id, id, points.OrderBy(p => p.Id).ToArray()));
+            if (c.MoveRows != 0)
+                points.Add(new ProbePoint("focus", "year-grid-focus", null, [
+                    Measurement.Numeric("year", (host.Window.FocusManager!.GetFocusedElement() as Button)?.Tag is int year ? year : -1,
+                        "year", definition: "date-picker.focused-year")]));
+            writer.Submit(host.Snapshot(id, id, points.OrderBy(p => p.Id).ToArray(), image));
+        }
+        if (c.MoveRows != 0)
+        {
+            var from = grid.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, c.InitialYear));
+            if (!from.Focus(NavigationMethod.Directional)) throw new InvalidOperationException("Cannot focus the visible year.");
+            writer.Record(1168000, "input", "Focus selected year");
+            host.Draw();
+            host.AdvanceWithFrames(1232000);
         }
         Sample("opened");
+        if (c.MoveRows != 0)
+        {
+            var key = c.MoveRows < 0 ? Key.Up : Key.Down;
+            for (var step = 1; step <= Math.Abs(c.MoveRows); step++)
+            {
+                var time = 1233000L + (step - 1) * 512000L;
+                host.AdvanceWithFrames(time);
+                host.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+                host.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+                writer.Record(time, "input", key.ToString());
+                host.Draw();
+                if (c.TrackMotion && step >= 5)
+                    for (var frame = 1; frame < 32; frame++)
+                    {
+                        host.AdvanceWithFrames(time - 1000 + frame * 16000);
+                        Sample($"move-{step}-{frame}", image: false);
+                    }
+                host.AdvanceWithFrames(time + 511000);
+                Sample($"row-{step}");
+            }
+            return;
+        }
         if (!c.Wheel) return;
         for (long time = 1184000; time <= 1664000; time += 16000)
         {
             host.AdvanceTo(time);
             if (time == 1184000)
             {
-                host.Window.MouseWheel(new Point(192, 300), new Vector(0, -3), RawInputModifiers.None);
+                host.SendWheel(new Point(192, 300), new Vector(0, -3));
                 writer.Record(time, "input", "vertical wheel over years");
             }
             host.Frame(time);

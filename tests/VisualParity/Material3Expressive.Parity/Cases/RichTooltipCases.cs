@@ -109,9 +109,7 @@ public sealed class RichTooltipCases
         void Theme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.SurfaceContainer] = Color.Parse(dark ? "#211F26" : "#F3EDF7");
-            host.Window.Resources[Sys.Color.Surface] = Color.Parse(dark ? "#141218" : "#FEF7FF");
-            host.Window.Resources[Sys.Color.SurfaceTint] = Color.Parse(dark ? "#D0BCFF" : "#6750A4");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.SurfaceContainer, Sys.Color.Surface, Sys.Color.SurfaceTint);
             host.Window.Resources[Sys.Color.Shadow] = Avalonia.Media.Colors.Black;
         }
         void Colors(string colors)

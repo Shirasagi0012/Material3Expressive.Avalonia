@@ -141,12 +141,8 @@ internal sealed class TooltipCaret : AvaloniaObject
         {
             var corners = surface.EffectiveCornerRadius;
             containerGeometry = RoundedRectangleGeometry.Create(bounds, corners);
-            // Retain Skia's conic round-rect arcs for the themed corner path.
-            using var rounded = new SKRoundRect();
-            rounded.SetRectRadii(new SKRect(0, 0, (float)bounds.Width, (float)bounds.Height),
-                [new((float)corners.TopLeft, (float)corners.TopLeft), new((float)corners.TopRight, (float)corners.TopRight),
-                 new((float)corners.BottomRight, (float)corners.BottomRight), new((float)corners.BottomLeft, (float)corners.BottomLeft)]);
-            containerBuilder.AddRoundRect(rounded, SKPathDirection.Clockwise);
+            using var rounded = RoundedRectangleGeometry.ToSkiaPath(new Rect(bounds.Size), corners, 1);
+            containerBuilder.AddPath(rounded);
         }
         var geometry = new CombinedGeometry(GeometryCombineMode.Union, containerGeometry, caret);
         using var containerPath = containerBuilder.Detach();

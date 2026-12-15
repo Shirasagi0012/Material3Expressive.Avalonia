@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using static Material3Expressive.Tokens.MaterialTokens;
 
@@ -22,7 +23,7 @@ public sealed class TimeScrollCases
             yield return new($"static.{(clock24 ? "24h" : "12h")}.{(toggle ? "toggle" : "contained")}.{(dark ? "dark" : "light")}",
                 "scroll field typography, page height and palette", new(clock24, toggle, dark));
         yield return new("static.rtl", "RTL time scroll placement", new(Rtl: true));
-        foreach (var action in new[] { "selection", "reverse", "theme", "detach" })
+        foreach (var action in new[] { "selection", "reverse", "theme", "detach", "detach-commit" })
             yield return new($"dynamic.{action}", "per-page animation and lifecycle", new(Action: action));
         yield return new("dynamic.reverse-both", "reverse both wheels in the afternoon",
             new(Clock24: false, Action: "reverse-both"));
@@ -38,8 +39,7 @@ public sealed class TimeScrollCases
         void Theme(bool dark)
         {
             CaseDefaults.SetThemeColors(host, dark);
-            host.Window.Resources[Sys.Color.Outline] = Color.Parse(dark ? "#938F99" : "#79747E");
-            host.Window.Resources[Sys.Color.SurfaceContainerLowest] = Color.Parse(dark ? "#0F0D13" : "#FFFFFF");
+            CaseDefaults.SetColorRoles(host, dark, Sys.Color.Outline, Sys.Color.SurfaceContainerLowest);
         }
         Theme(c.Dark);
         var picker = new TimeScroll { SelectedTime = new(8, 30), Is24Hour = c.Clock24,
@@ -111,15 +111,29 @@ public sealed class TimeScrollCases
             return;
         }
         Change(1000, "select-nine", () => picker.SelectedTime = new(9, 30));
-        At(16000, 32000, 64000);
+        At(16000, 32000, 48000, 64000);
         if (c.Action == "reverse") Change(65000, "reverse-eight", () => picker.SelectedTime = new(8, 30));
         if (c.Action == "theme") Change(65000, "dark-theme", () => Theme(true));
+        if (c.Action == "detach-commit")
+        {
+            // The Compose wrapper reads conditional content in composition.
+            // Keep the immediate removal trace and also compare committed trees.
+            void SetAttached(bool attached)
+            {
+                if (attached) root.Children.Add(picker);
+                else root.Children.Clear();
+            }
+            Change(65000, "request-detach", () => host.Window.AnimationRoot.ScheduleFrameCommit(() => SetAttached(false)));
+            At(80000);
+            Change(81000, "request-reattach", () => host.Window.AnimationRoot.ScheduleFrameCommit(() => SetAttached(true)));
+        }
         if (c.Action == "detach")
         {
             Change(65000, "detach", () => root.Children.Clear());
             At(80000);
             Change(81000, "reattach", () => root.Children.Add(picker));
         }
-        At(96000, 160000, 320000, 640000);
+        if (c.Action is "reverse" or "selection") At(80000);
+        At(96000, 112000, 128000, 160000, 320000, 640000);
     }
 }

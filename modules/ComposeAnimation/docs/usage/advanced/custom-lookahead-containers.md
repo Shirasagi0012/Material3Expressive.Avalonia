@@ -234,3 +234,13 @@ Make reset idempotent and independent of a current snapshot. A participant can b
 - An `ILookaheadMotionFrameProvider` returns a finite offset for each direct child from current input state. Raise `MotionFrameChanged` whenever that input changes. Omit this offset from target placement. `LookaheadPlacement.ArrangeChild` applies it during live layout.
 
 For an application example, see the catalog's [ForecastPanel](../../../Catalog/Demos/Lookahead/ForecastPanel.cs) and [prediction view](../../../Catalog/Demos/Lookahead/PredictionDemo.axaml). For controls that own text and decoration, derive from `LookaheadControl`, declare the text children and share a geometry function between placement using `FinalSize` and drawing using `Bounds.Size`. This also works for [shared bounds](../components/shared-transition.md) whose content needs to reflow during a transition. See [AnimatedBounds](../components/animated-bounds.md) for built-in approaches.
+
+### 重测与切回原生布局（本轮授权）
+
+旧的自动入口和 `AnimatedBounds` 过去只在第一次测量中读取最小值。外层约束不变，内部目标尺寸或留白改变时，
+第二次测量会意外切回只含上限的布局。例如最小 100×80 的卡片可能缩成内容的 30×20。
+现在相同上限的重测保留完整请求。重新测量时必须继续转发 `TryMeasureCore`，上一轮的成功结果只用于缓存命中。
+
+自定义容器如需在同一上限下主动切换，调用 `ConstrainedMeasure.Measure(child, constraints.MaxSize)`。
+原生上限改变、显式 `Forget` 和卸载会结束旧请求。需要兼容旧版时可先 `Forget`，
+再用完整约束请求测量，代价是失去可复用的测量结果。

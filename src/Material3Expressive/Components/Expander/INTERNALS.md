@@ -50,3 +50,18 @@ Avalonia 的 LayoutManager 随后再执行一轮测量与排列。这一轮不�
 
 禁用的标签与箭头为 OnSurface × `Sys.State.DisabledContentOpacity`（上游 List 的禁用色）。
 `ExpanderHeader.Alpha` 是本地转换器，把 Token 颜色与不透明度合成为画刷。
+
+## 分隔线与默认动效（本轮授权）
+
+固定 AndroidX 和 Core 都没有独立 Expander。原 Catalog 在相邻项间手放 Separator，
+折叠与展开都需要相同的下边界。现在可在列表项上使用键控主题，底部的 Separator 先于标题停靠，
+位置不参与内容显隐动画。默认模板隐藏该部件，原应用无需迁移。两个主题共用标题、内容呈现和四向动画。
+色彩、发丝线和设备像素舍入继续归 Divider，不加一套 Expander 描边令牌。
+
+两份 `AnimatedVisibility.kt` 的 Column 和 Row 重载都采用默认淡入淡出与轴向展开收起。
+保留这些默认弹簧。没有对应的 M3 Expander MotionScheme 令牌，替换会改变已有应用的展开时长与中断轨迹。
+显式 ContentTransition 由 Avalonia 12.1.5 的 StartContentTransition 在 Presenter 上运行，
+主题只管理其外层的可见性。原生事件和自定义过渡仍按原契约叠加，不保证两套动画同时结束。
+
+`ExpanderThemeTests.DividedTheme_ReservesOneBottomDividerOutsideTheAnimation` 在四个方向验证
+初始、中间帧、颜色、厚度变化和零宽。Catalog 的 `--expanders` 以四项三个边界检查迁移。

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
@@ -21,7 +20,6 @@ public sealed class PaneScenesDemo : Window
         Title = "Adaptive navigation scenes";
         Width = 960;
         Height = 540;
-        AnimationScope.Initialize(this);
         var preview = ActionButton("Preview back", () => _host.TryUpdateBackProgress(.75f));
         var cancel = new Button { Content = "Cancel preview" };
         cancel.Click += (_, _) => _host.TryCancelBackProgress();

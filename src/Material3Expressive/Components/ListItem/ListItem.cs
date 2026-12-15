@@ -204,8 +204,8 @@ public class ListItem : Button, ISharedFocusIndication
     private MaterialSurface? _surface;
     private ListItemLayout? _layout;
     private ListItemMotion? _motion;
-    private CancellationTokenSource? _longPress;
-    private sealed class KeyLongPress { internal CancellationTokenSource? Timer; internal bool Triggered; }
+    private AnimationChildScope? _longPress;
+    private sealed class KeyLongPress { internal AnimationChildScope? Timer; internal bool Triggered; }
     private readonly Dictionary<Key, KeyLongPress> _keyLongPresses = [];
     private bool _longTriggered, _enterPressed, _refreshing;
     internal bool Selected => InteractionMode == ListItemInteractionMode.SingleSelection ? IsSelected
@@ -259,13 +259,37 @@ public class ListItem : Button, ISharedFocusIndication
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         if (LongClickCommand is { } command) command.CanExecuteChanged -= LongClickCanExecuteChanged;
-        CancelAllLongPresses();
-        if (_interaction is not null) { _interaction.Changed -= InteractionChanged; _interaction.ConnectSource(null); }
-        _feedbackLease?.Dispose(); _feedbackLease = null;
-        _motion?.Dispose(); _motion = null;
+        if (_interaction is not null) _interaction.Changed -= InteractionChanged;
+        ReleaseMode();
         base.OnDetachedFromVisualTree(e);
         RefreshLongClickAutomation();
     }
+    internal void RestartMode()
+    {
+        ReleaseMode();
+        Refresh();
+    }
+
+    private void ReleaseMode()
+    {
+        var previous = _motion;
+        _motion = null;
+        previous?.Dispose();
+        CancelActivation();
+        _interaction?.ConnectSource(null);
+        _feedbackLease?.Dispose();
+        _feedbackLease = null;
+    }
+
+    private void CancelActivation()
+    {
+        CancelAllLongPresses();
+        _enterPressed = _longTriggered = false;
+        // Button clears its pending Space or pointer click here. Keep actual keyboard
+        // focus on the row, so the replacement presenter observes it when attached.
+        if (IsPressed) base.OnLostFocus(new FocusChangedEventArgs(LostFocusEvent));
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -281,6 +305,9 @@ public class ListItem : Button, ISharedFocusIndication
             if (change.NewValue is ILogical child) LogicalChildren.Add(child);
         }
         if (change.Property == IsPressedProperty && !IsPressed) CancelLongPress();
+        // The provider and public properties change before the next frame. A release
+        // in this interval must not invoke a different action from the one pressed.
+        if (change.Property == InteractionModeProperty) CancelActivation();
         if (change.Property == LongClickCommandProperty || change.Property == LongClickCommandParameterProperty
             || change.Property == LongClickLabelProperty || change.Property == InteractionModeProperty
             || change.Property == IsInteractionEnabledProperty || change.Property == IsEffectivelyEnabledProperty)
@@ -306,18 +333,14 @@ public class ListItem : Button, ISharedFocusIndication
             PseudoClasses.Set(":interactive", Interactive && RowEnabled);
             PseudoClasses.Set(":selected", Selected);
             PseudoClasses.Set(":row-disabled", !RowEnabled);
-            if (!Interactive || !RowEnabled)
-            {
-                CancelAllLongPresses(); _enterPressed = false;
-                if (IsPressed) base.OnLostFocus(new FocusChangedEventArgs(LostFocusEvent));
-            }
+            if (!Interactive || !RowEnabled) CancelActivation();
             if (this.IsAttachedToVisualTree() && _interaction is not null)
             {
                 _interaction.ConnectSource(Interactive ? InteractionSource ?? _localSource : null);
                 if (_surface is not null && _feedbackLease is null && Interactive)
                     _feedbackLease = _interaction.Attach(_surface);
                 if (!Interactive) { _feedbackLease?.Dispose(); _feedbackLease = null; }
-                if (_surface is not null && ColorAnimation.Stiffness > 0 && ShapeAnimation.Stiffness > 0 && ElevationAnimation.Stiffness > 0)
+                if (_surface is not null && ColorAnimation.IsReady && ShapeAnimation.IsReady && ElevationAnimation.IsReady)
                 {
                     _motion ??= new ListItemMotion(this);
                     _motion.Refresh();
@@ -388,7 +411,7 @@ public class ListItem : Button, ISharedFocusIndication
         _longTriggered = false;
         if (_keyLongPresses.Remove(e.Key, out var gesture))
         {
-            gesture.Timer?.Cancel();
+            gesture.Timer?.Dispose();
             _longTriggered = gesture.Triggered;
         }
         if (e.Key == Key.Enter)
@@ -418,16 +441,15 @@ public class ListItem : Button, ISharedFocusIndication
         if (_longClick is null && LongClickCommand is null) return;
         var gesture = key is null ? null : new KeyLongPress();
         if (gesture is not null) _keyLongPresses.Add(key!.Value, gesture);
-        var scope = AnimationScope.Get(this);
-        var effect = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime);
-        if (gesture is not null) gesture.Timer = effect;
-        else _longPress = effect;
-        _ = scope.Launch(async ct =>
+        var scope = AnimationScope.CreateAttachment(this, "List item long press");
+        if (gesture is not null) gesture.Timer = scope;
+        else _longPress = scope;
+        _ = scope.Launch(async _ =>
         {
             try
             {
                 // Fixed Core Desktop ViewConfiguration uses 500 ms; ordinary delay, not animation time.
-                if (!await scope.DelayAsync(TimeSpan.FromMilliseconds(500), effect.Token)) return;
+                if (!await scope.DelayAsync(TimeSpan.FromMilliseconds(500))) return;
                 if (!RowEnabled || !Interactive) return;
                 if (gesture is not null) gesture.Triggered = true;
                 else _longTriggered = true;
@@ -435,17 +457,17 @@ public class ListItem : Button, ISharedFocusIndication
             }
             finally
             {
-                if (ReferenceEquals(_longPress, effect)) _longPress = null;
+                if (_longPress == scope) _longPress = null;
                 if (gesture is not null) gesture.Timer = null;
-                effect.Dispose();
+                scope.Dispose();
             }
         }, "List item long press");
     }
-    private void CancelLongPress() { _longPress?.Cancel(); _longPress = null; }
+    private void CancelLongPress() { _longPress?.Dispose(); _longPress = null; }
     private void CancelAllLongPresses()
     {
         CancelLongPress();
-        foreach (var gesture in _keyLongPresses.Values) gesture.Timer?.Cancel();
+        foreach (var gesture in _keyLongPresses.Values) gesture.Timer?.Dispose();
         _keyLongPresses.Clear();
     }
 
@@ -495,7 +517,7 @@ public class ListItem : Button, ISharedFocusIndication
             return HasLongClick ? [..children, _longClick] : children;
         }
         protected override string? GetHelpTextCore() => owner.LongClickLabel ?? base.GetHelpTextCore();
-        protected override bool IsEnabledCore() => owner.RowEnabled;
+        protected override bool IsEnabledCore() => owner.IsAttachedToVisualTree() && owner.RowEnabled;
         protected override object? GetProviderCore(Type type)
         {
             if (!owner.Interactive) return null;
@@ -511,10 +533,18 @@ public class ListItem : Button, ISharedFocusIndication
             _ => AutomationControlType.ListItem,
         };
         public ToggleState ToggleState => owner.IsChecked ? ToggleState.On : ToggleState.Off;
-        public void Toggle() => owner.OnClick();
+        public void Toggle()
+        {
+            if (owner.InteractionMode == ListItemInteractionMode.MultipleSelection && IsEnabled())
+                owner.OnClick();
+        }
         public bool IsSelected => owner.IsSelected;
         public ISelectionProvider? SelectionContainer => null;
-        public void Select() => owner.OnClick();
+        public void Select()
+        {
+            if (owner.InteractionMode == ListItemInteractionMode.SingleSelection && IsEnabled())
+                owner.OnClick();
+        }
         public void AddToSelection() => Select();
         public void RemoveFromSelection() { }
     }

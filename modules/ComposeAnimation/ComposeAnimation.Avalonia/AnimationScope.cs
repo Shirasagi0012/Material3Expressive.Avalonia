@@ -53,7 +53,7 @@ public sealed class AnimationScopeChangedEventArgs : RoutedEventArgs
 
 /// <summary>
 /// Owns animation work, samples and children within a fixed TopLevel environment. Obtain a
-/// control's scope with <see cref="Get"/>; the window root comes from <see cref="Initialize(TopLevel, IFrameSource?)"/>.
+/// control's scope with <see cref="Get"/>; obtain the shared root with <see cref="GetRoot"/>.
 /// </summary>
 public class AnimationScope : FrameScope
 {
@@ -61,13 +61,14 @@ public class AnimationScope : FrameScope
     /// How a scope is created and what ends it.
     /// <code>
     /// Kind       created by                  parent              ends on                          rebuilt by drain
-    /// Root       Initialize                  none                window Closed                    no
+    /// Root       Resolve or Initialize       none                window Closed                    no
     /// PopupRoot  Resolve (popup TopLevel)    parent TopLevel's   popup Closed / visual detach     no
     /// Owned      Get                         ancestor or root    drain (detach/move), parent end  yes (stale -> Kept/Replaced/Ended/Superseded/Deferred)
+    /// Attachment CreateAttachment           current host scope  visual detach, Dispose, close    no
     /// Child      CreateChild                 creating scope      Dispose, parent end              no
     /// </code>
     /// </summary>
-    private enum Kind { Root, PopupRoot, Owned, Child }
+    private enum Kind { Root, PopupRoot, Owned, Attachment, Child }
 
     private enum RebuildResult { Kept, Replaced, Ended, Superseded, Deferred }
 
@@ -93,7 +94,8 @@ public class AnimationScope : FrameScope
             validate: IsValidScale);
 
     private readonly Kind _kind;
-    private readonly AnimationScope? _parent;
+    // Only an attachment may change parent, always within its original frame environment.
+    private AnimationScope? _parent;
     private readonly AnimationScope _root;
     private readonly StaleSet? _stale;
     private readonly FrameClock _frameClock;
@@ -115,8 +117,8 @@ public class AnimationScope : FrameScope
     private Exception? _lastDiagnosticError;
 
     // Exists only so AnimationChildScope can derive; every other kind uses the private constructor.
-    private protected AnimationScope(Visual host, AnimationScope parent, string? label)
-        : this(Kind.Child, host, parent, null, label) { }
+    private protected AnimationScope(Visual host, AnimationScope parent, string? label, bool attachment)
+        : this(attachment ? Kind.Attachment : Kind.Child, host, parent, null, label) { }
 
     private AnimationScope(Kind kind, Visual host, AnimationScope? parent, IFrameSource? frameSource, string? label,
         TimeProvider? timeProvider = null)
@@ -139,14 +141,11 @@ public class AnimationScope : FrameScope
             if (CurrentOperation.Value?.Active != true) ReportFailure(error);
         };
         parent?._children.Add(this);
-        if (_root == this)
-        {
-            _stale = new StaleSet(this);
-            _stale.Hook = _frameClock.RegisterBeforeFrame(DrainStale);
-        }
+        if (_root == this) _stale = new StaleSet(this);
         if (kind != Kind.Child) host.PropertyChanged += OnHostPropertyChanged;
         switch (kind)
         {
+            case Kind.Attachment:
             case Kind.PopupRoot:
                 host.DetachedFromVisualTree += OnDetached;
                 break;
@@ -170,6 +169,13 @@ public class AnimationScope : FrameScope
     public override CancellationToken Lifetime => _token;
 
     public event EventHandler<AnimationFailureEventArgs>? AnimationFailed;
+
+    /// <summary>Optional policy inherited by child scopes. Set to null to inherit again.</summary>
+    public InfiniteAnimationPolicy? InfiniteAnimationPolicy
+    {
+        get => field ?? _parent?.InfiniteAnimationPolicy;
+        set { VerifyActive(); field = value; }
+    }
 
     /// <summary>
     /// Inherited playback duration multiplier, multiplied by the host's attached
@@ -210,20 +216,16 @@ public class AnimationScope : FrameScope
     }
 
     /// <summary>
-    /// Returns the existing root scope that <see cref="Initialize(TopLevel, IFrameSource?)"/> created
-    /// for <paramref name="host"/>: a window-lifetime scope that survives any one control detaching
-    /// and ends when the TopLevel closes. It creates no scope and writes no inherited property, so
-    /// unlike <see cref="Get"/> on a TopLevel it does not reparent the window's control scopes. Use
-    /// <see cref="CreateChild"/> on it for state shared by several consumers. Throws
-    /// <see cref="InvalidOperationException"/> when <paramref name="host"/> has no environment.
+    /// Returns the shared environment without creating a control-owned scope or changing
+    /// descendants' parent scopes. Ordinary windows get a default environment on first access.
+    /// To provide a custom source, call <see cref="Initialize(TopLevel, IFrameSource?)"/> before
+    /// loading content. Popups share the owner's clock and end with their own presentation.
     /// </summary>
     public static AnimationScope GetRoot(TopLevel host)
     {
         ArgumentNullException.ThrowIfNull(host);
         Dispatcher.UIThread.VerifyAccess();
-        return Roots.TryGetValue(host, out var root) && root._kind == Kind.Root
-            ? root
-            : throw new InvalidOperationException("This TopLevel has no animation environment; call AnimationScope.Initialize first.");
+        return Resolve(host);
     }
 
     /// <summary>
@@ -289,6 +291,40 @@ public class AnimationScope : FrameScope
         return new AnimationChildScope(Host, this, label);
     }
 
+    /// <summary>
+    /// Creates a child for this visual attachment. Detaching the control ends it immediately.
+    /// Unlike <see cref="CreateChild"/>, rebuilding a still-mounted control's scope preserves
+    /// the child and its work, including work started on reattachment before the next frame.
+    /// Dispose earlier to end just this attachment, for example on template replacement.
+    /// </summary>
+    public static AnimationChildScope CreateAttachment(Visual control, string? label = null)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        Dispatcher.UIThread.VerifyAccess();
+        var top = TopLevel.GetTopLevel(control) ??
+            throw new InvalidOperationException("Animation attachments require a Visual with a TopLevel.");
+        var environment = Resolve(top);
+        environment.VerifyActive();
+        // A Get scope remains usable until the drain, but a new mount must
+        // already observe the destination's policy on its very first launch.
+        // Skip any part of the old chain that is about to be replaced. Do not
+        // rebuild it synchronously or change the timing of existing tasks.
+        var parent = Get(control);
+        for (var scope = parent; scope._kind == Kind.Owned;)
+        {
+            var next = scope._isStale ? ResolveParent(scope.Host) : scope._parent;
+            if (next is null || next._ending)
+            {
+                parent = environment;
+                break;
+            }
+            if (!ReferenceEquals(next, scope._parent)) parent = next;
+            scope = next;
+        }
+        if (!ReferenceEquals(parent._root, environment._root)) parent = environment;
+        return new AnimationChildScope(control, parent, label, attachment: true);
+    }
+
     public Task Launch(Func<CancellationToken, Task> operation, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(operation);
@@ -322,14 +358,19 @@ public class AnimationScope : FrameScope
             if (token.IsCancellationRequested) return false;
             if (delay > TimeSpan.Zero || delay == Timeout.InfiniteTimeSpan)
             {
+                // A queued timer can outlive its window. Looking up UIThread
+                // there can claim the dispatcher of a new headless session.
+                var dispatcher = _frameClock.OwnerDispatcher;
                 var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                using var timer = TimeProvider.CreateTimer(
-                    static state => Dispatcher.UIThread.Post(() => ((TaskCompletionSource<bool>)state!).TrySetResult(true), FrameClock.ResumePriority),
-                    done, delay, Timeout.InfiniteTimeSpan);
+                using var timer = TimeProvider.CreateTimer(_ =>
+                {
+                    if (!done.Task.IsCompleted)
+                        dispatcher.Post(() => done.TrySetResult(true), FrameClock.ResumePriority);
+                }, null, delay, Timeout.InfiniteTimeSpan);
                 using var registration = token.Register(() =>
                 {
-                    if (Dispatcher.UIThread.CheckAccess()) done.TrySetResult(false);
-                    else Dispatcher.UIThread.Post(() => done.TrySetResult(false), FrameClock.ResumePriority);
+                    if (dispatcher.CheckAccess()) done.TrySetResult(false);
+                    else dispatcher.Post(() => done.TrySetResult(false), FrameClock.ResumePriority);
                 });
                 if (!await done.Task) return false;
             }
@@ -400,7 +441,9 @@ public class AnimationScope : FrameScope
         }
     }
 
-    internal override double EffectiveDurationScale => DurationScale * Host.GetValue(DurationScaleProperty);
+    internal override InfiniteAnimationPolicy? EffectiveInfiniteAnimationPolicy => InfiniteAnimationPolicy;
+    internal override double EffectiveDurationScale =>
+        MotionDurationScale.Combine(DurationScale, Host.GetValue(DurationScaleProperty));
     internal override void VerifyAccess() => VerifyActive();
     internal override Task<T> Track<T>(Func<Task<T>> run) => _lifecycle.Track(run);
     internal override FrameClock.Registration RegisterFrames(Action<TimeSpan> frame, Action<Exception> failure)
@@ -493,6 +536,11 @@ public class AnimationScope : FrameScope
                 if (ReferenceEquals(scope, this))
                     throw new InvalidOperationException("An animation operation cannot await disposal of its own scope or an ancestor.");
         }
+        // An explicit end of an attached owner models a rebuild. Enqueue the
+        // owner before its descendants, even when the fallback drain wins the
+        // race with Get. Otherwise the children observe a terminal parent.
+        if (_kind == Kind.Owned && !_ending && TopLevel.GetTopLevel(Host) is not null)
+            MarkStale();
         End();
         return _ended.Task;
     }
@@ -532,7 +580,9 @@ public class AnimationScope : FrameScope
             host.Closed += root.OnClosed;
             return root;
         }
-        throw new InvalidOperationException("Call AnimationScope.Initialize(topLevel, clock) before loading or setting its content.");
+        if (host is PopupRoot)
+            throw new InvalidOperationException("A popup must have an owner before it can share an animation environment.");
+        return Initialize(host);
     }
 
     // ---- Stale marking, drain and rebuild -------------------------------------------------------
@@ -548,7 +598,27 @@ public class AnimationScope : FrameScope
 
     private void OnHostPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == DurationScaleProperty) PlaybackChanged();
+        if (_kind != Kind.Attachment)
+        {
+            if (e.Property == DurationScaleProperty) PlaybackChanged();
+            return;
+        }
+
+        // The owner forwards duration changes. Adopt a replacement before its
+        // ScopeChanged event so observers already see the new policy and scale.
+        if (!_ending && e.Property == ScopeProperty && OwnedScopeOf(Host) is { _ending: false } owner &&
+            ReferenceEquals(owner._root, _root) && !ReferenceEquals(_parent, owner))
+        {
+            MoveAttachment(owner);
+            PlaybackChanged();
+        }
+    }
+
+    private void MoveAttachment(AnimationScope parent)
+    {
+        _parent!._children.Remove(this);
+        _parent = parent;
+        parent._children.Add(this);
     }
 
     // Mark only; the drain rebuilds (D14). Coalesced: one set per window, one fallback post.
@@ -621,16 +691,9 @@ public class AnimationScope : FrameScope
             set.Draining = false;
             // Deferred entries are never stranded: a host rebuilt in this drain waits for the next
             // frame (D18), so request one; an entry waiting on its ancestor retries in the fallback post.
-            if (nextFrame) RequestFrame();
+            if (nextFrame) set.RequestFrame();
             if (retry) set.ArmFallback();
         }
-    }
-
-    private void RequestFrame()
-    {
-        if (_ending) return;
-        try { _ = _frameClock.WaitAsync(_token); }
-        catch (Exception error) { Report(error, "Scope rebuild", null); }
     }
 
     // Get on an ended scope: rebuild this one scope now (its ended ancestors first), outside the drain.
@@ -705,21 +768,30 @@ public class AnimationScope : FrameScope
 
     // ---- Ending ---------------------------------------------------------------------------------
 
-    // One recursive pass over a snapshot of each level: mark ending, and (when this Get-owned scope
-    // ends while still attached) mark Get-owned descendants stale so the drain rebuilds them under
-    // their new parent.
-    private void MarkEnding()
-    {
-        var restale = _kind == Kind.Owned && !_root._ending && TopLevel.GetTopLevel(Host) is not null;
-        MarkEnding(restale, top: true);
-    }
-
-    private void MarkEnding(bool restale, bool top)
+    // A child can already be mounted elsewhere while its old container is
+    // being discarded. Check each Get host rather than assuming the entire
+    // subtree shares the ancestor's destination.
+    private void MarkEnding(bool top = true)
     {
         _ending = true;
         _lifecycle.MarkEnding();
-        if (restale && !top) MarkStale();
-        foreach (var child in _children.ToArray()) child.MarkEnding(restale, top: false);
+        AnimationScope? destination = null;
+        if (_kind == Kind.Owned && !_root._ending && TopLevel.GetTopLevel(Host) is { } window)
+        {
+            Roots.TryGetValue(window, out var environment);
+            if (!top && environment is not { _ending: true }) MarkStale();
+            if (environment is { _ending: false } && ReferenceEquals(environment._root, _root))
+                destination = environment;
+        }
+        foreach (var child in _children.ToArray())
+        {
+            // Keep this mount's work under the window until its replacement
+            // owner is installed. Ordinary child scopes still end with us.
+            if (destination is not null && child._kind == Kind.Attachment && !child._ending)
+                child.MoveAttachment(destination);
+            else
+                child.MarkEnding(top: false);
+        }
     }
 
     private void PlaybackChanged()
@@ -743,7 +815,7 @@ public class AnimationScope : FrameScope
         Host.AttachedToLogicalTree -= OnLogicalTreeChanged;
         Host.DetachedFromLogicalTree -= OnLogicalTreeChanged;
         Host.PropertyChanged -= OnHostPropertyChanged;
-        if (_stale is not null) TryCleanup(_stale.Hook!.Dispose);
+        if (_stale is not null) TryCleanup(_stale.Dispose);
         if (Host is TopLevel top) top.Closed -= OnClosed;
         foreach (var child in _children.ToArray()) child.StartCleanup();
         TryCleanup(_lifecycle.Cancel);
@@ -975,15 +1047,34 @@ public class AnimationScope : FrameScope
     private sealed record Failure(Guid Id, HashSet<Guid> Ancestors, bool FrameSource, string? Trace);
 
     // One per window, held on the root. Buffers are reused across drains.
-    private sealed class StaleSet(AnimationScope root)
+    private sealed class StaleSet(AnimationScope root) : IDisposable
     {
         public readonly List<AnimationScope> Scopes = [];
         public readonly List<AnimationScope> Deferred = [];
         public readonly HashSet<Visual> Rebuilt = [];
-        public IDisposable? Hook;
+        private readonly IDisposable _hook = root._frameClock.RegisterBeforeFrame(root.DrainStale);
+        private FrameClock.Registration? _wake;
         public bool PostPending;
         public bool Draining;
         public int MovesOpen;
+
+        public void RequestFrame()
+        {
+            if (root._ending) return;
+            // A request from a before-frame hook still joins that frame's batch. Check for
+            // outstanding work inside the batch, where a request really targets the next frame.
+            _wake ??= root._frameClock.CreateRegistration(_ =>
+            {
+                if (Scopes.Count != 0 && MovesOpen == 0) RequestFrame();
+            }, error => root.Report(error, "Scope rebuild", null));
+            _wake.Request();
+        }
+
+        public void Dispose()
+        {
+            _hook.Dispose();
+            _wake?.Dispose();
+        }
 
         public void ArmFallback()
         {
@@ -998,10 +1089,11 @@ public class AnimationScope : FrameScope
     }
 }
 
-/// <summary>A child scope from <see cref="AnimationScope.CreateChild"/>; dispose it to end only this child.</summary>
+/// <summary>A child scope from <see cref="AnimationScope.CreateChild"/> or <see cref="AnimationScope.CreateAttachment"/>.</summary>
 public sealed class AnimationChildScope : AnimationScope, IDisposable
 {
-    internal AnimationChildScope(Visual host, AnimationScope parent, string? label) : base(host, parent, label) { }
+    internal AnimationChildScope(Visual host, AnimationScope parent, string? label, bool attachment = false)
+        : base(host, parent, label, attachment) { }
 
     /// <summary>
     /// Ends this child and its descendants. Must be called on the UI thread. Idempotent; a no-op

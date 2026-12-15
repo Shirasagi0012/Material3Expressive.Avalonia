@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using ComposeAnimation;
 using Material3Expressive.Components;
 using Role = Material3Expressive.Components.ThreePaneScaffoldRole;
 
@@ -19,15 +18,15 @@ public partial class PaneScaffoldDemo : Window
 
     public PaneScaffoldDemo()
     {
-        AnimationScope.Initialize(this);
         InitializeComponent();
-        var windowEdges = new PaneMarginRuler();
+        var windowEdges = new PaneMarginRuler { UsePlatformInsets = true, UseSoftwareKeyboardInset = true };
+        var preview = new PaneMarginRuler();
         foreach (var pane in new[] { Mail.ListPane, Mail.DetailPane, Mail.ExtraPane, Trip.MainPane, Trip.SupportingPane })
-            ThreePaneScaffold.SetPaneMarginRulers(pane!, windowEdges);
+            ThreePaneScaffold.SetPaneMarginRulers(pane!, windowEdges, preview);
         SafeEdges.IsCheckedChanged += (_, _) =>
         {
-            if (SafeEdges.IsChecked == true) windowEdges.SetInsets(this, new Thickness(48, 0, 32, 32));
-            else windowEdges.ClearInsets(this);
+            if (SafeEdges.IsChecked == true) preview.SetInsets(this, new Thickness(48, 0, 32, 32));
+            else preview.ClearInsets(this);
         };
         _senderScrim.DismissAction = async () =>
         {

@@ -196,6 +196,10 @@ class IconButtonCases {
             focusManager=LocalFocusManager.current
             LaunchedEffect(interactions) {
                 val presses=mutableSetOf<PressInteraction.Press>(); val hovers=mutableSetOf<HoverInteraction.Enter>()
+                // The probe reports active hovers on this stream. A previous stream's
+                // hover is not in this set. Pressed is independently remembered by
+                // collectIsPressedAsState until the next event, even on a new stream.
+                hovered=hovers.isNotEmpty()
                 interactions.interactions.collect {
                     when(it) {
                         is PressInteraction.Press -> presses.add(it)
@@ -275,9 +279,9 @@ class IconButtonCases {
             val buttonFields=layoutBounds(container).toMutableList()
             if(config.action!="none") {
                 val node=checkNotNull(field(checkNotNull(container.coordinates),"layoutNode"))
-                val semantics=field(node,"_semanticsConfiguration") as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 buttonFields+=flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="icon-button.enabled",source="cached LayoutNode clickable SemanticsConfiguration Disabled key")
-                buttonFields+=flag("pressed",pressed,definition="icon-button.pressed",source="actual MutableInteractionSource active PressInteraction set")
+                buttonFields+=flag("pressed",pressed,definition="icon-button.pressed",source="remembered press collector updated by the current MutableInteractionSource")
                 buttonFields+=flag("hovered",hovered,definition="icon-button.hovered",source="actual MutableInteractionSource active HoverInteraction set")
                 buttonFields+=flag("focused",focused,definition="icon-button.focused",source="Modifier.onFocusChanged")
                 buttonFields+=number("clickCount",clicks.toDouble(),"count",definition="icon-button.on-click-count",source="real IconButton onClick callback")
@@ -286,8 +290,7 @@ class IconButtonCases {
             var coordinator:Any?=checkNotNull(container.coordinates)
             while(coordinator!=null) { field(coordinator,"layer")?.let { layers+=(coordinator as LayoutCoordinates) to it }; coordinator=field(coordinator,"wrapped") }
             val clipped=layers.filter { (_,layer) ->
-                val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true
+                ownedGraphicsLayer(layer).clip
             }.single()
             val rr=(field(clipped.second,"outline") as? Outline.Rounded ?: error("IconButton has no cached rounded clip outline")).roundRect
             val radii=listOf(rr.topLeftCornerRadius,rr.topRightCornerRadius,rr.bottomRightCornerRadius,rr.bottomLeftCornerRadius).flatMap { listOf(it.x.toDouble()/ComposeHost.RenderScale,it.y.toDouble()/ComposeHost.RenderScale) }

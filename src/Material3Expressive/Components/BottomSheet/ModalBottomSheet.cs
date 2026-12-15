@@ -22,7 +22,7 @@ namespace Material3Expressive.Components;
 
 /// <summary>A modal bottom sheet in the window's overlay layer. The declaration takes no layout space.</summary>
 /// <remarks>DismissRequested asks the application to set IsOpen to false after the hide animation.</remarks>
-public class ModalBottomSheet : ContentControl
+public class ModalBottomSheet : ContentControl, IOverlayBackTarget
 {
     public static readonly StyledProperty<MaterialShape?> ShapeProperty = MaterialSurface.ShapeProperty.AddOwner<ModalBottomSheet>();
     /// <summary>Explicit outline; null uses the themed CornerRadius.</summary>
@@ -52,6 +52,7 @@ public class ModalBottomSheet : ContentControl
     public bool AutoConnectScroll { get => GetValue(AutoConnectScrollProperty); set => SetValue(AutoConnectScrollProperty, value); }
     public object? DragHandle { get => GetValue(DragHandleProperty); set => SetValue(DragHandleProperty, value); }
     public IDataTemplate? DragHandleTemplate { get => GetValue(DragHandleTemplateProperty); set => SetValue(DragHandleTemplateProperty, value); }
+    /// <summary>Physical content insets. Defaults to the safe top and bottom edges.</summary>
     public Thickness WindowInsets { get => GetValue(WindowInsetsProperty); set => SetValue(WindowInsetsProperty, value); }
     public double TonalElevation { get => GetValue(TonalElevationProperty); set => SetValue(TonalElevationProperty, value); }
     /// <summary>Null omits both the scrim drawing and its click action; transparent retains the action.</summary>
@@ -76,15 +77,8 @@ public class ModalBottomSheet : ContentControl
     public ModalBottomSheet()
     {
         SetCurrentValue(StateProperty, new SheetState());
+        _popup.SetValue(OverlayBack.TargetProperty, this);
         LogicalChildren.Add(_popup);
-        AnimationScope.AddScopeChangedHandler(this, (_, e) =>
-        {
-            if (e.NewScope is not null && IsPresented)
-            {
-                Close();
-                Dispatcher.UIThread.Post(UpdatePresentation);
-            }
-        });
     }
     protected override Size MeasureCore(Size availableSize) { ApplyTemplate(); return default; }
     protected override AutomationPeer OnCreateAutomationPeer() => new DeclarationPeer(this);
@@ -129,20 +123,27 @@ public class ModalBottomSheet : ContentControl
         }
         if (change.Property == StateProperty) { Close(); Dispatcher.UIThread.Post(UpdatePresentation); }
         if (change.Property == IsOpenProperty) UpdatePresentation();
-        if (change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress) _ = CancelBackProgressAsync();
+        if (change.Property == ShouldDismissOnBackPressProperty && !ShouldDismissOnBackPress)
+        {
+            OverlayBackGesture.CancelFor(_popup);
+            _ = CancelBackProgressAsync();
+        }
         if (change.Property == ScrimColorProperty || change.Property == ShouldDismissOnClickOutsideProperty) DrawScrim();
         if (change.Property == ScrimAnimationProperty) UpdateScrimTarget();
-        if (change.Property == MaterialWindowInsets.ConsumedPaddingProperty) UpdateInsets();
     }
     private void UpdatePresentation()
     {
         if (!IsOpen) { Close(); return; }
         if (!this.IsAttachedToVisualTree() || _presenter is null || _sheet is null || IsPresented) return;
+        if (OverlayMount.DeferNestedOpen(this, UpdatePresentation)) return;
         _observedState = State; _observedState.PropertyChanged += StateChanged;
-        _effects = AnimationScope.Get(this).CreateChild("Modal bottom sheet");
+        _effects = AnimationScope.CreateAttachment(this, "Modal bottom sheet");
         _alpha = new Animatable<float>(new FloatConverter(), State.TargetValue == SheetValue.Hidden ? 0f : 1f, VisibilityThresholds.Float, "Bottom sheet scrim");
         if (_scrim is not null) _scrimAlphaBinding = _effects.BindAnimatedValue(_scrim, Scrim.AlphaProperty, _alpha);
         _hadExpandedAnchor = false;
+        // ModalBottomSheetDialog owns a new scene. Only consumption applied
+        // directly to the declaration is repeated inside it.
+        MaterialWindowInsets.SetSceneInsets(this, default(Thickness));
         IsPresented = true;
         DrawScrim(); UpdateInsets();
         _presenter.Open(_popup, this, focusContent: false);
@@ -157,6 +158,7 @@ public class ModalBottomSheet : ContentControl
         _scrimAlphaBinding?.Dispose(); _scrimAlphaBinding = null;
         _presenter?.Close(true);
         IsPresented = false;
+        MaterialWindowInsets.SetSceneInsets(this, null);
     }
     private void Closed(object? sender, EventArgs e) => Close();
     private void StateChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -198,7 +200,7 @@ public class ModalBottomSheet : ContentControl
             // cancellation clears velocity and LastFrameTime, unlike Animatable interruption.
             if (!await scope.WaitForNextFrameAsync(ct)) return;
             _scrimUpdatePending = false;
-            if (_alpha is { } alpha && _observedState is { } state && ScrimAnimation is { Stiffness: > 0 } motion)
+            if (_alpha is { } alpha && _observedState is { } state && ScrimAnimation is { IsReady: true } motion)
             {
                 var target = state.TargetValue == SheetValue.Hidden ? 0f : 1f;
                 if (target == alpha.TargetValue) return;
@@ -218,12 +220,11 @@ public class ModalBottomSheet : ContentControl
     private void UpdateInsets()
     {
         if (_sheet is null) return;
-        var inherited = GetValue(MaterialWindowInsets.ConsumedPaddingProperty);
         var scale = LayoutHelper.GetLayoutScale(this);
         var offset = State.CurrentOffset;
         // consumeWindowInsets(WindowInsets) takes the per-side maximum (not padding addition).
         var top = double.IsNaN(offset) ? 0 : Math.Max(0, (int)(offset * scale)) / scale;
-        _sheet.SetValue(MaterialWindowInsets.ConsumedPaddingProperty, new Thickness(inherited.Left, Math.Max(inherited.Top, top), inherited.Right, inherited.Bottom));
+        MaterialWindowInsets.SetConsumeInsets(_sheet, new Thickness(0, top, 0, 0));
     }
     private void ScrimClicked(object? sender, RoutedEventArgs e)
     {
@@ -245,6 +246,13 @@ public class ModalBottomSheet : ContentControl
             finally { if (_observedState == state) RaiseEvent(new RoutedEventArgs(DismissRequestedEvent)); }
         }, "Modal bottom sheet back");
     }
+    bool IOverlayBackTarget.HandlesBack => true;
+    bool IOverlayBackTarget.CanPreviewBack => _sheet?.CanPreviewBack == true;
+    void IOverlayBackTarget.PreviewBack(BackPreview preview) => _sheet?.PreviewBack(preview.Fraction);
+    // SettleBackAsync clears tracking synchronously. If the request was
+    // handled elsewhere, only the outstanding preview needs to spring back.
+    void IOverlayBackTarget.EndBackPreview(bool committed) => _ = CancelBackProgressAsync();
+
     internal bool CanTrackBack => IsPresented && ShouldDismissOnBackPress && _presenter?.IsTopModal == true;
 
     /// <summary>Applies a continuous back gesture to the visible, topmost modal sheet.</summary>
@@ -261,6 +269,6 @@ public class ModalBottomSheet : ContentControl
 
 internal sealed class ModalBottomSheetPresenter : ModalPresenter
 {
-    internal bool IsTopModal => IsActiveModal();
+    internal bool IsTopModal => IsActiveModal() && !OverlayBack.HasPriorityOver(this);
     public ModalBottomSheetPresenter() => EscapeOnKeyDown = true;
 }

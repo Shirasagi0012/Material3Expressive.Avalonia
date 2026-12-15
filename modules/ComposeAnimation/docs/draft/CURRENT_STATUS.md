@@ -8,7 +8,7 @@
 
 ## 1. 完成情况简述
 
-- **VisualAnimationScope 已实现**：固定 TopLevel 根帧环境、工厂对象的不可逆生命周期、受管任务、订阅/绑定、根诊断、Popup 派生、属性吸附及独立 TestSupport。Catalog 和相邻 Material3ExpressiveRefactor 消费者已迁移；见 [使用与迁移](usage/visual-animation-scope.md) 和 [验收记录](VISUAL_ANIMATION_SCOPE_IMPLEMENTATION.md)。
+- **VisualAnimationScope 已实现**：固定 TopLevel 根帧环境、工厂对象的不可逆生命周期、受管任务、订阅/绑定、根诊断、Popup 派生、属性吸附及独立 TestSupport。Catalog 和相邻 Material3ExpressiveRefactor 消费者已迁移；见 [使用与迁移](../usage/migration-from-visual-animation-scope.md) 和 [验收记录](VISUAL_ANIMATION_SCOPE_IMPLEMENTATION.md)。
 
 | 部分 | 状态 | 说明 |
 | --- | --- | --- |

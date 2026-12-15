@@ -63,7 +63,7 @@ Source 说明实际读数入口。`declared` 表示用例输入；`derived: ...`
 
 `layout.box.corners.unclipped` 沿用节点原生局部坐标的四角顺序。Avalonia 可以将局部 x 轴镜像到窗口，
 Compose 的 RTL 排列则改变节点的位置。在相同的外接矩形中，局部原点可能分别落在右上角与左上角。
-`search-anchor`、`time-picker-side-control` 和 `time-scroll` 用 `layout.box.physical-corners.unclipped`
+双端的共享几何读数器默认用 `layout.box.physical-corners.unclipped`，显式传入 `physicalCorners = false` 可读取上述原生顺序。默认读数器
 比较变换前的物理左上、右上、右下、左下角各自在场景中的位置。Avalonia 从节点到窗口（不含窗口）
 逐级检查 `HasMirrorTransform`，奇数次镜像按原生索引 1、0、3、2 读取，偶数次按 0、1、2、3 读取。
 索引顺序写入 source，可以还原原读数。这样嵌套方向和原生文字节点分别按实际布局处理。
@@ -92,6 +92,12 @@ TextAnnotatedStringNode 当前绘制状态取得，按 brush、overrideColor、s
 需要访问固定版本内部成员时，应明确读数来源与适用范围；无法采集时保留错误或不可用原因，
 不能通过猜测节点、近似计算或改写组件行为来补齐事实。
 当前通用读数没有完整命中区域、Compose 实际字体、真实文本绘制原点和 glyph ink。
+
+`icon-button-source` 将 pressed 与 hovered 分开判读。形变的 pressed 对应固定
+`PressInteraction.kt` 的 collectIsPressedAsState，换源后记忆值保留到新流的第一个事件。
+hovered 对应当前连接的活动 HoverEnter 集合。新连接的集合初始为空。原 Kotlin 探针仅在收到
+一个新事件时才把集合写回，导致悬停中换源后即使两端状态层均已消失、所有像素相同，80 和
+128 ms 仍报告旧连接的 hover。现在在新订阅开始时同步空集合。原 press 读数、事件时点和图像比较保持。
 
 ## 文字行范围
 

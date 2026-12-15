@@ -24,9 +24,7 @@ class AppBarOverflowIndicatorCases {
 
     private suspend fun capture(writer:CaptureWriter,dynamic:Boolean) {
         val config=writer.readConfig<AppBarOverflowIndicatorConfig>()
-        val previousLocale=java.util.Locale.getDefault()
-        try {
-        java.util.Locale.setDefault(java.util.Locale.forLanguageTag(config.culture))
+        withReferenceLocale(java.util.Locale.forLanguageTag(config.culture)) {
         ComposeHost(writer,240,160).use {host ->
             val original=AppBarMenuState()
             var state by mutableStateOf(original)
@@ -62,8 +60,8 @@ class AppBarOverflowIndicatorCases {
             while(coordinator!=null){
                 val layer=field(coordinator,"layer")
                 if(layer!=null){
-                    val graphics=checkNotNull(field(layer,"graphicsLayer"))
-                    if(graphics.javaClass.methods.single{it.name=="getClip"&&it.parameterCount==0}.invoke(graphics)==true){
+                    val graphics = ownedGraphicsLayer(layer)
+                    if(graphics.clip){
                         val size=(coordinator as androidx.compose.ui.layout.LayoutCoordinates).size
                         pressPosition=Offset(size.width/2f,size.height/2f)
                     }
@@ -124,6 +122,6 @@ class AppBarOverflowIndicatorCases {
                 }
             }
         }
-        } finally { java.util.Locale.setDefault(previousLocale) }
+        }
     }
 }

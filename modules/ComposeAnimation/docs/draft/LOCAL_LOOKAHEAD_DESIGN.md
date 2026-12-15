@@ -2,7 +2,7 @@
 
 # 局部 Lookahead：使用方式与 API 设计提案
 
-> 生命周期、时钟与诊断条目已由 [VisualAnimationScope](usage/visual-animation-scope.md) 替代；下文旧附加 API 仅保留为设计历史。
+> 生命周期、时钟与诊断条目已由 [VisualAnimationScope](../usage/migration-from-visual-animation-scope.md) 替代；下文旧附加 API 仅保留为设计历史。
 
 状态：设计已落地，公开 API 仍为实验性。日期：2026-09-22。实现范围与验证见 [实施状态](LOCAL_LOOKAHEAD_IMPLEMENTATION_STATUS.md)。
 
@@ -538,9 +538,9 @@ LookaheadRoot 可在兼容期保留原有有限视口/占位语义，作为显�
 
 ## 13. 设计依据
 
-- 当前局部化的主要耦合：[LookaheadRoot](../ComposeAnimation.Avalonia/Lookahead/LookaheadRoot.cs)、[LookaheadScope](../ComposeAnimation.Avalonia/Lookahead/LookaheadScope.cs)、[LookaheadPlacement](../ComposeAnimation.Avalonia/Lookahead/LookaheadPlacement.cs)。
-- 现有完整约束和实际布局入口：[LookaheadMeasure](../ComposeAnimation.Avalonia/Lookahead/LookaheadMeasure.cs)、[LookaheadConstraints](../ComposeAnimation.Avalonia/Lookahead/LookaheadConstraints.cs)。
-- 现有隔离语义基础：[LookaheadBoundary](../ComposeAnimation.Avalonia/Lookahead/LookaheadBoundary.cs)、[已实现的 Boundary 设计](LOOKAHEAD_BOUNDARY_DESIGN.md)。
-- 既有动画与中间策略：[AnimatedBounds](../ComposeAnimation.Avalonia/AnimatedBounds.cs)、[BoundsLayout](../ComposeAnimation.Avalonia/BoundsLayout.cs)。
-- Shared 接入点：[SharedBoundsLookahead](../ComposeAnimation.Avalonia/SharedTransition/SharedBoundsLookahead.cs)。
+- 当前局部化的主要耦合：[LookaheadRoot](../../ComposeAnimation.Avalonia/Lookahead/LookaheadRoot.cs)、[LookaheadScope](../../ComposeAnimation.Avalonia/Lookahead/LookaheadScope.cs)、[LookaheadPlacement](../../ComposeAnimation.Avalonia/Lookahead/LookaheadPlacement.cs)。
+- 原设计的完整约束和实际布局入口已迁移至 [ConstrainedMeasure](../../ComposeAnimation.Avalonia/Layout/ConstrainedMeasure.cs)、[LayoutConstraints](../../ComposeAnimation.Avalonia/Layout/LayoutConstraints.cs)。
+- 现有隔离语义基础：[LookaheadBoundary](../../ComposeAnimation.Avalonia/Lookahead/LookaheadBoundary.cs)、[已实现的 Boundary 设计](LOOKAHEAD_BOUNDARY_DESIGN.md)。
+- 既有动画与中间策略：[AnimatedBounds](../../ComposeAnimation.Avalonia/AnimatedBounds.cs)、[BoundsLayout](../../ComposeAnimation.Avalonia/BoundsLayout.cs)。
+- Shared 接入点：[SharedBoundsLookahead](../../ComposeAnimation.Avalonia/SharedTransition/SharedBoundsLookahead.cs)。
 - 本地上游对照：`D:/source/Avalonia/src/Avalonia.Base/Layout/Layoutable.cs` 的单套原生 Measure/Arrange 缓存与布局入口，以及 Compose 的 `LookaheadScope.kt`/布局节点内建双轨 pass。上述自动入口和隔离设计是针对本仓库的提案，不是上游已提供的 Avalonia 功能。

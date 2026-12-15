@@ -4,16 +4,16 @@ using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Transport;
 using Avalonia.Threading;
-using System.Reflection;
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 using Material3Expressive.Parity;
 using MaterialTypography.Roboto;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class AvaloniaCaptureTests
 {
     [AvaloniaTheory]
     [InlineData(false)]
@@ -22,55 +22,42 @@ public partial class ParityTests
     {
         var result = await Actual(async writer =>
         {
-            await using var host = new AvaloniaHost(writer, 16, 16);
+            await using var host = new AvaloniaHost(writer, 16, 16, useDispatcherClock: true);
             var border = new Border { Background = Brushes.Red };
             host.Mount(border);
             host.Frame(0);
             var compositor = ElementComposition.GetElementVisual(border)!.Compositor;
 
-            // Automatic wall-clock rendering must not accidentally repair an incomplete Draw.
-            // Pause only the headless timer; explicit ForceRenderTimerTick remains operational.
-            var timers = ((IEnumerable<DispatcherTimer>)typeof(Dispatcher)
-                .GetField("_timers", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .GetValue(Dispatcher.UIThread)!).Where(t => Equals(t.Tag, "HeadlessRenderTimer")).ToArray();
-            Assert.NotEmpty(timers);
-            foreach (var timer in timers) timer.Stop();
-            try
-            {
-                var previous = compositor.RequestCompositionBatchCommitAsync();
-                Dispatcher.UIThread.RunJobs();
-                Assert.False(previous.Rendered.IsCompleted);
-                border.Background = Brushes.Blue;
-                var blue = compositor.RequestCompositionBatchCommitAsync();
-                CompositionBatch? green = null;
-                Task? callback = null;
-                if (changeAfterRender)
-                    callback = blue.Rendered.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
-                    {
-                        border.Background = Brushes.Lime;
-                        green = compositor.RequestCompositionBatchCommitAsync();
-                    }), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-
-                host.Draw();
-                Assert.True(blue.Rendered.IsCompletedSuccessfully);
-                if (changeAfterRender)
+            // Automatic rendering is paused. Only Draw may publish the pending batch.
+            var previous = compositor.RequestCompositionBatchCommitAsync();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(previous.Rendered.IsCompleted);
+            border.Background = Brushes.Blue;
+            var blue = compositor.RequestCompositionBatchCommitAsync();
+            CompositionBatch? green = null;
+            Task? callback = null;
+            if (changeAfterRender)
+                callback = blue.Rendered.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
                 {
-                    Assert.True(callback!.IsCompletedSuccessfully);
-                    Assert.NotNull(green);
-                    Assert.True(green.Rendered.IsCompletedSuccessfully);
-                }
-                var first = host.Snapshot("drawn", "fixture", []);
-                var second = host.Snapshot("passive-repeat", "fixture", []);
-                writer.Submit(first); writer.Submit(second);
-                var pixels = PixelData.Read(writer.Output, first.Rasters.Single());
-                Assert.Equal(changeAfterRender ? new byte[] { 0, 255, 0, 255 } : [0, 0, 255, 255], pixels[..4]);
-                Assert.Equal(pixels, PixelData.Read(writer.Output, second.Rasters.Single()));
-                Assert.Equal(0, host.FrameTimeUs);
-            }
-            finally
+                    border.Background = Brushes.Lime;
+                    green = compositor.RequestCompositionBatchCommitAsync();
+                }), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+            host.Draw();
+            Assert.True(blue.Rendered.IsCompletedSuccessfully);
+            if (changeAfterRender)
             {
-                foreach (var timer in timers) timer.Start();
+                Assert.True(callback!.IsCompletedSuccessfully);
+                Assert.NotNull(green);
+                Assert.True(green.Rendered.IsCompletedSuccessfully);
             }
+            var first = host.Snapshot("drawn", "fixture", []);
+            var second = host.Snapshot("passive-repeat", "fixture", []);
+            writer.Submit(first); writer.Submit(second);
+            var pixels = PixelData.Read(writer.Output, first.Rasters.Single());
+            Assert.Equal(changeAfterRender ? new byte[] { 0, 255, 0, 255 } : [0, 0, 255, 255], pixels[..4]);
+            Assert.Equal(pixels, PixelData.Read(writer.Output, second.Rasters.Single()));
+            Assert.Equal(0, host.FrameTimeUs);
         });
         Assert.Empty(result.Capture.Errors);
         Assert.Single(result.Capture.Trace, t => t.Operation == "frame");

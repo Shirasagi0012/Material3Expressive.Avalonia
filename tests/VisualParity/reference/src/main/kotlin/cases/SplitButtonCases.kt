@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.*
@@ -137,7 +136,7 @@ class SplitButtonCases {
             fun bounds(probe:Probe,c:LayoutCoordinates=checkNotNull(probe.coordinates))=probe.geometry(c).filter { it.name=="box" || it.name=="size" }
             fun button(probe:Probe,id:String,clicks:Int):ProbePoint {
                 val node=checkNotNull(field(checkNotNull(probe.coordinates),"layoutNode"))
-                val semantics=checkNotNull(field(node,"_semanticsConfiguration")) as SemanticsConfiguration
+                val semantics=checkNotNull(cachedSemantics(node))
                 return ProbePoint(id,"button","split",bounds(probe)+listOf(flag("checked",semantics.contains(SemanticsProperties.ToggleableState) && semantics[SemanticsProperties.ToggleableState]==ToggleableState.On,definition="split-button.checked"),
                     flag("enabled",!semantics.contains(SemanticsProperties.Disabled),definition="split-button.enabled"),number("clicks",clicks.toDouble(),"count",definition="split-button.click-count")))
             }
@@ -145,7 +144,7 @@ class SplitButtonCases {
                 val layers=mutableListOf<Pair<LayoutCoordinates,Any>>()
                 var coordinator:Any?=checkNotNull(probe.coordinates)
                 while(coordinator!=null) { field(coordinator,"layer")?.let { layers+=(coordinator as LayoutCoordinates) to it }; coordinator=field(coordinator,"wrapped") }
-                val clipped=layers.single { (_,layer) -> val graphics=checkNotNull(field(layer,"graphicsLayer")); graphics.javaClass.methods.single { it.name=="getClip" && it.parameterCount==0 }.invoke(graphics)==true }
+                val clipped=layers.single { (_,layer) -> ownedGraphicsLayer(layer).clip }
                 if(c.shape!="default") return ProbePoint("$id-container","container",id,bounds(probe,clipped.first))
                 // A zero-width constrained leading area really paints Outline.Rectangle, not Rounded.
                 val outline=field(clipped.second,"outline") as Outline
@@ -154,7 +153,7 @@ class SplitButtonCases {
                     is Outline.Rectangle->listOf(0.0,0.0,0.0,0.0)
                     else->error("Unexpected split button outline $outline")
                 }
-                val elevation=layers.maxOf { (_,layer) -> val graphics=checkNotNull(field(layer,"graphicsLayer")); (graphics.javaClass.methods.single { it.name=="getShadowElevation" && it.parameterCount==0 }.invoke(graphics) as Number).toDouble()/ComposeHost.RenderScale }
+                val elevation=layers.maxOf { (_,layer) -> ownedGraphicsLayer(layer).shadowElevation.toDouble()/ComposeHost.RenderScale }
                 return ProbePoint("$id-container","container",id,bounds(probe,clipped.first)+listOf(vector("radii","rect",corners,"dip","container","motion","split-button.visual-corner-radii",components=listOf("topLeft","topRight","bottomRight","bottomLeft")),number("shadowElevation",elevation,category="motion",definition="button.shadow-elevation")))
             }
             return listOf(ProbePoint("split","split-button",null,bounds(split)),button(leading,"leading",leadingClicks),button(trailing,"trailing",trailingClicks),surface(leading,"leading"),surface(trailing,"trailing"),

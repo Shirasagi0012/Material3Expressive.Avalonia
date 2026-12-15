@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -238,6 +239,48 @@ public class InteractiveSurfaceTests
             Assert.Contains(":selected", selected.Classes); Assert.Contains(":checked", toggled.Classes);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void StandaloneSurfaceGroupsItsLiveChildrenWithoutAddingTemplateControls()
+    {
+        using var clock = new MotionTestClockScope();
+        var first = new Button { Content = "First" };
+        var second = new ClickableSurface { Content = "Second" };
+        var content = new StackPanel { Children = { first, second } };
+        var surface = new MaterialSurface { Child = content };
+        AutomationProperties.SetName(surface, "Navigation");
+        var window = DialogTests.Show(surface);
+        try
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(surface);
+            Assert.Equal(AutomationControlType.Group, peer.GetAutomationControlType());
+            Assert.True(peer.IsControlElement());
+            Assert.True(peer.IsContentElement());
+            Assert.Equal("Navigation", peer.GetName());
+            Assert.Null(peer.GetProvider<IInvokeProvider>());
+            Assert.Equal(["First", "Second"], Invocations(peer));
+            var container = ControlAutomationPeer.CreatePeerForElement(Container(second));
+            Assert.False(container.IsControlElement());
+            Assert.False(container.IsContentElement());
+            var item = ControlAutomationPeer.CreatePeerForElement(second);
+            Assert.Equal(AutomationControlType.Custom, item.GetAutomationControlType());
+            AutomationProperties.SetControlTypeOverride(second, AutomationControlType.Hyperlink);
+            Assert.Equal(AutomationControlType.Hyperlink, item.GetAutomationControlType());
+            second.IsVisible = false;
+            Flush(window);
+            Assert.Equal(["First"], Invocations(peer));
+            surface.Child = new Button { Content = "Replacement" };
+            Flush(window);
+            Assert.Equal(["Replacement"], Invocations(peer));
+            AutomationProperties.SetAccessibilityView(surface, AccessibilityView.Raw);
+            Assert.False(peer.IsControlElement());
+            Assert.False(peer.IsContentElement());
+        }
+        finally { window.Close(); }
+
+        static IEnumerable<string?> Invocations(AutomationPeer peer) => peer.GetChildren().SelectMany(child =>
+            child.GetProvider<IInvokeProvider>() is not null ? [child.GetName()] : Invocations(child));
     }
 
     [AvaloniaFact]

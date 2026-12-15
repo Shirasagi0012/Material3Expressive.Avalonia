@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Controls.Presenters;
+using Avalonia.Input.Raw;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -8,6 +10,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation;
 using Material3Expressive.Components;
 using Xunit;
 
@@ -364,6 +367,27 @@ public class SwipeToDismissBoxTests
     }
 
     [AvaloniaFact]
+    public async Task PendingDismissalSurvivesScopeRebuildExactlyOnce()
+    {
+        using var clock = new MotionTestClockScope();
+        var box = Create();
+        var dismissals = new List<SwipeToDismissBoxValue>();
+        box.Dismissed += (_, e) => dismissals.Add(e.Direction);
+        var window = DialogTests.Show(box);
+        try
+        {
+            await box.State.SnapToAsync(SwipeToDismissBoxValue.StartToEnd);
+            await AnimationScope.Get(box).Diagnostics.EndAsync();
+            Assert.Empty(dismissals);
+            Advance(clock, window, 1);
+            Assert.Equal(SwipeToDismissBoxValue.StartToEnd, Assert.Single(dismissals));
+            Advance(clock, window, 2);
+            Assert.Single(dismissals);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void PendingDismissalIsCancelledOnStateReplacementAndDetach()
     {
         using var clock = new MotionTestClockScope();
@@ -401,6 +425,52 @@ public class SwipeToDismissBoxTests
             window.MouseUp(origin + new Vector(170, 0), MouseButton.Left); Advance(clock, window, 25);
             Assert.Equal(1, clicks);
             Assert.Equal(SwipeToDismissBoxValue.StartToEnd, box.State.SettledValue);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("track")]
+    [InlineData("text")]
+    [InlineData("firstMove")]
+    public void DescendantOwningPartOfAPressKeepsTheRestOfIt(string mode)
+    {
+        using var clock = new MotionTestClockScope();
+        var box = Create();
+        var slider = new Slider { Value = 50, Maximum = 100 };
+        var editor = new TextBox { Text = "Select this range of text" };
+        var content = (Control)box.Content!;
+        var claimed = false;
+        if (mode == "track") box.Content = slider;
+        else if (mode == "text") box.Content = editor;
+        else content.PointerMoved += (_, e) =>
+        {
+            if (!claimed && e.GetCurrentPoint(content).Properties.IsLeftButtonPressed) claimed = e.Handled = true;
+        };
+        var window = DialogTests.Show(box);
+        try
+        {
+            var start = mode switch
+            {
+                "track" => slider.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_DecreaseButton"),
+                "text" => editor.GetVisualDescendants().OfType<TextPresenter>().Single(),
+                _ => content
+            };
+            var origin = start.TranslatePoint(new Point(12, start.Bounds.Height / 2), window)!.Value;
+            IPointer? pointer = null;
+            box.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+            window.MouseDown(origin, MouseButton.Left);
+            var captured = pointer!.Captured;
+            Assert.NotNull(captured);
+            window.MouseMove(origin + new Vector(5, 0), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(origin + new Vector(140, 0), RawInputModifiers.LeftMouseButton);
+            Assert.Same(captured, pointer.Captured);
+            Assert.Equal(0, box.State.CurrentOffset);
+            if (mode == "firstMove") Assert.True(claimed);
+            if (mode == "text") Assert.NotEmpty(editor.SelectedText);
+            window.MouseUp(origin + new Vector(140, 0), MouseButton.Left);
+            Advance(clock, window, 25);
+            Assert.Equal(SwipeToDismissBoxValue.Settled, box.State.SettledValue);
         }
         finally { window.Close(); }
     }
