@@ -447,6 +447,16 @@
 | 安全输入裁剪到装饰最小槽而非可见首行 | `3d3cbdc8` 分别读取段落、布局和真实裁剪层。四倍缩放下阿拉伯文遮蔽的自然高度 85 px，布局高度 84 px。原先视口高 96 px，底缘最大通道差 233。`8eed1874` 由呈现器测量、视口对齐，保留外部槽高和原生多行滚动。状态式与安全设置共用行限制。269-measured-fit 32 项通过。269-measured-pair 39 帧读数一致、图像在原容差内，普通和日期相关 16 张整图未变，时间输入 4 个字体声明依旧不可比。 |
 | 初始打开的抽屉在首帧前漏掉 Enter | `f89fcd63` 复现四组挂载后尚未聚焦。`1804e706` 在 Loaded 移焦，运行中仍按帧提交，跳过禁用项，不会在用户改选后抢回焦点。271-drawer-key 2 项先失败、修复后 13 项通过。挂载和首帧共 8 个样本相同，普通打开 194 个读数和 11 张整图与 262 批本地结果相同，3 帧双端根坐标尾差仍报告。 |
 
+### 轮廓与自动化边界
+
+| 问题 | 证据与处理 |
+| --- | --- |
+| 切换按钮在动画中更改约束、混用超大逻辑角和百分比 | `a4bfed37` 在选中动画内两次改短边。272-toggle-through 两个方向 46 帧重复稳定，34 帧读数相同且图像符合原标准。12 个突变当帧保留同步原生属性与下一帧重组的差异。272-toggle-resize 的填充及抬升型 64 ms 悬停高度相同，旧尾差未复现。 |
+| 合法的角半径越过零后伸出轮廓 | Core 在 144 ms 抛错，本地两种轮廓均得到 −1.521 DIP。`524eb562` 共用同侧两角的归一化，只限制轮廓。2 项先失败，273-fit-surfaces 29 项通过。修复前后 598 个读数和 46 张图相同，切角与混合形状另 18 帧在原容差内。[负半径复现和授权差异](../src/Material3Expressive/Components/ToggleButton/INTERNALS.md#一致性边界) |
+| 范围滑块焦点环是否计入可读边界 | `8e9f6b36` 直接比较固定 Core 的 SemanticsNode 和实际 AutomationPeer，274-slider-bounds 与 274-tight 共 60 帧 120 个端点框相同。保留核心高度，环本身不扩展边界。 |
+| 范围滑块与线形进度条在分数缩放下的可读边界 | `6aeb3224` 复用固定两仓的单侧物理像素取整规则，125% 两侧合计由 25 变为 26 px。4 项先失败，275-axis-bounds 13 项通过。紧约束与 RTL 20 帧回归在原容差内。原生节点和圆形进度不变。 |
+| 浮层切角和圆角的边缘偏深 | `a4ce10f3` 用固定 AndroidX 的阴影和内容修饰符在真实桌面 Scaffold 槽单独对照。276-pane-outline 10 帧原已在容差内，原始通道差仍达 60。`cbefeb4c` 在浮层内部再次使用相同轮廓，保留普通 Surface 规则。277-pane-events 8 项通过，左右方向圆角图完全相同，其余最大差 1。固定 Core 没有 AnimatedPane 形状参数，运动中的自定义形状图像仍无同等参考。 |
+
 ### 两条独立修改路径
 
 | 真实需求 | 起点的同步点 | 本轮修改与独立验证 |
@@ -461,7 +471,7 @@
 - **捕获限制与移动平台。** Windows 验证了程序自有窗口的标志及回读，未截取屏幕或验收第三方应用。非 Windows 宿主须在测试设备上接入可确认结果的 Provider，用无敏感信息的样例验证允许和拒绝两条路径。设备可用时另验原生系统栏及软键盘事件、连续返回与窗口切换。[接入与边界](../src/Material3Expressive/Foundation/Overlays/README.md#窗口捕获保护本轮授权)
 
 - **拖动中换绑抽屉的双端验证。** 单独准备 `navigation-drawer-gesture.dynamic.modal.state.ltr` 可复现固定参考 `fling → settle → requireOffset` 在布局前抛错。保留原用例，参考制品能捕获此状态后复查四种容器与方向组合。本地旧输入隔离已由 [NavigationDrawerTests](../tests/Material3Expressive.Tests/NavigationDrawerTests.cs) 验证。
-- **参考端无法给出稳定结果的场景。** 固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
+- **参考端无法给出稳定结果的场景。** 切换按钮的 152→7 DIP 弹簧在 144 ms 被 Core 拒绝，后续帧仅能验证本地边界，待可完成该段动画的参考版本重新比对。固定宽度使 ButtonGroup 溢出时，`button-group.static.arrangement.absolute-spaced.false.100.none` 可在 Core 以非法约束抛错。保留触发用例，用自然宽度另验排列。重叠波纹的 Core 截图、物理惯性以及光标闪烁需先比较同端重复捕获。[ButtonGroup](../src/Material3Expressive/Components/ButtonGroup/INTERNALS.md) · [VisualParity 的判读规则](../tests/VisualParity/MEASUREMENTS.md)
 - **触屏、笔、触控板及系统返回。** 在目标设备上测试边缘命中、捕获取消和返回手势。嵌套下拉已有首次 Escape／返回先关菜单、再次输入才按模态策略处理的窗口路由回归；需在实际系统输入链验证同一顺序。[嵌套下拉回归](../tests/Material3Expressive.Tests/ExposedDropdownMenuTests.cs) · [时间输入](../src/Material3Expressive/Components/TimePicker/INTERNALS.md)
 - **系统 IME 与辅助技术。** 用实际输入法检查预编辑、候选窗、选区和提交。用屏幕阅读器检查弹层焦点、动作、密码保护和长度提示。在目标桌面用第三方应用向 Catalog 的普通多行草稿拖入合成文本，复查只复制、只读拒收及一次撤销。平台适配器与 automation peer 测试只覆盖程序可观测的部分。[SecureTextField](../src/Material3Expressive/Components/SecureTextField/INTERNALS.md) · [弹层宿主](../src/Material3Expressive/Foundation/Overlays/README.md)
 - **跨平台渲染。** 非 Windows 后端、运行中跨屏 DPI 切换、其他 GPU 后端与驱动的最终合成、复杂文字回退需要相应平台的捕获。Windows raster 的结论和已明确接受的桌面取舍各自限于原范围。[阴影依据](DECISIONS.md#20-阴影坐标接入与固定原生曲线分支) · [上游基线](UPSTREAM_BASELINE.md)
