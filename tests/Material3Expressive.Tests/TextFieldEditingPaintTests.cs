@@ -187,6 +187,99 @@ public class TextFieldEditingPaintTests
         finally { window.Close(); }
     }
 
+    [AvaloniaFact]
+    public void SwitchingLineLimitsReleasesAndRestoresTheNativeScrollConstraints()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new StateTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LineHeight = 24, LetterSpacing = 0,
+            LineLimits = TextFieldLineLimits.SingleLine, Text = "Hi"
+        };
+        MaterialText.SetStyle(field, null);
+        var window = DialogTests.Show(field, 196, width: 360);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            var viewport = field.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PART_ScrollViewer");
+            var shortHeight = viewport.Bounds.Height;
+            Assert.InRange(shortHeight, 16, 23.75);
+            for (var i = 0; i < 2; i++)
+            {
+                field.LineLimits = TextFieldLineLimits.MultiLine(2, 3);
+                window.UpdateLayout();
+                Assert.Equal(48, viewport.MinHeight);
+                Assert.Equal(72, viewport.MaxHeight);
+                Assert.Equal(48, viewport.Bounds.Height);
+                // BasicTextField remembers its line-break projection by editing state.
+                field.EditingState = new TextFieldState("Hi\nHi\nHi\nHi\nHi");
+                window.UpdateLayout();
+                Assert.Equal(72, viewport.Bounds.Height);
+                Assert.True(viewport.Extent.Height > viewport.Viewport.Height);
+                field.Text = "Hi";
+                window.UpdateLayout();
+                field.LineLimits = TextFieldLineLimits.SingleLine;
+                window.UpdateLayout();
+                Assert.Equal(shortHeight, viewport.Bounds.Height);
+                Assert.Equal(viewport.Viewport.Height, viewport.Extent.Height);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ShortSingleLineClipsAtTheFirstLineBottomInsideTheMinimumEditorSlot()
+    {
+        using var clock = new MotionTestClockScope();
+        var field = new SecureTextField
+        {
+            FontFamily = new FontFamily("avares://MaterialTypography.Roboto/Assets#Roboto"),
+            FontSize = 16, LineHeight = 24, LetterSpacing = 0,
+            TextObfuscationMode = TextObfuscationMode.Hidden, Text = "A😀B"
+        };
+        MaterialText.SetStyle(field, null);
+        var window = DialogTests.Show(field, 144, width: 360);
+        try
+        {
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            var slot = field.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Editor");
+            var scroll = field.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PART_ScrollViewer");
+            var presenter = field.FindDescendantOfType<SecureTextPresenter>()!;
+            var original = field.Bounds;
+            Assert.Equal(24, slot.Bounds.Height);
+            Check(2.5, 19.25);
+            field.VerticalContentAlignment = VerticalAlignment.Bottom;
+            window.UpdateLayout();
+            Check(4.75, 19.25);
+            field.VerticalContentAlignment = VerticalAlignment.Top;
+            window.UpdateLayout();
+            Check(0, 19.25);
+            field.VerticalContentAlignment = VerticalAlignment.Center;
+            field.PasswordChar = 'م';
+            window.UpdateLayout();
+            var metrics = ((EditorTextLine)Assert.Single(presenter.TextLayout.TextLines)).MeasuredLine!.Value;
+            var height = metrics.LineEdges(4).Bottom;
+            Check(Math.Floor((24 - height) * 2 + .5) / 4, height);
+            Assert.Equal(original, field.Bounds);
+            field.PasswordChar = '•';
+            window.UpdateLayout();
+            Check(2.5, 19.25);
+
+            void Check(double top, double height)
+            {
+                Assert.Equal(top, scroll.TranslatePoint(default, slot)!.Value.Y);
+                Assert.Equal(height, scroll.Bounds.Height);
+                Assert.Equal(height, presenter.Bounds.Height);
+                Assert.Equal(scroll.Viewport.Height, scroll.Extent.Height);
+                Assert.Equal(top, presenter.TranslatePoint(default, slot)!.Value.Y);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

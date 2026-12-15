@@ -453,6 +453,8 @@ bookingCode.LineLimits = TextFieldLineLimits.SingleLine;
 
 自动高度会给实际首行保留空间。使用 Roboto、16 DIP 字号、24 DIP 行高和 4 倍缩放时，默认无标签空字段从 56 DIP 增至 57.5 DIP，输入普通拉丁字母后仍为 56 DIP。依赖固定行高的表单可设置 `Height="56"` 或 `MaxHeight="56"`，较大的字形可能受限。多行输入不受此调整影响。
 
+单行的文字和选区裁剪到首行下缘，外层仍保留最小内容高度。自定义主题或自动化若读取模板部件，请按名称 `PART_ScrollViewer` 和基类 `ScrollViewer` 查找。依赖具体运行时类型相等的检查需要改成 `is ScrollViewer`。
+
 ### 读屏名称迁移
 
 本轮授权修复校验后模板名称绑定停止更新的问题。继承默认主题的模板无需修改。

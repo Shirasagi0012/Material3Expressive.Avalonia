@@ -5,7 +5,6 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 
 namespace Material3Expressive.Components;
 
@@ -22,7 +21,7 @@ public static class MaterialSecureTextField
     public static bool GetIsSecure(TextBox owner) => owner.GetValue(IsSecureProperty);
     public static void SetIsSecure(TextBox owner, bool value) => owner.SetValue(IsSecureProperty, value);
 
-    private static readonly ConditionalWeakTable<TextBox, IDisposable?[]> Restrictions = new();
+    private static readonly ConditionalWeakTable<TextBox, List<IDisposable?>> Restrictions = new();
     private static readonly ConditionalWeakTable<TextBox, SecureTextInputMethodClient> InputClients = new();
 
     static MaterialSecureTextField()
@@ -40,23 +39,20 @@ public static class MaterialSecureTextField
                 // Its value and change notifications both read the effective mask.
                 var native = owner is not (SecureTextField or StateTextField);
                 var mask = owner.PasswordChar == default ? '•' : owner.PasswordChar;
-                Restrictions.Add(owner,
+                List<IDisposable?> restrictions =
                 [
                     native ? owner.SetValue(TextBox.RevealPasswordProperty, false, BindingPriority.Animation) : null,
                     native ? owner.SetValue(TextBox.PasswordCharProperty, mask, BindingPriority.Animation) :
                         owner is StateTextField ? owner.SetValue(TextBox.PasswordCharProperty, '•', BindingPriority.Style) : null,
-                    owner.SetValue(TextBox.AcceptsReturnProperty, false, BindingPriority.Animation),
-                    owner.SetValue(TextBox.AcceptsTabProperty, false, BindingPriority.Animation),
-                    owner.SetValue(TextBox.TextWrappingProperty, TextWrapping.NoWrap, BindingPriority.Animation),
-                    owner.SetValue(TextBox.MinLinesProperty, 1, BindingPriority.Animation),
-                    owner.SetValue(TextBox.MaxLinesProperty, 1, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.MultilineProperty, false, BindingPriority.Animation),
                     // SecureTextField coerces its content type to Password or Pin.
                     owner is SecureTextField ? null : owner.SetValue(TextInputOptions.ContentTypeProperty, TextInputContentType.Password, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.IsSensitiveProperty, true, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.ShowSuggestionsProperty, false, BindingPriority.Animation),
                     owner.SetValue(TextInputOptions.AutoCapitalizationProperty, false, BindingPriority.Animation),
-                ]);
+                ];
+                TextFieldLineLimits.SingleLine.ApplyTo(owner, restrictions);
+                Restrictions.Add(owner, restrictions);
                 owner.CopyingToClipboard += BlockClipboardExport;
                 owner.CuttingToClipboard += BlockClipboardExport;
                 owner.AddHandler(InputElement.KeyDownEvent, BlockExportShortcut, RoutingStrategies.Tunnel);
