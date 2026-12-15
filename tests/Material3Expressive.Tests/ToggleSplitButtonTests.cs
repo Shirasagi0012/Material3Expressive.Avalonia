@@ -26,6 +26,60 @@ namespace Material3Expressive.Tests;
 public class ToggleSplitButtonTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OvershootingCornersStayInsideTheOutlineWithoutStoppingTheSpring(bool cut)
+    {
+        using var clock = new MotionTestClockScope();
+        var button = new ToggleButton { Width = 148, Height = 72, Content = "Choice" };
+        MaterialButton.SetShape(button, Corners(152, new(.25, RelativeUnit.Relative), 95, new(3, RelativeUnit.Absolute)));
+        ToggleButtonAppearance.SetCheckedShape(button, Corners(7, new(120, RelativeUnit.Absolute), 11, new(.95, RelativeUnit.Relative)));
+        var window = Show(button);
+        try
+        {
+            button.Theme = (ControlTheme)window.FindResource("MaterialFilledToggleButtonTheme")!;
+            window.SetRenderScaling(4);
+            window.UpdateLayout();
+            clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+            var surface = Surface(button);
+            var crossedZero = false;
+            button.IsChecked = true;
+            for (var frame = 1; frame <= 40; frame++)
+            {
+                clock.AdvanceBy(TimeSpan.FromMilliseconds(16));
+                if (frame == 3) { button.Width = 96; button.Height = 48; }
+                if (frame == 6) { button.Width = 72; button.Height = 104; }
+                window.UpdateLayout();
+                var progress = surface.CurrentShapeMotion!.Value.Progress;
+                if (152 * (1 - progress) + 7 * progress < 0)
+                {
+                    crossedZero = true;
+                    Assert.Equal(0, TopStart());
+                    Assert.True(surface.CurrentShapeMotion.Value.IsRunning);
+                }
+                Assert.InRange(TopStart(), 0, Math.Min(surface.Bounds.Width, surface.Bounds.Height));
+            }
+            Assert.True(crossedZero);
+            Assert.False(surface.CurrentShapeMotion!.Value.IsRunning);
+            // 7 and 95% of the shorter side still need to be fitted as a pair.
+            Assert.Equal(7 * 72 / (7 + .95 * 72), TopStart(), 4);
+
+            double TopStart() => cut ? ((PathGeometry)surface.ContainerGeometry!).Figures![0].StartPoint.Y
+                : surface.EffectiveCornerRadius.TopLeft;
+        }
+        finally { window.Close(); }
+
+        MaterialShape Corners(double topStart, RelativeScalar topEnd, double bottomEnd, RelativeScalar bottomStart)
+        {
+            var start = new RelativeScalar(topStart, RelativeUnit.Absolute);
+            var end = new RelativeScalar(bottomEnd, RelativeUnit.Absolute);
+            return cut
+                ? new CutCornerShape { TopStart = start, TopEnd = topEnd, BottomEnd = end, BottomStart = bottomStart }
+                : new RoundedCornerShape { TopStart = start, TopEnd = topEnd, BottomEnd = end, BottomStart = bottomStart };
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData("Filled")]
     [InlineData("Tonal")]
     [InlineData("Elevated")]

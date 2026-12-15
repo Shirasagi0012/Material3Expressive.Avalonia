@@ -83,18 +83,8 @@ public sealed class CutCornerShape : MaterialShape
     {
         var width = (float)rect.Width * scale; var height = (float)rect.Height * scale;
         var minimum = MathF.Min(width, height);
-        var start = (float)corners.TopLeft * scale; var end = (float)corners.TopRight * scale;
-        var bottomEnd = (float)corners.BottomRight * scale; var bottomStart = (float)corners.BottomLeft * scale;
-        if (start + bottomStart > minimum)
-        {
-            var fit = minimum / (start + bottomStart);
-            start *= fit; bottomStart *= fit;
-        }
-        if (end + bottomEnd > minimum)
-        {
-            var fit = minimum / (end + bottomEnd);
-            end *= fit; bottomEnd *= fit;
-        }
+        var (start, bottomStart) = CornerShape.FitSide((float)corners.TopLeft * scale, (float)corners.BottomLeft * scale, minimum);
+        var (end, bottomEnd) = CornerShape.FitSide((float)corners.TopRight * scale, (float)corners.BottomRight * scale, minimum);
         if (layoutDirection == FlowDirection.RightToLeft)
         {
             (start, end) = (end, start);

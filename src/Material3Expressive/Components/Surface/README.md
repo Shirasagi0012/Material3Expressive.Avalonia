@@ -144,6 +144,8 @@ Material 预设多边形也可以直接作为表面或按钮的轮廓。例如�
 `new RoundedCornerShape(1000)` 则是真正的 1000 DIP，不使用旧 Full 哨兵。
 
 形状是可共享的 Avalonia 对象，四角可绑定并在运行时修改。清除 `Shape` 恢复 `CornerRadius`。
+
+本轮授权修正了快速弹簧把正半径推到零以下时的绘制。圆角和切角此时会短暂变成直角，随后随弹簧恢复。应用不需要改动，读取 `AnimatedCornerRadius.Current` 仍会得到完整插值。自定义轮廓若直接使用插值，请在绘制时自行限制负半径。
 自定义轮廓可派生 `MaterialShape`，实现 `CreateOutline(Size, FlowDirection, double density)`，
 返回新建的闭合 `PathGeometry`；坐标为物理左上角起算的 DIP，调用方在方法中处理方向。
 支持直线、曲线、凹轮廓与带孔路径。形状参数使用 Avalonia 属性时会自动通知已挂载的消费方。
