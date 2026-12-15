@@ -318,7 +318,7 @@ PendingHandoff 继续等待 capture 真正到达最终 Rect；检查 context ide
 - [当前 Root 协调器](../../ComposeAnimation.Avalonia/Lookahead/LookaheadRoot.cs)
 - [当前 Scope 查找](../../ComposeAnimation.Avalonia/Lookahead/LookaheadScope.cs)
 - [目标布局 Builder](../../ComposeAnimation.Avalonia/Lookahead/LookaheadLayout.cs)
-- [完整约束与缓存](../../ComposeAnimation.Avalonia/Lookahead/LookaheadMeasure.cs)
+- [完整约束与缓存的后续实现](../../ComposeAnimation.Avalonia/Layout/ConstrainedMeasure.cs)
 - [实际放置 Frame](../../ComposeAnimation.Avalonia/Lookahead/LookaheadPlacement.cs)
 - [Boundary 与原生内容失效](../../ComposeAnimation.Avalonia/Lookahead/LookaheadBoundary.cs)
 - [AnimatedBounds](../../ComposeAnimation.Avalonia/AnimatedBounds.cs)

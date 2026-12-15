@@ -74,23 +74,44 @@ public partial class AnimatedBoundsTest
         public Window Window { get; }
         public Fixture(Control content, BoundsParentLayoutMode mode = BoundsParentLayoutMode.AnimatedSize)
         {
-            SetParentLayoutMode(content);
+            SetParentMode(content);
             Root = new LookaheadRoot { Width = 400, Height = 300, Child = content, UseLayoutRounding = false };
             Window = new AnimationTestWindow(Frames) { Width = 500, Height = 400, Content = Root };
-            Window.Show(); Layout();
-            void SetParentLayoutMode(Control node)
+            Window.Show();
+            Layout();
+
+            void SetParentMode(Control node)
             {
-                // These legacy trajectory/sibling tests assert the size and position reported
+                // These trajectory and sibling tests assert the size and position reported
                 // to a cooperative parent. TargetSize presentation is covered independently.
-                if (node is AnimatedBounds bounds) bounds.ParentLayoutMode = mode;
+                if (node is AnimatedBounds bounds)
+                {
+                    bounds.ParentLayoutMode = mode;
+                }
+
                 if (node is ILookaheadLayoutNode policy)
-                    foreach (var child in policy.LookaheadChildren) SetParentLayoutMode(child);
+                {
+                    foreach (var child in policy.LookaheadChildren)
+                    {
+                        SetParentMode(child);
+                    }
+                }
             }
         }
         public Rect Actual(Control node) => new(node.TranslatePoint(default, Root)!.Value, node.Bounds.Size);
-        public void Layout() { Dispatcher.UIThread.RunJobs(); Window.UpdateLayout(); }
-        public void Step(int ms) { Frames.AdvanceBy(TimeSpan.FromMilliseconds(ms)); Layout(); }
-        public void Dispose() { Window.Close(); }
+        public void Layout()
+        {
+            Dispatcher.UIThread.RunJobs();
+            Window.UpdateLayout();
+        }
+
+        public void Step(int ms)
+        {
+            Frames.AdvanceBy(TimeSpan.FromMilliseconds(ms));
+            Layout();
+        }
+
+        public void Dispose() => Window.Close();
     }
 
     private static void Equal(Rect expected, Rect actual)
@@ -108,7 +129,7 @@ public partial class AnimatedBoundsTest
         var bounds = Bounds(text);
         var transform = new RecordingTransform { Spec = Tween().Spec };
         bounds.BoundsTransform = transform;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         Assert.Empty(transform.Calls);
         var oldLines = text.TextLayout.TextLines.Count;
         bounds.TargetSize = new Size(240, 100);
@@ -173,7 +194,7 @@ public partial class AnimatedBoundsTest
         var bounds = Bounds(Text());
         var transform = new RecordingTransform { Spec = Tween().Spec };
         bounds.BoundsTransform = transform;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         bounds.TargetSize = new Size(240, 100);
         bounds.HorizontalAlignment = HorizontalAlignment.Right;
         f.Layout(); f.Step(16); f.Step(50);
@@ -206,10 +227,10 @@ public partial class AnimatedBoundsTest
         child.BoundsTransform = Tween(innerMs);
         child.HorizontalAlignment = HorizontalAlignment.Right;
         child.VerticalAlignment = VerticalAlignment.Bottom;
-        var parent = Bounds(new LookaheadBox { Children = { child } });
+        var parent = Bounds(new ConstraintBox { Children = { child } });
         parent.TargetSize = new Size(180, 160);
         parent.BoundsTransform = Tween(outerMs);
-        using var f = new Fixture(new LookaheadBox { Children = { parent } });
+        using var f = new Fixture(new ConstraintBox { Children = { parent } });
         var start = f.Actual(child);
         parent.TargetSize = new Size(280, 220);
         parent.HorizontalAlignment = HorizontalAlignment.Right;
@@ -233,7 +254,7 @@ public partial class AnimatedBoundsTest
         text.Text = "Small";
         var bounds = Bounds(text);
         bounds.TargetSize = null;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         var start = f.Actual(bounds);
         text.Text = string.Join(" ", Enumerable.Repeat("Growing natural text", 12));
         f.Layout();
@@ -252,16 +273,20 @@ public partial class AnimatedBoundsTest
 
 
     [Fact]
-    public Task LocalEntryWithoutClock_BoundaryRetainsHardNativeChildSize() => OnUi(() =>
+    public Task ExplicitRootWithoutClock_BoundaryRetainsHardNativeChildSize() => OnUi(() =>
     {
         var child = new Border { Width = 300, Height = 200, UseLayoutRounding = false };
         var bounds = Bounds(new LookaheadBoundary { Child = child, UseLayoutRounding = false });
-        bounds.Measure(new Size(400, 300)); bounds.Arrange(new Rect(0, 0, 400, 300));
+        var root = new LookaheadRoot { Child = bounds };
+        root.Measure(new Size(400, 300));
+        root.Arrange(new Rect(0, 0, 400, 300));
         Assert.False(bounds.IsRunning);
         Assert.Equal(new Size(120, 160), bounds.DesiredSize);
         Assert.Equal(new Size(300, 200), child.Bounds.Size);
         bounds.TargetSize = new Size(240, 100);
-        bounds.Measure(new Size(400, 300)); bounds.Arrange(new Rect(0, 0, 400, 300));
+        root.InvalidateTargetLayout();
+        root.Measure(new Size(400, 300));
+        root.Arrange(new Rect(0, 0, 400, 300));
         Assert.Equal(new Size(240, 100), bounds.Bounds.Size);
         Assert.Equal(new Size(300, 200), child.Bounds.Size);
         Assert.False(bounds.IsRunning);
@@ -278,7 +303,7 @@ public partial class AnimatedBoundsTest
             MotionDurationScale.ScaleFactor = zeroScale ? 0 : 1;
             var bounds = Bounds(Text());
             if (!zeroScale) bounds.BoundsTransform = Tween(0);
-            using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+            using var f = new Fixture(new ConstraintBox { Children = { bounds } });
             bounds.TargetSize = new Size(240, 100);
             bounds.HorizontalAlignment = HorizontalAlignment.Right;
             f.Layout(); f.Step(16);
@@ -295,7 +320,7 @@ public partial class AnimatedBoundsTest
     public Task InvalidPolicyOrNonFiniteSample_FallsBackAndCanRecover(bool nonFinite) => OnUi(() =>
     {
         var bounds = Bounds(Text());
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         bounds.BoundsTransform = new CallbackTransform((_, _) =>
         {
             if (!nonFinite) return null!;
@@ -320,7 +345,7 @@ public partial class AnimatedBoundsTest
     public Task PolicyReset_DoesNotStartInnerBoundaryOnDisposedClock() => OnUi(() =>
     {
         var bounds = Bounds(Text());
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         bounds.BoundsTransform = new CallbackTransform((_, _) =>
         {
             bounds.ResetAnimation();
@@ -338,7 +363,7 @@ public partial class AnimatedBoundsTest
     {
         var old = Text();
         var bounds = Bounds(old);
-        var box = new LookaheadBox { Children = { bounds } };
+        var box = new ConstraintBox { Children = { bounds } };
         using var f = new Fixture(box);
         bounds.TargetSize = new Size(240, 100); f.Layout(); f.Step(16); f.Step(50);
         var before = f.Actual(bounds);
@@ -350,7 +375,7 @@ public partial class AnimatedBoundsTest
         old.Text = "Removed"; f.Layout();
         Assert.Same(snapshot, f.Root.Snapshot);
         box.Children.Remove(bounds); f.Layout();
-        using var other = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var other = new Fixture(new ConstraintBox { Children = { bounds } });
         Equal(other.Root.Snapshot!.Results[bounds].Bounds, other.Actual(bounds));
         Assert.False(bounds.IsRunning);
         Assert.Equal(0, f.Frames.PendingFrameCount);
@@ -366,7 +391,7 @@ public partial class AnimatedBoundsTest
             Spec = new ArcAnimationSpec<Rect>(ArcMode.ArcAbove, TimeSpan.FromMilliseconds(200),
                 easing: new LinearEasing())
         };
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         var initial = f.Actual(bounds);
         bounds.TargetSize = new Size(240, 100);
         bounds.HorizontalAlignment = HorizontalAlignment.Right;
@@ -390,7 +415,7 @@ public partial class AnimatedBoundsTest
         bounds.TargetSize = null;
         bounds.Width = 120;
         bounds.Height = 160;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         bounds.Width = 240; f.Layout(); f.Step(16); f.Step(100);
         Assert.Equal(240, bounds.Bounds.Width); // Avalonia Width is a hard per-pass constraint.
         Assert.Equal(180, text.Bounds.Width, 5);
@@ -411,7 +436,7 @@ public partial class AnimatedBoundsTest
         var bounds = Bounds(text);
         bounds.UseLayoutRounding = true;
         bounds.Padding = new Thickness(2.5, 3.5);
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         bounds.Padding = new Thickness(10.5, 12.5);
         bounds.TargetSize = new Size(230.5, 150.5);
         bounds.HorizontalAlignment = HorizontalAlignment.Right;
@@ -432,15 +457,15 @@ public partial class AnimatedBoundsTest
         text.HorizontalAlignment = HorizontalAlignment.Center;
         text.VerticalAlignment = VerticalAlignment.Bottom;
         var bounds = Bounds(text);
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         Equal(new Rect(0, 0, 120, 160), f.Actual(text));
         bounds.TargetSize = new Size(240, 100); f.Layout();
         var snapshot = f.Root.Snapshot!;
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(240, 100)), snapshot.Results[text].FullMeasureConstraints);
+        Assert.Equal(LayoutConstraints.Fixed(new Size(240, 100)), snapshot.Results[text].Constraints);
         f.Step(16); f.Step(100);
         Equal(new Rect(0, 0, 180, 130), f.Actual(text));
         Assert.Equal(new Size(180, 130), text.LastConstraints);
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(180, 130)), LookaheadMeasure.ActualConstraints(text));
+        Assert.Equal(LayoutConstraints.Fixed(new Size(180, 130)), ConstrainedMeasure.ActualConstraints(text));
         Assert.Equal(300, text.Width);
         Assert.Equal(220, text.MinHeight);
         Assert.Same(snapshot, f.Root.Snapshot);
@@ -457,11 +482,11 @@ public partial class AnimatedBoundsTest
         inner.TargetSize = new Size(60, 70);
         inner.BoundsTransform = Tween(400);
         var outer = Bounds(inner);
-        using var f = new Fixture(new LookaheadBox { Children = { outer } });
+        using var f = new Fixture(new ConstraintBox { Children = { outer } });
         Equal(new Rect(0, 0, 120, 160), f.Actual(inner));
         outer.TargetSize = new Size(240, 100); f.Layout();
         var snapshot = f.Root.Snapshot!;
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(240, 100)), snapshot.Results[inner].FullMeasureConstraints);
+        Assert.Equal(LayoutConstraints.Fixed(new Size(240, 100)), snapshot.Results[inner].Constraints);
         f.Step(16); f.Step(100);
         Assert.Equal(180, inner.Bounds.Width, 5); // Incoming outer sample constrains the inner host.
         Assert.Equal(150, text.Bounds.Width, 5); // Its own inner boundary retains its slower animation.
@@ -477,21 +502,21 @@ public partial class AnimatedBoundsTest
     {
         var opaque = new Border { Width = 300, Height = 200 };
         var unsupported = Bounds(opaque);
-        var builder = new LookaheadLayoutBuilder();
-        Assert.Throws<NotSupportedException>(() => builder.Measure(unsupported, new Size(400, 300)));
+        var builder = new LookaheadLayoutBuilder(new LookaheadRoot().Context);
+        Assert.Throws<NotSupportedException>(() => builder.Measure(unsupported, LayoutConstraints.AtMost(new Size(400, 300))));
         Assert.False(opaque.IsMeasureValid); // Rejection happened during the independent pass.
 
         unsupported.Child = null;
-        var container = new LookaheadBox { Children = { opaque }, UseLayoutRounding = false };
+        var container = new ConstraintBox { Children = { opaque }, UseLayoutRounding = false };
         var bounds = Bounds(container);
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         Assert.Equal(new Size(120, 160), container.Bounds.Size);
         Assert.Equal(new Size(300, 200), opaque.Bounds.Size);
         bounds.TargetSize = new Size(240, 100); f.Layout(); f.Step(16); f.Step(100);
         Assert.Equal(new Size(180, 130), container.Bounds.Size);
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(180, 130)), LookaheadMeasure.ActualConstraints(container));
-        Assert.Null(LookaheadMeasure.ActualConstraints(opaque));
-        Assert.Null(f.Root.Snapshot!.Results[opaque].FullMeasureConstraints);
+        Assert.Equal(LayoutConstraints.Fixed(new Size(180, 130)), ConstrainedMeasure.ActualConstraints(container));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(opaque));
+        Assert.Equal(new Size(300, 200), f.Root.Snapshot!.Results[opaque].Bounds.Size);
     });
 
     [Fact]
@@ -551,8 +576,8 @@ public partial class AnimatedBoundsTest
 
     private sealed class RecordingLayout : BoundsLayout
     {
-        public List<(LookaheadConstraints Incoming, Size Child)> Calls { get; } = [];
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public List<(LayoutConstraints Incoming, Size Child)> Calls { get; } = [];
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
         {
             var child = measureChild(constraints.Deflate(new Thickness(10)));
             Calls.Add((constraints, child));
@@ -570,7 +595,7 @@ public partial class AnimatedBoundsTest
         text.Height = 80;
         var policy = new RecordingLayout();
         bounds.IntermediateLayout = policy;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         var initialMeasureCount = text.MeasureCount;
         text.Width = 200;
         text.Height = 120;
@@ -581,7 +606,7 @@ public partial class AnimatedBoundsTest
         Assert.NotEmpty(policy.Calls);
         Assert.All(policy.Calls, call =>
         {
-            Assert.Equal(LookaheadConstraints.AtMost(new Size(400, 300)), call.Incoming);
+            Assert.Equal(LayoutConstraints.AtMost(new Size(400, 300)), call.Incoming);
             Assert.Equal(new Size(150, 100), call.Child);
         });
         Assert.True(text.MeasureCount > initialMeasureCount);
@@ -596,7 +621,7 @@ public partial class AnimatedBoundsTest
         var bounds = Bounds(text);
         var policy = new RecordingLayout();
         bounds.IntermediateLayout = policy;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         var initial = f.Actual(text);
         bounds.HorizontalAlignment = HorizontalAlignment.Right;
         bounds.VerticalAlignment = VerticalAlignment.Bottom;
@@ -623,17 +648,17 @@ public partial class AnimatedBoundsTest
         text.Text = "Short";
         var bounds = Bounds(text);
         bounds.TargetSize = null;
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
-        var loose = LookaheadConstraints.AtMost(new Size(400, 300));
-        Assert.Equal(loose, LookaheadMeasure.ActualConstraints(text));
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
+        var loose = LayoutConstraints.AtMost(new Size(400, 300));
+        Assert.Equal(loose, ConstrainedMeasure.ActualConstraints(text));
         var size = text.Bounds.Size;
         bounds.HorizontalAlignment = HorizontalAlignment.Right; f.Layout(); f.Step(16);
-        Assert.Equal(LookaheadConstraints.Fixed(size), LookaheadMeasure.ActualConstraints(text));
+        Assert.Equal(LayoutConstraints.Fixed(size), ConstrainedMeasure.ActualConstraints(text));
         var snapshot = f.Root.Snapshot!;
         f.Step(100);
-        Assert.Equal(LookaheadConstraints.Fixed(size), LookaheadMeasure.ActualConstraints(text));
+        Assert.Equal(LayoutConstraints.Fixed(size), ConstrainedMeasure.ActualConstraints(text));
         f.Step(100);
-        Assert.Equal(loose, LookaheadMeasure.ActualConstraints(text));
+        Assert.Equal(loose, ConstrainedMeasure.ActualConstraints(text));
         Equal(snapshot.Results[text].Bounds, f.Actual(text));
         Assert.Same(snapshot, f.Root.Snapshot);
         Assert.False(bounds.IsRunning);
@@ -641,7 +666,7 @@ public partial class AnimatedBoundsTest
 
     private sealed class RejectIntermediateWidth : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
         {
             var child = measureChild(constraints);
             if (child.Width > 140 && child.Width < 160) throw new InvalidOperationException("Unsupported intermediate width");
@@ -658,7 +683,7 @@ public partial class AnimatedBoundsTest
         var bounds = Bounds(text);
         bounds.TargetSize = null;
         bounds.IntermediateLayout = new RejectIntermediateWidth();
-        using var f = new Fixture(new LookaheadBox { Children = { bounds } });
+        using var f = new Fixture(new ConstraintBox { Children = { bounds } });
         text.Width = 200; f.Layout(); f.Step(16);
         Assert.Throws<InvalidOperationException>(() => f.Step(100));
         Assert.False(bounds.IsMeasureValid);

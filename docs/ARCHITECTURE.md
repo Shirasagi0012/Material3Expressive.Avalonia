@@ -204,6 +204,7 @@ Avalonia 能直接更新合成器中的画刷。自行缓存 Color 或 Opacity �
 
 - **作用域生命周期**：普通窗口按需建立唯一根时钟，自定义时钟通过 `AnimationScope.Initialize(topLevel, source)` 在首次使用前注入；控件通过 `AnimationScope.Get(owner)` 接入。`CreateChild(...)` 用于跟随父作用域结束的独立动效。每次挂载都重新创建、离树即释放的状态用 [CreateAttachment](../modules/ComposeAnimation/docs/usage/animation-scope.md#一次视觉挂载本轮授权)，避免重建旧父级时丢掉刚接入的新状态。
 - 应用持有的状态需要跟随多个视图时，`StateAnimationHost` 持有挂载视图及窗口子作用域。默认仅接受同一窗口。允许转交的状态用 `Detach` 返回值识别旧时钟已释放，重置自己的运行资源。局部呈现、手势和回调仍由视图管理。见决定 74。
+- 面板已计算目标时使用[原生布局动效](../modules/ComposeAnimation/docs/usage/components/native-layout.md)。需要共享目标的有限子树使用[显式预测](../modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md)。最小约束可单独传递，见[决定 83](DECISIONS.md#83-原生布局动效与显式预测本轮授权整合-050)。
 - **属性输出**：`scope.BindAnimatedValue(target, property, source)` 以 Animation 优先级贡献采样；源/目标类型不同时使用带纯 `project` 的重载。释放恢复底层值。`SubscribeValue` 适用于绘制失效或普通运行时字段，不用它直接覆写动画目标的 Avalonia 属性。
 - **重组消费的显示值**：`BindFrameCommittedValue` 与 `ScheduleFrameCommit` 共用现有帧末队列，先捕获本批显示值，再执行配置 effect；effect 的写入进入下一批。FAB 高度使用它区分运行时 snap 与已提交显示值，普通直接绘制消费不迁移。不是完整重组或渲染完成屏障。
 - **规格转换** 模板中可能暂时缺值或由本地属性直接设置的 Material 弹簧，统一用 `spec.IsReady` 或可空模式 `spec is { IsReady: true }` 判断。组件仍决定缺值时如何处理、是否要求正阻尼，以及在目标值单位下使用哪个阈值。范围与迁移见[决定 80](DECISIONS.md#80-弹簧参数与透明度失效本轮授权)。

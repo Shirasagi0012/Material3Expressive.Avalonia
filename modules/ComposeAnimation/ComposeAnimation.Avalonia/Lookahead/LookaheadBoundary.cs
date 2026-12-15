@@ -8,23 +8,25 @@ using Avalonia.VisualTree;
 namespace ComposeAnimation;
 
 /// <summary>
-/// Experimental target-tree boundary. The boundary participates in lookahead measure and
-/// placement; its ordinary Child is measured and arranged with native Avalonia using the
-/// destination constraints and slot. Content is not scaled, frozen, or copied.
+/// An opaque native subtree in an explicit prediction. The child keeps its destination
+/// layout by default. Enable <see cref="Reflow"/> to lay it out at each current size
+/// when both dimensions are fixed by the target constraints.
 /// </summary>
 /// <remarks>
 /// When registered in a domain it is the target-tree endpoint; otherwise it remains an ordinary
 /// single-child control (Padding and ClipToBounds still apply; ContentAlignment is unused).
 /// Its private content host cuts off the outer lookahead context while preserving ordinary inherited
-/// properties. Automatic entries in the Child subtree may therefore create an independent domain.
+/// properties. A nested LookaheadRoot in Child can therefore own an independent domain.
 /// </remarks>
 public sealed class LookaheadBoundary : Control,
-    ILookaheadConstrainedLayoutNode, ILookaheadPlacementHost, ILookaheadTargetInvalidationSource
+    ILookaheadLayoutNode, ILookaheadPlacementHost, ILookaheadTargetInvalidationSource
 {
     public static readonly StyledProperty<Control?> ChildProperty =
         Decorator.ChildProperty.AddOwner<LookaheadBoundary>();
     public static readonly StyledProperty<Thickness> PaddingProperty =
         Decorator.PaddingProperty.AddOwner<LookaheadBoundary>();
+    public static readonly StyledProperty<bool> ReflowProperty =
+        AvaloniaProperty.Register<LookaheadBoundary, bool>(nameof(Reflow));
     public static readonly StyledProperty<VisibilityAlignment> ContentAlignmentProperty =
         AvaloniaProperty.Register<LookaheadBoundary, VisibilityAlignment>(
             nameof(ContentAlignment), VisibilityAlignment.TopStart);
@@ -43,8 +45,19 @@ public sealed class LookaheadBoundary : Control,
     }
 
     /// <summary>
+    /// Use a fixed target allocation without measuring the native subtree during prediction.
+    /// Actual layout measures and arranges the child at the current size, inside the padding.
+    /// Outside an explicit prediction this has no effect.
+    /// </summary>
+    public bool Reflow
+    {
+        get => GetValue(ReflowProperty);
+        set => SetValue(ReflowProperty, value);
+    }
+
+    /// <summary>
     /// Aligns the destination content slot inside the current animated content area.
-    /// Does not stretch or scale the slot. Default TopStart.
+    /// Ignored when <see cref="Reflow"/> is enabled. Default TopStart.
     /// </summary>
     public VisibilityAlignment ContentAlignment
     {
@@ -58,13 +71,16 @@ public sealed class LookaheadBoundary : Control,
     private int _nativeMeasureDepth;
     private readonly BoundaryContentHost _contentHost;
 
+    // Use the mode committed by prediction for the whole actual pass, even if a
+    // binding changes Reflow during layout and schedules a fresh prediction.
+    private static readonly object ReflowAllocation = new();
     internal sealed record TargetRecord(
         long Revision, Control? Child, Size ContentConstraints, Size ChildDesired, Size? ContentSlot);
 
     static LookaheadBoundary()
     {
         ClipToBoundsProperty.OverrideDefaultValue<LookaheadBoundary>(true);
-        AffectsMeasure<LookaheadBoundary>(ChildProperty, PaddingProperty);
+        AffectsMeasure<LookaheadBoundary>(ChildProperty, PaddingProperty, ReflowProperty);
         AffectsArrange<LookaheadBoundary>(ContentAlignmentProperty, FlowDirectionProperty);
     }
 
@@ -78,7 +94,8 @@ public sealed class LookaheadBoundary : Control,
 
     /// <summary>
     /// Marks destination inputs that ordinary layout invalidation cannot observe.
-    /// Property, Child, Padding, and descendant measure changes are handled automatically.
+    /// In the default mode, descendant measurement changes are observed automatically.
+    /// Reflow uses only the fixed allocation as its destination.
     /// </summary>
     public void InvalidateTargetMeasure()
     {
@@ -88,33 +105,36 @@ public sealed class LookaheadBoundary : Control,
     }
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => [];
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-        => MeasureTarget(builder, LookaheadConstraints.AtMost(available));
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-        => MeasureTarget(builder, constraints);
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
+    IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [ReflowProperty];
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
         => MeasureCurrent(constraints);
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
-        var slot = bounds.Size.Deflate(EffectivePadding);
         if (builder.GetLayoutData(this) is TargetRecord record)
-            builder.SetLayoutData(this, record with { ContentSlot = slot });
+        {
+            builder.SetLayoutData(this, record with { ContentSlot = bounds.Size.Deflate(EffectivePadding) });
+        }
     }
 
     protected override Size MeasureOverride(Size availableSize)
-        => MeasureCurrent(LookaheadConstraints.AtMost(availableSize));
+        => MeasureCurrent(LayoutConstraints.AtMost(availableSize));
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (Child is null) return finalSize;
         if (LookaheadScope.FindParticipatingContext(this) is null)
             return LayoutHelper.ArrangeChild(_contentHost, finalSize, Padding);
-        var target = LookaheadRoot.TargetFor(this) ??
+        var target = LookaheadRoot.TargetForCurrentPass(this) ??
             throw new InvalidOperationException("LookaheadBoundary requires a complete target layout.");
+        var padding = EffectivePadding;
+        if (ReferenceEquals(target.LayoutData, ReflowAllocation))
+        {
+            LookaheadPlacement.ArrangeNativeChild(this, _contentHost, new Rect(finalSize).Deflate(padding));
+            return finalSize;
+        }
         if (target.LayoutData is not TargetRecord { ContentSlot: { } slot })
             throw new InvalidOperationException("LookaheadBoundary requires a target content slot.");
-        var padding = EffectivePadding;
         var current = finalSize.Deflate(padding);
         var aligned = ContentAlignment.Align(slot, current, FlowDirection);
         LookaheadPlacement.ArrangeNativeChild(this, _contentHost,
@@ -123,19 +143,28 @@ public sealed class LookaheadBoundary : Control,
     }
 
     protected override Size MeasureCore(Size availableSize)
-        => LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired)
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
             ? desired : base.MeasureCore(availableSize);
 
     protected override void ArrangeCore(Rect finalRect)
     {
-        if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        LookaheadMeasure.Forget(this);
-        if (Child is { } child) LookaheadMeasure.Forget(child);
+        ConstrainedMeasure.Forget(this);
+        if (Child is { } child)
+        {
+            ConstrainedMeasure.Forget(child);
+        }
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -151,7 +180,7 @@ public sealed class LookaheadBoundary : Control,
                 ((ISetInheritanceParent)oldChild).SetParent(oldChild.Parent);
                 ((ISetLogicalParent)oldChild).SetParent(null);
                 LogicalChildren.Remove(oldChild);
-                LookaheadMeasure.Forget(oldChild);
+                ConstrainedMeasure.Forget(oldChild);
             }
             if (change.NewValue is Control newChild)
             {
@@ -175,9 +204,9 @@ public sealed class LookaheadBoundary : Control,
         try
         {
             // A dirty inner domain can have stable outward DesiredSize, leaving the host's
-            // native cache valid. Revisit it at the stored destination constraints.
+            // native cache valid. Revisit it with this pass's constraints.
             if (Child?.IsMeasureValid == false) child.InvalidateMeasure();
-            LookaheadMeasure.Measure(child, available);
+            ConstrainedMeasure.Measure(child, available);
             return child.DesiredSize;
         }
         catch
@@ -189,10 +218,12 @@ public sealed class LookaheadBoundary : Control,
         finally { _nativeMeasureDepth--; }
     }
 
-    internal bool IsNativeContentStale(LookaheadLayoutSnapshot snapshot)
+    internal bool IsNativeContentStale(LookaheadLayoutResult result)
     {
-        if (!snapshot.Results.TryGetValue(this, out var result) || result.LayoutData is not TargetRecord record)
+        if (result.LayoutData is not TargetRecord record)
+        {
             return true;
+        }
         if (record.Revision != InputRevision || !ReferenceEquals(record.Child, Child))
             return true;
         if (Child is not { } child) return false;
@@ -207,8 +238,18 @@ public sealed class LookaheadBoundary : Control,
         return child.IsVisible && child.DesiredSize != record.ChildDesired;
     }
 
-    private Size MeasureTarget(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
+        if (Reflow)
+        {
+            if (!constraints.HasFixedWidth || !constraints.HasFixedHeight)
+            {
+                throw new NotSupportedException("LookaheadBoundary with Reflow enabled requires a fixed target " +
+                    "width and height. Set AnimatedBounds.TargetSize or supply a fixed allocation on both axes.");
+            }
+            builder.SetLayoutData(this, ReflowAllocation);
+            return constraints.MaxSize;
+        }
         var padding = EffectivePadding;
         var contentConstraints = constraints.Deflate(padding).MaxSize;
         var childDesired = default(Size);
@@ -222,25 +263,27 @@ public sealed class LookaheadBoundary : Control,
         return measured;
     }
 
-    private Size MeasureCurrent(LookaheadConstraints incoming)
+    private Size MeasureCurrent(LayoutConstraints incoming)
     {
         var context = LookaheadScope.FindParticipatingContext(this);
         if (context is null)
             return LayoutHelper.MeasureChild(_contentHost, incoming.MaxSize, Padding);
-        var target = LookaheadRoot.TargetFor(this) ??
+        var target = LookaheadRoot.TargetForCurrentPass(this) ??
             throw new InvalidOperationException("LookaheadBoundary requires a complete target layout.");
+        var size = incoming.Constrain(target.MeasuredSize);
+        if (ReferenceEquals(target.LayoutData, ReflowAllocation))
+        {
+            if (Child is { } content)
+            {
+                MeasureActualChild(content, size.Deflate(EffectivePadding));
+            }
+            return size;
+        }
         if (target.LayoutData is not TargetRecord record)
             throw new InvalidOperationException("LookaheadBoundary requires complete target layout data.");
         if (Child is { } child)
         {
-            try { MeasureNativeChild(_contentHost, record.ContentConstraints); }
-            catch (Exception error) when (error is not NotSupportedException)
-            {
-                InvalidateMeasure();
-                InvalidateArrange();
-                throw new InvalidOperationException(
-                    $"LookaheadBoundary native measure failed ({GetType().Name} / {child.GetType().Name}).", error);
-            }
+            MeasureActualChild(child, record.ContentConstraints);
             if (record.Revision != InputRevision || !ReferenceEquals(record.Child, child) ||
                 child.IsVisible && child.DesiredSize != record.ChildDesired)
             {
@@ -251,22 +294,45 @@ public sealed class LookaheadBoundary : Control,
         }
         else if (record.Child is not null || record.Revision != InputRevision)
             context.RequestTargetRebuild();
-        return incoming.Constrain(target.MeasuredSize);
+        return size;
+    }
+
+    private void MeasureActualChild(Control child, Size available)
+    {
+        try
+        {
+            MeasureNativeChild(_contentHost, available);
+        }
+        catch (Exception error) when (error is not NotSupportedException)
+        {
+            InvalidateMeasure();
+            InvalidateArrange();
+            throw new InvalidOperationException(
+                $"LookaheadBoundary native measure failed ({GetType().Name} / {child.GetType().Name}).", error);
+        }
     }
 
     private void OnChildPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != Layoutable.DesiredSizeProperty || _nativeMeasureDepth > 0) return;
-        NativeContentInvalidated();
+        if (e.Property == Layoutable.DesiredSizeProperty || e.Property == IsVisibleProperty && Reflow)
+        {
+            NativeContentInvalidated();
+        }
     }
 
     private void NativeContentInvalidated()
     {
         if (_nativeMeasureDepth > 0) return;
-        BumpRevision();
+        if (!Reflow)
+        {
+            BumpRevision();
+        }
         InvalidateMeasure();
         InvalidateArrange();
-        LookaheadScope.FindParticipatingContext(this)?.RequestTargetRebuild();
+        if (!Reflow)
+        {
+            LookaheadScope.FindParticipatingContext(this)?.RequestTargetRebuild();
+        }
     }
 
     private void BumpRevision() => InputRevision++;
@@ -292,10 +358,7 @@ public sealed class LookaheadBoundary : Control,
         }
 
         protected override Size MeasureOverride(Size availableSize)
-        {
-            Child?.Measure(availableSize);
-            return Child?.DesiredSize ?? default;
-        }
+            => Child is { } child ? ConstrainedMeasure.Measure(child, availableSize) : default;
 
         protected override Size ArrangeOverride(Size finalSize)
         {

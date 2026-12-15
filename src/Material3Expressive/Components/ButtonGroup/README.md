@@ -96,7 +96,10 @@ Catalog 的 **Minimum width** 示例提供滑杆。
 </m3:ButtonGroupCustomItem>
 ```
 
-嵌套布局若需在测量阶段接收并传递上下限，可使用 ComposeAnimation 的 `LookaheadBox`。
+嵌套布局若需在测量阶段接收上下限，使用 ComposeAnimation 的
+[`ConstraintBox`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#pass-minimum-constraints)。
+它可直接容纳原生控件。子项也实现 `IConstrainedLayout` 时，可设置 `PropagateMinConstraints="True"`
+继续向内传递最小值。普通布局无须创建预测树或时钟。
 
 `Weight` 默认为 NaN，表示按固有宽度分配；正值按权重分享剩余空间。没有有限宽度时，权重项以最小宽度
 为目标分配，和上游相同。`CompressionLimit` 限制该项被邻项压缩的最大 DIP，默认来自 Token（24 DIP）。

@@ -94,8 +94,8 @@ public class SharedBoundsBoundaryRealizationTest
         Layout();
 
         Assert.Null(host.LastPreparationError);
-        Assert.NotNull(LookaheadRoot.TargetFor(boundary));
-        Assert.NotNull(LookaheadRoot.TargetFor(dialog));
+        Assert.NotNull(Lookahead.TargetFor(boundary));
+        Assert.NotNull(Lookahead.TargetFor(dialog));
         Assert.Equal(2, host.Coordinator!.Motions.Count);
 
         parent.OnFrame(TimeSpan.FromMilliseconds(100));

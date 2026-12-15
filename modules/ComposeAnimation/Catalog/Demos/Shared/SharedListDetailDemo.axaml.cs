@@ -25,7 +25,7 @@ public sealed record SharedCardItem(string Id, string Title, Color Color)
 /// 与原 demo 的关键差异：调用方持有的 Transition&lt;bool&gt; 在基类 Motion 作用域中运行
 /// （自动化模式 = ProbeFrameSource，交互模式 = 环境帧源），因此运行推迟到附加可视树之后。
 /// </summary>
-[Demo("shared/list-detail", Title = "卡片展开", Page = "共享过渡", PageOrder = 4, Order = 0, Experimental = true)]
+[Demo("shared/list-detail", Title = "卡片展开", Page = "共享过渡", PageOrder = 4, Order = 1, Experimental = true)]
 internal partial class SharedListDetailDemo : DemoControlBase
 {
     /// <summary>边界动画：弹性矩形。默认本就是 SpringSpec&lt;Rect&gt;，这里显式给出稍慢的参数便于观察飞行。</summary>

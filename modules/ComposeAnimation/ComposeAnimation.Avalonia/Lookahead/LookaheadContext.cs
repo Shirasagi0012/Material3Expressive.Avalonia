@@ -12,52 +12,53 @@ internal interface ILookaheadPreparationParticipant
     void PrepareLookahead();
 }
 
-/// <summary>Stable domain identity and target coordinator, independent of its layout entry control.</summary>
-internal sealed partial class LookaheadContext
+/// <summary>Coordinates one explicit root's target and live passes.</summary>
+internal sealed class LookaheadContext(LookaheadRoot owner)
 {
-    private readonly Func<Control?> _content;
-    internal LookaheadContext(Control owner, Func<Control?> content, bool localEntry = false)
-    {
-        Owner = owner;
-        _content = content;
-        IsLocalEntry = localEntry;
-    }
-
-    internal Control Owner { get; }
-    internal bool IsLocalEntry { get; }
-    internal Control CoordinateReference => IsLocalEntry ? Owner.GetVisualParent() as Control ?? Owner : Owner;
-    internal bool Contains(Control control) => control == Owner || _visited.Contains(control);
-    internal long TargetInputRevision { get; private set; }
+    internal LookaheadRoot Owner { get; } = owner;
+    internal bool Contains(Control control) => control == Owner || _observed.ContainsKey(control);
     internal long MembershipEpoch { get; private set; }
     internal bool IsTargetDirty => _targetDirty;
-    private Control? Child => _content();
+    private Control? Child => Owner.Child;
 
-    private readonly List<Control> _observed = [];
+    // Each entry carries properties read by this node and its predictive parent.
+    // The predictive parent can differ from the visual parent across template bridges.
+    private readonly Dictionary<Control, AvaloniaProperty[]> _observed = new(ReferenceEqualityComparer.Instance);
+    // Motion survives replacement of the observation set. Reconcile after a
+    // complete build so a move within this root never looks like a removal.
+    private readonly HashSet<Control> _approaches = new(ReferenceEqualityComparer.Instance);
     private readonly List<INotifyCollectionChanged> _collections = [];
-    private readonly HashSet<Control> _visited = [];
+    private readonly List<LookaheadBoundary> _nativeProbes = [];
     private bool _targetDirty = true;
     private long _version;
     private bool _attached;
     private double _scale;
+    private Size? _offer;
+    private Size _viewport;
     private bool _movingContent;
     private bool _moveLayoutAttempted;
     private bool _approachPlacementPending;
-    private bool _actualPass;
-    private bool _building;
-    private bool _preparing;
-    private bool _checkingDependencies;
+    private enum Step { Idle, Preparing, Predicting, Publishing, Applying }
+    private Step _step;
     private bool _buildInvalidated;
-    private bool _publishingTarget;
-    private LookaheadLayoutBuilder? _committedMeasurements;
-    private LookaheadLayoutSnapshot? _committedMeasurementsSnapshot;
-    private long _committedMeasurementsMembershipEpoch = -1;
+    internal bool IsBuildingTarget => _step == Step.Predicting;
+
+    private Dictionary<Control, LookaheadLayoutResult>? _unplaced;
     // Deterministic work counter for regression tests; no per-frame public diagnostics API.
     internal long ApproachInvalidationPassCount { get; private set; }
 
-    /// <summary>Last complete target layout; null before layout or after target invalidation.</summary>
-    public LookaheadLayoutSnapshot? Snapshot { get; private set; }
-    /// <summary>Raised after a complete target measure/placement and before actual child layout.</summary>
-    public event EventHandler? TargetLayoutUpdated;
+    // An invalidation may leave this generation available to the current pass.
+    // Public queries additionally require a clean target.
+    internal LookaheadLayoutSnapshot? Snapshot { get; private set; }
+
+    internal bool TryPreparationMeasure(Control control, out LookaheadLayoutResult result)
+    {
+        // A policy may measure an alternative but omit it during placement.
+        // Its size remains usable in the actual pass without publishing a target.
+        result = null!;
+        return _step == Step.Applying && _unplaced != null && _unplaced.TryGetValue(control, out result!);
+    }
+
     internal event Action? TargetInvalidated;
 
     /// <summary>
@@ -119,23 +120,29 @@ internal sealed partial class LookaheadContext
         => throw new InvalidOperationException($"MoveContent failed: {reason}. Tree edits are not rolled back.");
 
     /// <summary>Invalidates the target after external layout-policy inputs change.</summary>
-    public void InvalidateTargetLayout()
+    public void InvalidateTargetLayout() => InvalidateTarget(retainSnapshot: false);
+
+    // Native boundary dependencies can change during layout-manager-driven
+    // remeasurement, outside the root's own recursive approach pass.
+    internal void RequestTargetRebuild() => InvalidateTarget(retainSnapshot: true);
+
+    private void InvalidateTarget(bool retainSnapshot)
     {
         Owner.VerifyAccess();
-        TargetInputRevision++;
         _targetDirty = true;
-        if (_building) _buildInvalidated = true;
+        if (IsBuildingTarget)
+        {
+            _buildInvalidated = true;
+        }
         // Mid-pass invalidation (e.g. template realization changing inherited inputs) must not
         // pull the snapshot from under the running approach pass; the scheduled repass rebuilds it.
-        else if (!_actualPass)
+        else if (!retainSnapshot && _step is not (Step.Publishing or Step.Applying))
         {
             Snapshot = null;
-            _committedMeasurements = null;
-            _committedMeasurementsSnapshot = null;
-            _committedMeasurementsMembershipEpoch = -1;
+            _unplaced = null;
         }
-        TargetInvalidated?.Invoke();
         Owner.InvalidateMeasure();
+        TargetInvalidated?.Invoke();
     }
 
     internal void Attach()
@@ -147,186 +154,257 @@ internal sealed partial class LookaheadContext
     internal void Detach()
     {
         _attached = false;
-        Unsubscribe();
-        InvalidateTargetLayout();
-        // Detach/migration ends membership even when triggered from a running actual callback.
-        // The pass must not retain unpublished candidate measurements after ownership is gone.
-        _committedMeasurements = null;
-        _committedMeasurementsSnapshot = null;
-        _committedMeasurementsMembershipEpoch = -1;
+        Suspend();
     }
 
-    internal Size MeasureLegacy(Size availableSize, Thickness padding)
+    internal void Suspend()
     {
-        var content = new Rect(availableSize).Deflate(padding);
-        EnsureTarget(availableSize, content);
-        if (Snapshot is null) return availableSize;
-        _actualPass = true;
-        try
+        _offer = null;
+        Unsubscribe();
+        EndTarget();
+    }
+
+    internal Size Measure(Size availableSize)
+    {
+        // Child.DesiredSize can invalidate the root while it adopts a different
+        // final slot. Keep that slot on repeat measures for the same native offer,
+        // or target and live constraints would oscillate between the two sizes.
+        if (_offer != availableSize)
         {
-            if (Child is { } child) LookaheadMeasure.Measure(child, content.Size);
+            _offer = availableSize;
+            _viewport = availableSize;
         }
-        finally { _actualPass = false; }
+        Layout(_viewport, arrange: false);
         return availableSize;
     }
 
-    internal Size ArrangeLegacy(Size finalSize, Thickness padding)
+    internal Size Arrange(Size finalSize)
     {
-        // Clear before callbacks: an invalidation during this pass must request another pass.
+        // An invalidation during placement requests the following pass.
         _approachPlacementPending = false;
-        var content = new Rect(finalSize).Deflate(padding);
-        EnsureTarget(finalSize, content);
-        if (Snapshot is not null)
-        {
-            _actualPass = true;
-            try
-            {
-                if (Child is { } child) LookaheadPlacement.ArrangeChild(Owner, child, content);
-            }
-            finally { _actualPass = false; }
-        }
+        _viewport = finalSize;
+        Layout(_viewport, arrange: true);
         return finalSize;
     }
 
-    private void EnsureTarget(Size viewport, Rect slot)
+    private void Layout(Size viewport, bool arrange)
     {
         VerifyLayoutAllowed();
-        if (!double.IsFinite(viewport.Width) || !double.IsFinite(viewport.Height))
-            throw new NotSupportedException("LookaheadRoot requires a finite viewport. Set Width/Height on axes unconstrained by its parent.");
-        var scale = LayoutHelper.GetLayoutScale(Owner);
-        if (!_targetDirty && Snapshot?.Viewport == viewport && _scale == scale)
+        if (_step != Step.Idle)
         {
-            _checkingDependencies = true;
-            try
-            {
-                if (!HasStaleBoundaryContent() && !_targetDirty) return;
-            }
-            catch
-            {
-                FailTarget();
-                throw;
-            }
-            finally { _checkingDependencies = false; }
+            throw new InvalidOperationException("A LookaheadRoot cannot re-enter its own layout.");
         }
-        Unsubscribe();
-        if (Child is { } child) Observe(child);
-        var inputs = CaptureBoundaryInputs();
-        var builder = new LookaheadLayoutBuilder(this);
-        _building = true;
-        _buildInvalidated = false;
+
         try
         {
-            if (Child is { } content)
+            _step = Step.Preparing;
+            var slot = new Rect(viewport).Deflate(ConstrainedMeasure.Padding(Owner));
+            EnsureTarget(viewport, slot);
+            // A listener may have changed the participating tree while handling
+            // publication. Only apply a destination that still belongs to that tree.
+            if (_targetDirty || Snapshot is null || Child is not { } child)
             {
-                builder.Measure(content, slot.Size);
-                builder.Place(content, slot);
-            }
-            if (IsBuildStale(inputs))
-            {
-                _targetDirty = true;
-                Owner.InvalidateMeasure();
-                Owner.InvalidateArrange();
                 return;
             }
-        }
-        catch
-        {
-            // A failed target policy must not leave previous animations running against a
-            // missing/partial destination, or Avalonia's optimistic measure cache marked valid.
-            FailTarget();
-            throw;
-        }
-        finally { _building = false; }
-        Snapshot = builder.Build(++_version, viewport);
-        _committedMeasurements = builder;
-        _committedMeasurementsSnapshot = Snapshot;
-        _committedMeasurementsMembershipEpoch = MembershipEpoch;
-        _scale = scale;
-        _targetDirty = false;
-        // New targets/constraints must reach nested approach nodes even when their outer
-        // ordinary measure constraints did not change. Animation-only invalidation skips this.
-        foreach (var control in _observed)
-        {
-            if (control is ILookaheadApproach approach &&
-                (!control.IsVisible || !Snapshot.Results.ContainsKey(control))) approach.ResetApproach();
-            control.InvalidateMeasure();
-        }
-        PublishTarget(Snapshot);
-    }
 
-    internal bool IsBuildingTarget => _building;
-
-    private void PublishTarget(LookaheadLayoutSnapshot snapshot)
-    {
-        if (_publishingTarget)
-            throw new InvalidOperationException("Target-layout notification cannot be re-entered.");
-        _publishingTarget = true;
-        var previousActual = _actualPass;
-        _actualPass = true;
-        try
-        {
-            TargetLayoutUpdated?.Invoke(this, EventArgs.Empty);
-            foreach (var participant in snapshot.Results.Keys)
+            _step = Step.Applying;
+            // A native parent can arrange a smaller viewport than it offered in
+            // Measure. A rebuilt target must also update the child's live constraints
+            // before its alignment or placement origin are calculated.
+            if (!arrange || !child.IsMeasureValid)
             {
-                if (participant is ILookaheadLayoutNode)
-                    participant.RaiseEvent(new LookaheadTargetLayoutEventArgs(snapshot));
+                ConstrainedMeasure.MeasureChild(child, LayoutConstraints.AtMost(slot.Size));
+            }
+            if (arrange)
+            {
+                LookaheadPlacement.ArrangeChild(Owner, child, slot);
             }
         }
         catch (Exception error)
         {
-            // A notification is user code. Its failure must not leave a clean generation or
-            // animated participants waiting for frames against a failed layout operation.
-            try { FailTarget(); }
-            catch (Exception cleanup) { error.Data["LookaheadCleanupException"] = cleanup; }
+            // Even a live measure or placement can fail after scheduling motion.
+            // Retire the generation and invalidate Avalonia's optimistic cache.
+            EndTarget(error);
             throw;
         }
         finally
         {
-            _actualPass = previousActual;
-            _publishingTarget = false;
+            _step = Step.Idle;
         }
     }
 
-    private void FailTarget()
+    private void EnsureTarget(Size viewport, Rect slot)
     {
+        if (!double.IsFinite(viewport.Width) || !double.IsFinite(viewport.Height))
+        {
+            throw new NotSupportedException("LookaheadRoot requires a finite viewport. Set Width/Height on axes unconstrained by its parent.");
+        }
+        var scale = LayoutHelper.GetLayoutScale(Owner);
+        if (!_targetDirty && Snapshot?.Viewport == viewport && _scale == scale)
+        {
+            // A native dependency check can invalidate the target synchronously.
+            if (!HasStaleBoundaryContent() && !_targetDirty)
+            {
+                return;
+            }
+        }
+
+        Unsubscribe();
         _targetDirty = true;
         Snapshot = null;
-        _committedMeasurements = null;
-        _committedMeasurementsSnapshot = null;
-        _committedMeasurementsMembershipEpoch = -1;
-        _candidate = null;
-        _candidateRevision = -1;
-        _candidateCommitted = false;
+        _unplaced = null;
+        if (Child is { } child)
+        {
+            Observe(child, []);
+        }
+
+        var inputs = CaptureBoundaryInputs();
+        var builder = new LookaheadLayoutBuilder(this);
+        _step = Step.Predicting;
+        _buildInvalidated = false;
+        if (Child is { } content)
+        {
+            builder.MeasureChild(content, LayoutConstraints.AtMost(slot.Size));
+            builder.Place(content, slot);
+        }
+        if (IsBuildStale(inputs))
+        {
+            Owner.InvalidateMeasure();
+            Owner.InvalidateArrange();
+            return;
+        }
+
+        var snapshot = builder.Build(++_version, viewport);
         List<Exception>? failures = null;
-        // Cleanup cannot stop at one throwing property listener or session callback: another
-        // participant may still own a frame subscription or a retained shared presentation.
-        foreach (var handler in TargetInvalidated?.GetInvocationList() ?? [])
+        ResetApproaches(snapshot, ref failures);
+        if (failures is not null)
         {
-            try { ((Action)handler)(); }
-            catch (Exception error) { (failures ??= []).Add(error); }
+            throw new AggregateException("Lookahead approach cleanup failed.", failures);
         }
-        foreach (var approach in _observed.OfType<ILookaheadApproach>().ToArray())
+
+        // A new destination must reach nested approach policies even when their
+        // ordinary measure constraints have not changed.
+        foreach (var control in _observed.Keys)
         {
-            try { approach.ResetApproach(); }
-            catch (Exception error) { (failures ??= []).Add(error); }
+            control.InvalidateMeasure();
         }
-        Owner.InvalidateMeasure();
-        Owner.InvalidateArrange();
-        if (failures is not null) throw new AggregateException("Lookahead target cleanup failed.", failures);
+        if (_buildInvalidated)
+        {
+            Owner.InvalidateMeasure();
+            Owner.InvalidateArrange();
+            return;
+        }
+
+        _unplaced = builder.Unplaced(snapshot);
+        Snapshot = snapshot;
+        _scale = scale;
+        _targetDirty = false;
+
+        _step = Step.Publishing;
+        Owner.RaiseEvent(new LookaheadTargetLayoutEventArgs(snapshot));
+        foreach (var participant in snapshot.Results.Keys)
+        {
+            if (Snapshot != snapshot)
+            {
+                // A prior listener detached or hid this root.
+                break;
+            }
+            if (participant is ILookaheadLayoutNode && participant.IsEffectivelyVisible &&
+                LookaheadScope.FindParticipatingContext(participant) == this &&
+                (!_targetDirty || Owner.IsVisualAncestorOf(participant)))
+            {
+                participant.RaiseEvent(new LookaheadTargetLayoutEventArgs(snapshot));
+            }
+        }
     }
 
-    /// <summary>
-    /// Rebuild the destination without dropping the published snapshot. Used when native
-    /// boundary content changed during an actual pass that still needs the last target.
-    /// </summary>
-    internal void RequestTargetRebuild()
+    // Avalonia can revisit a participant outside the root's recursive layout.
+    // Only the outermost call owns rollback. An inner fault must first unwind
+    // through presentation hosts that have their own session failure handling.
+    internal LookaheadContext? BeginDirectApproach()
     {
-        Owner.VerifyAccess();
-        TargetInputRevision++;
+        if (_step != Step.Idle || Snapshot is null)
+        {
+            return null;
+        }
+        _step = Step.Applying;
+        return this;
+    }
+
+    internal void EndDirectApproach(Exception? failure)
+    {
+        try
+        {
+            if (failure is not null)
+            {
+                EndTarget(failure);
+            }
+        }
+        finally
+        {
+            _step = Step.Idle;
+        }
+    }
+
+    private void EndTarget(Exception? cause = null)
+    {
         _targetDirty = true;
-        if (_building) _buildInvalidated = true;
-        TargetInvalidated?.Invoke();
+        _buildInvalidated = true;
+        Snapshot = null;
+        _unplaced = null;
+        List<Exception>? failures = null;
+
+        // A throwing listener must not prevent other participants from releasing
+        // their frame subscriptions or shared presentations.
+        foreach (var handler in TargetInvalidated?.GetInvocationList() ?? [])
+        {
+            try
+            {
+                ((Action)handler)();
+            }
+            catch (Exception error)
+            {
+                (failures ??= []).Add(error);
+            }
+        }
+        ResetApproaches(null, ref failures);
         Owner.InvalidateMeasure();
+        Owner.InvalidateArrange();
+        if (failures is not null)
+        {
+            var cleanup = new AggregateException("Lookahead target cleanup failed.", failures);
+            if (cause is null)
+            {
+                throw cleanup;
+            }
+            cause.Data["LookaheadCleanupException"] = cleanup;
+        }
+    }
+
+    private void ResetApproaches(LookaheadLayoutSnapshot? keep, ref List<Exception>? failures)
+    {
+        foreach (var control in _approaches.ToArray())
+        {
+            if (keep is not null && control.IsVisible && keep.Results.ContainsKey(control))
+            {
+                continue;
+            }
+            // Remove before calling user code. A detach during reset can end this
+            // generation recursively, or another root may already own the control.
+            if (!_approaches.Remove(control) ||
+                LookaheadScope.FindParticipatingContext(control) is { } current && current != this)
+            {
+                continue;
+            }
+            try
+            {
+                ((ILookaheadApproach)control).ResetApproach();
+            }
+            catch (Exception error)
+            {
+                (failures ??= []).Add(error);
+            }
+        }
     }
 
     internal void VerifyLayoutAllowed()
@@ -336,26 +414,43 @@ internal sealed partial class LookaheadContext
             _moveLayoutAttempted = true;
             throw new InvalidOperationException("Layout cannot run during MoveContent; finish the synchronous tree edit first.");
         }
-        if (_building || _preparing || _checkingDependencies || _publishingTarget)
+        if (_step is not (Step.Idle or Step.Applying))
+        {
             throw new InvalidOperationException("A lookahead domain cannot re-enter layout during target measurement, dependency checks, or target notification.");
+        }
     }
 
-    private void Observe(Control control)
+    private void Observe(Control control, AvaloniaProperty[] parentInputs)
     {
-        if (!_visited.Add(control))
+        if (!_observed.TryAdd(control, parentInputs))
+        {
             throw new InvalidOperationException("LookaheadChildren must form a tree: a control was registered more than once.");
-        _observed.Add(control);
+        }
+        if (control is ILookaheadApproach)
+        {
+            _approaches.Add(control);
+        }
+        // Reflow has a fixed destination and reads no native content during prediction.
+        if (control is LookaheadBoundary { Reflow: false } boundary)
+        {
+            _nativeProbes.Add(boundary);
+        }
         if (_attached) control.PropertyChanged += InputChanged;
         if (control is ILookaheadPreparationParticipant participant)
         {
-            _preparing = true;
-            try { participant.PrepareLookahead(); }
-            finally { _preparing = false; }
+            participant.PrepareLookahead();
         }
         if (_attached && control is ILookaheadMotionFrameProvider motion)
             motion.MotionFrameChanged += MotionFrameChanged;
         if (control is ILookaheadLayoutNode node)
         {
+            // Materialize declared dependencies once. A Bounds or animation sample
+            // change must not allocate an enumerable for every observed node.
+            var ownInputs = node.LookaheadProperties.ToArray();
+            if (ownInputs.Length != 0)
+            {
+                _observed[control] = parentInputs.Length == 0 ? ownInputs : [.. parentInputs, .. ownInputs];
+            }
             if (_attached && control is ILookaheadTargetInvalidationSource source)
                 source.TargetMeasureInvalidated += TargetInputChanged;
             if (_attached && node.LookaheadChildrenChanged is { } collection)
@@ -363,7 +458,11 @@ internal sealed partial class LookaheadContext
                 collection.CollectionChanged += ChildrenChanged;
                 _collections.Add(collection);
             }
-            foreach (var child in node.LookaheadChildren) Observe(child);
+            var inputs = node.LookaheadChildProperties.ToArray();
+            foreach (var child in node.LookaheadChildren)
+            {
+                Observe(child, inputs);
+            }
         }
     }
 
@@ -371,32 +470,47 @@ internal sealed partial class LookaheadContext
     {
         var snapshot = Snapshot;
         if (snapshot is null) return false;
-        foreach (var boundary in _observed.OfType<LookaheadBoundary>())
-            if (boundary.IsNativeContentStale(snapshot)) return true;
+        foreach (var boundary in _nativeProbes)
+        {
+            // Unplaced candidates can still influence selection. Hidden or
+            // unmeasured alternatives have no destination content to recheck.
+            var measure = snapshot.Results.GetValueOrDefault(boundary) ?? _unplaced?.GetValueOrDefault(boundary);
+            if (boundary.IsVisible && measure != null && boundary.IsNativeContentStale(measure))
+            {
+                return true;
+            }
+        }
         return false;
     }
 
-    private (LookaheadBoundary Boundary, long Revision, Control? Child)[] CaptureBoundaryInputs()
+    private (long Revision, Control? Child)[] CaptureBoundaryInputs()
     {
-        var inputs = new (LookaheadBoundary, long, Control?)[_observed.OfType<LookaheadBoundary>().Count()];
-        var index = 0;
-        foreach (var boundary in _observed.OfType<LookaheadBoundary>())
-            inputs[index++] = (boundary, boundary.InputRevision, boundary.Child);
+        if (_nativeProbes.Count == 0)
+        {
+            return [];
+        }
+        var inputs = new (long, Control?)[_nativeProbes.Count];
+        for (var i = 0; i < inputs.Length; ++i)
+        {
+            var boundary = _nativeProbes[i];
+            inputs[i] = (boundary.InputRevision, boundary.Child);
+        }
         return inputs;
     }
 
-    private bool IsBuildStale((LookaheadBoundary Boundary, long Revision, Control? Child)[] start)
+    private bool IsBuildStale((long Revision, Control? Child)[] inputs)
     {
-        if (_buildInvalidated) return true;
-        var current = _observed.OfType<LookaheadBoundary>().ToList();
-        if (current.Count != start.Length) return true;
-        for (var i = 0; i < start.Length; i++)
+        if (_buildInvalidated || _nativeProbes.Count != inputs.Length)
         {
-            var boundary = current[i];
-            if (!ReferenceEquals(start[i].Boundary, boundary) ||
-                start[i].Revision != boundary.InputRevision ||
-                !ReferenceEquals(start[i].Child, boundary.Child))
+            return true;
+        }
+        for (var i = 0; i < inputs.Length; i++)
+        {
+            var boundary = _nativeProbes[i];
+            if (inputs[i].Revision != boundary.InputRevision || !ReferenceEquals(inputs[i].Child, boundary.Child))
+            {
                 return true;
+            }
         }
         return false;
     }
@@ -404,14 +518,16 @@ internal sealed partial class LookaheadContext
     private void InputChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         var p = e.Property;
-        if (LookaheadMeasure.IsSizeInput(p) ||
+        if (ConstrainedMeasure.IsSizeInput(p) ||
             p == Control.HorizontalAlignmentProperty || p == Control.VerticalAlignmentProperty ||
             p == Control.FlowDirectionProperty || p == Decorator.ChildProperty || p == ContentControl.ContentProperty || p == ContentControl.ContentTemplateProperty ||
             p == Avalonia.Controls.Primitives.TemplatedControl.TemplateProperty ||
             p == ContentControl.PaddingProperty || p == Decorator.PaddingProperty || p == ContentControl.BorderThicknessProperty ||
             p == ContentControl.HorizontalContentAlignmentProperty || p == ContentControl.VerticalContentAlignmentProperty ||
-            sender is ILookaheadLayoutNode node && node.LookaheadProperties.Contains(p))
+            sender is Control control && _observed.TryGetValue(control, out var inputs) && inputs.Contains(p))
+        {
             InvalidateTargetLayout();
+        }
     }
 
     private void ChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e) => InvalidateTargetLayout();
@@ -421,14 +537,17 @@ internal sealed partial class LookaheadContext
     private void MotionFrameChanged(object? sender, EventArgs e)
     {
         Owner.VerifyAccess();
-        foreach (var observer in _observed.OfType<ILookaheadMotionFrameObserver>()) observer.InvalidateMotionFrame();
+        foreach (var observer in _observed.Keys.OfType<ILookaheadMotionFrameObserver>())
+        {
+            observer.InvalidateMotionFrame();
+        }
         InvalidateApproachPlacement();
     }
 
     /// <summary>
     /// Invalidates actual placement throughout this scope without invalidating target layout.
     /// Use when an approach sample changes descendant origins, even with unchanged local slots.
-    /// Repeated requests before the next entry arrange share one traversal. Requests during
+    /// Repeated requests before the next root arrange share one traversal. Requests during
     /// placement still invalidate the following pass; hosts must continue arranging descendants.
     /// </summary>
     public void InvalidateApproachPlacement()
@@ -438,14 +557,17 @@ internal sealed partial class LookaheadContext
         _approachPlacementPending = true;
         ApproachInvalidationPassCount++;
         Owner.InvalidateArrange();
-        foreach (var control in _observed) control.InvalidateArrange();
+        foreach (var control in _observed.Keys)
+        {
+            control.InvalidateArrange();
+        }
     }
 
     private void Unsubscribe()
     {
         MembershipEpoch++;
         _approachPlacementPending = false;
-        foreach (var control in _observed)
+        foreach (var control in _observed.Keys)
         {
             control.PropertyChanged -= InputChanged;
             if (control is ILookaheadMotionFrameProvider motion) motion.MotionFrameChanged -= MotionFrameChanged;
@@ -454,7 +576,7 @@ internal sealed partial class LookaheadContext
         }
         foreach (var collection in _collections) collection.CollectionChanged -= ChildrenChanged;
         _observed.Clear();
-        _visited.Clear();
         _collections.Clear();
+        _nativeProbes.Clear();
     }
 }

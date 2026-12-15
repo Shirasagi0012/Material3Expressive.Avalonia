@@ -6,8 +6,8 @@
         <Nullable>enable</Nullable>
         <RootNamespace>ComposeAnimation</RootNamespace>
         <PackageId>Shirasagi0012.ComposeAnimation.Avalonia</PackageId>
-        <Version>0.4.1</Version>
-        <Description>Compose animations, transitions and cooperative lookahead layouts for Avalonia.</Description>
+        <Version>0.5.0</Version>
+        <Description>Compose animations for Avalonia, including native layout motion, interactive sheets, shared transitions and explicit predictive layout.</Description>
     </PropertyGroup>
 
     <ItemGroup>

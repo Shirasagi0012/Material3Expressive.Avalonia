@@ -21,6 +21,10 @@ public sealed class MutatorMutex
     private Current? _current;
     private Current? _writer;
 
+    // User converters and specs can stop or replace a run during preparation.
+    // A rejected lower-priority request does not invalidate that preparation.
+    internal long Revision { get; private set; }
+
     private sealed class Current(MutatePriority priority, CancellationToken token, Task completion, bool waiting)
     {
         public MutatePriority Priority { get; } = priority;
@@ -65,6 +69,7 @@ public sealed class MutatorMutex
         Current? request;
         lock (_gate)
         {
+            ++Revision;
             request = _current ?? _writer;
             request?.ReserveCancellation();
         }
@@ -104,6 +109,7 @@ public sealed class MutatorMutex
                 // As in InternalMutatorMutex.tryMutateOrCancel, publish before canceling.
                 // A cancellation handler may immediately compete for this very mutex.
                 _current = current;
+                ++Revision;
                 previous?.ReserveCancellation();
             }
         }

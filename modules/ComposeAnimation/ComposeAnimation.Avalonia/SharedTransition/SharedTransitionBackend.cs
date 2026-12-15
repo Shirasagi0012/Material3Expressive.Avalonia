@@ -254,6 +254,7 @@ internal sealed partial class SharedVisualBackend(SharedTransitionHost host) : I
         // until a completed layout verifies this generation/revision's final geometry.
         item.PendingHandoff = handoff;
         Sample(item);
+        (item.Target as SharedBounds)?.PrepareHandoff(item.Motion);
         host.InvalidateArrange();
     }
 

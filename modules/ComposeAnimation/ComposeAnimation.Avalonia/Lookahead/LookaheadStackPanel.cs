@@ -8,10 +8,8 @@ namespace ComposeAnimation;
 /// Experimental non-virtualizing stack with separate target and actual layout.
 /// Layout follows Avalonia StackPanel's unbounded stacking axis, not Compose Row/Column weights.
 /// </summary>
-public sealed class LookaheadStackPanel : Panel, ILookaheadConstrainedLayoutNode, ILookaheadPlacementHost
+public sealed class LookaheadStackPanel : Panel, ILookaheadLayoutNode, ILookaheadPlacementHost
 {
-    private readonly LookaheadEntry _entry;
-    public LookaheadStackPanel() => _entry = new(this);
     public static readonly StyledProperty<Orientation> OrientationProperty =
         AvaloniaProperty.Register<LookaheadStackPanel, Orientation>(nameof(Orientation), Orientation.Vertical);
     public static readonly StyledProperty<double> SpacingProperty =
@@ -26,45 +24,43 @@ public sealed class LookaheadStackPanel : Panel, ILookaheadConstrainedLayoutNode
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Children;
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [OrientationProperty, SpacingProperty];
 
-    protected override Size MeasureOverride(Size availableSize) => MeasureStack(availableSize, (child, constraints) =>
-    {
-        return LookaheadMeasure.Measure(child, constraints);
-    });
+    protected override Size MeasureOverride(Size availableSize)
+        => MeasureStack(availableSize, static (child, range) => ConstrainedMeasure.Measure(child, range.MaxSize));
 
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-        => MeasureStack(available, builder.Measure);
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
+        => MeasureStack(constraints.MaxSize, builder.MeasureChild);
 
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-        => MeasureStack(constraints.MaxSize, (child, size) => builder.MeasureChild(child, LookaheadConstraints.AtMost(size)));
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
-        => MeasureStack(constraints.MaxSize, (child, size) => LookaheadMeasure.MeasureChild(child, LookaheadConstraints.AtMost(size)));
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
+        => MeasureStack(constraints.MaxSize, ConstrainedMeasure.MeasureChild);
 
     protected override Size MeasureCore(Size availableSize)
-        => _entry.MeasureCore(availableSize, () => base.MeasureCore(availableSize));
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
+            ? desired : base.MeasureCore(availableSize);
 
     protected override void ArrangeCore(Rect finalRect)
     {
-        if (_entry.TryArrangeCore(finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == VisualParentProperty) _entry?.VisualParentChanged();
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _entry.Detach();
+        ConstrainedMeasure.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
-    private Size MeasureStack(Size available, Func<Control, Size, Size> measure)
+    private Size MeasureStack(Size available, Func<Control, LayoutConstraints, Size> measure)
     {
         var horizontal = Orientation == Orientation.Horizontal;
-        var constraints = horizontal ? available.WithWidth(double.PositiveInfinity)
-            : available.WithHeight(double.PositiveInfinity);
+        var constraints = LayoutConstraints.AtMost(horizontal
+            ? available.WithWidth(double.PositiveInfinity)
+            : available.WithHeight(double.PositiveInfinity));
         double along = 0, across = 0;
         var count = 0;
         foreach (var child in Children)

@@ -135,20 +135,44 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         // No release here (D17): see ScopeResumeBinding.Bind. A control that stays detached is
         // released when its scope ends at the drain; one re-attached elsewhere resumes.
         _attached = false;
+        ConstrainedMeasure.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
+    protected override Size MeasureCore(Size availableSize)
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
+            ? desired : base.MeasureCore(availableSize);
+
+    protected override void ArrangeCore(Rect finalRect)
+    {
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
+    }
+
     protected override Size MeasureOverride(Size availableSize)
+        => MeasureCurrent(availableSize, null);
+
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
+        => MeasureCurrent(constraints.MaxSize, constraints);
+
+    private Size MeasureCurrent(Size availableSize, LayoutConstraints? constraints)
     {
         // Match upstream: use target constraints when provided by a lookahead scope,
         // otherwise animate the ordinary measured size. Nested animation samples never
         // replace a scoped target size.
-        var lookahead = LookaheadRoot.TargetFor(this);
-        var measured = base.MeasureOverride(lookahead?.MeasureConstraints ?? availableSize);
+        var lookahead = LookaheadRoot.TargetForCurrentPass(this);
+        var measured = base.MeasureOverride(lookahead?.Constraints.MaxSize ?? availableSize);
         // Avalonia Measure(Size) has no minimum-constraint pair to pass to the child.
         // Normalize the container endpoint to its own Min/Max/fixed dimensions instead of
         // starting an animation from an unobservable size below its minimum.
-        var target = LayoutHelper.ApplyLayoutConstraints(this, lookahead?.MeasuredSize ?? measured);
+        var target = lookahead?.MeasuredSize ?? constraints?.Constrain(measured)
+            ?? LayoutHelper.ApplyLayoutConstraints(this, measured);
         // Off-tree probes must not become the initial visible animation state. A previously
         // attached instance keeps its last sample for recovery when it reattaches.
         if (!_attached) return Constrain(target, availableSize);
@@ -314,9 +338,21 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
     // therefore has no spare space to distribute inside it, even during an outer size animation.
     private sealed class ApproachContentPresenter : ContentPresenter, ILookaheadPlacementHost
     {
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetForCurrentPass(host) is not null &&
+                Child is { } child)
+            {
+                var insets = Insets(this, Padding, BorderThickness);
+                var inner = LayoutConstraints.AtMost(availableSize.Deflate(insets));
+                return ConstrainedMeasure.MeasureChild(child, inner).Inflate(insets);
+            }
+            return base.MeasureOverride(availableSize);
+        }
+
         protected override Size ArrangeOverride(Size finalSize)
         {
-            if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetFor(host) is not null)
+            if (TemplatedParent is AnimatedContentSize host && LookaheadRoot.TargetForCurrentPass(host) is not null)
             {
                 if (Child is { } child)
                     LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(Insets(this, Padding, BorderThickness)));
@@ -326,27 +362,29 @@ public class AnimatedContentSize : ContentControl, ILookaheadLayoutNode, ILookah
         }
     }
 
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
         if (!ReferenceEquals(Template, DefaultTemplate) || ContentTemplate is not null || Content is not null and not Control)
             throw new NotSupportedException("AnimatedContentSize lookahead requires the default template, direct Control content, " +
                 "and no ContentTemplate. Use a LookaheadBoundary for native content.");
 
         var insets = Insets(this, Padding, BorderThickness);
-        var content = Content is Control child ? builder.Measure(child, available.Deflate(insets)) : default;
-        // Preserve the natural (possibly fractional) text height in MeasuredSize.
-        // The builder applies outer rounding when calculating the host's DesiredSize.
-        return content.Inflate(insets).Constrain(available);
+        // The minimum belongs to the host. Its presenter keeps its natural destination
+        // size even when alignment leaves spare space in the animated outer box.
+        var content = Content is Control child ? builder.MeasureChild(child, constraints.Loosen().Deflate(insets)) : default;
+        var natural = content.Inflate(insets).Constrain(constraints.MaxSize);
+        var presenter = UseLayoutRounding
+            ? LayoutHelper.RoundLayoutSizeUp(natural, LayoutHelper.GetLayoutScale(this)).Constrain(constraints.MaxSize)
+            : natural;
+        builder.SetLayoutData(this, presenter);
+        return constraints.Constrain(natural);
     }
 
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
         if (Content is not Control child) return;
-        var measured = builder.ResultFor(this)!;
         var scale = LayoutHelper.GetLayoutScale(this);
-        var size = measured.MeasuredSize;
-        if (UseLayoutRounding)
-            size = LayoutHelper.RoundLayoutSizeUp(size, scale).Constrain(measured.MeasureConstraints);
+        var size = (Size)builder.GetLayoutData(this)!;
         var offset = ContentAlignment.Align(size, bounds.Size, FlowDirection);
         if (UseLayoutRounding)
         {

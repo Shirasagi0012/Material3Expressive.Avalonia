@@ -73,6 +73,26 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 
 其他变化按组件查[用法和维护说明](COMPONENTS.md)，定位依据、实测场景和平台限制可从[原问题索引](OPEN_ITEMS.md#从原清单查找结论)进入。
 
+### ComposeAnimation 0.5.0 迁移（本轮授权）
+
+本轮整合远端 `601e60c1`，三个动画项目的源码版本同步至 0.5.0。原来的隐式局部预测要求框架在普通面板中
+推断下一次布局，父级何时给出最终槽位也会影响坐标。现在由生成目标的面板或显式根统一提供几何。
+使用实验性预测接口的项目需要重新编译。先检查 XAML、样式选择器、反射加载和自定义面板，再更新依赖。
+
+| 原用法 | 当前入口 |
+| --- | --- |
+| 在普通容器直接使用 `AnimatedBounds` | 只需跟随槽位时改用 [MotionSlot](../modules/ComposeAnimation/docs/usage/components/native-layout.md)。保留独立预测时，在需要共享目标的子树外加一个双轴有限的 [LookaheadRoot](../modules/ComposeAnimation/docs/usage/components/animated-bounds.md)。父级必须参与放置，普通子树放进 `LookaheadBoundary`。 |
+| 在普通树使用 `LookaheadPosition`、`LookaheadSize` | 脱离显式根时立即布局。要继续播放，给它们共同的协作父级添加显式根。普通文字逐帧重排可用 `MotionSlot`，按目标尺寸保持分行可用 `AnimatedContentSize`。 |
+| `LookaheadBox`、`LookaheadMeasure`、`LookaheadConstraints` | 迁到 [ConstraintBox、ConstrainedMeasure 和 LayoutConstraints](../modules/ComposeAnimation/docs/usage/components/native-layout.md#pass-minimum-constraints)。上限用 `LayoutConstraints.AtMost(size)`。切回原生测量用 `ConstrainedMeasure.Measure(child, size)`。 |
+| `ILookaheadConstrainedLayoutNode` 或只实现旧 `MeasureLookahead(builder, Size)` | 只需要传最小值时实现 `IConstrainedLayout.MeasureConstrained`。参与预测时实现 `ILookaheadLayoutNode` 并接收完整约束，或用[策略基类](../modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md)。更新 `MeasureLayout`、`BoundsLayout.Measure` 和子项测量参数。 |
+| `ReferenceScope`、快照的 `Entry` 和 `CoordinateReference` | 参考祖先用 `ReferenceElement`。显式快照用 `Root` 作为原点，`Slot` 表示父级分配，`Bounds` 表示对齐后的矩形。读取 `Constraints` 或 `Constraints.MaxSize` 替代旧的两组测量约束，构造和解构结果也改用完整约束。 |
+| `LookaheadRoot.TargetFor`、`InvalidateApproachPlacement`、`TargetLayoutUpdated` | 改用 `Lookahead.TargetFor(control)`、`root.InvalidateApproachArrange()` 及 `EventHandler<LookaheadTargetLayoutEventArgs>`。只读取已提交且未失效的目标。 |
+| 未指定 `TryGetTargetBounds` 或 `TryGetActualBounds` 的最后一个参数 | 两个固定版本的 `LookaheadScope.kt` 默认计入运动坐标系的偏移，现与位置查询一致。仅比较结构位置时传 `includeMotionFrameOfReference: false`。C# 可选参数写入调用方，升级后要重新编译才能应用新默认值。 |
+
+以同一版本升级 Runtime、Avalonia 和测试支持，验证首次布局、滚动中重定向、换父及模板回收。
+若仍依赖隐式局部树，回退调用方与三项动画依赖至原来配套的版本。仓内可从合并前的 `1012633e`
+取得配套实现，不能单独替换一个 DLL。此迁移不修改用户持久化数据。设计依据见[决定 83](DECISIONS.md#83-原生布局动效与显式预测本轮授权整合-050)。
+
 ## 最小桌面应用
 
 以下为最小桌面应用的工程文件结构示例。

@@ -1,6 +1,6 @@
 # 动画规格（Animation Specs）
 
-动画规格（spec）描述「值如何随时间变化」：`Animatable<T>.AnimateToAsync` 的第二个参数、`Transition` 的动画声明、控件层的 `AnimationSpec` 属性，接受的都是这里的类型。规格本身是轻量配置对象；动画创建时引擎调用 `IAnimationSpec<T>.Vectorize(converter)` 把规格按转换器维度向量化一次，之后规格的字段不再被读取。
+动画规格（spec）描述「值如何随时间变化」：`Animatable<T>.AnimateToAsync(scope, targetValue, animationSpec)` 的第三个参数、`Transition` 的动画声明、控件层的 `AnimationSpec` 属性，接受的都是这里的类型。规格本身是轻量配置对象；动画创建时引擎调用 `IAnimationSpec<T>.Vectorize(converter)` 把规格按转换器维度向量化一次，之后规格的字段不再被读取。
 
 接口层次：
 
@@ -16,14 +16,21 @@ IDecayAnimationSpec<T>                   // 衰减规格，独立的一支
 ## 快速开始
 
 ```csharp
+using Avalonia;
+using Avalonia.Animation.Easings;
+using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
+var motion = AnimationScope.Get(control);
+var animatable = Animatable.Create(0d);
+
 // 时长精确：300ms 补间（默认缓动 FastOutSlowIn）
-await animatable.AnimateToAsync(motion, 100,
+var result = await animatable.AnimateToAsync(motion, 100,
     new TweenSpec<double>(duration: TimeSpan.FromMilliseconds(300)));
+if (result.EndReason != AnimationEndReason.Finished) return;
 
 // 物理手感：弹簧，被打断时带着速度接续
-await animatable.AnimateToAsync(motion, 100,
+await animatable.AnimateToAsync(motion, 0,
     new SpringSpec<double>(Spring.DampingRatioMediumBouncy));
 ```
 
@@ -175,7 +182,8 @@ var spec = new KeyframesWithSplineSpec<Point>(config);
 // 从 (0,0) 到 (200,200) 走「上方」弧线：中点 X 超前、Y 滞后（取自 ArcAnimationSpecTest.cs）
 var spec = new ArcAnimationSpec<Point>(
     ArcMode.ArcAbove, TimeSpan.FromMilliseconds(1000), easing: new LinearEasing());
-await positionAnimatable.AnimateToAsync(new Point(200, 200), spec);
+var positionAnimatable = Animatable.Create(new Point(0, 0));
+await positionAnimatable.AnimateToAsync(motion, new Point(200, 200), spec);
 ```
 
 关键帧的区间也可以用 `config.At(...).Using(ArcMode.ArcAbove)` 单独弧化。
@@ -270,14 +278,14 @@ double endVelocity = animation.GetEndVelocity();
 
 ### 组合：先减速、再回弹
 
-`Animatable<T>` 的互斥打断天然支持「衰减 → 弹簧」串接：衰减收尾时（或用户再次触摸时）直接 `AnimateToAsync`，新动画从当前值、当前速度接续，无需手工对齐速度。
+`Animatable<T>` 的互斥打断天然支持「衰减 → 弹簧」串接：在衰减仍运行时直接 `AnimateToAsync`，新动画从当前值、当前速度接续。若已等待衰减结束，先检查 `EndReason`，需要末速度时显式传入 `result.EndState.Velocity`。
 
 ## 注意事项
 
 - **规格是启动时快照**：`Vectorize` 在动画创建时调用一次；改动 spec 的可变属性（如 `TweenSpec.Duration`）不影响在途动画。
 - **`At` 的时间戳是毫秒 `int`**，不是 `TimeSpan`；超时长的时间戳合法但不推荐。
 - **`ArcAnimationSpec` 只对 2D 有意义**；用于 `double` 等一维值时全程线性，直接用 `TweenSpec` 即可。
-- **无限动画永不自然完成**：`InfiniteRepeatableSpec` 的 `AnimateToAsync` 任务只有被打断/取消才结束，注意捕获 OCE；`MotionDurationScale = 0` 时无限动画停在 0 播放时间（有限动画则直接跳到终点）。
+- **无限动画永不自然完成**：`InfiniteRepeatableSpec` 的 `AnimateToAsync` 任务停止时检查 `result.EndReason`；`scope.DurationScale = 0` 时无限动画停在 0 播放时间（有限动画则直接跳到终点）。
 - **参数校验都在构造时**：负时长、负延迟、负阻尼比、非正刚度、[0,1] 之外的 `periodicBias`、非正的衰减参数都会立即抛异常。
 - **衰减的 `density`** 对应 Compose 的 `Density.density`（dpi / 160）；Avalonia 里传 `TopLevel.RenderScaling`，DPI 变化后重建 spec。
 - Easing 的全集（`ComposeEasings`、`CubicBezierEasing`、Avalonia 内置缓动）见 [类型转换器与缓动](./converters-and-easing.md)。

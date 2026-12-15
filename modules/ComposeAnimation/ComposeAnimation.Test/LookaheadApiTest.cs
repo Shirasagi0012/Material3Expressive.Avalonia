@@ -9,29 +9,34 @@ public class LookaheadApiTest
 {
 
     [Fact]
-    public void StandaloneBuilderSnapshot_UsesMeasuredEntryAsItsCoordinateReference()
+    public void BuilderSnapshot_UsesExplicitRootAndSuppliedVersion()
     {
-        var entry = new Border { Width = 20, Height = 10 };
-        var builder = new LookaheadLayoutBuilder();
-        builder.Measure(entry, new Size(100, 80));
-        builder.Place(entry, new Rect(4, 6, 100, 80));
+        var child = new Border { Width = 20, Height = 10 };
+        var root = new LookaheadRoot { Child = child };
+        var viewport = new Size(100, 80);
+        var builder = new LookaheadLayoutBuilder(root.Context);
+        builder.MeasureChild(child, LayoutConstraints.AtMost(viewport));
+        builder.Place(child, new Rect(4, 6, 100, 80));
 
-        var snapshot = builder.Build(7, new Size(100, 80));
+        var snapshot = builder.Build(7, viewport);
 
-        Assert.Same(entry, snapshot.Entry);
-        Assert.Same(entry, snapshot.CoordinateReference);
+        Assert.Same(root, snapshot.Root);
+        Assert.Same(child, snapshot.Root.Child);
         Assert.Equal(7, snapshot.Version);
+        Assert.Equal(viewport, snapshot.Viewport);
+        Assert.Equal(new Rect(4, 6, 100, 80), snapshot.Results[child].Slot);
+        Assert.False(snapshot.Results.ContainsKey(root));
     }
 
     [Fact]
-    public Task Snapshot_IsExposedOnlyForTheEntryAndCommittedMembers() => OnUi(() =>
+    public Task Snapshot_IsExposedOnlyForTheRootAndCommittedMembers() => OnUi(() =>
     {
         var member = new Border { Width = 30, Height = 20 };
         var ordinary = new Grid { Children = { new Border { Width = 10, Height = 10 } } };
         var boundary = new LookaheadBoundary { Child = ordinary };
         var inheritedNonMember = new TextBlock { Text = "opaque content" };
         var opaqueMember = new Border { Width = 80, Height = 30, Child = inheritedNonMember };
-        using var fixture = new Fixture(new LookaheadBox { Children = { member, boundary, opaqueMember } });
+        using var fixture = new Fixture(new ConstraintBox { Children = { member, boundary, opaqueMember } });
 
         Assert.Same(fixture.Root.Snapshot, Lookahead.GetSnapshot(fixture.Root));
         Assert.Same(fixture.Root.Snapshot, Lookahead.GetSnapshot(member));
@@ -42,8 +47,8 @@ public class LookaheadApiTest
         Assert.Same(fixture.Root.Snapshot, Lookahead.GetSnapshot(opaqueMember));
         Assert.Null(Lookahead.GetSnapshot(inheritedNonMember));
         Assert.Null(Lookahead.GetSnapshot(new Border()));
-        Assert.Same(fixture.Root, fixture.Root.Snapshot!.Entry);
-        Assert.Same(fixture.Root, fixture.Root.Snapshot.CoordinateReference);
+        Assert.Same(fixture.Root, fixture.Root.Snapshot!.Root);
+        Assert.Same(fixture.Root, Lookahead.GetSnapshot(member)!.Root);
     });
 
     [Fact]
@@ -75,7 +80,7 @@ public class LookaheadApiTest
     {
         var text = new LookaheadTextBlock { Text = "event" };
         var opaque = new Border { Width = 20, Height = 10 };
-        var box = new LookaheadBox { Children = { text, opaque } };
+        var box = new ConstraintBox { Children = { text, opaque } };
         var boxVersions = new List<long>();
         var textVersions = new List<long>();
         var opaqueEvents = 0;
@@ -91,11 +96,11 @@ public class LookaheadApiTest
             Lookahead.InvalidateTargetLayout(box);
             sawDirtyQuery = Lookahead.GetSnapshot(box) is null;
             sawReentryRejection = Assert.Throws<InvalidOperationException>(() =>
-                args.Snapshot.Entry.Measure(new Size(200, 160))) is not null;
+                args.Snapshot.Root.Measure(new Size(200, 160))) is not null;
             text.InvalidateMeasure();
             Assert.Throws<InvalidOperationException>(() => text.Measure(new Size(100, 60)));
             Assert.Throws<InvalidOperationException>(() =>
-                LookaheadMeasure.Measure(text, LookaheadConstraints.Fixed(new Size(100, 60))));
+                ConstrainedMeasure.Measure(text, LayoutConstraints.Fixed(new Size(100, 60))));
         };
         EventHandler<LookaheadTargetLayoutEventArgs> textHandler = (sender, args) =>
         {
@@ -130,31 +135,35 @@ public class LookaheadApiTest
     });
 
     [Fact]
-    public Task LocalSnapshot_CapturesEntryAndItsNativeParentReference() => OnUi(() =>
+    public Task ExplicitSnapshot_UsesRootCoordinatesEvenInsideANativeParent() => OnUi(() =>
     {
-        var entry = new AnimatedBounds
+        var card = new AnimatedBounds
         {
             TargetSize = new Size(90, 50),
-            Child = new LookaheadTextBlock { Text = "local" },
+            Child = new LookaheadTextBlock { Text = "nested" },
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             UseLayoutRounding = false
         };
-        var parent = new Grid { Width = 240, Height = 160, Children = { entry } };
+        var root = new LookaheadRoot { Width = 200, Height = 100, Child = card };
+        var parent = new Grid { Width = 240, Height = 160, Children = { root } };
         using var fixture = new WindowFixture(parent);
 
-        var snapshot = Lookahead.GetSnapshot(entry)!;
-        Assert.Same(entry, snapshot.Entry);
-        Assert.Same(parent, snapshot.CoordinateReference);
-        Assert.True(LookaheadCoordinates.TryGetTargetBounds(entry, out var target));
-        Assert.Equal(snapshot.Results[entry].Bounds, target);
+        Assert.Equal(new Point(20, 30), root.Bounds.TopLeft);
+        var snapshot = Assert.IsType<LookaheadLayoutSnapshot>(Lookahead.GetSnapshot(card));
+        Assert.Same(root, snapshot.Root);
+        Assert.Same(card, snapshot.Root.Child);
+        Assert.Null(Lookahead.GetSnapshot(parent));
+        Assert.True(LookaheadCoordinates.TryGetTargetBounds(card, out var target));
+        Assert.Equal(new Rect(0, 0, 90, 50), target);
+        Assert.Equal(snapshot.Results[card].Bounds, target);
     });
 
     [Fact]
     public Task DirtyTarget_IsNotPublishedByTheFacade() => OnUi(() =>
     {
         var member = new Border { Width = 30, Height = 20 };
-        using var fixture = new Fixture(new LookaheadBox { Children = { member } });
+        using var fixture = new Fixture(new ConstraintBox { Children = { member } });
         var previous = fixture.Root.Snapshot!;
 
         Lookahead.InvalidateTargetLayout(member);
@@ -172,7 +181,7 @@ public class LookaheadApiTest
     public Task ApproachInvalidation_PreservesTheCommittedTarget() => OnUi(() =>
     {
         var member = new Probe { Width = 30, Height = 20 };
-        using var fixture = new Fixture(new LookaheadBox { Children = { member } });
+        using var fixture = new Fixture(new ConstraintBox { Children = { member } });
         var target = fixture.Root.Snapshot!;
 
         Lookahead.InvalidateApproachArrange(member);
@@ -193,9 +202,9 @@ public class LookaheadApiTest
     public Task MoveContent_UsesTheOwningDomainAndInvalidatesItsTarget() => OnUi(() =>
     {
         var member = new Border { Width = 30, Height = 20 };
-        var first = new LookaheadBox { Children = { member } };
-        var second = new LookaheadBox();
-        using var fixture = new Fixture(new LookaheadBox { Children = { first, second } });
+        var first = new ConstraintBox { Children = { member } };
+        var second = new ConstraintBox();
+        using var fixture = new Fixture(new ConstraintBox { Children = { first, second } });
 
         Lookahead.MoveContent(member, () =>
         {
@@ -216,7 +225,7 @@ public class LookaheadApiTest
         var boundary = new LookaheadBoundary { Child = ordinary };
         var inheritedNonMember = new TextBlock { Text = "opaque content" };
         var opaqueMember = new Border { Width = 80, Height = 30, Child = inheritedNonMember };
-        using var fixture = new Fixture(new LookaheadBox { Children = { boundary, opaqueMember } });
+        using var fixture = new Fixture(new ConstraintBox { Children = { boundary, opaqueMember } });
         var outside = new Border();
 
         Assert.Throws<InvalidOperationException>(() => Lookahead.InvalidateTargetLayout(outside));

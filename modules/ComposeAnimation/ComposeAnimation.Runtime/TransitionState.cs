@@ -143,8 +143,8 @@ public sealed class SeekableTransitionState<T>(T initialState) : TransitionState
     private (CancellationToken Lifetime, PlayTimeAccumulator Clock)? _lastFrame;
 
     /// <summary>
-    /// Progress from <see cref="CurrentState"/> to <see cref="TargetState"/>.  A completed
-    /// operation resets this value to zero, matching the transition's idle representation.
+    /// Progress from <see cref="TransitionState{T}.CurrentState"/> to <see cref="TransitionState{T}.TargetState"/>.
+    /// A completed operation resets this value to zero, matching the transition's idle representation.
     /// </summary>
     public double Fraction
     {

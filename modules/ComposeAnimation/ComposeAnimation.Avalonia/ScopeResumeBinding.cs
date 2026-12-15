@@ -5,12 +5,10 @@ using ComposeAnimation.Runtime;
 namespace ComposeAnimation;
 
 /// <summary>
-/// The single D17 rule for the library's <see cref="IAnimationScopeHost"/>s
-/// (<see cref="AnimatedVisibility"/>, <see cref="AnimatedContent"/>, <see cref="AnimatedContentSize"/>,
-/// <see cref="LookaheadSize"/>, <see cref="LookaheadPosition"/>, <see cref="AnimatedBounds"/>): a scope
-/// resource that tells a rebuild (resume pending) from a final end (release), and <see cref="Handle"/>,
-/// which runs the host's reaction in one fixed order. Also the deferred loop launch used by the
-/// transition-loop hosts. <c>Animated.Properties</c> does not use it; see AnimatedHostCoordinator.
+/// A scope resource distinguishes replacement from final release before runs are cancelled.
+/// Built-in controls call <see cref="Handle"/> from <see cref="IAnimationScopeHost.OnScopeChanged"/>.
+/// <see cref="BoundsMotion"/> receives the same notification through its owner's routed event.
+/// Transition hosts also use <see cref="StartLoop"/> to defer their first frame until layout.
 /// </summary>
 internal sealed class ScopeResumeBinding
 {
@@ -45,9 +43,12 @@ internal sealed class ScopeResumeBinding
     internal void Preserve<T>(Animatable<T>? animation)
     {
         if (animation is not { IsRunning: true }) return;
-        var sample = animation.State;
-        _restore += sameClock => animation.ResumeFrom(sample, sameClock);
+        Preserve(animation, animation.State);
     }
+
+    // Bounds animations retire their producer before the old scope unwinds.
+    internal void Preserve<T>(Animatable<T> replacement, AnimationState<T> sample)
+        => _restore += sameClock => replacement.ResumeFrom(sample, sameClock);
 
     internal void Preserve(Transition transition)
     {
@@ -60,9 +61,9 @@ internal sealed class ScopeResumeBinding
 
     /// <summary>Watches <paramref name="motion"/> so its end either queues a resume or ends the host.</summary>
     /// <remarks>
-    /// Detach does not reset the host (D17): the scope ends at the next drain if the control
-    /// stays detached (this callback disconnects then), or is rebuilt if it was re-attached
-    /// elsewhere (OnScopeChanged re-runs the kept state).
+    /// If the binding survives a temporary detach, the next drain either ends the
+    /// scope or rebuilds it under the new parent. Owners with parent-local coordinates
+    /// can reset this binding immediately when they lose their visual parent.
     /// </remarks>
     public void Bind(AnimationScope motion)
     {

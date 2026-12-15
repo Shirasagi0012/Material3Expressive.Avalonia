@@ -9,6 +9,7 @@
 ```csharp
 using Avalonia;                      // Point
 using Avalonia.Animation.Easings;    // CubicEaseIn
+using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
 // 为值类型挑选对应的转换器与类型化阈值（取自 LookaheadPosition.cs 的生产用法）
@@ -16,7 +17,8 @@ var position = new Animatable<Point>(
     new PointConverter(), new Point(0, 0),
     visibilityThreshold: VisibilityThresholds.Point);
 
-await position.AnimateToAsync(new Point(100, 200), new SpringSpec<Point>());
+var motion = AnimationScope.Get(control);
+await position.AnimateToAsync(motion, new Point(100, 200));
 
 // 为时长型规格挑缓动：Compose 曲线或 Avalonia 内置曲线均可
 var tween = new TweenSpec<double>(

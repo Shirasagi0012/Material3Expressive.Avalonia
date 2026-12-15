@@ -22,9 +22,8 @@ public readonly record struct BoundsLayoutResult(Size Size, Point ChildOffset)
 
 /// <summary>One intermediate layer's placement inputs in physical DIP. Size and ChildSize are
 /// its cached measured sizes (not the outer animated host size). Origin is this layer's current
-/// root-relative origin; outside a LookaheadRoot it is relative to the AnimatedBounds host.
-/// Target origins exclude motion frames; actual origins include them. IsLookingAhead identifies
-/// the independent target pass. Returning an offset does not change either measured size.</summary>
+/// root-relative origin. Target origins exclude motion frames and actual origins include them.
+/// IsLookingAhead identifies the independent target pass. Returning an offset does not change either measured size.</summary>
 public readonly record struct BoundsPlacementContext(Size Size, Size ChildSize, Point Origin, bool IsLookingAhead);
 
 /// <summary>
@@ -36,8 +35,8 @@ public readonly record struct BoundsPlacementContext(Size Size, Size ChildSize, 
 /// </summary>
 public abstract class BoundsLayout
 {
-    public abstract BoundsLayoutResult Measure(LookaheadConstraints constraints,
-        Func<LookaheadConstraints, Size> measureChild);
+    public abstract BoundsLayoutResult Measure(LayoutConstraints constraints,
+        Func<LayoutConstraints, Size> measureChild);
 
     public static BoundsLayout Empty { get; } = new IdentityLayout();
 
@@ -48,10 +47,10 @@ public abstract class BoundsLayout
         return new CombinedLayout(this, inner);
     }
 
-    public static BoundsLayout FixedSize(Size size) => new SizeLayout(LookaheadConstraints.Fixed(size));
+    public static BoundsLayout FixedSize(Size size) => new SizeLayout(LayoutConstraints.Fixed(size));
     public static BoundsLayout Padding(Thickness padding)
     {
-        LookaheadMeasure.ValidatePadding(padding);
+        ConstrainedMeasure.ValidatePadding(padding);
         return new PaddingLayout(padding);
     }
     /// <summary>Physical DIP offset; does not change reported size or perform RTL mirroring.</summary>
@@ -62,7 +61,7 @@ public abstract class BoundsLayout
         return new OffsetLayout(offset);
     }
 
-    internal BoundsLayoutResult Evaluate(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+    internal BoundsLayoutResult Evaluate(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
     {
         var calls = 0;
         var active = true;
@@ -86,12 +85,12 @@ public abstract class BoundsLayout
 
     private sealed class IdentityLayout : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
             => new(constraints.Constrain(measureChild(constraints)), default);
     }
-    private sealed class SizeLayout(LookaheadConstraints preferred) : BoundsLayout
+    private sealed class SizeLayout(LayoutConstraints preferred) : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
         {
             var childConstraints = constraints.Constrain(preferred);
             return new(childConstraints.Constrain(measureChild(childConstraints)), default);
@@ -99,18 +98,18 @@ public abstract class BoundsLayout
     }
     private sealed class PaddingLayout(Thickness padding) : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
             => new(constraints.Constrain(measureChild(constraints.Deflate(padding)).Inflate(padding)),
                 new Point(padding.Left, padding.Top));
     }
     private sealed class OffsetLayout(Vector offset) : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
             => new(constraints.Constrain(measureChild(constraints)), new Point(offset.X, offset.Y));
     }
     private sealed class CombinedLayout(BoundsLayout outer, BoundsLayout inner) : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
         {
             BoundsLayoutResult inside = default;
             var outside = outer.Evaluate(constraints, next =>

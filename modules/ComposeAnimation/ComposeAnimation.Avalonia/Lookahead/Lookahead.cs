@@ -10,7 +10,7 @@ namespace ComposeAnimation;
 public static class Lookahead
 {
     /// <summary>
-    /// Raised directly on every cooperative participant after a complete target generation commits.
+    /// Raised first on the root, then directly on each visible predictive node still in that root.
     /// Ordinary descendants and native content below a LookaheadBoundary do not receive it.
     /// </summary>
     public static readonly RoutedEvent<LookaheadTargetLayoutEventArgs> TargetLayoutUpdatedEvent =
@@ -33,10 +33,9 @@ public static class Lookahead
         participant.RemoveHandler(TargetLayoutUpdatedEvent, handler);
     }
     /// <summary>
-    /// Returns the participant's committed target snapshot. Returns <see langword="null"/> when
-    /// the target is dirty or uncommitted, or when <paramref name="participant"/> is not a member
-    /// of its inherited domain. A domain entry is considered a member even though it is not stored
-    /// in its own result table.
+    /// Returns a clean, committed snapshot for the root or a visible participant
+    /// placed in that generation. Hidden and unplaced children return null.
+    /// The root has no result in its own table.
     /// </summary>
     public static LookaheadLayoutSnapshot? GetSnapshot(Control participant)
     {
@@ -87,7 +86,9 @@ public static class Lookahead
         ArgumentNullException.ThrowIfNull(move);
         var context = RequireContext(content);
         if (ReferenceEquals(context.Owner, content))
-            throw new InvalidOperationException("MoveContent requires content inside a lookahead domain, not the domain entry itself.");
+        {
+            throw new InvalidOperationException("MoveContent requires content beneath the LookaheadRoot.");
+        }
         context.MoveContent(content, move);
     }
 
@@ -113,5 +114,6 @@ public sealed class LookaheadTargetLayoutEventArgs : RoutedEventArgs
         Snapshot = snapshot;
     }
 
+    /// <summary>The reported generation, even if an earlier handler has invalidated the root.</summary>
     public LookaheadLayoutSnapshot Snapshot { get; }
 }

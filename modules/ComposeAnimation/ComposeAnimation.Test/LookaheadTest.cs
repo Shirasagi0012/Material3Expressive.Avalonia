@@ -153,7 +153,11 @@ public class LookaheadTest
         Assert.Same(removed, f.Root.Snapshot); // Removed subtree is no longer subscribed.
         marker.IsVisible = false;
         f.Layout();
-        Assert.Equal(default, f.Root.Snapshot!.Results[marker].DesiredSize);
+        Assert.DoesNotContain(marker, f.Root.Snapshot!.Results.Keys);
+        Assert.Null(Lookahead.TargetFor(marker));
+        marker.IsVisible = true;
+        f.Layout();
+        Assert.Equal(removed.Results[marker].Bounds, f.Root.Snapshot!.Results[marker].Bounds);
     });
 
     [Fact]

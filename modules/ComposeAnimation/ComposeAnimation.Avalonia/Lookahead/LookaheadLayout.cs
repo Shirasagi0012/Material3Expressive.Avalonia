@@ -7,12 +7,16 @@ using Avalonia.VisualTree;
 
 namespace ComposeAnimation;
 
-/// <summary>An experimental target layout result. Bounds exclude render transforms and use the snapshot's coordinate reference.</summary>
+/// <summary>An experimental target layout result. Bounds exclude render transforms and use the snapshot root as their origin.</summary>
 public sealed record LookaheadLayoutResult(
-    Size MeasureConstraints, Size MeasuredSize, Size DesiredSize, Rect Bounds)
+    LayoutConstraints Constraints, Size MeasuredSize, Size DesiredSize, Rect Bounds)
 {
-    /// <summary>Full effective constraints for an explicitly opted-in measurement; null on the legacy path.</summary>
-    public LookaheadConstraints? FullMeasureConstraints { get; init; }
+    /// <summary>
+    /// Parent allocation in root coordinates before the child's margin, alignment
+    /// and layout rounding are applied. Bounds is the final resolved rectangle.
+    /// </summary>
+    public Rect Slot { get; init; }
+
     /// <summary>Optional immutable policy data belonging to this target generation, never actual samples.</summary>
     public object? LayoutData { get; init; }
     internal bool HasLayoutFootprint { get; init; } = true;
@@ -21,22 +25,23 @@ public sealed record LookaheadLayoutResult(
 /// <summary>A complete, immutable target layout generation; never contains animation samples.</summary>
 public sealed class LookaheadLayoutSnapshot
 {
-    internal LookaheadLayoutSnapshot(long version, Size viewport, Control entry, Visual coordinateReference,
+    internal LookaheadLayoutSnapshot(long version, Size viewport, LookaheadRoot root,
         Dictionary<Control, LookaheadLayoutResult> results)
     {
         Version = version;
         Viewport = viewport;
-        Entry = entry;
-        CoordinateReference = coordinateReference;
+        Root = root;
         Results = new ReadOnlyDictionary<Control, LookaheadLayoutResult>(results);
     }
 
     public long Version { get; }
     public Size Viewport { get; }
-    /// <summary>The control that owns this local target-layout domain.</summary>
-    public Control Entry { get; }
-    /// <summary>The visual relative to which every result bound is expressed.</summary>
-    public Visual CoordinateReference { get; }
+    /// <summary>The owner and coordinate origin of every result in this generation.</summary>
+    public LookaheadRoot Root { get; }
+    /// <summary>
+    /// Visible participants placed in this generation, including zero-size placements.
+    /// Hidden and measured-only candidates have no published result.
+    /// </summary>
     public IReadOnlyDictionary<Control, LookaheadLayoutResult> Results { get; }
 }
 
@@ -44,16 +49,18 @@ public sealed class LookaheadLayoutSnapshot
 /// Experimental independent target policy. Ordinary implementations must not measure/arrange live
 /// controls or read DesiredSize/Bounds in these callbacks. LookaheadBoundary is the built-in
 /// exception: it measures its direct native Child through the builder's native entry. Child slots
-/// and bounds use the domain's coordinate reference.
+/// and bounds use the root's coordinate space.
 /// </summary>
-public interface ILookaheadLayoutNode
+public interface ILookaheadLayoutNode : IConstrainedLayout
 {
     IEnumerable<Control> LookaheadChildren { get; }
     /// <summary>Stable collection notification source; override when children are projected by an iterator.</summary>
     INotifyCollectionChanged? LookaheadChildrenChanged => LookaheadChildren as INotifyCollectionChanged;
     /// <summary>Additional target inputs. Common Layoutable geometry properties are observed automatically.</summary>
     IEnumerable<AvaloniaProperty> LookaheadProperties => [];
-    Size MeasureLookahead(LookaheadLayoutBuilder builder, Size available);
+    /// <summary>Direct child properties read by this parent's policy, such as an attached layout weight.</summary>
+    IEnumerable<AvaloniaProperty> LookaheadChildProperties => [];
+    Size MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints);
     void ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds);
 }
 
@@ -74,13 +81,13 @@ public interface ILookaheadTargetInvalidationSource
 /// </summary>
 public sealed class LookaheadLayoutBuilder
 {
-    internal LookaheadLayoutBuilder(LookaheadContext? root = null) => _context = root;
-    private readonly LookaheadContext? _context;
+    internal LookaheadLayoutBuilder(LookaheadContext context) => _context = context;
+    private readonly LookaheadContext _context;
     private readonly Dictionary<Control, LookaheadLayoutResult> _results = [];
     private readonly Dictionary<Control, object?> _layoutData = [];
     private readonly Dictionary<Control, (LookaheadPolicyPass Pass, LookaheadMeasureResult Result)> _policyResults = [];
-    private Point _parentOrigin;
-    private Control? _standaloneEntry;
+    private readonly HashSet<Control> _placed = new(ReferenceEqualityComparer.Instance);
+    private Point? _parentOrigin;
 
     /// <summary>Store immutable policy data during target measure/place. Later generations must not mutate it.</summary>
     public void SetLayoutData(Control control, object? data)
@@ -91,58 +98,34 @@ public sealed class LookaheadLayoutBuilder
 
     public object? GetLayoutData(Control control) => _layoutData.GetValueOrDefault(control);
 
-    public Size Measure(Control control, Size available)
-    {
-        _standaloneEntry ??= control;
-        if (!control.IsVisible)
-        {
-            _results.Add(control, new(available, default, default, default));
-            return default;
-        }
-        var margin = LookaheadMeasure.Margin(control);
-        var constraints = LayoutHelper.ApplyLayoutConstraints(control, available.Deflate(margin));
-        Size measured;
-        if (control is ILookaheadLayoutNode node)
-            measured = node.MeasureLookahead(this, constraints);
-        else
-        {
-            if (control is Panel || control is LookaheadRoot ||
-                !double.IsFinite(control.Width) || !double.IsFinite(control.Height))
-                throw new NotSupportedException($"Lookahead cannot independently measure {control.GetType().Name} " +
-                    $"'{control.Name}'. Use cooperative Lookahead controls / AnimatedContentSize, or an opaque leaf with explicit Width and Height.");
-            // Fixed-size ordinary content is an opaque leaf: its descendants are not predicted.
-            measured = constraints;
-        }
-        var hasLayoutFootprint = HasLayoutFootprint(control);
-        var desired = LookaheadMeasure.Desired(control, measured, available, margin);
-        if (!hasLayoutFootprint) desired = default;
-        _results.Add(control, new(constraints, measured, desired, default)
-            { LayoutData = GetLayoutData(control), HasLayoutFootprint = hasLayoutFootprint });
-        return desired;
-    }
-
+    /// <summary>Read the desired size from the current prediction pass.</summary>
     public Size Desired(Control control) => _results[control].DesiredSize;
 
-    internal LookaheadLayoutResult? ResultFor(Control control) => _results.GetValueOrDefault(control);
-
-    /// <summary>Independent full-constraint target measurement. No live Measure/Arrange is called.</summary>
-    public Size Measure(Control control, LookaheadConstraints constraints)
+    /// <summary>Measure a cooperative child using its independent layout policy.</summary>
+    public Size Measure(Control control, LayoutConstraints constraints)
     {
-        _standaloneEntry ??= control;
-        if (control is not ILookaheadConstrainedLayoutNode node)
-            throw new NotSupportedException($"{control.GetType().Name} does not implement ILookaheadConstrainedLayoutNode.");
+        if (control is not ILookaheadLayoutNode node)
+        {
+            throw new NotSupportedException($"{control.GetType().Name} does not implement ILookaheadLayoutNode. " +
+                "Use LookaheadBoundary for native content.");
+        }
+
         if (!control.IsVisible)
         {
-            _results.Add(control, new(constraints.MaxSize, default, default, default) { FullMeasureConstraints = constraints });
+            _results.Add(control, new(constraints, default, default, default));
             return default;
         }
-        var margin = LookaheadMeasure.Margin(control);
+
+        var margin = ConstrainedMeasure.Margin(control);
         var effective = constraints.Deflate(margin).ApplyTo(control);
         var measured = node.MeasureLookahead(this, effective);
-        var hasLayoutFootprint = HasLayoutFootprint(control);
-        var desired = hasLayoutFootprint ? LookaheadMeasure.Desired(control, measured, effective, constraints, margin, hasLayoutFootprint: true) : default;
-        _results.Add(control, new(effective.MaxSize, measured, desired, default)
-            { FullMeasureConstraints = effective, LayoutData = GetLayoutData(control), HasLayoutFootprint = hasLayoutFootprint });
+        var footprint = HasLayoutFootprint(control);
+        var desired = ConstrainedMeasure.Desired(control, measured, effective, constraints, margin, footprint);
+        _results.Add(control, new(effective, measured, desired, default)
+        {
+            LayoutData = GetLayoutData(control),
+            HasLayoutFootprint = footprint
+        });
         return desired;
     }
 
@@ -155,8 +138,10 @@ public sealed class LookaheadLayoutBuilder
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(child);
         host.VerifyAccess();
-        if (_context is null || !_context.IsBuildingTarget)
+        if (!_context.IsBuildingTarget)
+        {
             throw new InvalidOperationException("Native boundary measurement requires an active lookahead domain target build.");
+        }
         if (!host.IsNativeContentHost(child) || !ReferenceEquals(child.GetVisualParent(), host))
             throw new InvalidOperationException("LookaheadBoundary can only natively measure its content host.");
         if (_results.ContainsKey(child))
@@ -169,16 +154,53 @@ public sealed class LookaheadLayoutBuilder
         }
     }
 
-    /// <summary>Explicit legacy boundary, matching LookaheadMeasure.MeasureChild on the actual pass.</summary>
-    public Size MeasureChild(Control control, LookaheadConstraints constraints)
+    /// <summary>
+    /// Allow a fixed-size native non-panel as an opaque leaf under loose constraints.
+    /// A native subtree with a content-dependent size requires a LookaheadBoundary.
+    /// </summary>
+    public Size MeasureChild(Control control, LayoutConstraints constraints)
     {
-        if (control is ILookaheadConstrainedLayoutNode) return Measure(control, constraints);
+        if (control is ILookaheadLayoutNode)
+        {
+            return Measure(control, constraints);
+        }
         if (constraints.HasMinimum)
-            throw new NotSupportedException($"Cannot pass minimum constraints to legacy {control.GetType().Name}.");
-        return Measure(control, constraints.MaxSize);
+        {
+            throw new NotSupportedException($"Cannot pass minimum constraints to {control.GetType().Name}. " +
+                "Use LookaheadBoundary or loosen the child constraints explicitly.");
+        }
+        if (!control.IsVisible)
+        {
+            _results.Add(control, new(constraints, default, default, default));
+            return default;
+        }
+        if (control is Panel or LookaheadRoot || !double.IsFinite(control.Width) || !double.IsFinite(control.Height))
+        {
+            throw new NotSupportedException($"Lookahead cannot independently measure {control.GetType().Name} " +
+                $"'{control.Name}'. Use a predictive layout policy or LookaheadBoundary for native content.");
+        }
+
+        // An opaque leaf can support full native constraints without a predictive
+        // policy. Its fixed preference is then clamped to the incoming range.
+        var margin = ConstrainedMeasure.Margin(control);
+        if (control is IConstrainedLayout)
+        {
+            var effective = constraints.Deflate(margin).ApplyTo(control);
+            var fixedSize = effective.MinSize;
+            var fixedDesired = ConstrainedMeasure.Desired(control, fixedSize, effective, constraints, margin,
+                hasLayoutFootprint: true);
+            _results.Add(control, new(effective, fixedSize, fixedDesired, default));
+            return fixedDesired;
+        }
+
+        // Ordinary Avalonia hard sizes can overflow the slot.
+        var size = LayoutHelper.ApplyLayoutConstraints(control, constraints.MaxSize.Deflate(margin));
+        var desired = ConstrainedMeasure.NativeDesired(control, size, constraints.MaxSize, margin);
+        _results.Add(control, new(LayoutConstraints.Fixed(size), size, desired, default));
+        return desired;
     }
 
-    internal Size MeasurePolicy(Control owner, ILookaheadLayoutPolicy policy, LookaheadConstraints constraints)
+    internal Size MeasurePolicy(Control owner, ILookaheadLayoutPolicy policy, LayoutConstraints constraints)
     {
         var pass = new LookaheadPolicyPass(owner, policy, LookaheadLayoutPhase.Target,
             (child, childConstraints) =>
@@ -186,8 +208,7 @@ public sealed class LookaheadLayoutBuilder
                 ResetPolicySubtree(child);
                 return MeasureChild(child, childConstraints);
             },
-            (child, slot) => Place(child, new Rect(
-                new Point(slot.X + _parentOrigin.X, slot.Y + _parentOrigin.Y), slot.Size)),
+            (child, slot) => Place(child, slot.Translate((Vector)_parentOrigin!.Value)),
             null);
         var result = pass.RunMeasure(constraints);
         SetLayoutData(owner, result.LayoutData);
@@ -202,20 +223,40 @@ public sealed class LookaheadLayoutBuilder
         state.Pass.RunPlacement(state.Result, finalSize);
     }
 
+    /// <summary>
+    /// Place a measured child in a root-space slot. Hidden children are skipped.
+    /// A visible child placed into a zero-size slot still has a destination.
+    /// </summary>
     public void Place(Control control, Rect slot)
     {
-        if (!control.IsVisible) return;
+        if (_parentOrigin is null)
+        {
+            // Repeating top-level placement selects afresh from the same measurements.
+            _placed.Clear();
+        }
+        if (!control.IsVisible)
+        {
+            return;
+        }
+
         var result = _results[control];
-        var bounds = result.HasLayoutFootprint
-            ? ResolveBounds(control, slot, result.DesiredSize, _parentOrigin, result.FullMeasureConstraints)
-            : new Rect(_parentOrigin + new Vector(slot.X, slot.Y), default(Size));
-        _results[control] = result with { Bounds = bounds };
+        var bounds = ConstrainedMeasure.ResolveBounds(control, slot, result.DesiredSize,
+            _parentOrigin.GetValueOrDefault(),
+            control is IConstrainedLayout ? result.Constraints : null, result.HasLayoutFootprint);
+        _results[control] = result with { Slot = slot, Bounds = bounds };
+        _placed.Add(control);
         if (control is ILookaheadLayoutNode node)
         {
             var previousOrigin = _parentOrigin;
             _parentOrigin = bounds.TopLeft;
-            try { node.ArrangeLookahead(this, bounds); }
-            finally { _parentOrigin = previousOrigin; }
+            try
+            {
+                node.ArrangeLookahead(this, bounds);
+            }
+            finally
+            {
+                _parentOrigin = previousOrigin;
+            }
         }
     }
 
@@ -224,83 +265,46 @@ public sealed class LookaheadLayoutBuilder
 
     private void ResetPolicySubtree(Control control)
     {
-        if (control is ILookaheadLayoutNode node)
+        // Only a second measurement of this child needs to discard descendants.
+        if (!_results.Remove(control))
         {
-            foreach (var child in node.LookaheadChildren.ToArray()) ResetPolicySubtree(child);
+            return;
         }
-        _results.Remove(control);
         _layoutData.Remove(control);
         _policyResults.Remove(control);
-    }
-
-    // Shared geometry for policies whose ArrangeOverride returns its supplied size.
-    // Actual placement passes use the real DesiredSize; target passes use independent results.
-    internal static Rect ResolveBounds(Control control, Rect slot, Size desiredSize, Point parentOrigin,
-        LookaheadConstraints? constraints = null)
-    {
-        var margin = LookaheadMeasure.Margin(control);
-        var available = slot.Size.Deflate(margin);
-        var size = available;
-        if (control.HorizontalAlignment != HorizontalAlignment.Stretch)
-            size = size.WithWidth(Math.Min(size.Width, Math.Max(0, desiredSize.Width - margin.Left - margin.Right)));
-        if (control.VerticalAlignment != VerticalAlignment.Stretch)
-            size = size.WithHeight(Math.Min(size.Height, Math.Max(0, desiredSize.Height - margin.Top - margin.Bottom)));
-        size = constraints?.Constrain(size) ?? LayoutHelper.ApplyLayoutConstraints(control, size);
-        if (control.UseLayoutRounding)
+        if (control is ILookaheadLayoutNode node)
         {
-            size = LayoutHelper.RoundLayoutSizeUp(size, LayoutHelper.GetLayoutScale(control));
-            if (constraints is { } full) size = full.Constrain(size);
-            available = LayoutHelper.RoundLayoutSizeUp(available, LayoutHelper.GetLayoutScale(control));
+            foreach (var child in node.LookaheadChildren)
+            {
+                ResetPolicySubtree(child);
+            }
         }
-        var x = slot.X + control.Margin.Left;
-        var y = slot.Y + control.Margin.Top;
-        x += control.HorizontalAlignment switch
-        {
-            HorizontalAlignment.Left => 0,
-            HorizontalAlignment.Right => available.Width - size.Width,
-            _ => (available.Width - size.Width) / 2
-        };
-        y += control.VerticalAlignment switch
-        {
-            VerticalAlignment.Top => 0,
-            VerticalAlignment.Bottom => available.Height - size.Height,
-            _ => (available.Height - size.Height) / 2
-        };
-        var position = new Point(x, y);
-        if (control.UseLayoutRounding)
-        {
-            // Avalonia rounds each child's local placement before accumulating ancestor
-            // offsets. Rounding a root-space coordinate would be wrong below an unrounded parent.
-            var local = position - parentOrigin;
-            var rounded = LayoutHelper.RoundLayoutPoint(new Point(local.X, local.Y), LayoutHelper.GetLayoutScale(control));
-            position = parentOrigin + new Vector(rounded.X, rounded.Y);
-        }
-        return new Rect(position, size);
     }
 
     internal LookaheadLayoutSnapshot Build(long version, Size viewport)
     {
-        var entry = _context?.Owner ?? _standaloneEntry ??
-            throw new InvalidOperationException("A lookahead snapshot requires at least one measured entry.");
-        var reference = _context?.CoordinateReference ?? entry;
-        var published = new Dictionary<Control, LookaheadLayoutResult>(_results);
-        foreach (var state in _policyResults.Values)
+        // Preserve measurement order for target notifications, even when placement
+        // visits children in a different order or omits a candidate subtree.
+        var published = new Dictionary<Control, LookaheadLayoutResult>(_placed.Count);
+        foreach (var (control, result) in _results)
         {
-            foreach (var child in state.Pass.UnplacedMeasuredChildren())
-                RemovePublishedSubtree(published, child);
+            if (_placed.Contains(control))
+            {
+                published.Add(control, result);
+            }
         }
-        return new(version, viewport, entry, reference,
-            published);
+        return new(version, viewport, _context.Owner, published);
     }
 
-    private static void RemovePublishedSubtree(
-        Dictionary<Control, LookaheadLayoutResult> published, Control control)
+    // Keep unplaced measurements private to the committed pass. In particular the
+    // context need not keep any placement closures or target policy handles alive.
+    internal Dictionary<Control, LookaheadLayoutResult>? Unplaced(LookaheadLayoutSnapshot snapshot)
     {
-        if (control is ILookaheadLayoutNode node)
+        if (snapshot.Results.Count == _results.Count)
         {
-            foreach (var child in node.LookaheadChildren.ToArray())
-                RemovePublishedSubtree(published, child);
+            return null;
         }
-        published.Remove(control);
+        return _results.Where(pair => !snapshot.Results.ContainsKey(pair.Key))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 }

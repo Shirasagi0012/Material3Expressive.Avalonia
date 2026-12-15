@@ -19,15 +19,25 @@
 
 ## 帧时钟与 AnimationScope
 
-`IFrameSource` 保留显式时钟的底层入口：`VerifyAccess()` 检查所属线程；`NextFrameAsync(CancellationToken)` 返回下一帧的绝对时间戳并支持取消。独立 Runtime 调用者自行提供时钟。
+`IFrameSource` 保留显式时钟的底层入口：`VerifyAccess()` 检查所属线程；`NextFrameAsync(CancellationToken)` 返回下一帧的绝对时间戳并支持取消。自定义帧源通过 `AnimationScope.Initialize` 提供；运行入口接收 `FrameScope`。
 
 默认动画环境按需创建。自定义帧源在加载内容之前通过 `AnimationScope.Initialize(topLevel, clock)` 注入。默认帧源与每窗口唯一的内部 FrameClock 由内部实现提供，不再公开构造；旧的共享帧时钟类型已删除。一个根环境固定一个帧源，同根控件、直接动画与派生 Popup 自动共享按需请求；整个根最多有一个挂起的源请求。UI 动画 API 必须在 UI 线程调用。
 
 ```csharp
-// Window 构造函数内，InitializeComponent 之前
-var root = AnimationScope.GetRoot(this);
-InitializeComponent();
+using Avalonia;
+using Avalonia.Animation.Easings;
+using ComposeAnimation;
+using ComposeAnimation.Runtime;
 
+// 注入自定义帧源。默认时钟无需初始化。
+public MainWindow(IFrameSource clock)
+{
+    AnimationScope.Initialize(this, clock);
+    InitializeComponent();
+}
+```
+
+```csharp
 // 控件附着之后；重复调用返回同一个 Scope，不需要也不应释放
 var motion = AnimationScope.Get(control);
 var alpha = Animatable.Create(0d);
@@ -57,7 +67,7 @@ if (result.EndReason != AnimationEndReason.Finished) return;
 
 `Animatable<T>` 的互斥与速度接续保持不变。新运行等待旧采样回调返回及清理完成后再写入；优先级仍为 `Default` < `UserInput` < `PreventUserInput`。`SnapToAsync` 返回 `bool`，表示是否实际提交；`SuspendAnimation`、`Transition.RunAsync` 和 `InfiniteTransition.RunAsync` 返回 `AnimationEndReason`。
 
-注意 `AnimationState<T>` + `SuspendAnimation` 扩展方法是**没有互斥保护**的底层入口，同一状态并发播放会交错写值；需要打断安全时请用 `Animatable<T>`。
+注意 `AnimationState<T>` + `SuspendAnimation` 静态方法是**没有互斥保护**的底层入口，同一状态并发播放会交错写值；需要打断安全时请用 `Animatable<T>`。
 
 ### 在组件中共享 MutatorMutex
 
@@ -167,7 +177,7 @@ if (result.EndReason == AnimationEndReason.Finished)
 运行时状态类型（`Animatable`、`Transition`、`InfiniteTransition`、`SeekableTransitionState`）构造时不需要时钟或 Scope。每次运行在调用处传入 `FrameScope`（Avalonia 中即 `AnimationScope`）：`AnimateToAsync(scope, …)`、`AnimateDecayAsync(scope, …)`、`RunAsync(scope, …)`，`SuspendAnimation` 同样接收 `FrameScope`。
 
 - **一个状态同一时刻一个运行**（D21）：同一对象的新运行通过 `MutatorMutex` 接管旧运行，旧运行清理完成后新运行才采样；`RunAsync` 在第二个 Scope 上启动会取消第一个，而不是抛错。
-- **取消保留状态**（D22）：被取消的运行停在当前值与速度，下一次运行从那里继续。
+- **取消保留当前值**：`Animatable` 在途接管会接续速度；旧运行已停止并完成清理时，速度已归零。要保留末速度，使用 `result.EndState.Velocity`。
 - **子过渡没有自己的帧**：子 `Transition` 由父过渡的帧循环驱动，对其调用 `RunAsync` 会抛错。
 - **已结束的 Scope**：在其上启动运行抛 `ObjectDisposedException`；状态对象仍可用。
 - **本轮授权决定**　保留 `AnimateToAsync` 两个重载。省略初速会接续当前向量，显式传入 `default(T)` 也有独立语义，合并为可选参数无法区分。显式初速时传 `animationSpec: null` 仍使用默认弹簧。启动状态和求值器共享同一次向量转换，调用方无需迁移。

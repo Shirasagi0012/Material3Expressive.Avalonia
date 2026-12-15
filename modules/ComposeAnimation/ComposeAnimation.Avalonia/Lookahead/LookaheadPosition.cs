@@ -7,14 +7,12 @@ using ComposeAnimation.Runtime;
 namespace ComposeAnimation;
 
 /// <summary>
-/// Experimental placement-only approach in a cooperative lookahead domain. It creates a local
-/// domain when needed. Layout reserves the destination slot while real Bounds follow the trajectory.
-/// Size is not animated.
+/// Placement-only animation inside an explicit LookaheadRoot. Layout reserves the destination
+/// slot while real Bounds follow the trajectory. Outside a root, placement is immediate.
 /// Cooperative motion-frame offsets follow immediately. No reference selection or render-transform conversion is provided.
 /// </summary>
-public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNode, ILookaheadPlacementApproach, ILookaheadPlacementHost, IAnimationScopeHost
+public sealed class LookaheadPosition : Decorator, ILookaheadLayoutNode, ILookaheadPlacementApproach, ILookaheadPlacementHost, IAnimationScopeHost
 {
-    private readonly LookaheadEntry _entry;
     public static readonly StyledProperty<IFiniteAnimationSpec<Point>> AnimationSpecProperty =
         AvaloniaProperty.Register<LookaheadPosition, IFiniteAnimationSpec<Point>>(nameof(AnimationSpec),
             new SpringSpec<Point>(stiffness: Spring.StiffnessMediumLow, visibilityThreshold: VisibilityThresholds.Point),
@@ -36,7 +34,6 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
 
     public LookaheadPosition()
     {
-        _entry = new(this);
         _scopeBinding = new ScopeResumeBinding(this, () => _attached, Reset, binding => binding.Preserve(_position));
     }
 
@@ -66,13 +63,6 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
         base.OnAttachedToVisualTree(e);
     }
 
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == VisualParentProperty) _entry?.VisualParentChanged();
-    }
-
     Point ILookaheadPlacementApproach.ApproachPosition(LookaheadContext root, Point target)
     {
         if (_context != root) Reset();
@@ -81,7 +71,10 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
         {
             var scope = TopLevel.GetTopLevel(this) is not null && !AnimationScope.IsEnvironmentEnding(this)
                 ? AnimationScope.Get(this) : null;
-            if (scope is null) return target + LookaheadCoordinates.MotionOffset(this, root.CoordinateReference);
+            if (scope is null)
+            {
+                return target + LookaheadCoordinates.MotionOffset(this, root.Owner);
+            }
             _target = target;
             _position = new Animatable<Point>(new PointConverter(), target,
                 VisibilityThresholds.Point, "Lookahead position");
@@ -95,35 +88,58 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
             _target = target;
             _ = Animate(_position, target);
         }
-        return _position.Value + LookaheadCoordinates.MotionOffset(this, root.CoordinateReference);
+        return _position.Value + LookaheadCoordinates.MotionOffset(this, root.Owner);
     }
 
     private async Task Animate(Animatable<Point> position, Point target)
     {
         var generation = ++_generation;
         var scope = _runScope!;
-        try { await position.AnimateToAsync(scope, target, AnimationSpec); }
-        // Interrupted by a newer run or a reset, or cancelled because its scope ended (a rebuild
-        // resumes it; a release resets it): not a failure.
-        catch (OperationCanceledException) when (generation != _generation || !ReferenceEquals(_position, position) ||
-                                                  scope.Lifetime.IsCancellationRequested) { }
+        try
+        {
+            await position.AnimateToAsync(scope, target, AnimationSpec);
+        }
+        catch (Exception error)
+        {
+            if (generation != _generation || !ReferenceEquals(_position, position))
+            {
+                return;
+            }
+            if (error is OperationCanceledException && scope.Lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+            // A broken spec must not leave the content stranded mid-flight. Keep this
+            // destination as the starting point for the next, distinct placement.
+            await position.SnapToAsync(target);
+            AnimationScope.ReportError(this, error);
+        }
     }
 
     private void PositionChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Animatable<Point>.Value) && _position is { } position &&
+            (!double.IsFinite(position.Value.X) || !double.IsFinite(position.Value.Y)))
+        {
+            throw new InvalidOperationException("LookaheadPosition animation produced a non-finite position.");
+        }
         if (e.PropertyName is nameof(Animatable<Point>.Value) or nameof(Animatable<Point>.IsRunning))
+        {
             _context?.InvalidateApproachPlacement();
+        }
     }
 
     private void Reset()
     {
         _scopeBinding.Reset();
+        ++_generation;
         if (_position is { } position)
         {
+            _position = null;
             position.PropertyChanged -= PositionChanged;
             position.Stop();
-            _position = null;
         }
+        _runScope = null;
         _context = null;
     }
 
@@ -131,46 +147,66 @@ public sealed class LookaheadPosition : Decorator, ILookaheadConstrainedLayoutNo
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        // The lookahead entry belongs to the tree position and goes now; the animation is released
-        // when the scope ends at the drain (D17), or resumes if re-attached elsewhere.
+        // The measure request belongs to this parent. Scope drain owns animation cleanup or resume.
         _attached = false;
-        _entry.Detach();
+        ConstrainedMeasure.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(LookaheadMeasure.Padding(this)));
+        if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize).Deflate(ConstrainedMeasure.Padding(this)));
         return finalSize;
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (LookaheadScope.FindParticipatingContext(this) is not null &&
-            (this.GetVisualParent() is not ILookaheadPlacementHost || LookaheadRoot.TargetFor(this) is null))
+        CheckPlacement();
+        return ConstrainedMeasure.MeasureContent(this, availableSize);
+    }
+
+    private void CheckPlacement()
+    {
+        var context = LookaheadScope.FindParticipatingContext(this);
+        if (_context is not null && _context != context)
+        {
+            Reset();
+        }
+        if (context is not null &&
+            (this.GetVisualParent() is not ILookaheadPlacementHost || LookaheadRoot.TargetForCurrentPass(this) is null))
+        {
             throw new NotSupportedException("LookaheadPosition requires a registered target and an ILookaheadPlacementHost parent that uses LookaheadPlacement.ArrangeChild.");
-        return LookaheadMeasure.MeasureContent(this, availableSize);
+        }
     }
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-        => LookaheadMeasure.MeasureContent(this, available, builder);
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-        => LookaheadMeasure.MeasureContent(this, constraints, builder);
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
-        => LookaheadMeasure.MeasureContent(this, constraints);
-
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
+    {
+        return ConstrainedMeasure.MeasureContent(this, constraints, builder.MeasureChild);
+    }
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
+    {
+        CheckPlacement();
+        return ConstrainedMeasure.MeasureContent(this, constraints, ConstrainedMeasure.MeasureChild);
+    }
     void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
     {
-        if (Child is { } child) builder.Place(child, bounds.Deflate(LookaheadMeasure.Padding(this)));
+        if (Child is { } child) builder.Place(child, bounds.Deflate(ConstrainedMeasure.Padding(this)));
     }
 
     protected override Size MeasureCore(Size availableSize)
-        => _entry.MeasureCore(availableSize, () => base.MeasureCore(availableSize));
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
+            ? desired : base.MeasureCore(availableSize);
 
     protected override void ArrangeCore(Rect finalRect)
     {
-        if (_entry.TryArrangeCore(finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
     }
 }

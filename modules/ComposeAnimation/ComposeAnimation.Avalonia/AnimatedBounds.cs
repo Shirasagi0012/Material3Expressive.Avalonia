@@ -3,28 +3,28 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Metadata;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation;
 
 /// <summary>
-/// Experimental cooperative animateBounds: animates complete rectangles and remeasures live
-/// content. Creates a local lookahead domain when no participating parent owns it.
+/// Animates complete rectangles and remeasures live content inside an explicit <see cref="LookaheadRoot"/>.
+/// Use <see cref="MotionSlot"/> for transitions between ordinary Avalonia layout slots.
 /// </summary>
 /// <remarks>
-/// Outer and inner rectangle states surround TargetSize, Padding and IntermediateLayout, in that
-/// order. The child must support full constraints and receives fixed animated
-/// child constraints. TargetSize includes padding; native Width/Height
-/// remain per-pass constraints unless an incoming full range overrides them.
-/// No clipping is added. The default TargetSize mode keeps the native layout slot stable;
-/// CurrentBounds describes the animated presentation. Detach, hide and domain changes reset motion.
-/// ReferenceElement selects a participating ancestor; motion-frame contributions follow directly by default.
-/// Lookahead.MoveContent preserves same-instance motion through synchronous same-domain parent changes.
+/// The outer and inner rectangles surround TargetSize, Padding and IntermediateLayout in that order.
+/// The child receives fixed constraints during a resize. Use a <see cref="LookaheadBoundary"/>
+/// to host native content. TargetSize includes padding. Width and Height apply to each pass
+/// within the incoming constraints.
+///
+/// The default parent layout mode reserves the destination. CurrentBounds reports the live
+/// presentation. Hiding the control or leaving its root resets motion. A temporary detach can
+/// resume in the same root with a compatible coordinate system. Use <see cref="Lookahead.MoveContent"/>
+/// to preserve motion across a synchronous parent change involving scrolling ancestors.
 /// </remarks>
-public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, ILookaheadPlacementHost,
-    ILookaheadPlacementApproach, ILookaheadMotionFrameObserver, ILookaheadMoveParticipant, ILookaheadEntryParticipant, IAnimationScopeHost
+public sealed class AnimatedBounds : Control, ILookaheadLayoutNode, ILookaheadPlacementHost,
+    ILookaheadPlacementApproach, ILookaheadMotionFrameObserver, ILookaheadMoveParticipant, IAnimationScopeHost
 {
     public static readonly StyledProperty<Control?> ChildProperty = Decorator.ChildProperty.AddOwner<AnimatedBounds>();
     public static readonly StyledProperty<Thickness> PaddingProperty = Decorator.PaddingProperty.AddOwner<AnimatedBounds>();
@@ -57,8 +57,6 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
             BoundsLayout.Empty, validate: value => value is not null);
     public static readonly StyledProperty<Control?> ReferenceElementProperty =
         AvaloniaProperty.Register<AnimatedBounds, Control?>(nameof(ReferenceElement));
-    /// <summary>Compatibility alias for ReferenceElementProperty.</summary>
-    public static readonly StyledProperty<Control?> ReferenceScopeProperty = ReferenceElementProperty;
     public static readonly StyledProperty<BoundsParentLayoutMode> ParentLayoutModeProperty =
         AvaloniaProperty.Register<AnimatedBounds, BoundsParentLayoutMode>(nameof(ParentLayoutMode),
             BoundsParentLayoutMode.TargetSize, validate: value => Enum.IsDefined(value));
@@ -67,8 +65,6 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
 
     /// <summary>Coordinate ancestor, defaulting to the domain reference. Changing it resets both animations.</summary>
     public Control? ReferenceElement { get => GetValue(ReferenceElementProperty); set => SetValue(ReferenceElementProperty, value); }
-    /// <summary>Compatibility alias for ReferenceElement.</summary>
-    public Control? ReferenceScope { get => GetValue(ReferenceScopeProperty); set => SetValue(ReferenceScopeProperty, value); }
     /// <summary>TargetSize reserves destination space. AnimatedSize requires a participating parent.</summary>
     public BoundsParentLayoutMode ParentLayoutMode { get => GetValue(ParentLayoutModeProperty); set => SetValue(ParentLayoutModeProperty, value); }
     /// <summary>Include continuous motion (such as scroll) in animation targets. Changing this resets motion.</summary>
@@ -94,12 +90,8 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     private readonly BoundsAnimationState _outer;
     private readonly BoundsAnimationState _inner;
     private readonly LookaheadPresentationHost _presentation;
-    private LookaheadContext? _localContext;
-    private LookaheadConstraints _presentationConstraints;
+    private LayoutConstraints _presentationConstraints;
     private bool _updatingPresentation;
-    private long _presentedVersion = -1;
-    private Rect _nativeBounds;
-    internal Control Presentation => _presentation;
     private LookaheadContext? _context;
     private Control? _reference;
     private ObservedFrameScope? _runScope;
@@ -112,13 +104,12 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     private Rect _outerSample;
     private Rect _innerSample;
     private long _lifecycle;
-    private TargetLayout? _immediateLayout;
     private TargetLayout? _targetLayout;
     private TargetLayout? _approachLayout;
-    private LookaheadConstraints? _lastInnerConstraints;
+    private LayoutConstraints? _lastInnerConstraints;
     private MoveState? _pendingMove;
     private Vector _motionBasis;
-    private sealed record TargetLayout(BoundsLayoutResult Layout, LookaheadConstraints InnerConstraints,
+    private sealed record TargetLayout(BoundsLayoutResult Layout, LayoutConstraints InnerConstraints,
         Size InnerSize, Rect InnerBounds);
 
     static AnimatedBounds()
@@ -165,7 +156,10 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     {
         if (_context is not { } context || _reference is not { } reference) return false;
         if (LookaheadScope.FindContext(this) != context) return false;
-        if ((ReferenceScope ?? context.CoordinateReference) != reference) return false;
+        if ((ReferenceElement ?? context.Owner) != reference)
+        {
+            return false;
+        }
         if (reference != this && !this.GetVisualAncestors().Contains(reference)) return false;
         return AnimateMotionFrameOfReference ||
             LookaheadCoordinates.MotionOffset(this, reference) - _motionBasis == _lastMotionFrame;
@@ -174,6 +168,10 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _attached = true;
+        if (_context is not null)
+        {
+            _context.TargetInvalidated += ClearPublishedTarget;
+        }
         base.OnAttachedToVisualTree(e);
     }
 
@@ -192,12 +190,6 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     {
         base.OnPropertyChanged(change);
         if (_outer is null) return;
-        if (change.Property == VisualParentProperty && _localContext is not null)
-        {
-            ReleaseLocalEntry();
-            Release();
-            BindContext(null);
-        }
         if (change.Property == IsVisibleProperty && !IsVisible) Release();
         if (change.Property == ChildProperty)
         {
@@ -206,7 +198,7 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
             {
                 ((ISetLogicalParent)oldChild).SetParent(null);
                 LogicalChildren.Remove(oldChild);
-                LookaheadMeasure.Forget(oldChild);
+                ConstrainedMeasure.Forget(oldChild);
             }
             if (change.NewValue is Control newChild)
             {
@@ -218,11 +210,9 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         }
         if (change.Property == BoundsTransformProperty)
         {
-            _outer.RetryFailedTarget();
-            _inner.RetryFailedTarget();
             InvalidateMeasure();
         }
-        else if (change.Property == ReferenceScopeProperty || change.Property == AnimateMotionFrameOfReferenceProperty)
+        else if (change.Property == ReferenceElementProperty || change.Property == AnimateMotionFrameOfReferenceProperty)
         {
             Release();
             InvalidateMeasure();
@@ -231,12 +221,11 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     }
 
     protected override Size MeasureOverride(Size availableSize)
-        => MeasureApproach(LookaheadConstraints.AtMost(availableSize).ApplyTo(this));
+        => MeasureApproach(LayoutConstraints.AtMost(availableSize).ApplyTo(this));
 
-    private Size MeasureApproach(LookaheadConstraints constraints)
+    private Size MeasureApproach(LayoutConstraints constraints)
     {
         _context?.VerifyLayoutAllowed();
-        VerifyParentLayoutMode();
         try
         {
             _presentationConstraints = constraints;
@@ -262,26 +251,28 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         if (LookaheadScope.FindContext(this)?.TryPreparationMeasure(this, out var prepared) == true)
         {
             if (prepared.LayoutData is TargetLayout layout && Child is { } child)
-                LookaheadMeasure.Measure(child, layout.InnerConstraints);
+            {
+                ConstrainedMeasure.Measure(child, layout.InnerConstraints);
+            }
             return prepared.MeasuredSize;
         }
-        var result = default(Size);
-        if (_localContext is { } local)
-        {
-            local.RunActual(() => result = MeasureApproachCore(_presentationConstraints));
-            return local.LocalMeasurement?.MeasuredSize ?? result;
-        }
-        result = MeasureApproachCore(_presentationConstraints);
-        return ParentLayoutMode == BoundsParentLayoutMode.TargetSize && LookaheadRoot.TargetFor(this) is { } target
+        var result = MeasureApproachCore(_presentationConstraints);
+        return ParentLayoutMode == BoundsParentLayoutMode.TargetSize && LookaheadRoot.TargetForCurrentPass(this) is { } target
             ? _presentationConstraints.Constrain(target.MeasuredSize) : result;
     }
 
     private void BindContext(LookaheadContext? context)
     {
         if (_context == context) return;
-        if (_context is not null) _context.TargetInvalidated -= ClearPublishedTarget;
+        if (_attached && _context is not null)
+        {
+            _context.TargetInvalidated -= ClearPublishedTarget;
+        }
         _context = context;
-        if (_context is not null) _context.TargetInvalidated += ClearPublishedTarget;
+        if (_attached && _context is not null)
+        {
+            _context.TargetInvalidated += ClearPublishedTarget;
+        }
     }
 
     private void ClearPublishedTarget() => SetAndRaise(TargetBoundsProperty, ref _targetBounds, null);
@@ -295,27 +286,23 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         InvalidateArrange();
     }
 
-    private Size MeasureApproachCore(LookaheadConstraints constraints)
+    private Size MeasureApproachCore(LayoutConstraints constraints)
     {
         _context?.VerifyLayoutAllowed();
-        var root = LookaheadScope.FindContext(this);
-        var target = LookaheadRoot.TargetFor(this);
-        if (root is null)
+        var root = LookaheadScope.FindParticipatingContext(this);
+        var target = LookaheadRoot.TargetForCurrentPass(this);
+        if (root is null || target is null || this.GetVisualParent() is not ILookaheadPlacementHost)
         {
-            Release();
             BindContext(null);
-            _immediateLayout = MeasureLayout(constraints, (child, incoming) =>
-                child is ILookaheadConstrainedLayoutNode
-                    ? LookaheadMeasure.Measure(child, incoming) : LookaheadMeasure.Measure(child, incoming.MaxSize));
-            return _immediateLayout.Layout.Size;
+            throw new NotSupportedException(
+                "AnimatedBounds requires an explicit LookaheadRoot and a participating placement parent. " +
+                "Use MotionSlot for ordinary Avalonia layout.");
         }
-        if (target is null || _localContext is null && this.GetVisualParent() is not ILookaheadPlacementHost)
-            throw new NotSupportedException("AnimatedBounds requires a registered target and an ILookaheadPlacementHost parent.");
         var layout = target.LayoutData as TargetLayout ??
             throw new InvalidOperationException("AnimatedBounds requires complete target layout data.");
         if (_context != root) Release();
         BindContext(root);
-        _reference = LookaheadCoordinates.ResolveReference(this, root, ReferenceScope);
+        _reference = LookaheadCoordinates.ResolveReference(this, root, ReferenceElement);
         _lastMotionFrame = LookaheadCoordinates.MotionOffset(this, _reference) - _motionBasis;
         _targetLayout = layout;
         EnsureScope();
@@ -335,7 +322,7 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         {
             var size = NonNegativeSize(_innerSample);
             var requested = InnerConstraints(layout, size);
-            LookaheadMeasure.Measure(child, requested);
+            ConstrainedMeasure.Measure(child, requested);
             _lastInnerConstraints = requested;
             // The virtual inner node reports its animated size to the intermediate policy.
             return size;
@@ -358,7 +345,7 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     private Rect ToReference(Rect bounds)
     {
         var reference = _reference!;
-        var origin = reference == _context?.CoordinateReference ? default : _context!.Snapshot!.Results[reference].Bounds.TopLeft;
+        var origin = reference == _context?.Owner ? default : _context!.Snapshot!.Results[reference].Bounds.TopLeft;
         var motion = AnimateMotionFrameOfReference ? LookaheadCoordinates.MotionOffset(this, reference) : default;
         return new Rect(bounds.TopLeft - new Vector(origin.X, origin.Y) + motion + _motionBasis, bounds.Size);
     }
@@ -366,8 +353,8 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     private Rect ToRoot(Rect bounds)
     {
         // Release can be called synchronously from a user animation policy during measurement.
-        var reference = _reference ?? LookaheadCoordinates.ResolveReference(this, _context!, ReferenceScope);
-        var origin = reference == _context?.CoordinateReference ? default : LookaheadPlacement.RootPosition(reference);
+        var reference = _reference ?? LookaheadCoordinates.ResolveReference(this, _context!, ReferenceElement);
+        var origin = reference == _context?.Owner ? default : LookaheadPlacement.RootPosition(reference);
         var motion = AnimateMotionFrameOfReference ? default : LookaheadCoordinates.MotionOffset(this, reference);
         return new Rect(bounds.TopLeft + new Vector(origin.X, origin.Y) + motion - _motionBasis, bounds.Size);
     }
@@ -404,7 +391,7 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         _context?.VerifyLayoutAllowed();
         if (Child is { } child)
         {
-            if (_context is not null && LookaheadRoot.TargetFor(this) is not null)
+            if (_context is not null && LookaheadRoot.TargetForCurrentPass(this) is not null)
             {
                 var layout = _approachLayout ?? throw new InvalidOperationException("Actual placement requires a measured intermediate layout.");
                 var origin = LookaheadPlacement.RootPosition(_presentation);
@@ -419,25 +406,16 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
                 LookaheadPlacement.ArrangeChild(_presentation, child,
                     new Rect(offset + compensation, animated.Size));
             }
-            else
-            {
-                var layout = _immediateLayout;
-                if (layout is not null)
-                {
-                    var offset = layout.Layout.Place(new(layout.Layout.Size, layout.InnerSize, default, false));
-                    LookaheadPlacement.ArrangeChild(_presentation, child, new Rect(offset, layout.InnerSize));
-                }
-            }
         }
         return finalSize;
     }
 
-    private TargetLayout MeasureLayout(LookaheadConstraints incoming, Func<Control, LookaheadConstraints, Size> measure)
+    private TargetLayout MeasureLayout(LayoutConstraints incoming, Func<Control, LayoutConstraints, Size> measure)
     {
         var policy = BoundsLayout.Padding(EffectivePadding).Then(IntermediateLayout);
         if (TargetSize is { } size) policy = BoundsLayout.FixedSize(size).Then(policy);
         Size inner = default;
-        LookaheadConstraints innerConstraints = default;
+        LayoutConstraints innerConstraints = default;
         var result = policy.Evaluate(incoming, constraints =>
         {
             innerConstraints = constraints;
@@ -446,8 +424,8 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         return new(result, innerConstraints, inner, default);
     }
 
-    private LookaheadConstraints InnerConstraints(TargetLayout layout, Size sample)
-        => _inner.IsRunning ? LookaheadConstraints.Fixed(sample) : layout.InnerConstraints;
+    private LayoutConstraints InnerConstraints(TargetLayout layout, Size sample)
+        => _inner.IsRunning ? LayoutConstraints.Fixed(sample) : layout.InnerConstraints;
 
     private Thickness EffectivePadding => UseLayoutRounding
         ? LayoutHelper.RoundLayoutThickness(Padding, LayoutHelper.GetLayoutScale(this)) : Padding;
@@ -531,17 +509,14 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         BindContext(null);
     }
 
-    private void Release(bool preserveValue = false)
+    private void Release()
     {
         _scopeBinding.Reset();
-        // A configuration change during an open move cancels the move. Keeping a value without
-        // committing its old-to-new coordinate basis would cause a misplaced resume.
-        if (_pendingMove is not null) preserveValue = false;
         _pendingMove = null;
-        if (!preserveValue) _motionBasis = default;
+        _motionBasis = default;
         ++_lifecycle;
-        _outer.Reset(preserveValue);
-        _inner.Reset(preserveValue);
+        _outer.Reset();
+        _inner.Reset();
         _targetLayout = null;
         _approachLayout = null;
         _reference = null;
@@ -554,25 +529,19 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        // Tree-position state goes now: the measure cache entry and a local lookahead domain.
-        // The animation is released when the scope ends at the drain (D17), or resumes if the
-        // control was re-attached elsewhere (a MoveContent commit included).
-        _attached = false;
-        LookaheadMeasure.Forget(this);
-        ReleaseLocalEntry();
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    private void ReleaseLocalEntry()
-    {
-        if (_localContext is { } local)
+        // Drop the subscription even after ResetAnimation has already released the scope
+        // resource. An active flight retains its coordinate basis until the scope drain.
+        if (_context is not null)
         {
-            local.Detach();
-            if (LookaheadEnvironment.GetContext(this) == local)
-                ClearValue(LookaheadEnvironment.ContextProperty);
-            _localContext = null;
-            _presentedVersion = -1;
+            _context.TargetInvalidated -= ClearPublishedTarget;
         }
+        _attached = false;
+        if (_runScope is null)
+        {
+            BindContext(null);
+        }
+        ConstrainedMeasure.Forget(this);
+        base.OnDetachedFromVisualTree(e);
     }
 
     ILookaheadMoveState? ILookaheadMoveParticipant.CaptureMove(LookaheadContext root)
@@ -608,8 +577,10 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
             if (!IsCurrent) return null;
             if (FrameAdvanced) return "an animation frame ran inside the move callback";
             if (LookaheadScope.FindContext(_owner) != _context) return "a moved AnimatedBounds ended in another Lookahead domain";
-            if ((_owner.ReferenceScope ?? _context.CoordinateReference) != _reference)
+            if ((_owner.ReferenceElement ?? _context.Owner) != _reference)
+            {
                 return "a moved AnimatedBounds changed its coordinate reference";
+            }
             if (!_owner.GetVisualAncestors().Contains(_reference))
                 return "a moved AnimatedBounds is no longer under its coordinate reference";
             if (!_owner.AnimateMotionFrameOfReference)
@@ -671,13 +642,9 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
     IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties =>
         [TargetSizeProperty, IntermediateLayoutProperty];
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-        => MeasureLookahead(builder, LookaheadConstraints.AtMost(available).ApplyTo(this));
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-        => MeasureLookahead(builder, constraints);
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints) => MeasureApproach(constraints);
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints) => MeasureApproach(constraints);
 
-    private Size MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
         var layout = MeasureLayout(constraints, builder.Measure);
         builder.SetLayoutData(this, layout);
@@ -693,92 +660,22 @@ public sealed class AnimatedBounds : Control, ILookaheadConstrainedLayoutNode, I
         if (Child is { } child) builder.Place(child, inner);
     }
 
-    void ILookaheadEntryParticipant.EnsureLookaheadEntry() => EnsureEntry();
-
-    private void EnsureEntry()
-    {
-        if (_localContext is not null)
-        {
-            // A previously detached subtree may acquire a cooperative ancestor without
-            // changing this node's direct visual parent. Its own local value must not hide it.
-            var parentContext = this.GetVisualParent() is { } parent
-                ? LookaheadEnvironment.GetContext(parent) : null;
-            if (parentContext is null || parentContext == _localContext || !parentContext.Contains(this)) return;
-            ReleaseLocalEntry();
-            Release();
-            BindContext(null);
-        }
-        var inherited = LookaheadScope.FindContext(this);
-        if (inherited?.Contains(this) == true) return;
-        Release();
-        _localContext = new LookaheadContext(this, () => this, localEntry: true);
-        BindContext(_localContext);
-        LookaheadEnvironment.SetContext(this, _localContext);
-        _localContext.Attach();
-    }
-
-    private void VerifyParentLayoutMode()
-    {
-        if (ParentLayoutMode == BoundsParentLayoutMode.AnimatedSize &&
-            (_localContext is not null || LookaheadScope.FindContext(this)?.Contains(this) != true ||
-             this.GetVisualParent() is not ILookaheadPlacementHost))
-        {
-            Release();
-            throw new NotSupportedException("AnimatedSize requires a participating placement parent in the same lookahead domain.");
-        }
-    }
-
     protected override Size MeasureCore(Size availableSize)
     {
         _context?.VerifyLayoutAllowed();
-        ApplyStyling();
-        ApplyTemplate();
-        EnsureEntry();
-        VerifyParentLayoutMode();
-        if (_localContext is not { } local)
-            return LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
-        if (!IsVisible) return default;
-        var full = LookaheadMeasure.RequestedConstraints(this, availableSize);
-        var targetDesired = full is { } requested ? local.PrepareLocal(requested) : local.PrepareLocal(availableSize);
-        if (full is not null) LookaheadMeasure.AcceptPrepared(this, local.LocalMeasurement);
-        _presentationConstraints = (full ?? LookaheadConstraints.AtMost(availableSize))
-            .Deflate(LookaheadMeasure.Margin(this)).ApplyTo(this);
-        _updatingPresentation = true;
-        try
-        {
-            _presentation.InvalidateApproachMeasure();
-            _presentation.Measure(_presentationConstraints.MaxSize);
-        }
-        finally { _updatingPresentation = false; }
-        return targetDesired;
+        return ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired)
+            ? desired : base.MeasureCore(availableSize);
     }
 
     protected override void ArrangeCore(Rect finalRect)
     {
-        if (_localContext is { } local)
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
         {
-            if (!IsVisible || !local.CommitLocal(finalRect)) return;
-            _nativeBounds = local.Snapshot!.Results[this].Bounds;
-            _updatingPresentation = true;
-            try
-            {
-                local.RunActual(() =>
-                {
-                    if (_presentedVersion != local.Snapshot.Version)
-                    {
-                        _presentation.InvalidateApproachMeasure();
-                        _presentedVersion = local.Snapshot.Version;
-                    }
-                    _presentation.Measure(_presentationConstraints.MaxSize);
-                    LookaheadPlacement.WithOrigin(this, local, _nativeBounds.TopLeft,
-                        () => ArrangeOverride(_nativeBounds.Size));
-                });
-                Bounds = _nativeBounds;
-            }
-            finally { _updatingPresentation = false; }
+            Bounds = bounds;
         }
-        else if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
     }
-
 }

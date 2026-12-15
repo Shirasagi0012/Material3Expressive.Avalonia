@@ -63,7 +63,9 @@ Avalonia 的固定版本见 [Directory.Packages.props](../../../../Directory.Pac
   本轮授权后，侧栏及独立项可以用 `IndicatorTemplate` 替换短线，见 [TabRow](../TabRow/README.md)。
 - TabStrip 在布局完成后使用实际选中容器的底边。首次定位、水平折行、已选项随布局变更以及
   虚拟化容器重新生成时直接就位。同一行和纵向单列的选择切换使用 Material 空间弹簧，重定向时保留速度。
-  动画帧只更新指示器覆盖层的变换。覆盖层接管默认项的下划线时暂时抑制其绘制，
+  [`BoundsMotion`](../../../../modules/ComposeAnimation/docs/usage/components/native-layout.md#animate-a-computed-rectangle)
+  只更新覆盖层变换。相同目标的重复布局保持当前进度。覆盖层接管默认下划线时以透明度抑制绘制，仍保留测量贡献。
+
   选中容器缺失、显式自定义主题或移除覆盖层时恢复项主题的绘制。
 
 ### 分页导航模板契约

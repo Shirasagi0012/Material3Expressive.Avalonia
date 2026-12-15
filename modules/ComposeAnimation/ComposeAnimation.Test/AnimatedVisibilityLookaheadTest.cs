@@ -18,8 +18,8 @@ public class AnimatedVisibilityLookaheadTest
     {
         internal Transition<bool> Parent { get; }
         internal AnimatedVisibility Visibility { get; }
-        internal LookaheadBox Content { get; } = new() { Width = 200, Height = 200 };
-        internal LookaheadBox Header { get; } = new() { Width = 200, Height = 40 };
+        internal ConstraintBox Content { get; } = new() { Width = 200, Height = 200 };
+        internal ConstraintBox Header { get; } = new() { Width = 200, Height = 40 };
         internal LookaheadRoot Root { get; }
         internal AnimationTestWindow Window { get; }
 
@@ -92,6 +92,7 @@ public class AnimatedVisibilityLookaheadTest
     public Task HiddenTarget_DropsOwnMarginAndMinimum_ButRetainsMeasuredDescendants() => OnUi(() =>
     {
         using var fixture = new Fixture();
+        fixture.Root.Child!.Margin = new Thickness(9, 15, 0, 0);
         fixture.Visibility.Margin = new Thickness(12);
         fixture.Visibility.MinHeight = 300;
         fixture.Layout();
@@ -100,7 +101,8 @@ public class AnimatedVisibilityLookaheadTest
         var snapshot = fixture.Root.Snapshot!;
         Assert.Equal(default, snapshot.Results[fixture.Visibility].DesiredSize);
         Assert.Equal(default, snapshot.Results[fixture.Visibility].Bounds.Size);
-        Assert.Equal(0, snapshot.Results[fixture.Header].Bounds.Y);
+        Assert.Equal(new Point(9, 15), snapshot.Results[fixture.Visibility].Bounds.TopLeft);
+        Assert.Equal(15, snapshot.Results[fixture.Header].Bounds.Y);
         Assert.True(snapshot.Results.ContainsKey(fixture.Content));
         Assert.True(fixture.Visibility.DesiredSize.Height >= 300);
     });
@@ -129,7 +131,7 @@ public class AnimatedVisibilityLookaheadTest
         fixture.Visibility.ContentTemplate = new FuncDataTemplate<string>((_, _) =>
         {
             builds++;
-            return new LookaheadBox { Width = 100, Height = 80 };
+            return new ConstraintBox { Width = 100, Height = 80 };
         });
         fixture.Layout();
         Assert.Equal(0, builds);
@@ -154,7 +156,7 @@ public class AnimatedVisibilityLookaheadTest
     {
         using var fixture = new Fixture();
         fixture.Visibility.Content = "model";
-        fixture.Visibility.ContentTemplate = new FuncDataTemplate<string>((_, _) => new LookaheadBox { Width = 200, Height = 200 });
+        fixture.Visibility.ContentTemplate = new FuncDataTemplate<string>((_, _) => new ConstraintBox { Width = 200, Height = 200 });
         fixture.Layout();
         fixture.Frame(1);
         fixture.Parent.UpdateTarget(false);
@@ -239,7 +241,7 @@ public class AnimatedVisibilityLookaheadTest
         fixture.Frame(32);
         Assert.False(fixture.Visibility.IsContentPresent);
         Assert.False(fixture.Root.Snapshot!.Results.ContainsKey(fixture.Content));
-        LookaheadMeasure.Measure(fixture.Visibility, LookaheadConstraints.Fixed(new Size(200, 300)));
+        ConstrainedMeasure.Measure(fixture.Visibility, LayoutConstraints.Fixed(new Size(200, 300)));
         Assert.Equal(default, fixture.Visibility.DesiredSize);
     });
 

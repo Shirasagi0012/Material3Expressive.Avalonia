@@ -18,7 +18,7 @@ public partial class AnimatedBoundsTest
     public Task PaddingScrollsWithTheContent() => OnUi(() =>
     {
         var card = Bounds(Text());
-        var content = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var content = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
         var scroll = Scroll(content);
         scroll.Padding = new Thickness(7, 11, 13, 19);
         using var f = new Fixture(scroll);
@@ -45,7 +45,7 @@ public partial class AnimatedBoundsTest
         var card = Bounds(text);
         var policy = new RecordingTransform { Spec = Tween().Spec };
         card.BoundsTransform = policy;
-        var content = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var content = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
         var scroll = Scroll(content);
         using var f = new Fixture(scroll);
         var snapshot = f.Root.Snapshot!;
@@ -54,6 +54,16 @@ public partial class AnimatedBoundsTest
         Equal(new Rect(0, -80, 120, 160), f.Actual(card));
         Equal(f.Actual(card), f.Actual(text));
         Assert.Equal(new Point(0, -80), LookaheadCoordinates.TargetPosition(card));
+        Assert.True(LookaheadCoordinates.TryGetTargetBounds(card, out var target));
+        Assert.True(LookaheadCoordinates.TryGetActualBounds(card, out var actual));
+        Equal(f.Actual(card), target);
+        Equal(f.Actual(card), actual);
+        Assert.True(LookaheadCoordinates.TryGetTargetBounds(card, out var withoutScroll,
+            includeMotionFrameOfReference: false));
+        Assert.True(LookaheadCoordinates.TryGetActualBounds(card, out var unscrolled,
+            includeMotionFrameOfReference: false));
+        Equal(snapshot.Results[card].Bounds, withoutScroll);
+        Equal(snapshot.Results[card].Bounds, unscrolled);
         Assert.Equal(default, LookaheadCoordinates.TargetPosition(card, includeMotionFrameOfReference: false));
         Assert.Equal(default, LookaheadCoordinates.ActualPosition(card, includeMotionFrameOfReference: false));
         Assert.Equal(measures, text.MeasureCount);
@@ -70,7 +80,7 @@ public partial class AnimatedBoundsTest
         card.AnimateMotionFrameOfReference = true;
         var policy = new RecordingTransform { Spec = Tween().Spec };
         card.BoundsTransform = policy;
-        var scroll = Scroll(new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false });
         using var f = new Fixture(scroll);
         var snapshot = f.Root.Snapshot!;
         scroll.Offset = new Vector(0, 80); f.Layout();
@@ -96,7 +106,7 @@ public partial class AnimatedBoundsTest
     {
         var text = Text();
         var card = Bounds(text);
-        var scroll = Scroll(new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false });
         using var f = new Fixture(scroll);
         card.TargetSize = new Size(240, 100); card.HorizontalAlignment = HorizontalAlignment.Right;
         f.Layout(); f.Step(16); f.Step(100);
@@ -111,15 +121,15 @@ public partial class AnimatedBoundsTest
     });
 
     [Fact]
-    public Task ReferenceScope_AncestorAnimationFollowsCurrentArrangeOriginWithoutStartingChildRun() => OnUi(() =>
+    public Task ReferenceElement_AncestorAnimationFollowsCurrentArrangeOriginWithoutStartingChildRun() => OnUi(() =>
     {
         var child = Bounds(Text()); child.TargetSize = new Size(60, 40);
         var policy = new RecordingTransform { Spec = Tween(400).Spec };
         child.BoundsTransform = policy;
-        var scope = new LookaheadBox { Children = { child }, UseLayoutRounding = false };
-        child.ReferenceScope = scope;
+        var scope = new ConstraintBox { Children = { child }, UseLayoutRounding = false };
+        child.ReferenceElement = scope;
         var parent = Bounds(scope); parent.TargetSize = new Size(180, 160);
-        using var f = new Fixture(new LookaheadBox { Children = { parent }, UseLayoutRounding = false });
+        using var f = new Fixture(new ConstraintBox { Children = { parent }, UseLayoutRounding = false });
         parent.HorizontalAlignment = HorizontalAlignment.Right; parent.VerticalAlignment = VerticalAlignment.Bottom;
         f.Layout(); f.Step(16); f.Step(100);
         Equal(new Rect(110, 70, 60, 40), f.Actual(child));
@@ -136,11 +146,11 @@ public partial class AnimatedBoundsTest
     });
 
     [Fact]
-    public Task ReferenceScope_ScrollingOutsideSelectedScopeFollowsEvenWhenMotionIsIncluded() => OnUi(() =>
+    public Task ReferenceElement_ScrollingOutsideSelectedScopeFollowsEvenWhenMotionIsIncluded() => OnUi(() =>
     {
         var card = Bounds(Text()); card.AnimateMotionFrameOfReference = true;
-        var content = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
-        card.ReferenceScope = content;
+        var content = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        card.ReferenceElement = content;
         var scroll = Scroll(content);
         using var f = new Fixture(scroll);
         scroll.Offset = new Vector(0, 90); f.Layout();
@@ -154,8 +164,8 @@ public partial class AnimatedBoundsTest
     public Task NestedMotionFrames_AccumulateOnlyBelowSelectedReference() => OnUi(() =>
     {
         var card = Bounds(Text()); card.AnimateMotionFrameOfReference = true;
-        var inner = Scroll(new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false }, 150);
-        card.ReferenceScope = inner;
+        var inner = Scroll(new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false }, 150);
+        card.ReferenceElement = inner;
         var outer = Scroll(new LookaheadStackPanel
         {
             Children = { inner, new Border { Width = 10, Height = 500 } }, UseLayoutRounding = false
@@ -178,22 +188,22 @@ public partial class AnimatedBoundsTest
     public Task CoordinateConfigurationChanges_ResetMotionWithoutRebuildingTarget() => OnUi(() =>
     {
         var card = Bounds(Text());
-        var content = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var content = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
         var scroll = Scroll(content);
         using var f = new Fixture(scroll);
         card.TargetSize = new Size(240, 100); f.Layout(); f.Step(16); f.Step(50);
         var snapshot = f.Root.Snapshot!;
-        card.ReferenceScope = content; f.Layout();
+        card.ReferenceElement = content; f.Layout();
         Assert.False(card.IsRunning);
         Equal(snapshot.Results[card].Bounds, f.Actual(card));
         card.AnimateMotionFrameOfReference = true; f.Layout();
         Assert.Same(snapshot, f.Root.Snapshot);
-        card.ReferenceScope = card;
+        card.ReferenceElement = card;
         Assert.Throws<NotSupportedException>(() => f.Layout());
         Assert.False(card.IsRunning);
-        card.ReferenceScope = new LookaheadBox();
+        card.ReferenceElement = new ConstraintBox();
         Assert.Throws<NotSupportedException>(() => f.Layout());
-        card.ReferenceScope = f.Root; f.Layout();
+        card.ReferenceElement = f.Root; f.Layout();
         Equal(snapshot.Results[card].Bounds, f.Actual(card));
     });
 
@@ -201,9 +211,9 @@ public partial class AnimatedBoundsTest
     public Task ScrollViewport_ClampsOffsetAndUnsubscribesOnRemoval() => OnUi(() =>
     {
         var card = Bounds(Text());
-        var content = new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false };
+        var content = new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false };
         var scroll = Scroll(content);
-        var host = new LookaheadBox { Children = { scroll } };
+        var host = new ConstraintBox { Children = { scroll } };
         using var f = new Fixture(host);
         Assert.Equal(new Size(300, 600), scroll.Extent);
         Assert.Equal(new Size(300, 200), scroll.Viewport);
@@ -226,7 +236,7 @@ public partial class AnimatedBoundsTest
     public Task ScrollViewport_InitialOffsetIsClampedBeforeAnimationInitialization() => OnUi(() =>
     {
         var card = Bounds(Text()); card.AnimateMotionFrameOfReference = true;
-        var scroll = Scroll(new LookaheadBox { Height = 600, Children = { card }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Height = 600, Children = { card }, UseLayoutRounding = false });
         scroll.Offset = new Vector(0, 1000);
         using var f = new Fixture(scroll);
         Assert.Equal(new Vector(0, 400), scroll.Offset);
@@ -242,9 +252,9 @@ public partial class AnimatedBoundsTest
     {
         var child = Bounds(Text()); child.TargetSize = new Size(60, 70); child.BoundsTransform = Tween(innerMs);
         child.HorizontalAlignment = HorizontalAlignment.Right; child.VerticalAlignment = VerticalAlignment.Bottom;
-        var parent = Bounds(new LookaheadBox { Children = { child }, UseLayoutRounding = false });
+        var parent = Bounds(new ConstraintBox { Children = { child }, UseLayoutRounding = false });
         parent.TargetSize = new Size(180, 160); parent.BoundsTransform = Tween(outerMs);
-        var scroll = Scroll(new LookaheadBox { Height = 600, Children = { parent }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Height = 600, Children = { parent }, UseLayoutRounding = false });
         using var f = new Fixture(scroll);
         var start = f.Actual(child);
         parent.TargetSize = new Size(280, 220); parent.HorizontalAlignment = HorizontalAlignment.Right;
@@ -267,7 +277,7 @@ public partial class AnimatedBoundsTest
     public Task ScrollViewport_HorizontalAndVerticalContributionsRemainIndependent() => OnUi(() =>
     {
         var card = Bounds(Text());
-        var scroll = Scroll(new LookaheadBox { Width = 600, Height = 600, Children = { card }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Width = 600, Height = 600, Children = { card }, UseLayoutRounding = false });
         scroll.CanHorizontallyScroll = true;
         using var f = new Fixture(scroll);
         var snapshot = f.Root.Snapshot!;
@@ -283,7 +293,7 @@ public partial class AnimatedBoundsTest
     public Task ScrollViewport_WheelBubblesToOuterViewportOnlyAtAnEdge() => OnUi(() =>
     {
         var card = Bounds(Text());
-        var inner = Scroll(new LookaheadBox { Height = 600, Children = { card } }, 150);
+        var inner = Scroll(new ConstraintBox { Height = 600, Children = { card } }, 150);
         var outer = Scroll(new LookaheadStackPanel { Children = { inner, new Border { Width = 10, Height = 500 } } });
         using var f = new Fixture(outer);
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
@@ -300,7 +310,7 @@ public partial class AnimatedBoundsTest
         Assert.Equal(new Vector(0, 50), outer.Offset);
     });
 
-    private sealed class MotionHost : Decorator, ILookaheadLayoutNode, ILookaheadMotionFrameProvider
+    private sealed class MotionHost : LookaheadDecorator, ILookaheadMotionFrameProvider
     {
         private Vector _offset;
         public event EventHandler? MotionFrameChanged;
@@ -310,19 +320,17 @@ public partial class AnimatedBoundsTest
             set { _offset = value; MotionFrameChanged?.Invoke(this, EventArgs.Empty); }
         }
         public Vector GetMotionFrameOffset(Control child) => _offset;
-        public IEnumerable<Control> LookaheadChildren => Child is { } child ? [child] : [];
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
-            => Child is { } child ? builder.Measure(child, available) : default;
-        public void ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
+
+        protected override LookaheadMeasureResult MeasureLayout(
+            LookaheadMeasureContext context, LayoutConstraints constraints)
         {
-            if (Child is { } child) builder.Place(child, bounds);
-        }
-        protected override Size MeasureOverride(Size availableSize)
-            => Child is { } child ? LookaheadMeasure.Measure(child, availableSize) : default;
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
-            return finalSize;
+            if (Child == null)
+            {
+                return context.Layout(constraints.MinSize);
+            }
+            var child = context.Measure(Child, constraints.Loosen());
+            return context.Layout(constraints.Constrain(child.DesiredSize), placement =>
+                placement.Arrange(child, new Rect(placement.FinalSize)));
         }
     }
 

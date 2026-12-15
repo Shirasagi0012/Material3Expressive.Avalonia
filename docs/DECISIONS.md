@@ -440,6 +440,7 @@ FrameClock 只在有等待者时请求帧。当最后一个等待者取消且旧
 - **依据**：维护者确认共享时钟直接推进动画，Task 等待运行结果。正常替换或卸载在调试器附加时也频繁发生，用状态返回可以避免逐帧处理 first-chance 取消异常。
 - **决定**：Animatable、SuspendAnimation、Transition 和 InfiniteTransition 以可复用回调注册进入已有 FrameClock 批次。保留单源请求、单次 dispatcher hop、注册顺序、帧前/帧末提交与闲置零请求；不以每帧 Task/WhenAny 或固定 16ms Delay 驱动动画。一次性帧提交返回可内联恢复的 ValueTask<bool>；普通计时和信号等待返回 bool，竞争只发生在等待开始时。
 - **结果与异常**：动画结果增加 Interrupted（替换/Stop/拒绝）、Canceled（调用方）、ScopeEnded。Snap 和 seek 返回 bool。真实采样、转换、帧源、用户回调和清理错误保留；无关 OCE 仍是故障，采样和清理同时失败时保留两个错误。兼容入口 NextFrameAsync 及未提供 interruptedResult 的通用 MutatorMutex 业务调用仍保留原取消契约，不在内部动画热路径使用。
+- A replacement claims its priority before calling cancellation listeners. A listener that requests another run competes with that replacement. An accepted request or explicit stop during spec construction retires the older request before it can acquire the animation state.
 - **顺序与上游边界**：停止先撤销后续采样，当前回调退出后清理，再释放互斥区、允许替换运行采样。保持起始时间、速度快照、播放倍率、弹簧/衰减算法、边界钳制和时钟批次；保留 TimePicker 的 100ms 选择等待。组件后续步骤显式检查停止，避免已卸载或被替换的旧操作继续切换、吸附或发布完成。这是 C# 异步控制流适配，不修改固定 Compose 动画参数或视觉目标。
 - **迁移**：`var result = await value.AnimateToAsync(scope, target, cancellationToken: ct); if (result.EndReason != AnimationEndReason.Finished) return;`。按场景单独处理 BoundReached。不能再用 Task.IsCanceled 判断动画替换；ScrollField 的公开滚动入口返回 bool，Tooltip 的 ShowAsync 停止返回 false。新增结果签名需要调用方重新编译。
 
@@ -1037,3 +1038,25 @@ AndroidX 与 Core 固定版本的 `SpringSimulation.kt` 要求非负阻尼和正
 原来两处都按本地 10 DIP 扩展可读区域，适用于每侧可以表示为整数像素的缩放比例。固定两仓 `internal/AccessibilityUtil.kt` 在扩展前用 `roundToPx` 取整一侧，再把两倍的像素值让给语义节点。125% 下每侧是 13 px。原写法两侧合计少 1 px。
 
 [SemanticsBounds.Expand](../src/Material3Expressive/Foundation/SemanticsBounds.cs) 在控件局部沿指定轴扩展，再转换到视觉根。线形进度条沿纵轴，范围滑块的两个独立节点沿横轴。焦点环额外空间在上游语义修饰符之外。圆形进度、原生单值 Slider、原生 ProgressBar 均保留原有节点。若需回退，仅将共享函数的单侧距离恢复为 10 DIP。系统读屏软件的最终展示需另验。
+
+## 83. 原生布局动效与显式预测（本轮授权整合 0.5.0）
+
+旧的局部预测树给动画控件提供独立的目标几何，但原生面板只能发布一组实际布局结果。
+本轮按远端 `601e60c1` 分离目标的所有权。面板计算目标矩形时，独立帧驱动用 `BoundsMotion`，
+已有时间线用 `BoundsTracker`。原生面板的槽位动效用 `MotionSlot` 预留终点、按当前帧分配子项。
+列表的每个留存容器拥有自己的起点。`Sheet` 统一处理挂载视图的手势和已提交开合状态。
+共享过渡仍负责配对、保留退场内容和绘制覆盖层。
+
+[固定上游](upstream-baseline.json)的 `compose/ui/ui/src/commonMain/kotlin/androidx/compose/ui/layout/LookaheadScope.kt`
+分离目标和趋近测量。仅在有限视口内需要共享预测结果的子树使用 `LookaheadRoot`。
+显式树在真实布局前发布目标，原生子树终止于 `LookaheadBoundary`。固定分配可以直接预测，固有尺寸需要原生测量。
+本轮保留物理内边距、装饰内容尺寸和格式化文本预测。对照的测试使用原生 Decorator、ContentPresenter 和 TextBlock。
+
+`LayoutConstraints` 与 `IConstrainedLayout` 独立传递上下限。对同一最大尺寸的重新测量保留最小值，
+显式传入 `Size` 或直接改用其他最大尺寸才清除本次请求。窗格按
+`compose/material3/adaptive/adaptive-layout/src/commonMain/kotlin/androidx/compose/material3/adaptive/layout/AnimateBoundsModifier.kt`
+的 `BoundsTracker` 独立保留位移和尺寸起点，以 Float 纳秒采样，再逐边取整。
+
+参考[原生布局](../modules/ComposeAnimation/docs/usage/components/native-layout.md)、
+[预测布局](../modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md)
+和[升级及回退](GETTING_STARTED.md#composeanimation-050-迁移本轮授权)。

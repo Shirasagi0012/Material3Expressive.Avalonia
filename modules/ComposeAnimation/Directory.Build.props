@@ -7,4 +7,18 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
+  <Choose>
+    <When Condition="'$(MSBuildProjectName)' == 'ComposeAnimation.Runtime' Or
+                     '$(MSBuildProjectName)' == 'ComposeAnimation.Avalonia' Or
+                     '$(MSBuildProjectName)' == 'ComposeAnimation.TestSupport'">
+      <PropertyGroup>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+      </PropertyGroup>
+      <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)NuGet.README.md" Pack="true" PackagePath="README.md" />
+      </ItemGroup>
+    </When>
+  </Choose>
 </Project>

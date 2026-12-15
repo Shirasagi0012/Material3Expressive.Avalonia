@@ -1,8 +1,11 @@
+using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using ComposeAnimation.Runtime;
 using Material3Expressive.Foundation.Rendering;
 using Material3Expressive.Components;
 using Xunit;
@@ -149,6 +152,42 @@ public class AnimatedPaneTests
             Assert.True(beforeLayout > TimeSpan.Zero);
         }
         finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void PaneBoundsFollowTheScaffoldFractionAndForgetThePreviousRole()
+    {
+        var pane = new AnimatedPane
+        {
+            BoundsAnimationSpec = new TweenSpec<Rect>(TimeSpan.FromMilliseconds(200), easing: new LinearEasing())
+        };
+        var start = new PixelRect(-9, -5, 21, 19);
+        var target = new PixelRect(20, 10, 60, 30);
+        pane.ConfigureMotion(PaneMotion.AnimateBounds, 0, 1);
+        Assert.Equal(start, pane.Approach(start, 1));
+        // The two horizontal edges round independently to 6 and 46.
+        Assert.Equal(new PixelRect(6, 3, 40, 24), pane.Approach(target, .5f));
+        var moved = new PixelRect(40, 30, 60, 30);
+        Assert.Equal(new PixelRect(6, 3, 21, 19), pane.Approach(moved, 0));
+
+        pane.Connect(null, Role.Secondary);
+        Assert.Equal(target, pane.Approach(target, .25f));
+        pane.ConfigureMotion(PaneMotion.EnterFromLeft, -20, 1);
+        Assert.Equal(start, pane.Approach(start, .25f));
+    }
+
+    [AvaloniaFact]
+    public void PaneWithAnUnchangedDestinationStillFollowsItsCustomKeyframe()
+    {
+        var path = new KeyframesSpecConfig<Rect> { Duration = TimeSpan.FromMilliseconds(200) };
+        path.At(100, new Rect(47.5, 11.5, 20, 18));
+        var pane = new AnimatedPane { BoundsAnimationSpec = new KeyframesSpec<Rect>(path) };
+        var target = new PixelRect(0, 0, 100, 80);
+        pane.ConfigureMotion(PaneMotion.AnimateBounds, 0, 1);
+
+        Assert.Equal(target, pane.Approach(target, 1));
+        Assert.Equal(new PixelRect(48, 12, 20, 18), pane.Approach(target, .5f));
+        Assert.Equal(target, pane.Approach(target, 1));
     }
 
     [AvaloniaFact]

@@ -11,7 +11,7 @@ public partial class AnimatedBoundsTest
         public int Measures { get; private set; }
         public List<BoundsPlacementContext> Placements { get; } = [];
         public Func<BoundsPlacementContext, Point> PlaceOffset { get; set; } = _ => new Point(10, 20);
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
         {
             Measures++;
             var child = measureChild(constraints);
@@ -34,7 +34,7 @@ public partial class AnimatedBoundsTest
             PlaceOffset = context => new Point(context.Origin.X / 2 + 10, 20)
         };
         card.IntermediateLayout = policy;
-        using var f = new Fixture(new LookaheadBox { Children = { card } });
+        using var f = new Fixture(new ConstraintBox { Children = { card } });
         Equal(new Rect(10, 20, 120, 160), f.Actual(text));
         card.HorizontalAlignment = HorizontalAlignment.Right;
         f.Layout(); f.Step(16);
@@ -58,18 +58,23 @@ public partial class AnimatedBoundsTest
     });
 
     [Fact]
-    public Task LocalEntry_PlacementCallbackRunsAgainWithoutChangingCommittedTarget() => OnUi(() =>
+    public Task ExplicitRoot_PlacementCallbackRunsAgainWithoutChangingCommittedTarget() => OnUi(() =>
     {
         var policy = new PlacementLayout();
         var child = new LookaheadBoundary { Child = new Border() };
-        var card = Bounds(child); card.IntermediateLayout = policy;
-        card.Measure(new Size(400, 300)); card.Arrange(new Rect(0, 0, 120, 160));
+        var card = Bounds(child);
+        card.IntermediateLayout = policy;
+        using var f = new Fixture(card, BoundsParentLayoutMode.TargetSize);
+        var snapshot = f.Root.Snapshot;
         Assert.Equal(new Point(10, 20), child.Bounds.TopLeft);
         Assert.Contains(policy.Placements, context => context.IsLookingAhead);
         policy.Placements.Clear();
         var measures = policy.Measures;
         policy.PlaceOffset = _ => new Point(30, 40);
-        card.InvalidateArrange(); card.Arrange(new Rect(0, 0, 120, 160));
+        Lookahead.InvalidateApproachArrange(card);
+        f.Layout();
+        Assert.Same(snapshot, f.Root.Snapshot);
+        Assert.NotEmpty(policy.Placements);
         Assert.Equal(new Point(10, 20), child.Bounds.TopLeft);
         Assert.Equal(measures, policy.Measures);
         Assert.All(policy.Placements, context => Assert.False(context.IsLookingAhead));
@@ -83,7 +88,7 @@ public partial class AnimatedBoundsTest
         var text = Text();
         var card = Bounds(text);
         var policy = new PlacementLayout(); card.IntermediateLayout = policy;
-        using var f = new Fixture(new LookaheadBox { Children = { card } });
+        using var f = new Fixture(new ConstraintBox { Children = { card } });
         card.HorizontalAlignment = HorizontalAlignment.Right; f.Layout(); f.Step(16); f.Step(50);
         Assert.True(card.IsRunning);
         var targets = 0;
@@ -91,7 +96,7 @@ public partial class AnimatedBoundsTest
         policy.PlaceOffset = context => context.IsLookingAhead == targetFailure
             ? new Point(double.NaN, 0) : default;
         if (targetFailure) f.Root.InvalidateTargetLayout();
-        else f.Root.InvalidateApproachPlacement();
+        else f.Root.InvalidateApproachArrange();
         Assert.Throws<InvalidOperationException>(f.Layout);
         Assert.False(card.IsRunning);
         Assert.Equal(0, f.Frames.PendingFrameCount);
@@ -107,7 +112,7 @@ public partial class AnimatedBoundsTest
     {
         var card = Bounds(Text());
         var policy = new PlacementLayout(); card.IntermediateLayout = policy;
-        using var f = new Fixture(new LookaheadBox { Children = { card } });
+        using var f = new Fixture(new ConstraintBox { Children = { card } });
         card.HorizontalAlignment = HorizontalAlignment.Right; f.Layout(); f.Step(16);
         var reset = false;
         policy.PlaceOffset = context =>
@@ -127,7 +132,7 @@ public partial class AnimatedBoundsTest
     {
         var policy = new PlacementLayout();
         var card = Bounds(Text()); card.IntermediateLayout = policy;
-        using var f = new Fixture(new LookaheadBox { Children = { card } });
+        using var f = new Fixture(new ConstraintBox { Children = { card } });
         var passes = f.Root.ApproachInvalidationPassCount;
         var invalidated = false;
         var placements = 0;
@@ -136,11 +141,11 @@ public partial class AnimatedBoundsTest
             if (!context.IsLookingAhead)
             {
                 placements++;
-                if (!invalidated) { invalidated = true; f.Root.InvalidateApproachPlacement(); }
+                if (!invalidated) { invalidated = true; f.Root.InvalidateApproachArrange(); }
             }
             return new Point(10, 20);
         };
-        for (var i = 0; i < 100; i++) f.Root.InvalidateApproachPlacement();
+        for (var i = 0; i < 100; i++) f.Root.InvalidateApproachArrange();
         Assert.Equal(passes + 1, f.Root.ApproachInvalidationPassCount);
         f.Layout();
         Assert.Equal(passes + 2, f.Root.ApproachInvalidationPassCount);
@@ -157,9 +162,9 @@ public partial class AnimatedBoundsTest
         var child = Bounds(text); child.TargetSize = new Size(60, 70); child.BoundsTransform = Tween(innerMs);
         child.HorizontalAlignment = HorizontalAlignment.Right; child.VerticalAlignment = VerticalAlignment.Bottom;
         var policy = new PlacementLayout(); child.IntermediateLayout = policy;
-        var parent = Bounds(new LookaheadBox { Children = { child }, UseLayoutRounding = false });
+        var parent = Bounds(new ConstraintBox { Children = { child }, UseLayoutRounding = false });
         parent.TargetSize = new Size(180, 160); parent.BoundsTransform = Tween(outerMs);
-        var scroll = Scroll(new LookaheadBox { Height = 600, Children = { parent }, UseLayoutRounding = false });
+        var scroll = Scroll(new ConstraintBox { Height = 600, Children = { parent }, UseLayoutRounding = false });
         using var f = new Fixture(scroll);
         var start = f.Actual(text);
         parent.TargetSize = new Size(280, 220); parent.HorizontalAlignment = HorizontalAlignment.Right;
@@ -187,7 +192,7 @@ public partial class AnimatedBoundsTest
     {
         var texts = Enumerable.Range(0, 24).Select(_ => Text()).ToArray();
         var cards = texts.Select(text => Bounds(text)).ToArray();
-        var box = new LookaheadBox { UseLayoutRounding = false };
+        var box = new ConstraintBox { UseLayoutRounding = false };
         foreach (var card in cards) box.Children.Add(card);
         using var f = new Fixture(box);
         foreach (var card in cards) card.HorizontalAlignment = HorizontalAlignment.Right;

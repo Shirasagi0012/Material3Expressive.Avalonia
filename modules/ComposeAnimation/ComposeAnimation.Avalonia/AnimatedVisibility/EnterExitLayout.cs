@@ -23,7 +23,6 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
 
     internal EnterExitLayout()
     {
-        LookaheadLayout.RegisterInherited(this);
         VisualChildren.Add(Surface);
         LogicalChildren.Add(Surface);
     }
@@ -76,7 +75,7 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => [Surface];
 
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LookaheadConstraints constraints)
+    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
     {
         LookaheadPlaceable content = context.Measure(Surface, constraints);
         if (context.Phase == LookaheadLayoutPhase.Target)
@@ -218,7 +217,7 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
 
     protected override Size MeasureOverride(Size availableSize)
         => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LookaheadConstraints.AtMost(availableSize));
+            LayoutConstraints.AtMost(availableSize));
 
     protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
 

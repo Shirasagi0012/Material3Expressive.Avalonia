@@ -7,7 +7,7 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class LookaheadAutomaticDomainTest
+public class LookaheadNestedBoundsTest
 {
     private static AnimatedBounds Card(Control child, Size? size) => new()
     {
@@ -23,43 +23,67 @@ public class LookaheadAutomaticDomainTest
     {
         public Window Window { get; }
         public ManualFrameSource Frames { get; } = new();
+
         public Fixture(Control content)
         {
             Window = new AnimationTestWindow(Frames) { Content = content, Width = 500, Height = 400 };
-            Window.Show(); Layout();
+            Window.Show();
+            Layout();
         }
-        public void Layout() { Dispatcher.UIThread.RunJobs(); Window.UpdateLayout(); }
-        public void Step(int ms) { Frames.AdvanceBy(TimeSpan.FromMilliseconds(ms)); Layout(); }
-        public void Dispose() { Window.Close(); }
+
+        public void Layout()
+        {
+            Dispatcher.UIThread.RunJobs();
+            Window.UpdateLayout();
+        }
+
+        public void Step(int ms)
+        {
+            Frames.AdvanceBy(TimeSpan.FromMilliseconds(ms));
+            Layout();
+        }
+
+        public void Dispose() => Window.Close();
     }
 
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public Task PositionChanges_OnlyRebuildTheirOwnAutomaticDomain(bool outerMoves, bool innerMoves) => OnUi(() =>
+    public Task PositionChanges_OnlyRebuildTheirOwnViewport(bool outerMoves, bool innerMoves) => OnUi(() =>
     {
         var inner = Card(new LookaheadBoundary { Child = new Border() }, new Size(60, 30));
-        var innerBox = new LookaheadBox { Width = 200, Height = 100, Children = { inner }, UseLayoutRounding = false };
-        var native = new Grid { Width = 200, Height = 100, Children = { innerBox } };
+        var innerBox = new ConstraintBox { Width = 200, Height = 100, Children = { inner }, UseLayoutRounding = false };
+        var innerRoot = new LookaheadRoot { Child = innerBox };
+        var native = new Grid { Width = 200, Height = 100, Children = { innerRoot } };
         var boundary = new LookaheadBoundary { Child = native, UseLayoutRounding = false };
         var outer = Card(boundary, new Size(200, 100));
-        var outerBox = new LookaheadBox { Width = 400, Height = 300, Children = { outer }, UseLayoutRounding = false };
-        using var f = new Fixture(outerBox);
+        var outerBox = new ConstraintBox { Width = 400, Height = 300, Children = { outer }, UseLayoutRounding = false };
+        var outerRoot = new LookaheadRoot { Child = outerBox, Width = 400, Height = 300 };
+        using var f = new Fixture(outerRoot);
         var beforeOuter = Lookahead.GetSnapshot(outer)!;
         var beforeInner = Lookahead.GetSnapshot(inner)!;
-        Assert.Same(outerBox, beforeOuter.Entry);
-        Assert.Same(innerBox, beforeInner.Entry);
+        Assert.Same(outerRoot, beforeOuter.Root);
+        Assert.Same(innerRoot, beforeInner.Root);
         Assert.False(beforeOuter.Results.ContainsKey(inner));
         Assert.False(beforeInner.Results.ContainsKey(outer));
-        if (outerMoves) outer.HorizontalAlignment = HorizontalAlignment.Right;
-        if (innerMoves) inner.HorizontalAlignment = HorizontalAlignment.Right;
+        if (outerMoves)
+        {
+            outer.HorizontalAlignment = HorizontalAlignment.Right;
+        }
+
+        if (innerMoves)
+        {
+            inner.HorizontalAlignment = HorizontalAlignment.Right;
+        }
+
         f.Layout();
         var outerTarget = Lookahead.GetSnapshot(outer)!;
         var innerTarget = Lookahead.GetSnapshot(inner)!;
         Assert.Equal(outerMoves, !ReferenceEquals(beforeOuter, outerTarget));
         Assert.Equal(innerMoves, !ReferenceEquals(beforeInner, innerTarget));
-        f.Step(16); f.Step(50);
+        f.Step(16);
+        f.Step(50);
         Assert.Equal(outerMoves, outer.IsRunning);
         Assert.Equal(innerMoves, inner.IsRunning);
         Assert.Same(outerTarget, Lookahead.GetSnapshot(outer));
@@ -76,10 +100,10 @@ public class LookaheadAutomaticDomainTest
     {
         var inner = Card(new LookaheadTextBlock { Text = "inner" }, new Size(60, 30));
         inner.HorizontalAlignment = HorizontalAlignment.Right;
-        var innerBox = new LookaheadBox { Children = { inner }, UseLayoutRounding = false };
-        var native = new Grid { Children = { innerBox } };
+        var innerBox = new ConstraintBox { Children = { inner }, UseLayoutRounding = false };
+        var native = new Grid { Children = { new LookaheadRoot { Child = innerBox } } };
         var outer = Card(new LookaheadBoundary { Child = native }, new Size(200, 100));
-        using var f = new Fixture(new Grid { Children = { outer } });
+        using var f = new Fixture(new LookaheadRoot { Child = outer });
         var oldInner = Lookahead.GetSnapshot(inner)!;
         outer.TargetSize = new Size(300, 160);
         f.Layout();
@@ -88,7 +112,8 @@ public class LookaheadAutomaticDomainTest
         Assert.NotSame(oldInner, innerTarget);
         Assert.Equal(new Size(300, 160), native.Bounds.Size);
         Assert.Equal(240, innerTarget.Results[inner].Bounds.X);
-        f.Step(16); f.Step(50);
+        f.Step(16);
+        f.Step(50);
         Assert.Same(innerTarget, Lookahead.GetSnapshot(inner));
         Assert.Same(outerTarget, Lookahead.GetSnapshot(outer));
         Assert.Equal(new Size(300, 160), native.Bounds.Size);
@@ -97,24 +122,37 @@ public class LookaheadAutomaticDomainTest
     });
 
     [Fact]
-    public Task InnerTargetDesiredSizeChange_UpdatesOuterDestinationWithoutFrameFeedback() => OnUi(() =>
+    public Task InnerContentAndItsViewport_AreSeparateInputsToTheOuterLayout() => OnUi(() =>
     {
         var inner = Card(new LookaheadTextBlock { Text = "inner" }, new Size(60, 30));
-        var innerBox = new LookaheadBox { Children = { inner }, UseLayoutRounding = false };
-        var outer = Card(new LookaheadBoundary { Child = innerBox }, null);
-        using var f = new Fixture(new Grid { Children = { outer } });
+        var innerBox = new ConstraintBox { Children = { inner }, UseLayoutRounding = false };
+        var viewport = new LookaheadRoot { Width = 180, Height = 100, Child = innerBox };
+        var outer = Card(new LookaheadBoundary { Child = viewport }, null);
+        using var f = new Fixture(new LookaheadRoot { Child = outer });
         var beforeOuter = Lookahead.GetSnapshot(outer)!;
+        var beforeInner = viewport.Snapshot!;
         inner.TargetSize = new Size(120, 80);
         f.Layout();
-        var outerTarget = Lookahead.GetSnapshot(outer)!;
-        var innerTarget = Lookahead.GetSnapshot(inner)!;
-        Assert.NotSame(beforeOuter, outerTarget);
-        Assert.Equal(new Size(120, 80), outerTarget.Results[outer].MeasuredSize);
-        f.Step(16); f.Step(50);
-        Assert.Same(outerTarget, Lookahead.GetSnapshot(outer));
-        Assert.Same(innerTarget, Lookahead.GetSnapshot(inner));
-        Assert.True(outer.IsRunning);
+        Assert.NotSame(beforeInner, viewport.Snapshot);
+        Assert.Equal(new Size(120, 80), viewport.Snapshot!.Results[inner].MeasuredSize);
+        Assert.Equal(new Size(180, 100), Lookahead.TargetFor(outer)!.MeasuredSize);
+        f.Step(16);
+        f.Step(50);
         Assert.True(inner.IsRunning);
-        Assert.Equal(new Size(120, 80), outer.Bounds.Size);
+        Assert.False(outer.IsRunning);
+        Assert.Equal(beforeOuter.Results[outer].Bounds, outer.Bounds);
+
+        viewport.Width = 220;
+        f.Layout();
+        var resized = Lookahead.GetSnapshot(outer)!;
+        Assert.NotSame(beforeOuter, resized);
+        Assert.Equal(new Size(220, 100), resized.Results[outer].MeasuredSize);
+        f.Step(16);
+        f.Step(50);
+        Assert.True(outer.IsRunning);
+        Assert.Same(resized, Lookahead.GetSnapshot(outer));
+        f.Step(50);
+        Assert.Equal(resized.Results[outer].Bounds, outer.Bounds);
+        Assert.Equal(0, f.Frames.PendingFrameCount);
     });
 }

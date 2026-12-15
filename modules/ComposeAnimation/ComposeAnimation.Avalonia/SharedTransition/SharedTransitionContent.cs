@@ -101,9 +101,20 @@ public abstract class SharedTransitionContent : ContentControl
     }
     internal SharedTransitionContent? ParentShared =>
         this.GetVisualAncestors().OfType<SharedTransitionContent>().FirstOrDefault();
-    internal bool IsLayoutAffectedByAncestorFlight() =>
-        this is not SharedBounds { Remeasures: true } &&
-        this.GetVisualAncestors().OfType<SharedBounds>().Any(bounds => bounds.Remeasures && bounds.FlightBounds is not null);
+    internal bool IsLayoutAffectedByAncestorFlight()
+    {
+        // An independent root inside a flying parent sees the parent's sample
+        // as its own viewport. Only one common snapshot isolates both targets.
+        foreach (var ancestor in this.GetVisualAncestors().OfType<SharedBounds>())
+        {
+            if (ancestor.FlightBounds != null &&
+                (this is not SharedBounds child || !child.SharesPrediction(ancestor)))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {

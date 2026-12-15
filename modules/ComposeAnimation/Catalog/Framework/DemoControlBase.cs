@@ -46,6 +46,17 @@ public abstract class DemoControlBase : UserControl
     /// </summary>
     protected Task AdvanceAsync(int frames) => Environment.AdvanceAsync(this, frames);
 
+    // Developer tools use the display's actual refresh rate. Wait for the
+    // observable milestone instead of assuming that 60 frames take one second.
+    protected async Task AssertEventuallyAsync(Func<bool> condition, string message)
+    {
+        for (var frame = 0; frame < 600 && !condition(); frame++)
+        {
+            await AdvanceAsync(1);
+        }
+        Assert(condition(), message);
+    }
+
     /// <summary>
     /// 截图。自动化模式：渲染本控件到 <c>&lt;out&gt;/&lt;demo-id&gt;/&lt;action&gt;/&lt;name&gt;.png</c>；
     /// 交互模式：no-op（Debug 输出）。

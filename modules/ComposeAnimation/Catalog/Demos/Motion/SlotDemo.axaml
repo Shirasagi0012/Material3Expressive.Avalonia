@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
+             xmlns:local="using:Catalog.Demos.Motion"
+             x:Class="Catalog.Demos.Motion.SlotDemo">
+    <UserControl.Resources>
+        <ca:RectTweenSpec x:Key="Slide" Duration="0:0:0.48" Easing="CubicEaseInOut"/>
+    </UserControl.Resources>
+    <StackPanel Classes="demo-root" x:DataType="local:SlotState" x:CompileBindings="True">
+        <Border Classes="demo-stage" Height="300">
+            <Grid Width="556" RowDefinitions="Auto,104,28,Auto,56" VerticalAlignment="Center"
+                  ca:MotionSlot.LayoutState="{Binding Expanded}">
+                <TextBlock Classes="demo-heading" Text="按列分配宽度" Margin="0,0,0,10"/>
+                <Grid Grid.Row="1" ColumnDefinitions="168,*">
+                    <Border Classes="demo-well" Grid.ColumnSpan="2"/>
+                    <ca:MotionSlot x:Name="Slot" Spec="{StaticResource Slide}" Grid.Column="{Binding Column}">
+                        <Border x:Name="Card" Classes="demo-actor" Padding="16,10" ClipToBounds="True">
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                       Text="傍晚沿着河边的小径，穿过旧车站，去桥头那家书店。"/>
+                        </Border>
+                    </ca:MotionSlot>
+                </Grid>
+
+                <TextBlock Grid.Row="3" Classes="demo-heading" Text="由内容撑开宽度" Margin="0,0,0,10"/>
+                <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8">
+                    <ca:MotionSlot x:Name="LabelSlot" Spec="{StaticResource Slide}">
+                        <Border x:Name="LabelCard" Classes="demo-actor" ClipToBounds="True" Padding="16,8">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <TextBlock Text="桥头书店" FontWeight="SemiBold"/>
+                                <TextBlock Text="滨河路 38 号 · 步行 12 分钟" IsVisible="{Binding Expanded}"/>
+                            </StackPanel>
+                        </Border>
+                    </ca:MotionSlot>
+                    <Border x:Name="TargetMark" Width="3" CornerRadius="1.5" Background="{DynamicResource CatalogMarkerBrush}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <StackPanel Classes="demo-controls">
+            <Button x:Name="Switch" Click="SwitchLayout">切换布局</Button>
+            <TextBlock Classes="demo-caption" VerticalAlignment="Center" Text="竖线标记父级预留的右边界。途中可再次切换。"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -123,7 +123,7 @@
         <Setter Property="Foreground" Value="{DynamicResource CatalogOnActorBrush}" />
     </Style>
 
-    <!-- 参照区域：用于区分的成对容器（同主题色的两种透明度）。:is() 让 Panel 子类（如 LookaheadBox）也命中 -->
+    <!-- :is() includes Panel subclasses such as ConstraintBox in the two reference zones. -->
     <Style Selector="Border.demo-zone-a">
         <Setter Property="Background" Value="{DynamicResource CatalogZoneABrush}" />
     </Style>

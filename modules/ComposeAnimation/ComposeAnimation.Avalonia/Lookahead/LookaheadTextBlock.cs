@@ -12,7 +12,7 @@ namespace ComposeAnimation;
 /// TextBlock with independent target measurement of plain text and formatted inlines.
 /// Actual measurement and rendering remain native.
 /// </summary>
-public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, ILookaheadTargetInvalidationSource
+public class LookaheadTextBlock : TextBlock, ILookaheadLayoutNode, ILookaheadTargetInvalidationSource
 {
     private event EventHandler? TargetMeasureInvalidated;
     private List<InlineCollection>? _collections;
@@ -112,7 +112,7 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
         var p = e.Property;
         if (sender is Control)
         {
-            if (LookaheadMeasure.IsSizeInput(p) || p == BaselineOffsetProperty) InvalidateTargetMeasure();
+            if (ConstrainedMeasure.IsSizeInput(p) || p == BaselineOffsetProperty) InvalidateTargetMeasure();
             return;
         }
         var structureChanged = p == Span.InlinesProperty || p == InlineUIContainer.ChildProperty;
@@ -124,31 +124,35 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
 
     IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Array.Empty<Control>();
 
-    Size ILookaheadConstrainedLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
-        => ((ILookaheadLayoutNode)this).MeasureLookahead(builder, constraints.MaxSize);
-    Size ILookaheadConstrainedLayoutNode.MeasureApproach(LookaheadConstraints constraints)
+    Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
         => MeasureOverride(constraints.MaxSize);
 
     protected override Size MeasureCore(Size availableSize)
-        => LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
+        => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
 
     protected override void ArrangeCore(Rect finalRect)
     {
-        if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+        {
+            Bounds = bounds;
+        }
+        else
+        {
+            base.ArrangeCore(finalRect);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        LookaheadMeasure.Forget(this);
+        ConstrainedMeasure.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, Size available)
+    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
     {
         var padding = UseLayoutRounding
             ? LayoutHelper.RoundLayoutThickness(Padding, LayoutHelper.GetLayoutScale(this)) : Padding;
-        var constraint = available.Deflate(padding);
+        var constraint = constraints.MaxSize.Deflate(padding);
         var properties = new GenericTextRunProperties(
             new Typeface(FontFamily, FontStyle, FontWeight, FontStretch), FontSize,
             TextDecorations, Foreground, fontFeatures: FontFeatures);
@@ -191,7 +195,7 @@ public class LookaheadTextBlock : TextBlock, ILookaheadConstrainedLayoutNode, IL
                 throw new NotSupportedException("Use explicit Width and Height for inline controls, or put " +
                     "the entire TextBlock inside a LookaheadBoundary for native measurement.");
             var size = child.IsVisible
-                ? LookaheadMeasure.Desired(child, new Size(child.Width, child.Height), available, LookaheadMeasure.Margin(child))
+                ? ConstrainedMeasure.NativeDesired(child, new Size(child.Width, child.Height), available, ConstrainedMeasure.Margin(child))
                 : default;
             runs[^1] = new MeasuredInline(size, GetBaselineOffset(child), runs[^1].Properties);
         }

@@ -43,16 +43,17 @@ root.AnimationFailed += (_, failure) => Log(failure.Host, failure.OperationLabel
 
 循环启动后，可以使用 `RunJobs(DispatcherPriority.Render)` 处理动画续体；但这不表示控件或应用的其他功能都不需要较低优先级任务。推进手动时钟只表示帧已送达，仍需处理 Dispatcher 队列；确定性测试还应等待循环订阅下一帧，避免与异步唤醒竞争。外部父 `Transition` 自行管理的循环，其启动上下文由调用方决定。
 
-## `AnimatedContentSize` 在 Lookahead 域中抛 `NotSupportedException`（实验性）
+## A native transition jumps to its destination
 
-预布局需要独立预测子项尺寸。使用默认模板并直接提供能参与目标测量的控件。
-如果内容需要数据模板或任意原生布局，用 `LookaheadBoundary` 包住内部的普通 `ContentControl`。
-边框、内边距和内容对齐可直接设置在 `AnimatedContentSize` 上，见[装饰与迁移](../components/animated-content-size.md#在预布局中使用装饰本轮授权)。
+A [MotionSlot](../components/native-layout.md) starts motion when `LayoutState` changes in the same UI turn as its layout inputs. Move the parent's placement properties, such as `Grid.Column`, onto the slot. Keep the same child and visual parent. A new container placed after a collection change has no previous position. Check whether an ancestor clip hides the moving child.
 
-相关复用与完成通知（普通/lookahead 模式均适用）：
+For [Sheet](../components/sheet.md), keep the bar and the expanded view in one visual tree. Bind `Sheet.IsOpen` on the expanded view and let the sheet manage its visibility. A synchronous button command can launch from the backdrop. Give each part a unique name within its row, the bar and the expanded region. Use `Sheet.OpenFrom` for an explicit source after asynchronous work.
 
-- `ResetAnimation()`：取消动画并忘记上一次尺寸，下一次测量直接初始化到目标值、不触发完成通知。回收复用同一实例展示另一条数据时应调用它；它也允许在出错后重试（普通脱离/重新附加会保留当前尺寸）。
-- `AnimationCompleted` 事件：动画正常结束（`AnimationEndReason.Finished`）时触发，参数 `AnimatedContentSizeChangedEventArgs` 携带 `InitialSize`/`TargetSize`。
+## AnimatedContentSize rejects a template in a predictive tree
+
+[AnimatedContentSize](../components/animated-content-size.md) accepts ordinary templates in native layout. In a predictive tree use its default template with a direct control. Host [padding, borders and alignment](../components/animated-content-size.md#在预布局中使用装饰本轮授权) are supported. To use a data template, put a regular `ContentControl` inside a `LookaheadBoundary`.
+
+Call `ResetAnimation()` when reusing the host for unrelated data. The next measurement initializes the size silently. `AnimationCompleted` reports the initial and target sizes only after a natural completion.
 
 ## `AnimatedContent` 报模板错误
 
@@ -64,17 +65,11 @@ root.AnimationFailed += (_, failure) => Log(failure.Host, failure.OperationLabel
 
 另外：不想要容器尺寸动画时，把 `ContentTransform.SizeTransform` 设为 `null`（例如 C# 里的 `transform.Using(null)`）；省略 `SizeTransform` 则会使用默认的裁剪弹簧尺寸动画，二者含义不同。
 
-## `AnimatedBounds` 抛 `NotSupportedException`（实验性）
+## AnimatedBounds needs a predictive parent
 
-**症状**：`NotSupportedException`：`AnimatedBounds requires a registered target and an ILookaheadPlacementHost parent.`；或 `AnimatedSize requires a participating placement parent in the same lookahead domain.`
+For an existing `Grid` or `StackPanel`, use [MotionSlot](../components/native-layout.md) to animate a child's assigned rectangle. [AnimatedBounds](../components/animated-bounds.md) requires a finite `LookaheadRoot` and a participating chain of parents. It can sit directly under the root. For a stack of predictive children use `LookaheadStackPanel`, or use `ConstraintBox` for overlapping slots.
 
-**原因**：在显式 lookahead 域内，`AnimatedBounds` 的直接父级必须实现 `ILookaheadPlacementHost`。已实现该接口的容器包括 `LookaheadBox`、`LookaheadStackPanel`、`LookaheadScrollViewport`、`LookaheadBoundary`、`LookaheadRoot`、`AnimatedContentSize`（以及 `AnimatedBounds` 自身）等；普通 `Panel`/`StackPanel` 不是。`ParentLayoutMode="AnimatedSize"` 还要求父级在同一 lookahead 域内参与放置。
-
-**解决**：
-
-- 把 `AnimatedBounds` 放进上述 lookahead 容器之一；
-- 需要让普通内容成为目标树端点时，用 `LookaheadBoundary` 包裹它（边界内的 `Child` 仍按普通 Avalonia 布局测量/排列，不缩放、不冻结、不复制）；
-- 需要丢弃当前运动、下次布局直接在目标处初始化时，调用 `AnimatedBounds.ResetAnimation()`。
+A `LookaheadBoundary` closes the predictive tree. Put it **inside** `AnimatedBounds` to host a native panel. With `Reflow="True"`, provide a fixed target width and height, for example via `AnimatedBounds.TargetSize`. For a natural size, use the default mode so the boundary can measure the final content. To clear the current trajectory, call `ResetAnimation()` on the animated host.
 
 ## SharedTransition 不配对或不播放（实验性）
 

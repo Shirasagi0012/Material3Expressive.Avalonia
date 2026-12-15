@@ -7,33 +7,37 @@ using ComposeAnimation.Runtime;
 
 namespace ComposeAnimation.Test;
 
-public class LookaheadAutomaticEntryTest
+public class LookaheadOptInTest
 {
-
-    private sealed class Probe : Control, ILookaheadConstrainedLayoutNode
+    private sealed class Probe : Control, ILookaheadLayoutNode
     {
-        public LookaheadConstraints Target { get; private set; }
-        public LookaheadConstraints Actual { get; private set; }
+        public LayoutConstraints? Target { get; private set; }
+        public LayoutConstraints Actual { get; private set; }
         public IEnumerable<Control> LookaheadChildren => [];
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, Size available) => new(20, 10);
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
+        public Size MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
         {
             Target = constraints;
             return new Size(20, 10);
         }
-        public Size MeasureApproach(LookaheadConstraints constraints)
+        public Size MeasureConstrained(LayoutConstraints constraints)
         {
             Actual = constraints;
             return new Size(20, 10);
         }
         public void ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds) { }
         protected override Size MeasureCore(Size availableSize)
-            => LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
+            => ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
         protected override Size ArrangeOverride(Size finalSize) => finalSize;
         protected override void ArrangeCore(Rect finalRect)
         {
-            if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
-            else base.ArrangeCore(finalRect);
+            if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds))
+            {
+                Bounds = bounds;
+            }
+            else
+            {
+                base.ArrangeCore(finalRect);
+            }
         }
     }
 
@@ -57,10 +61,10 @@ public class LookaheadAutomaticEntryTest
     }
 
     [Fact]
-    public Task FullConstraintMeasure_AtAutomaticEntry_PreservesMinimaInBothPasses() => OnUi(() =>
+    public Task FullConstraintMeasure_PropagatesMinimaWithoutOpeningAPlan() => OnUi(() =>
     {
         var probe = new Probe();
-        var box = new LookaheadBox
+        var box = new ConstraintBox
         {
             PropagateMinConstraints = true,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -69,21 +73,20 @@ public class LookaheadAutomaticEntryTest
             Children = { probe }
         };
         var parent = new Grid { Children = { box } };
-        var constraints = new LookaheadConstraints(120, 180, 80, 120);
+        var constraints = new LayoutConstraints(120, 180, 80, 120);
 
-        Assert.Equal(constraints.MinSize, LookaheadMeasure.Measure(box, constraints));
+        Assert.Equal(constraints.MinSize, ConstrainedMeasure.Measure(box, constraints));
         box.Arrange(new Rect(10, 20, constraints.MaxSize.Width, constraints.MaxSize.Height));
 
-        var snapshot = Lookahead.GetSnapshot(box)!;
-        Assert.Same(snapshot, Lookahead.GetSnapshot(probe));
-        Assert.Equal(constraints, snapshot.Results[box].FullMeasureConstraints);
-        Assert.Equal(constraints, probe.Target);
+        Assert.Null(Lookahead.GetSnapshot(box));
+        Assert.Null(Lookahead.GetSnapshot(probe));
+        Assert.Null(probe.Target);
         Assert.Equal(constraints, probe.Actual);
         Assert.Same(parent, box.Parent);
     });
 
     [Fact]
-    public Task AutomaticEntryPropagatesNestedInsetsAndTracksChangesAtConstantSize() => OnUi(() =>
+    public Task ExplicitRootPropagatesNestedInsetsAndTracksChangesAtConstantSize() => OnUi(() =>
     {
         var leaf = new Probe { UseLayoutRounding = false };
         var size = new LookaheadSize
@@ -92,24 +95,21 @@ public class LookaheadAutomaticEntryTest
             Child = leaf, UseLayoutRounding = false
         };
         var position = new LookaheadPosition { Padding = new Thickness(5, 7), Child = size, UseLayoutRounding = false };
-        var host = new Grid { Children = { position } };
-        var constraints = LookaheadConstraints.Fixed(new Size(100, 64));
-        void Layout()
+        var host = new LookaheadRoot
         {
-            LookaheadMeasure.Measure(position, constraints);
-            position.Arrange(new Rect(10, 20, 100, 64));
-        }
-
-        Layout();
+            Width = 110, Height = 84, Padding = new Thickness(10, 20, 0, 0),
+            Child = position, UseLayoutRounding = false
+        };
+        using var fixture = new Fixture(host);
         var original = Lookahead.GetSnapshot(position)!;
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(84, 42)), leaf.Target);
+        Assert.Equal(LayoutConstraints.Fixed(new Size(84, 42)), leaf.Target);
         Assert.Equal(leaf.Target, leaf.Actual);
         Assert.Equal(new Rect(18, 31, 84, 42), original.Results[leaf].Bounds);
         Assert.Equal(new Rect(3, 4, 84, 42), leaf.Bounds);
         size.Padding = new Thickness(3, 12, 3, 1);
         Assert.Null(Lookahead.GetSnapshot(position));
-        Layout();
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(84, 37)), leaf.Target);
+        fixture.Layout();
+        Assert.Equal(LayoutConstraints.Fixed(new Size(84, 37)), leaf.Target);
         Assert.Equal(leaf.Target, leaf.Actual);
         Assert.Equal(new Rect(18, 39, 84, 37), Lookahead.GetSnapshot(position)!.Results[leaf].Bounds);
         Assert.Equal(new Rect(18, 31, 84, 42), original.Results[leaf].Bounds);
@@ -121,12 +121,12 @@ public class LookaheadAutomaticEntryTest
     {
         var size = new LookaheadSize { Padding = new Thickness(-.1), UseLayoutRounding = true };
         Assert.Throws<ArgumentOutOfRangeException>("padding",
-            () => new LookaheadLayoutBuilder().Measure(size, new Size(10, 20)));
+            () => new LookaheadLayoutBuilder(new LookaheadRoot().Context).Measure(size, LayoutConstraints.AtMost(new Size(10, 20))));
         Assert.Throws<ArgumentOutOfRangeException>("padding", () => BoundsLayout.Padding(size.Padding));
     });
 
     [Fact]
-    public Task RootlessCooperativeTree_UsesOneDomain_ForContainersSizePositionAndScroll() => OnUi(() =>
+    public Task RootlessControls_UseOrdinaryLayoutWithNoPrediction() => OnUi(() =>
     {
         var leaf = new Probe();
         var size = new LookaheadSize { TargetSize = new Size(90, 50), Child = leaf, UseLayoutRounding = false };
@@ -136,7 +136,7 @@ public class LookaheadAutomaticEntryTest
             Width = 140,
             Height = 70,
             CanVerticallyScroll = true,
-            Child = new LookaheadBox { Height = 180, Children = { position }, UseLayoutRounding = false },
+            Child = new ConstraintBox { Height = 180, Children = { position }, UseLayoutRounding = false },
             UseLayoutRounding = false
         };
         var stack = new LookaheadStackPanel
@@ -147,25 +147,28 @@ public class LookaheadAutomaticEntryTest
             UseLayoutRounding = false
         };
 
-        using var fixture = new Fixture(new Border { Child = stack });
+        var clock = new ManualFrameSource();
+        using var fixture = new Fixture(new Border { Child = stack }, clock);
+        Assert.Equal(new Size(90, 50), size.DesiredSize);
+        size.TargetSize = new Size(120, 60);
+        fixture.Layout();
+        Assert.Equal(new Size(120, 60), size.DesiredSize);
+        Assert.Equal(0, clock.PendingFrameCount);
 
-        var snapshot = Lookahead.GetSnapshot(stack)!;
-        Assert.Same(snapshot, Lookahead.GetSnapshot(scroll));
-        Assert.Same(snapshot, Lookahead.GetSnapshot(position));
-        Assert.Same(snapshot, Lookahead.GetSnapshot(size));
-        Assert.Same(snapshot, Lookahead.GetSnapshot(leaf));
-        Assert.Contains(stack, snapshot.Results.Keys);
-        Assert.Contains(scroll, snapshot.Results.Keys);
-        Assert.Contains(position, snapshot.Results.Keys);
-        Assert.Contains(size, snapshot.Results.Keys);
+        foreach (var control in new Control[] { stack, scroll, position, size, leaf })
+        {
+            Assert.Null(Lookahead.GetSnapshot(control));
+            Assert.Null(Lookahead.TargetFor(control));
+        }
+        Assert.Null(leaf.Target);
         Assert.Equal(new Size(140, 70), scroll.Viewport);
         Assert.True(scroll.Extent.Height >= 180);
     });
 
     [Fact]
-    public Task DetachThenJoinExplicitRoot_ReleasesOwnedDomainAndUsesAncestorDomain() => OnUi(() =>
+    public Task MountAndUnmount_OnlyAnExplicitRootSuppliesTargets() => OnUi(() =>
     {
-        var box = new LookaheadBox
+        var box = new ConstraintBox
         {
             Width = 120,
             Height = 80,
@@ -173,8 +176,7 @@ public class LookaheadAutomaticEntryTest
             UseLayoutRounding = false
         };
         using var fixture = new Fixture(box);
-        var local = Lookahead.GetSnapshot(box);
-        Assert.NotNull(local);
+        Assert.Null(Lookahead.GetSnapshot(box));
 
         fixture.Window.Content = null;
         fixture.Layout();
@@ -184,13 +186,19 @@ public class LookaheadAutomaticEntryTest
         fixture.Window.Content = root;
         fixture.Layout();
 
-        Assert.NotSame(local, Lookahead.GetSnapshot(box));
         Assert.Same(root.Snapshot, Lookahead.GetSnapshot(box));
         Assert.Contains(box, root.Snapshot!.Results.Keys);
+        Assert.NotNull(Lookahead.TargetFor(box.Children[0]));
+
+        root.Child = null;
+        fixture.Window.Content = box;
+        fixture.Layout();
+        Assert.Null(Lookahead.GetSnapshot(box));
+        Assert.Null(Lookahead.TargetFor(box.Children[0]));
     });
 
     [Fact]
-    public Task RootlessStack_SizeAndPositionAnimateInsideTheStableAutomaticDomain() => OnUi(() =>
+    public Task Stack_SizeAndPositionShareOneExplicitSnapshot() => OnUi(() =>
     {
         var clock = new ManualFrameSource();
         var spacer = new Border { Width = 1, Height = 20 };
@@ -210,14 +218,13 @@ public class LookaheadAutomaticEntryTest
             UseLayoutRounding = false
         };
 
-
         var stack = new LookaheadStackPanel
         {
             Width = 200,
             Children = { spacer, position },
             UseLayoutRounding = false
         };
-        using var fixture = new Fixture(stack, clock);
+        using var fixture = new Fixture(new LookaheadRoot { Child = stack }, clock);
         var snapshot = Lookahead.GetSnapshot(stack);
         var startSize = size.Bounds.Size;
         var startY = position.Bounds.Y;
@@ -241,5 +248,10 @@ public class LookaheadAutomaticEntryTest
         Assert.InRange(position.Bounds.Y, startY + .01, targetY - .01);
         Assert.Same(target, Lookahead.GetSnapshot(size));
         Assert.NotSame(snapshot, target);
+        clock.AdvanceBy(TimeSpan.FromMilliseconds(50));
+        fixture.Layout();
+        Assert.Equal(targetSize, size.Bounds.Size);
+        Assert.Equal(targetY, position.Bounds.Y);
+        Assert.Equal(0, clock.PendingFrameCount);
     });
 }

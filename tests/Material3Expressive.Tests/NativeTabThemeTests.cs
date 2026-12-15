@@ -226,6 +226,11 @@ public sealed class NativeTabThemeTests
             IndicatorPixel(window, StripIndicator(strip));
             if (rebuildScope) await AnimationScope.Get(StripIndicator(strip).GetVisualParent()!).Diagnostics.EndAsync();
 
+            // A layout pass with the same selected slot must preserve the in-flight spring.
+            strip.InvalidateArrange();
+            Layout(window);
+            Assert.Equal(moving, BoundsIn(StripIndicator(strip), strip));
+
             selection.Tag = 0;
             Layout(window);
             Assert.Same(first, strip.SelectedItem);

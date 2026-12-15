@@ -24,13 +24,16 @@ internal sealed class TabStripIndicator : Decorator
     }
 
     private readonly MatrixTransform _transform = new();
+    private readonly BoundsMotion _bounds;
     private TabStrip? _owner;
-    private AnimationChildScope? _scope;
-    private Animatable<Rect>? _bounds;
     private TemplatedControl? _itemIndicator;
     private IDisposable? _itemOpacity;
     private int _index = -1;
-    private Rect _target;
+
+    public TabStripIndicator()
+    {
+        _bounds = new BoundsMotion(this, UpdateTransform);
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -113,44 +116,38 @@ internal sealed class TabStripIndicator : Decorator
             _itemOpacity = itemIndicator.SetValue(OpacityProperty, 0d, BindingPriority.Animation);
         }
 
-        if (_bounds is null)
-        {
-            _scope = AnimationScope.CreateAttachment(this, "Tab strip indicator");
-            _bounds = new Animatable<Rect>(new RectConverter(), target);
-            _scope.SubscribeValue(_bounds, UpdateTransform);
-        }
-        else if (_target != target)
+        if (_bounds.Target != target)
         {
             var animation = IndicatorAnimation;
-            if (index != _index && animation.IsReady && CanSlide(owner, index, target))
+            if (_bounds.Target is { } previous && index != _index && animation.IsReady &&
+                CanSlide(owner, index, previous, target))
             {
-                var spec = new SpringSpec<Rect>(animation.DampingRatio, animation.Stiffness, new Rect(0.1, 0.1, 0, 0));
-                var bounds = _bounds;
-                var scope = _scope!;
-                _ = scope.Launch(async ct => await bounds.AnimateToAsync(scope, target, spec, cancellationToken: ct),
-                    "Move tab strip indicator");
+                _bounds.Approach(target,
+                    new SpringSpec<Rect>(animation.DampingRatio, animation.Stiffness, new Rect(0.1, 0.1, 0, 0)));
             }
             else
             {
-                _ = _bounds.SnapToAsync(target, _scope!.Lifetime);
+                _bounds.SnapTo(target);
             }
         }
 
         _index = index;
-        _target = target;
-        UpdateTransform(_bounds.Value);
+        UpdateTransform();
         indicator.Opacity = 1;
     }
 
-    private bool CanSlide(TabStrip owner, int index, Rect target)
+    private bool CanSlide(TabStrip owner, int index, Rect previous, Rect target)
     {
         // Use the laid-out geometry. A column of tabs can slide vertically. Between
         // rows with side-by-side tabs, jump even when both targets start at the same X.
-        if (SharesRow(_target, target)) return true;
+        if (SharesRow(previous, target))
+        {
+            return true;
+        }
         // A horizontal WrapPanel can have one tab per row and look like a column.
         if (owner.ItemsPanelRoot is WrapPanel { Orientation: Orientation.Horizontal }) return false;
-        return _target.Left < target.Right && target.Left < _target.Right &&
-            !HasRowNeighbor(_index, _target) && !HasRowNeighbor(index, target);
+        return previous.Left < target.Right && target.Left < previous.Right &&
+            !HasRowNeighbor(_index, previous) && !HasRowNeighbor(index, target);
 
         bool HasRowNeighbor(int position, Rect bounds) =>
             IsRowNeighbor(position - 1, bounds) || IsRowNeighbor(position + 1, bounds);
@@ -175,9 +172,12 @@ internal sealed class TabStripIndicator : Decorator
         return false;
     }
 
-    private void UpdateTransform(Rect bounds)
+    private void UpdateTransform()
     {
-        if (Child is not { Bounds.Width: > 0 } indicator) return;
+        if (_bounds.Value is not { } bounds || Child is not { Bounds.Width: > 0 } indicator)
+        {
+            return;
+        }
 
         var width = Math.Max(0, bounds.Width) / indicator.Bounds.Width;
         _transform.Matrix = new Matrix(width, 0, 0, 1, bounds.Left, bounds.Bottom - indicator.Bounds.Height);
@@ -188,9 +188,7 @@ internal sealed class TabStripIndicator : Decorator
         _itemOpacity?.Dispose();
         _itemOpacity = null;
         _itemIndicator = null;
-        _scope?.Dispose();
-        _scope = null;
-        _bounds = null;
+        _bounds.Reset();
         if (Child is { } indicator) indicator.Opacity = 0;
     }
 }

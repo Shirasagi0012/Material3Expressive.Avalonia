@@ -9,13 +9,13 @@ namespace ComposeAnimation.Test;
 public class LookaheadConstraintProtocolTest
 {
 
-    private class Probe : Control, ILookaheadConstrainedLayoutNode
+    private class Probe : Control, ILookaheadLayoutNode
     {
         public int ActualMeasures { get; private set; }
         public int TargetMeasures { get; private set; }
         public Size LastMaximum { get; private set; }
-        public LookaheadConstraints LastFull { get; private set; }
-        public LookaheadConstraints LastTarget { get; private set; }
+        public LayoutConstraints LastFull { get; private set; }
+        public LayoutConstraints LastTarget { get; private set; }
         public Size Natural { get; set; } = new(30, 20);
         public bool Throw { get; set; }
         public bool Bridge { get; set; } = true;
@@ -27,15 +27,14 @@ public class LookaheadConstraintProtocolTest
             VerticalAlignment = VerticalAlignment.Top;
         }
         public IEnumerable<Control> LookaheadChildren => [];
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, Size available) => Natural;
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, LookaheadConstraints constraints)
+        public Size MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
         {
             TargetMeasures++;
             LastTarget = constraints;
             return Natural;
         }
         public void ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds) { }
-        public Size MeasureApproach(LookaheadConstraints constraints)
+        public Size MeasureConstrained(LayoutConstraints constraints)
         {
             LastFull = constraints;
             return MeasureOverride(constraints.MaxSize);
@@ -48,44 +47,65 @@ public class LookaheadConstraintProtocolTest
             return Natural;
         }
         protected override Size MeasureCore(Size availableSize)
-            => Bridge && LookaheadMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
+            => Bridge && ConstrainedMeasure.TryMeasureCore(this, availableSize, out var desired) ? desired : base.MeasureCore(availableSize);
         protected override Size ArrangeOverride(Size finalSize) => BadArrange ? default : finalSize;
         protected override void ArrangeCore(Rect finalRect)
         {
-            if (LookaheadMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
+            if (ConstrainedMeasure.TryArrangeCore(this, finalRect, ArrangeOverride, out var bounds)) Bounds = bounds;
             else base.ArrangeCore(finalRect);
         }
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
-            LookaheadMeasure.Forget(this);
+            ConstrainedMeasure.Forget(this);
             base.OnDetachedFromVisualTree(e);
         }
     }
 
-    // A consumer of the public protocol, not a production constraint widget. Null selects native layout.
-    private sealed class ConstraintHost : Decorator, ILookaheadLayoutNode, ILookaheadPlacementHost
+    private sealed class ConstraintHost : LookaheadDecorator
     {
-        public static readonly StyledProperty<LookaheadConstraints?> ConstraintsProperty =
-            AvaloniaProperty.Register<ConstraintHost, LookaheadConstraints?>(nameof(Constraints));
-        public LookaheadConstraints? Constraints { get => GetValue(ConstraintsProperty); set => SetValue(ConstraintsProperty, value); }
-        private LookaheadConstraints? _approach;
-        public void SetApproach(LookaheadConstraints constraints) { _approach = constraints; InvalidateMeasure(); }
-        static ConstraintHost() => AffectsMeasure<ConstraintHost>(ConstraintsProperty);
-        public IEnumerable<Control> LookaheadChildren => Child is { } child ? [child] : [];
-        public IEnumerable<AvaloniaProperty> LookaheadProperties => [ConstraintsProperty];
-        private LookaheadConstraints Effective(Size available) => LookaheadConstraints.AtMost(available).Constrain(Constraints!.Value);
-        protected override Size MeasureOverride(Size availableSize) => Child is not { } child ? default : Constraints is not null
-            ? LookaheadMeasure.Measure(child, _approach ?? Effective(availableSize)) : LookaheadMeasure.Measure(child, availableSize);
-        public Size MeasureLookahead(LookaheadLayoutBuilder builder, Size available) => Child is not { } child ? default : Constraints is not null
-            ? builder.Measure(child, Effective(available)) : builder.Measure(child, available);
-        public void ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
+        public static readonly StyledProperty<LayoutConstraints?> ConstraintsProperty =
+            AvaloniaProperty.Register<ConstraintHost, LayoutConstraints?>(nameof(Constraints));
+
+        static ConstraintHost()
         {
-            if (Child is { } child) builder.Place(child, bounds);
+            AffectsMeasure<ConstraintHost>(ConstraintsProperty);
         }
-        protected override Size ArrangeOverride(Size finalSize)
+
+        public LayoutConstraints? Constraints
         {
-            if (Child is { } child) LookaheadPlacement.ArrangeChild(this, child, new Rect(finalSize));
-            return finalSize;
+            get => GetValue(ConstraintsProperty);
+            set => SetValue(ConstraintsProperty, value);
+        }
+
+        private LayoutConstraints? _sample;
+
+        protected override IEnumerable<AvaloniaProperty> LookaheadProperties => [ConstraintsProperty];
+
+        public void SetApproach(LayoutConstraints sample)
+        {
+            _sample = sample;
+            Lookahead.InvalidateApproachMeasure(this);
+        }
+
+        protected override LookaheadMeasureResult MeasureLayout(
+            LookaheadMeasureContext context, LayoutConstraints constraints) =>
+            MeasureChild(context, constraints, Constraints);
+
+        protected override LookaheadMeasureResult MeasureApproach(
+            LookaheadMeasureContext context, LayoutConstraints constraints) =>
+            MeasureChild(context, constraints, _sample ?? Constraints);
+
+        private LookaheadMeasureResult MeasureChild(
+            LookaheadMeasureContext context, LayoutConstraints constraints, LayoutConstraints? request)
+        {
+            if (Child == null)
+            {
+                return context.Layout(constraints.MinSize);
+            }
+            var input = request is { } value ? constraints.Constrain(value) : constraints.Loosen();
+            var child = context.Measure(Child, input);
+            return context.Layout(constraints.Constrain(child.DesiredSize), placement =>
+                placement.Arrange(child, new Rect(placement.FinalSize)));
         }
     }
 
@@ -112,9 +132,9 @@ public class LookaheadConstraintProtocolTest
         var probe = new Probe();
         var size = new LookaheadSize { Child = probe, UseLayoutRounding = false, Padding = new Thickness(padding),
             TargetSize = new Size(80, 60), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        var input = new LookaheadConstraints(70, 120, 40, 100);
+        var input = new LayoutConstraints(70, 120, 40, 100);
         using var f = new Fixture(new ConstraintHost { Constraints = input, Child = size });
-        var expected = LookaheadConstraints.Fixed(new Size(80, 60).Deflate(size.Padding));
+        var expected = LayoutConstraints.Fixed(new Size(80, 60).Deflate(size.Padding));
         Assert.Equal(expected, probe.LastTarget);
         Assert.Equal(expected, probe.LastFull);
         Assert.Equal(expected.MaxSize, probe.Bounds.Size);
@@ -126,9 +146,9 @@ public class LookaheadConstraintProtocolTest
     {
         var probe = new Probe();
         var position = new LookaheadPosition { Child = probe, UseLayoutRounding = false, Padding = new Thickness(5, 7, 8, 9) };
-        var input = new LookaheadConstraints(70, 120, 40, 100);
+        var input = new LayoutConstraints(70, 120, 40, 100);
         using var f = new Fixture(new ConstraintHost { Constraints = input, Child = position });
-        var expected = new LookaheadConstraints(57, 107, 24, 84);
+        var expected = new LayoutConstraints(57, 107, 24, 84);
         Assert.Equal(expected, probe.LastTarget);
         Assert.Equal(expected, probe.LastFull);
         Assert.Equal(input.MinSize, position.DesiredSize);
@@ -139,23 +159,22 @@ public class LookaheadConstraintProtocolTest
     public Task TargetPass_IsIndependentAndPublishesFullConstraints() => OnUi(() =>
     {
         var probe = new Probe();
-        LookaheadMeasure.Measure(probe, new Size(300, 200));
+        ConstrainedMeasure.Measure(probe, new Size(300, 200));
         probe.Arrange(new Rect(probe.DesiredSize));
         var bounds = probe.Bounds;
         var desired = probe.DesiredSize;
-        var builder = new LookaheadLayoutBuilder();
-        var constraints = LookaheadConstraints.Fixed(new Size(120, 100));
+        var builder = new LookaheadLayoutBuilder(new LookaheadRoot().Context);
+        var constraints = LayoutConstraints.Fixed(new Size(120, 100));
         Assert.Equal(new Size(120, 100), builder.Measure(probe, constraints));
         builder.Place(probe, new Rect(10, 20, 200, 200));
         var snapshot = builder.Build(1, new Size(200, 200));
-        Assert.Equal(constraints, snapshot.Results[probe].FullMeasureConstraints);
-        Assert.Equal(constraints.MaxSize, snapshot.Results[probe].MeasureConstraints);
+        Assert.Equal(constraints, snapshot.Results[probe].Constraints);
         Assert.Equal(new Rect(10, 20, 120, 100), snapshot.Results[probe].Bounds);
         Assert.Equal(bounds, probe.Bounds);
         Assert.Equal(desired, probe.DesiredSize);
         Assert.Equal(1, probe.ActualMeasures);
         Assert.Equal(1, probe.TargetMeasures);
-        LookaheadMeasure.Measure(probe, constraints);
+        ConstrainedMeasure.Measure(probe, constraints);
         probe.Arrange(new Rect(10, 20, 200, 200));
         Assert.Equal(snapshot.Results[probe].Bounds, probe.Bounds);
     });
@@ -164,18 +183,18 @@ public class LookaheadConstraintProtocolTest
     public Task MinimumOnlyChanges_InvalidateNativeCache_AndNativeModeClearsThem() => OnUi(() =>
     {
         var probe = new Probe();
-        var first = new LookaheadConstraints(100, 300, 80, 200);
-        var second = new LookaheadConstraints(180, 300, 120, 200);
-        Assert.Equal(new Size(100, 80), LookaheadMeasure.Measure(probe, first));
-        LookaheadMeasure.Measure(probe, first);
+        var first = new LayoutConstraints(100, 300, 80, 200);
+        var second = new LayoutConstraints(180, 300, 120, 200);
+        Assert.Equal(new Size(100, 80), ConstrainedMeasure.Measure(probe, first));
+        ConstrainedMeasure.Measure(probe, first);
         Assert.Equal(1, probe.ActualMeasures);
-        Assert.Equal(new Size(180, 120), LookaheadMeasure.Measure(probe, second));
+        Assert.Equal(new Size(180, 120), ConstrainedMeasure.Measure(probe, second));
         Assert.Equal(2, probe.ActualMeasures);
         Assert.Equal(second, probe.LastFull);
-        Assert.Equal(probe.Natural, LookaheadMeasure.Measure(probe, second.MaxSize));
+        Assert.Equal(probe.Natural, ConstrainedMeasure.Measure(probe, second.MaxSize));
         Assert.Equal(3, probe.ActualMeasures);
-        Assert.Null(LookaheadMeasure.ActualConstraints(probe));
-        Assert.Equal(new Size(100, 80), LookaheadMeasure.Measure(probe, first));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(probe));
+        Assert.Equal(new Size(100, 80), ConstrainedMeasure.Measure(probe, first));
         Assert.Equal(4, probe.ActualMeasures);
     });
 
@@ -185,15 +204,15 @@ public class LookaheadConstraintProtocolTest
         var probe = new Probe { Width = 300, MinHeight = 150, MaxHeight = 100 };
         var propertyChanges = new List<AvaloniaProperty>();
         probe.PropertyChanged += (_, e) => propertyChanges.Add(e.Property);
-        var fixedSize = LookaheadConstraints.Fixed(new Size(120, 80));
-        LookaheadMeasure.Measure(probe, fixedSize);
+        var fixedSize = LayoutConstraints.Fixed(new Size(120, 80));
+        ConstrainedMeasure.Measure(probe, fixedSize);
         probe.Arrange(new Rect(fixedSize.MaxSize));
         Assert.Equal(fixedSize, probe.LastFull);
         Assert.Equal(fixedSize.MaxSize, probe.Bounds.Size);
         Assert.Equal(300, probe.Width);
         Assert.DoesNotContain(Layoutable.WidthProperty, propertyChanges);
         Assert.DoesNotContain(Layoutable.MinHeightProperty, propertyChanges);
-        LookaheadMeasure.Measure(probe, fixedSize.MaxSize); // identical native cache key, different mode
+        ConstrainedMeasure.Measure(probe, fixedSize.MaxSize); // identical native cache key, different mode
         probe.Arrange(new Rect(fixedSize.MaxSize));
         Assert.Equal(new Size(300, 150), probe.LastMaximum);
         Assert.Equal(new Size(300, 150), probe.Bounds.Size);
@@ -205,8 +224,8 @@ public class LookaheadConstraintProtocolTest
     public Task BoxConsumesOrPropagatesMinima_InBothPasses(bool propagate) => OnUi(() =>
     {
         var probe = new Probe();
-        var box = new LookaheadBox { PropagateMinConstraints = propagate, UseLayoutRounding = false, Children = { probe } };
-        var constraints = LookaheadConstraints.Fixed(new Size(200, 140));
+        var box = new ConstraintBox { PropagateMinConstraints = propagate, UseLayoutRounding = false, Children = { probe } };
+        var constraints = LayoutConstraints.Fixed(new Size(200, 140));
         var host = new ConstraintHost { Child = box, Constraints = constraints };
         using var f = new Fixture(host);
         Assert.Equal(propagate ? constraints : constraints.Loosen(), probe.LastFull);
@@ -225,9 +244,9 @@ public class LookaheadConstraintProtocolTest
     {
         var probe = new Probe();
         var stack = new LookaheadStackPanel { Orientation = orientation, Children = { probe }, UseLayoutRounding = false };
-        using var f = new Fixture(new ConstraintHost { Child = stack, Constraints = LookaheadConstraints.Fixed(new Size(200, 140)) });
-        var expected = orientation == Orientation.Vertical ? new LookaheadConstraints(0, 200, 0, double.PositiveInfinity)
-            : new LookaheadConstraints(0, double.PositiveInfinity, 0, 140);
+        using var f = new Fixture(new ConstraintHost { Child = stack, Constraints = LayoutConstraints.Fixed(new Size(200, 140)) });
+        var expected = orientation == Orientation.Vertical ? new LayoutConstraints(0, 200, 0, double.PositiveInfinity)
+            : new LayoutConstraints(0, double.PositiveInfinity, 0, 140);
         Assert.Equal(expected, probe.LastFull);
         Assert.Equal(expected, probe.LastTarget);
         Assert.Equal(new Size(200, 140), stack.Bounds.Size);
@@ -252,20 +271,20 @@ public class LookaheadConstraintProtocolTest
             Text = "Actual text must wrap at the constrained width even with a larger local Width.",
             Width = 300, TextWrapping = TextWrapping.Wrap, FontSize = 16, UseLayoutRounding = false
         };
-        var host = new ConstraintHost { Child = text, Constraints = LookaheadConstraints.Fixed(new Size(120, 180)) };
+        var host = new ConstraintHost { Child = text, Constraints = LayoutConstraints.Fixed(new Size(120, 180)) };
         using var f = new Fixture(host);
         Assert.Equal(new Size(120, 180), text.ActualMaximum);
         Assert.Equal(new Size(120, 180), text.Bounds.Size);
         Assert.Equal(300, text.Width);
         var lines = text.TextLayout.TextLines.Count;
-        host.Constraints = LookaheadConstraints.Fixed(new Size(240, 180)); f.Layout();
+        host.Constraints = LayoutConstraints.Fixed(new Size(240, 180)); f.Layout();
         Assert.Equal(new Size(240, 180), text.ActualMaximum);
         Assert.True(text.TextLayout.TextLines.Count < lines);
         Assert.Equal(f.Root.Snapshot!.Results[text].Bounds, f.Actual(text));
         host.Constraints = null; f.Layout();
         Assert.Equal(300, text.ActualMaximum.Width);
         Assert.Equal(300, text.Bounds.Width);
-        Assert.Null(f.Root.Snapshot!.Results[text].FullMeasureConstraints);
+        Assert.Equal(300, f.Root.Snapshot!.Results[text].Constraints.MaxWidth);
     });
 
     [Fact]
@@ -276,7 +295,7 @@ public class LookaheadConstraintProtocolTest
             Margin = new Thickness(3.5, 4.5), HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom, UseLayoutRounding = true
         };
-        var constraints = LookaheadConstraints.Fixed(new Size(150.25, 100.25));
+        var constraints = LayoutConstraints.Fixed(new Size(150.25, 100.25));
         using var f = new Fixture(new ConstraintHost { Child = probe, Constraints = constraints });
         Assert.Equal(constraints.MaxSize, probe.DesiredSize);
         Assert.Equal(f.Root.Snapshot!.Results[probe].Bounds, f.Actual(probe));
@@ -285,11 +304,47 @@ public class LookaheadConstraintProtocolTest
         Assert.Equal(f.Root.Snapshot.Results[probe].Bounds, f.Actual(probe));
     });
 
+    [Theory]
+    [InlineData(BoundsParentLayoutMode.AnimatedSize)]
+    [InlineData(BoundsParentLayoutMode.TargetSize)]
+    public Task FirstBoundsMeasurement_RespectsParentMinimaAndMarginsBeforeAndAfterChildRemeasure(
+        BoundsParentLayoutMode mode) => OnUi(() =>
+    {
+        var content = new Probe();
+        var card = new AnimatedBounds
+        {
+            Child = content,
+            TargetSize = new Size(20, 10),
+            Margin = new Thickness(5, 3),
+            ParentLayoutMode = mode,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        var request = new LayoutConstraints(100, 160, 80, 120);
+        using var fixture = new Fixture(new ConstraintHost { Child = card, Constraints = request });
+        var target = fixture.Root.Snapshot!;
+        var expected = new Rect(5, 3, 90, 74);
+
+        Assert.Equal(request.MinSize, card.DesiredSize);
+        Assert.Equal(request.MinSize, target.Results[card].DesiredSize);
+        Assert.Equal(expected, target.Results[card].Bounds);
+        Assert.Equal(expected, card.CurrentBounds);
+        Assert.Equal(LayoutConstraints.Fixed(expected.Size), content.LastFull);
+
+        content.InvalidateMeasure();
+        content.Measure(expected.Size);
+        fixture.Layout();
+        Assert.Same(target, fixture.Root.Snapshot);
+        Assert.Equal(LayoutConstraints.Fixed(expected.Size), content.LastFull);
+        Assert.Equal(expected, fixture.Actual(content));
+        Assert.False(card.IsRunning);
+    });
+
     [Fact]
     public Task LeavingRootAndChangingParent_ClearConstraintState() => OnUi(() =>
     {
         var probe = new Probe { Width = 300 };
-        var host = new ConstraintHost { Child = probe, Constraints = LookaheadConstraints.Fixed(new Size(120, 100)) };
+        var host = new ConstraintHost { Child = probe, Constraints = LayoutConstraints.Fixed(new Size(120, 100)) };
         using var f = new Fixture(host);
         Assert.Equal(120, probe.Bounds.Width);
         host.Child = null; f.Layout();
@@ -297,84 +352,115 @@ public class LookaheadConstraintProtocolTest
         f.Window.Content = native; f.Layout();
         Assert.Equal(300, probe.LastMaximum.Width);
         Assert.Equal(300, probe.Bounds.Width);
-        Assert.Null(LookaheadMeasure.ActualConstraints(probe));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(probe));
     });
 
     [Fact]
-    public Task LegacyFallbackIsExplicit_AndCannotSilentlyDropMinimumConstraints() => OnUi(() =>
+    public Task OpaqueLeaves_RequireExplicitFallbackAndLooseMinima() => OnUi(() =>
     {
         var leaf = new Border { Width = 50, Height = 30 };
-        var full = LookaheadConstraints.Fixed(new Size(100, 80));
-        Assert.Throws<NotSupportedException>(() => LookaheadMeasure.Measure(leaf, full));
-        Assert.Throws<NotSupportedException>(() => LookaheadMeasure.MeasureChild(leaf, full));
-        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder().Measure(leaf, full));
-        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder().MeasureChild(leaf, full));
-        var builder = new LookaheadLayoutBuilder();
-        Assert.Equal(builder.MeasureChild(leaf, full.Loosen()), LookaheadMeasure.MeasureChild(leaf, full.Loosen()));
-        Assert.Null(builder.Build(1, full.MaxSize).Results[leaf].FullMeasureConstraints);
+        var full = LayoutConstraints.Fixed(new Size(100, 80));
+        Assert.Throws<NotSupportedException>(() => ConstrainedMeasure.Measure(leaf, full));
+        Assert.Throws<NotSupportedException>(() => ConstrainedMeasure.MeasureChild(leaf, full));
+        var root = new LookaheadRoot { Child = leaf };
+        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder(root.Context).Measure(leaf, full));
+        Assert.Throws<NotSupportedException>(() => new LookaheadLayoutBuilder(root.Context).MeasureChild(leaf, full));
+        var builder = new LookaheadLayoutBuilder(root.Context);
+        Assert.Equal(builder.MeasureChild(leaf, full.Loosen()), ConstrainedMeasure.MeasureChild(leaf, full.Loosen()));
+        builder.Place(leaf, new Rect(full.MaxSize));
+        var result = builder.Build(1, full.MaxSize).Results[leaf];
+        Assert.Equal(LayoutConstraints.Fixed(new Size(50, 30)), result.Constraints);
+        Assert.Equal(new Size(50, 30), result.Bounds.Size);
+    });
+
+    [Fact]
+    public Task SameMaximumRemeasurePreservesMinimaUntilANativeRequest() => OnUi(() =>
+    {
+        var entry = new LookaheadSize { Child = new Probe(), UseLayoutRounding = false };
+        var incoming = new LayoutConstraints(100, 160, 80, 120);
+        entry.TargetSize = new Size(20, 10);
+        Assert.Equal(incoming.MinSize, ConstrainedMeasure.Measure(entry, incoming));
+        entry.Arrange(new Rect(incoming.MaxSize));
+        entry.TargetSize = new Size(30, 20);
+        Assert.Equal(incoming.MinSize, ConstrainedMeasure.Measure(entry, incoming));
+        entry.Arrange(new Rect(incoming.MaxSize));
+        Assert.Equal(incoming, ConstrainedMeasure.ActualConstraints(entry));
+        Assert.Null(Lookahead.GetSnapshot(entry));
+
+        // A layout manager can also remeasure the entry directly at the same maximum.
+        entry.TargetSize = new Size(40, 30);
+        entry.Measure(incoming.MaxSize);
+        Assert.Equal(incoming.MinSize, entry.DesiredSize);
+        entry.Measure(new Size(180, 140));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(entry));
+        entry.Measure(incoming.MaxSize);
+        Assert.Equal(new Size(40, 30), entry.DesiredSize);
+        Assert.Equal(incoming.MinSize, ConstrainedMeasure.Measure(entry, incoming));
+        Assert.Equal(new Size(40, 30), ConstrainedMeasure.Measure(entry, incoming.MaxSize));
     });
 
     [Fact]
     public Task RepeatedMeasurementMustStillForwardTheConstraintBridge() => OnUi(() =>
     {
         var probe = new Probe();
-        var full = LookaheadConstraints.Fixed(new Size(100, 80));
-        Assert.Equal(full.MinSize, LookaheadMeasure.Measure(probe, full));
+        var full = LayoutConstraints.Fixed(new Size(100, 80));
+        Assert.Equal(full.MinSize, ConstrainedMeasure.Measure(probe, full));
         probe.Bridge = false;
         probe.InvalidateMeasure();
-        Assert.Throws<InvalidOperationException>(() => LookaheadMeasure.Measure(probe, full));
+        Assert.Throws<InvalidOperationException>(() => ConstrainedMeasure.Measure(probe, full));
         Assert.False(probe.IsMeasureValid);
-        Assert.Null(LookaheadMeasure.ActualConstraints(probe));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(probe));
     });
 
     [Fact]
     public Task ExceptionsAndMissingBridge_DoNotLeaveValidCacheOrLeakedConstraints() => OnUi(() =>
     {
         var probe = new Probe { Throw = true };
-        var constraints = LookaheadConstraints.Fixed(new Size(100, 80));
-        Assert.Throws<InvalidOperationException>(() => LookaheadMeasure.Measure(probe, constraints));
+        var constraints = LayoutConstraints.Fixed(new Size(100, 80));
+        Assert.Throws<InvalidOperationException>(() => ConstrainedMeasure.Measure(probe, constraints));
         Assert.False(probe.IsMeasureValid);
-        Assert.Null(LookaheadMeasure.ActualConstraints(probe));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(probe));
         probe.Throw = false;
-        Assert.Equal(constraints.MaxSize, LookaheadMeasure.Measure(probe, constraints));
+        Assert.Equal(constraints.MaxSize, ConstrainedMeasure.Measure(probe, constraints));
         Assert.Equal(2, probe.ActualMeasures);
         var broken = new Probe { Bridge = false };
-        Assert.Throws<InvalidOperationException>(() => LookaheadMeasure.Measure(broken, constraints));
+        Assert.Throws<InvalidOperationException>(() => ConstrainedMeasure.Measure(broken, constraints));
         Assert.False(broken.IsMeasureValid);
-        Assert.Null(LookaheadMeasure.ActualConstraints(broken));
+        Assert.Null(ConstrainedMeasure.ActualConstraints(broken));
     });
 
     [Fact]
     public Task HiddenAndNonFiniteMeasurement_DoNotInventValidGeometry() => OnUi(() =>
     {
-        var constraints = LookaheadConstraints.Fixed(new Size(100, 80));
+        var constraints = LayoutConstraints.Fixed(new Size(100, 80));
         var probe = new Probe { IsVisible = false };
-        Assert.Equal(default, LookaheadMeasure.Measure(probe, constraints));
-        Assert.Equal(default, new LookaheadLayoutBuilder().Measure(probe, constraints));
+        Assert.Equal(default, ConstrainedMeasure.Measure(probe, constraints));
+        var root = new LookaheadRoot { Child = probe };
+        Assert.Equal(default, new LookaheadLayoutBuilder(root.Context).Measure(probe, constraints));
         probe.IsVisible = true;
         probe.Natural = new Size(double.PositiveInfinity, 10);
-        Assert.Throws<InvalidOperationException>(() => LookaheadMeasure.Measure(probe, constraints));
-        Assert.Throws<InvalidOperationException>(() => new LookaheadLayoutBuilder().Measure(probe, constraints));
+        Assert.Throws<InvalidOperationException>(() => ConstrainedMeasure.Measure(probe, constraints));
+        Assert.Throws<InvalidOperationException>(() => new LookaheadLayoutBuilder(root.Context).Measure(probe, constraints));
         probe.Natural = new Size(20, 10);
-        Assert.Equal(constraints.MaxSize, LookaheadMeasure.Measure(probe, constraints));
+        Assert.Equal(constraints.MaxSize, ConstrainedMeasure.Measure(probe, constraints));
     });
 
     [Fact]
     public Task ActualMinimumSamples_DoNotDirtyTargetSnapshot() => OnUi(() =>
     {
         var probe = new Probe();
-        var target = new LookaheadConstraints(200, 300, 140, 200);
+        var target = new LayoutConstraints(200, 300, 140, 200);
         var host = new ConstraintHost { Child = probe, Constraints = target };
         using var f = new Fixture(host);
         var snapshot = f.Root.Snapshot!;
         var predictions = probe.TargetMeasures;
-        host.SetApproach(new LookaheadConstraints(100, 300, 80, 200)); f.Layout();
+        host.SetApproach(new LayoutConstraints(100, 300, 80, 200)); f.Layout();
         Assert.Equal(new Size(100, 80), probe.DesiredSize);
-        host.SetApproach(new LookaheadConstraints(150, 300, 100, 200)); f.Layout();
+        host.SetApproach(new LayoutConstraints(150, 300, 100, 200)); f.Layout();
         Assert.Equal(new Size(150, 100), probe.DesiredSize);
         Assert.Same(snapshot, f.Root.Snapshot);
         Assert.Equal(predictions, probe.TargetMeasures);
-        Assert.Equal(target, snapshot.Results[probe].FullMeasureConstraints);
+        Assert.Equal(target, snapshot.Results[probe].Constraints);
         host.SetApproach(target); f.Layout();
         Assert.Equal(snapshot.Results[probe].Bounds, f.Actual(probe));
     });
@@ -383,14 +469,14 @@ public class LookaheadConstraintProtocolTest
     public Task DirectFrameworkRemeasureFailureAndArrangeFailure_LeaveInvalidCaches() => OnUi(() =>
     {
         var probe = new Probe();
-        var constraints = LookaheadConstraints.Fixed(new Size(100, 80));
-        LookaheadMeasure.Measure(probe, constraints);
+        var constraints = LayoutConstraints.Fixed(new Size(100, 80));
+        ConstrainedMeasure.Measure(probe, constraints);
         probe.Throw = true;
         probe.InvalidateMeasure();
         Assert.Throws<InvalidOperationException>(() => probe.Measure(constraints.MaxSize));
         Assert.False(probe.IsMeasureValid);
         probe.Throw = false;
-        LookaheadMeasure.Measure(probe, constraints);
+        ConstrainedMeasure.Measure(probe, constraints);
         probe.Arrange(new Rect(constraints.MaxSize));
         probe.BadArrange = true;
         probe.InvalidateArrange();

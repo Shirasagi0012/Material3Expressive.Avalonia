@@ -13,16 +13,16 @@ namespace Catalog.Demos.Reparent;
 /// 运行中的控件在两个容器间直接移动（普通 Remove/Add，不重建页面、不走 MoveContent）：
 /// 每个容器拥有自己的 Get Scope，移动使宿主 Scope 重建，在途动画在新 Scope 中恢复（D17）。
 /// </summary>
-[Demo("reparent/live", Title = "运行中换父级", Page = "布局动画", PageOrder = 3, Order = 7)]
+[Demo("reparent/live", Title = "运行中换父级", Page = "预测布局", PageOrder = 6, Order = 7, Experimental = true)]
 public sealed class LiveReparentDemo : DemoControlBase
 {
-    // 三行结构相同：共享 LookaheadBox 内的两个 LookaheadBox 容器，移动的控件外包 AnimatedBounds，换容器时位置随之飞行。
-    private readonly LookaheadBox _visibilityLeft = BoundsZone("demo-zone-a", HorizontalAlignment.Left);
-    private readonly LookaheadBox _visibilityRight = BoundsZone("demo-zone-b", HorizontalAlignment.Right);
-    private readonly LookaheadBox _sizeLeft = BoundsZone("demo-zone-a", HorizontalAlignment.Left);
-    private readonly LookaheadBox _sizeRight = BoundsZone("demo-zone-b", HorizontalAlignment.Right);
-    private readonly LookaheadBox _boundsLeft = BoundsZone("demo-zone-a", HorizontalAlignment.Left);
-    private readonly LookaheadBox _boundsRight = BoundsZone("demo-zone-b", HorizontalAlignment.Right);
+    // In each row, AnimatedBounds moves the control between two ConstraintBox containers.
+    private readonly ConstraintBox _visibilityLeft = BoundsZone("demo-zone-a", HorizontalAlignment.Left);
+    private readonly ConstraintBox _visibilityRight = BoundsZone("demo-zone-b", HorizontalAlignment.Right);
+    private readonly ConstraintBox _sizeLeft = BoundsZone("demo-zone-a", HorizontalAlignment.Left);
+    private readonly ConstraintBox _sizeRight = BoundsZone("demo-zone-b", HorizontalAlignment.Right);
+    private readonly ConstraintBox _boundsLeft = BoundsZone("demo-zone-a", HorizontalAlignment.Left);
+    private readonly ConstraintBox _boundsRight = BoundsZone("demo-zone-b", HorizontalAlignment.Right);
     private readonly AnimatedVisibility _visibility;
     private readonly AnimatedBounds _visibilityMover;
     private readonly AnimatedContentSize _size;
@@ -85,16 +85,16 @@ public sealed class LiveReparentDemo : DemoControlBase
         Child = new LookaheadBoundary { Child = child },
     };
 
-    private static LookaheadBox BoundsZone(string zoneClass, HorizontalAlignment alignment) => new()
+    private static ConstraintBox BoundsZone(string zoneClass, HorizontalAlignment alignment) => new()
     {
         Classes = { zoneClass }, Width = 300, Height = 150, HorizontalAlignment = alignment, VerticalAlignment = VerticalAlignment.Top,
     };
 
-    // 两个容器位于同一 LookaheadBox 坐标空间，AnimatedBounds 才能在换容器时从旧位置飞到新位置。
-    private static Border Stage(LookaheadBox left, LookaheadBox right) => new()
+    // Both containers share a LookaheadRoot, so the moving node retains a common coordinate space.
+    private static Border Stage(ConstraintBox left, ConstraintBox right) => new()
     {
         Classes = { "demo-stage" }, Padding = new Thickness(0), Height = 160, MinWidth = 640,
-        Child = new LookaheadBox { Children = { new LookaheadBox { Children = { left, right } } } },
+        Child = new LookaheadRoot { Child = new ConstraintBox { Children = { left, right } } },
     };
 
     private IBrush? Brush(string key) => this.TryFindResource(key, out var value) ? value as IBrush : Brushes.LightSteelBlue;
@@ -103,14 +103,14 @@ public sealed class LiveReparentDemo : DemoControlBase
     private void MoveSize() => Move(_sizeMover, _sizeLeft, _sizeRight);
     private void MoveBounds() => Move(_bounds, _boundsLeft, _boundsRight);
 
-    private static void Move(AnimatedBounds mover, LookaheadBox left, LookaheadBox right)
+    private static void Move(AnimatedBounds mover, ConstraintBox left, ConstraintBox right)
     {
         var (from, to) = ReferenceEquals(mover.Parent, left) ? (left, right) : (right, left);
         from.Children.Remove(mover);
         to.Children.Add(mover);
     }
 
-    private static void Place(AnimatedBounds mover, LookaheadBox left, LookaheadBox right)
+    private static void Place(AnimatedBounds mover, ConstraintBox left, ConstraintBox right)
     {
         if (ReferenceEquals(mover.Parent, left)) return;
         right.Children.Remove(mover);

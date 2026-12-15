@@ -9,7 +9,7 @@ using Material3Expressive.Foundation.Interaction;
 
 namespace Material3Expressive.Components;
 
-// The custom slot has no padding. A lookahead participant can consume the full
+// The custom slot has no padding. A constrained child can consume the full
 // range directly, including propagation to its own children during measurement.
 internal sealed class ButtonGroupContentPresenter : ConstrainedContentPresenter
 {
@@ -17,10 +17,11 @@ internal sealed class ButtonGroupContentPresenter : ConstrainedContentPresenter
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (Child is not ILookaheadConstrainedLayoutNode) return base.MeasureOverride(availableSize);
+        if (Child is not IConstrainedLayout) return base.MeasureOverride(availableSize);
         var min = LayoutHelper.ApplyLayoutConstraints(this, default).Constrain(availableSize);
-        if (min == default) return LookaheadMeasure.Measure(Child, availableSize);
-        return LookaheadMeasure.Measure(Child, new LookaheadConstraints(min.Width, availableSize.Width, min.Height, availableSize.Height));
+        if (min == default) return ConstrainedMeasure.Measure(Child, availableSize);
+        return ConstrainedMeasure.Measure(Child,
+            new LayoutConstraints(min.Width, availableSize.Width, min.Height, availableSize.Height));
     }
 }
 

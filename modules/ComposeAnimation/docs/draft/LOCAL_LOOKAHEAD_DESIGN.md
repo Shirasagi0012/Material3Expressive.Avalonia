@@ -539,7 +539,7 @@ LookaheadRoot 可在兼容期保留原有有限视口/占位语义，作为显�
 ## 13. 设计依据
 
 - 当前局部化的主要耦合：[LookaheadRoot](../../ComposeAnimation.Avalonia/Lookahead/LookaheadRoot.cs)、[LookaheadScope](../../ComposeAnimation.Avalonia/Lookahead/LookaheadScope.cs)、[LookaheadPlacement](../../ComposeAnimation.Avalonia/Lookahead/LookaheadPlacement.cs)。
-- 现有完整约束和实际布局入口：[LookaheadMeasure](../../ComposeAnimation.Avalonia/Lookahead/LookaheadMeasure.cs)、[LookaheadConstraints](../../ComposeAnimation.Avalonia/Lookahead/LookaheadConstraints.cs)。
+- 原设计的完整约束和实际布局入口已迁移至 [ConstrainedMeasure](../../ComposeAnimation.Avalonia/Layout/ConstrainedMeasure.cs)、[LayoutConstraints](../../ComposeAnimation.Avalonia/Layout/LayoutConstraints.cs)。
 - 现有隔离语义基础：[LookaheadBoundary](../../ComposeAnimation.Avalonia/Lookahead/LookaheadBoundary.cs)、[已实现的 Boundary 设计](LOOKAHEAD_BOUNDARY_DESIGN.md)。
 - 既有动画与中间策略：[AnimatedBounds](../../ComposeAnimation.Avalonia/AnimatedBounds.cs)、[BoundsLayout](../../ComposeAnimation.Avalonia/BoundsLayout.cs)。
 - Shared 接入点：[SharedBoundsLookahead](../../ComposeAnimation.Avalonia/SharedTransition/SharedBoundsLookahead.cs)。

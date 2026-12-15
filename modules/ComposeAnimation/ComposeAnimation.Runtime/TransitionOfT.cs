@@ -34,7 +34,7 @@ public partial class Transition<TState> : Transition
     public TState? PendingTargetState => _pendingTargetState;
     public bool HasPendingTargetState => _hasPendingTargetState;
     /// <summary>
-    /// The incoming target while <see cref="TargetChanging"/> runs, before <see cref="TargetState"/>
+    /// The incoming target while <see cref="Transition.TargetChanging"/> runs, before <see cref="TargetState"/>
     /// is assigned. Default outside that window.
     /// </summary>
     internal TState ChangingTarget { get; private set; } = default!;

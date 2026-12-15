@@ -7,32 +7,32 @@ public class BoundsLayoutTest
     [Fact]
     public void CompositionOrder_ChangesChildConstraintsAndReportedSize()
     {
-        var constraints = LookaheadConstraints.AtMost(new Size(400, 300));
-        LookaheadConstraints seen = default;
-        Size Measure(LookaheadConstraints incoming) { seen = incoming; return incoming.Constrain(new Size(30, 20)); }
+        var constraints = LayoutConstraints.AtMost(new Size(400, 300));
+        LayoutConstraints seen = default;
+        Size Measure(LayoutConstraints incoming) { seen = incoming; return incoming.Constrain(new Size(30, 20)); }
         var sizeThenPadding = BoundsLayout.FixedSize(new Size(120, 100)).Then(BoundsLayout.Padding(new Thickness(10)));
         Assert.Equal(new BoundsLayoutResult(new Size(120, 100), new Point(10, 10)), sizeThenPadding.Evaluate(constraints, Measure));
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(100, 80)), seen);
+        Assert.Equal(LayoutConstraints.Fixed(new Size(100, 80)), seen);
         var paddingThenSize = BoundsLayout.Padding(new Thickness(10)).Then(BoundsLayout.FixedSize(new Size(120, 100)));
         Assert.Equal(new BoundsLayoutResult(new Size(140, 120), new Point(10, 10)), paddingThenSize.Evaluate(constraints, Measure));
-        Assert.Equal(LookaheadConstraints.Fixed(new Size(120, 100)), seen);
+        Assert.Equal(LayoutConstraints.Fixed(new Size(120, 100)), seen);
     }
 
     [Fact]
     public void TightIncomingRange_WinsIntermediateSizePreference()
     {
         var policy = BoundsLayout.FixedSize(new Size(300, 200)).Then(BoundsLayout.Padding(new Thickness(10)));
-        var result = policy.Evaluate(LookaheadConstraints.Fixed(new Size(120, 100)), constraints =>
+        var result = policy.Evaluate(LayoutConstraints.Fixed(new Size(120, 100)), constraints =>
         {
-            Assert.Equal(LookaheadConstraints.Fixed(new Size(100, 80)), constraints);
+            Assert.Equal(LayoutConstraints.Fixed(new Size(100, 80)), constraints);
             return constraints.MinSize;
         });
         Assert.Equal(new BoundsLayoutResult(new Size(120, 100), new Point(10, 10)), result);
     }
 
-    private sealed class CallbackLayout(Func<LookaheadConstraints, Func<LookaheadConstraints, Size>, BoundsLayoutResult> measure) : BoundsLayout
+    private sealed class CallbackLayout(Func<LayoutConstraints, Func<LayoutConstraints, Size>, BoundsLayoutResult> measure) : BoundsLayout
     {
-        public override BoundsLayoutResult Measure(LookaheadConstraints constraints, Func<LookaheadConstraints, Size> measureChild)
+        public override BoundsLayoutResult Measure(LayoutConstraints constraints, Func<LayoutConstraints, Size> measureChild)
             => measure(constraints, measureChild);
     }
 
@@ -53,7 +53,7 @@ public class BoundsLayoutTest
             if (mode == 4) size = new Size(1000, 1000);
             return new(size, mode == 5 ? new Point(double.PositiveInfinity, 0) : default);
         });
-        Assert.Throws<InvalidOperationException>(() => policy.Evaluate(LookaheadConstraints.AtMost(new Size(100, 100)),
+        Assert.Throws<InvalidOperationException>(() => policy.Evaluate(LayoutConstraints.AtMost(new Size(100, 100)),
             _ => { calls++; return new Size(30, 20); }));
         Assert.Equal(mode == 0 ? 0 : 1, calls); // A second real measurement is never performed.
     }
@@ -61,14 +61,14 @@ public class BoundsLayoutTest
     [Fact]
     public void RetainedMeasureCallback_CannotBeUsedAfterPolicyReturns()
     {
-        Func<LookaheadConstraints, Size>? retained = null;
+        Func<LayoutConstraints, Size>? retained = null;
         var policy = new CallbackLayout((constraints, child) =>
         {
             retained = child;
             return new(child(constraints), default);
         });
-        policy.Evaluate(LookaheadConstraints.Unbounded, _ => new Size(30, 20));
-        Assert.Throws<InvalidOperationException>(() => retained!(LookaheadConstraints.Unbounded));
+        policy.Evaluate(LayoutConstraints.Unbounded, _ => new Size(30, 20));
+        Assert.Throws<InvalidOperationException>(() => retained!(LayoutConstraints.Unbounded));
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class BoundsLayoutTest
                 }
             };
         });
-        var result = outer.Then(inner).Evaluate(LookaheadConstraints.AtMost(new Size(400, 300)), _ => new Size(30, 20));
+        var result = outer.Then(inner).Evaluate(LayoutConstraints.AtMost(new Size(400, 300)), _ => new Size(30, 20));
         Assert.Empty(contexts); // Measurement must not invoke placement.
         var target = new BoundsPlacementContext(result.Size, new Size(30, 20), new Point(20, 40), true);
         Assert.Equal(new Point(80, 15), result.Place(target));
@@ -128,7 +128,7 @@ public class BoundsLayoutTest
             Placement = _ => new Point(double.NaN, 0)
         });
         var result = invalid.Then(BoundsLayout.Offset(new Vector(10, 20)))
-            .Evaluate(LookaheadConstraints.Unbounded, _ => new Size(30, 20));
+            .Evaluate(LayoutConstraints.Unbounded, _ => new Size(30, 20));
         Assert.Throws<InvalidOperationException>(() => result.Place(new(result.Size, new Size(30, 20), default, true)));
     }
 }
