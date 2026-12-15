@@ -150,6 +150,7 @@ public class MaterialScrollCoordinatorTests
     {
         var offered = (float)-available;
         Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, offered));
+        Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, (float)(-available * 1.25), 1.25));
         Assert.Equal(available, MaterialScrollCoordinator.ConsumedVelocity(available, offered * 2));
         Assert.Equal(-offered / 2, MaterialScrollCoordinator.ConsumedVelocity(available, offered / 2));
         Assert.Equal(0, MaterialScrollCoordinator.ConsumedVelocity(available, -offered));

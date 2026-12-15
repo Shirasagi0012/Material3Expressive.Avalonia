@@ -179,8 +179,15 @@ Material 的 ScrollViewer 主题使用 SmoothScroll presenter。
 指针、直接滚轮与惯性帧经过 SmoothScroll 增量入口，按 pre → 正文 → post 分配。
 内部事务用正向 DIP 表示内容向前滚动，公开 AppBar 状态仍为负向折叠的物理 px；
 顶栏只消费实际变化量，剩余量同帧给正文，底栏只观察正文消费量。
-正文使用 SmoothScroll 惯性，结束后栏独立 spring 吸附；不使用 behavior.FlingAnimationSpec 的 Compose decay。
-显式 spring snap 与 null 禁用 snap 仍有效，直接拖动栏保留独立 UI 路径。
+正文触摸和笔惯性由 SmoothScroll 采样 [§50 的共享样条](../../../../docs/DECISIONS.md#50-嵌套正文的纵向释放)。
+本轮授权调整释放顺序。旧路径只在合成端 idle 启动两个互不相干的 spring，自定义规格会使整个视口断开。
+固定 AndroidX 与 Core 的 `NestedScrollNode.onPostFling` 依次等待内层和外层。
+现在等最后一笔正文快照到达后，物理视口只调用[当前作用域的后置阶段](../Scaffold/Scrolling/AppBarScrollScope.Dispatch.cs)。
+底栏先取得余速，再由搜索或普通顶栏接收剩余量。各行为的衰减与吸附使用窗口时钟和实际规格，包括显式 null。
+其他参与者由协调器遍历，避免同一父层重复调用。新输入、换绑、卸载仍会取消旧动画。
+原生滚轮没有上述释放事务，保留合成 spring。自定义规格不进入合成线程，直接拖动栏沿用独立 UI 路径。
+回退可恢复只允许内置 spring 的连接检查和合成端独立吸附。验证见 `ConnectedViewportSettlesBottomBeforeTopOnTheWindowClock`
+和 `app-bar-viewport.touch.{linear,default}`。
 
 本轮授权统一复用 [AppBarFractions](AppBarState.cs)。平滑滚动的增量仍以 double 处理，
 计算外观和决定吸附时才按公开状态的单位分别还原为 float 再求比例。普通上下栏用物理像素，
@@ -190,7 +197,7 @@ Material 的 ScrollViewer 主题使用 SmoothScroll presenter。
 本次修复不改变正文消费量或动画单位。回退可恢复参与者内部的 double 判定。
 验证见 `CompositorUsesTheStatesFloatOverlapAtOnePercent`、`CompositorSnapMatchesTheFloatThresholdsOnBothBars`。
 
-活动 snap 捕获启动密度，整个求值过程用同一比例把物理像素还原为 DIP，绘制量化用当前密度。搜索栏显式 spec 使用单位比例 1。`SearchScrollEdgeTests` 在 compositor 线程覆盖运行中改变密度。
+合成端活动 spring 捕获启动密度，整个求值过程用同一比例把物理像素还原为 DIP，绘制量化用当前密度。搜索栏显式 spec 使用单位比例 1。`SearchScrollEdgeTests` 在 compositor 线程覆盖运行中改变密度。
 
 栏高、标题位置/透明度、背景色、正文位置与裁剪视口由同一组合成输出驱动；
 底栏关联 FAB/Snackbar 位置随动。UI 恢复后更新真正 Measure/Arrange、ContentPadding 和 ScrollViewer.Offset；
@@ -201,10 +208,10 @@ Avalonia 12.1.2 的桥接包括首次 expression 主动求值、停止后恢复�
 
 连接条件及失效边界：
 
-- Scope/栏引用同一个内置 behavior，标准栏模板，snap 为默认 spring、显式 SpringSpec 或 null
+- Scope/栏引用同一个内置 behavior，标准栏模板。正文释放支持默认、自定义规格或 null
 - 唯一的物理主 ScrollViewer 位于标准 Scaffold 正文，正文根填满屏幕并消费 ContentPadding；正文内可有独立滚动器
 - 无祖先 ScrollViewer、额外正文变换或主正文原生 snap points；多个主候选不能按遍历顺序任选
-- 逻辑主正文、嵌套 Scope、自定义 behavior、非 spring snap 与其他正文结构暂不自动联动，正文仍由原 presenter 滚动
+- 逻辑主正文、嵌套 Scope、自定义 behavior 与其他正文结构暂不自动联动，正文仍由原 presenter 滚动
 - Scope 不改写主题/模板；自定义模板的实际 SmoothScroll presenter 满足同样布局条件也可接入。
   owner 内容使用 TemplateBinding，模板退出时应解除归属；参见 [ScrollViewer](../ScrollViewer/README.md)
 - 模板、行为、内容切换及 detach/re-attach 重建并释放连接；正文内部滚动器及 Scaffold 栏/覆盖槽不参与主正文选择

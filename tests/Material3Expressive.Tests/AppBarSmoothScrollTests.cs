@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ComposeAnimation.Runtime;
 using Material3Expressive.Components;
 using Material3Expressive.TestSupport;
 using Material3Expressive.Foundation.Rendering;
@@ -160,6 +161,48 @@ public class AppBarSmoothScrollTests
             Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
         }
         finally { scene.Scope.Interrupt(); scene.Window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(2)]
+    public void ConnectedViewportSettlesBottomBeforeTopOnTheWindowClock(double density)
+    {
+        using var clock = new MotionTestClockScope();
+        var scene = Show(1200, TopAppBarScrollMode.EnterAlways);
+        try
+        {
+            scene.Window.SetRenderScaling(density);
+            var linear = new TweenSpec<float>(TimeSpan.FromMilliseconds(160),
+                easing: new Avalonia.Animation.Easings.LinearEasing());
+            scene.TopBar.ScrollBehavior!.SnapAnimationSpec = linear;
+            scene.BottomBar.ScrollBehavior!.SnapAnimationSpec = linear;
+            Render(scene.Window);
+            scene.Bottom.HeightOffset = (float)(-12 * density);
+            Render(scene.Window);
+            var tracker = Assert.IsType<AppBarSmoothScrollConnection>(scene.Scope.Connection).Tracker!;
+            tracker.ApplyVerticalScrollDelta(20);
+            tracker.CompleteVerticalScroll();
+            Render(scene.Window);
+
+            // Same nested connection order as Modifier.nestedScroll(top).nestedScroll(bottom).
+            Check(0, -12, -20);
+            Check(80, -6, -20);
+            Check(160, 0, -20);
+            Check(176, 0, -20);
+            Check(256, 0, -10);
+            Check(336, 0, 0);
+            Assert.Null(scene.Window.MotionRoot.Diagnostics.LastError);
+            void Check(int time, int bottom, int top)
+            {
+                clock.SendFrame(TimeSpan.FromMilliseconds(time)); Render(scene.Window);
+                Assert.Equal(bottom * density, scene.Bottom.HeightOffset, 5);
+                Assert.Equal(top * density, scene.Top.HeightOffset, 5);
+                Assert.Equal(0, scene.Viewer.Offset.Y);
+            }
+        }
+        finally { scene.Window.Close(); }
     }
 
     [AvaloniaFact]

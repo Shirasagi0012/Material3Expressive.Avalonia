@@ -107,10 +107,7 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
                 return false;
         }
 
-        // Search settles on the UI thread in post-fling. Its custom spec does
-        // not need to be reconstructed by the composition participant.
-        return AppBarSpring.TryRead(scope.TopScrollBehavior?.GetSnapAnimationSpec(), out _) &&
-               AppBarSpring.TryRead(scope.BottomScrollBehavior?.GetSnapAnimationSpec(), out _);
+        return true;
     }
 
     internal AppBarSmoothScrollConnection(AppBarScrollScope scope, ScrollViewer viewer,
@@ -163,19 +160,21 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         registration.Configure(
             new ParticipantFactory(config, initial, _offsets.Writer, _appearance.Writer, _color.Writer, Publish),
             CanConsumeAtBoundary,
-            postFling: _searchBehavior is null ? null : SettleSearchAsync);
+            postFling: SettleBarsAsync);
         Update();
         return new DetachRegistration(this);
     }
 
-    private async Task<double> SettleSearchAsync(double _, double available, CancellationToken token)
+    private async Task<double> SettleBarsAsync(double body, double available, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (_disposed || !IsConnected) return 0;
-        // SearchBar.kt returns settleSearchBar's remaining velocity as the
-        // nested connection's consumption, after the last body snapshot.
-        var consumed = await _searchBehavior!.OnPostFlingAsync((float)-available, token);
-        return MaterialScrollCoordinator.ConsumedVelocity(available, consumed);
+        // The physical viewport already scrolled. Reuse this scope's post stage
+        // only. The coordinator owns traversal of the other participants.
+        var scale = LayoutHelper.GetLayoutScale(Viewer);
+        var consumed = await ((IMaterialNestedScrollConnection)_scope).OnPostFlingAsync(
+            Orientation.Vertical, (float)(-body * scale), (float)(-available * scale), token);
+        return MaterialScrollCoordinator.ConsumedVelocity(available, consumed, scale);
     }
 
     private sealed record ParticipantFactory(
@@ -266,8 +265,9 @@ internal sealed class AppBarSmoothScrollConnection : IDisposable
         double Range(float? value) => value is > -1_000_000 and <= 0 ? -value.Value / density : 0;
         double Hidden(float? value) => -MathUtils.RoundToInt(value ?? 0) / density;
         var colors = _topChrome?.GetCompositionColors() ?? (Colors.Transparent, Colors.Transparent, false);
-        AppBarSpring.TryRead(_searchBehavior?.GetSnapAnimationSpec() ?? _topBehavior?.GetSnapAnimationSpec(), out var topSnap);
-        AppBarSpring.TryRead(_bottomBehavior?.GetSnapAnimationSpec(), out var bottomSnap);
+        // Native wheel idle still runs on the compositor. Only copy built-in springs there.
+        var topSnap = AppBarSpring.Read(_searchBehavior?.GetSnapAnimationSpec() ?? _topBehavior?.GetSnapAnimationSpec());
+        var bottomSnap = AppBarSpring.Read(_bottomBehavior?.GetSnapAnimationSpec());
         var colorSpring = _topChrome is { } chrome
             ? new AppBarSpring(
                 chrome.ContainerColorAnimation.DampingRatio,

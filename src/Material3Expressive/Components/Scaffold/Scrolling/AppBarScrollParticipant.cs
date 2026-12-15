@@ -13,13 +13,10 @@ namespace Material3Expressive.Components;
 // this boundary. The running participant and its animation evaluators belong to the compositor.
 internal readonly record struct AppBarSpring(double Damping, double Stiffness, float Threshold)
 {
-    internal static bool TryRead(IAnimationSpec<float>? spec, out AppBarSpring? result)
-    {
-        result = spec is SpringSpec<float> spring
+    internal static AppBarSpring? Read(IAnimationSpec<float>? spec) =>
+        spec is SpringSpec<float> spring && spec.GetType() == typeof(SpringSpec<float>)
             ? new(spring.DampingRatio, spring.Stiffness, spring.VisibilityThreshold)
             : null;
-        return spec is null || spec.GetType() == typeof(SpringSpec<float>);
-    }
 
     internal SpringSpec<float> Create() => new(Damping, Stiffness, Threshold);
 }
