@@ -338,8 +338,12 @@ public sealed class NativeAutoCompleteBoxThemeTests
         try
         {
             var (editor, popup, list) = Parts(box);
-            var editorSize = editor.Bounds.Size;
+            var emptySize = editor.Bounds.Size;
+            Assert.Equal(new Size(220, 57), emptySize);
             TypeQuery(box, window);
+            var editorSize = editor.Bounds.Size;
+            Assert.Equal("De", editor.Text);
+            Assert.Equal(new Size(220, 56), editorSize);
             AssertRows(list, 48, 5);
 
             var first = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
@@ -363,6 +367,8 @@ public sealed class NativeAutoCompleteBoxThemeTests
             Assert.Equal(fontSize, first.FontSize);
 
             var compactEditorSize = editor.Bounds.Size;
+            Assert.Equal("De", editor.Text);
+            Assert.Equal(new Size(220, 48), compactEditorSize);
             box.Resources[MaterialTokens.Comp.AutoCompleteBox.SuggestionMinimumHeight] = 46d;
             Layout(window);
             AssertRows(list, 46, 5);
@@ -381,7 +387,11 @@ public sealed class NativeAutoCompleteBoxThemeTests
             AssertRows(list, 54, 4);
             Press(window, Key.Escape, PhysicalKey.Escape);
             Assert.False(popup.IsOpen);
+            Assert.Equal("De", editor.Text);
             Assert.Equal(editorSize, editor.Bounds.Size);
+            box.Text = string.Empty;
+            Layout(window);
+            Assert.Equal(emptySize, editor.Bounds.Size);
 
             resources.Children.Add(compact);
             TypeQuery(sibling, window);
