@@ -75,6 +75,14 @@ public abstract class NavigationDrawer : ContentControl
         _effects = AnimationScope.CreateAttachment(this, "Drawer effects");
         AttachState();
     }
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        // LaunchedEffect(isOpen) also runs at the initial composition. The
+        // template destinations are now available, before any animation tick.
+        if (_attachedState?.IsOpen == true && _sheet?.IsKeyboardFocusWithin != true)
+            FocusFirstDestination();
+        base.OnLoaded(e);
+    }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _drag?.Cancel();
@@ -114,16 +122,17 @@ public abstract class NavigationDrawer : ContentControl
     {
         _pendingFocus?.Dispose();
         _pendingFocus = null;
-        if (_effects is not { } scope || _attachedState?.IsOpen != true) return;
+        if (!IsLoaded || _effects is not { } scope || _attachedState?.IsOpen != true) return;
 
         // LaunchedEffect(isOpen) sees an animation settling in this frame. A snap
         // between frames waits for the next composition.
-        _pendingFocus = scope.ScheduleFrameCommit(() =>
-        {
-            _pendingFocus = null;
-            _sheet?.GetVisualDescendants().OfType<Control>()
-                .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus();
-        });
+        _pendingFocus = scope.ScheduleFrameCommit(FocusFirstDestination);
+    }
+    private void FocusFirstDestination()
+    {
+        _pendingFocus = null;
+        _sheet?.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus();
     }
     private void EscapeUp(object? sender, KeyEventArgs e)
     {

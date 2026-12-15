@@ -897,6 +897,38 @@ public class NavigationDrawerTests
         finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("modal")]
+    [InlineData("dismissible")]
+    public void InitiallyOpenDrawerAcceptsKeyboardInputBeforeTheFirstFrame(string kind)
+    {
+        using var clock = new MotionTestClockScope();
+        var drawer = Create(kind, true);
+        var destinations = (StackPanel)((DrawerSheet)drawer.DrawerContent!).Content!;
+        destinations.Children[0].IsEnabled = false;
+        var first = new NavigationDrawerItem { Content = "Inbox" };
+        var next = new NavigationDrawerItem { Content = "Archive" };
+        destinations.Children.Add(first);
+        destinations.Children.Add(next);
+        var clicks = 0;
+        first.Click += (_, _) => clicks++;
+
+        var window = Show(drawer);
+        try
+        {
+            Assert.True(first.IsFocused);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Assert.Equal(1, clicks);
+
+            // Initial focus must not be requested again after the user moves on.
+            Assert.True(next.Focus(NavigationMethod.Tab));
+            Advance(clock, window, 1);
+            Assert.True(next.IsFocused);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void SnapOpen_FocusRunsAfterCompositionFrame()
     {

@@ -104,6 +104,8 @@ DrawerState 保留最近锚点与 settledValue 的区别。位置阈值为半宽
 固定两仓的 `NavigationDrawer.kt` 用 `LaunchedEffect(drawerState.isOpen)` 在重组后请求焦点。
 本轮授权改为在抽屉已有的挂载作用域上使用 `ScheduleFrameCommit`。旧的“等下一帧”能处理帧间 snap，却让动画结束也多等了一帧。
 关闭和换绑撤销尚未执行的提交，卸载直接结束作用域。模板替换断开旧布局 Owner。
+挂载即打开的抽屉没有前一次重组。原本也等一次提交，首帧前的 Enter 找不到目标。本轮授权按 Core 实测改为 OnLoaded 时移到第一个有效目标，此时模板已布局。保留已在窗格中的焦点，不再安排稍后的重复请求。加载后发生的状态切换仍在帧提交执行。
+两种抽屉及双方向的 `dynamic.shape.*.shape-change.*` 在 mounted 和 initial 分别记录首次绘制和第一毫秒的反馈。回退此处时可移除 OnLoaded 路径与 IsLoaded 守卫。
 如须回退，恢复旧的等待及请求序号，动画完成后会再次晚一帧。
 
 真实字体、操作系统触控投递和屏幕阅读器尚未经验证。
