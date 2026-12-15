@@ -140,6 +140,66 @@ public class SecureTextFieldTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AttachmentUsesTheFinalPolicyWhenBindingsChangeItDuringActivation(bool reenable)
+    {
+        var box = new TextBox { AcceptsReturn = true, RevealPassword = true };
+        var switched = false;
+        box.PropertyChanged += (_, e) =>
+        {
+            if (switched || e.Property != TextBox.PasswordCharProperty) return;
+            switched = true;
+            MaterialSecureTextField.SetIsSecure(box, false);
+            if (reenable) MaterialSecureTextField.SetIsSecure(box, true);
+        };
+
+        MaterialSecureTextField.SetIsSecure(box, true);
+
+        Assert.True(switched);
+        Assert.Equal(reenable, MaterialSecureTextField.GetIsSecure(box));
+        Assert.Equal(reenable, box.GetValue(TextInputOptions.IsSensitiveProperty));
+        Assert.Equal(reenable, box.PasswordChar != default);
+        Assert.Equal(!reenable, box.RevealPassword);
+        Assert.Equal(!reenable, box.AcceptsReturn);
+        MaterialSecureTextField.SetIsSecure(box, false);
+        Assert.True(box.RevealPassword);
+        Assert.True(box.AcceptsReturn);
+        Assert.Equal(default, box.PasswordChar);
+    }
+
+    [AvaloniaFact]
+    public void ReopeningWhileRestoringBindingsCapturesTheCurrentMaskOnlyOnce()
+    {
+        var box = new TextBox { PasswordChar = '*', RevealPassword = true };
+        var other = new StateTextField();
+        MaterialSecureTextField.SetIsSecure(box, true);
+        box.PasswordChar = '#';
+        var reopened = false;
+        box.PropertyChanged += (_, e) =>
+        {
+            if (reopened || e.Property != TextBox.RevealPasswordProperty || !box.RevealPassword) return;
+            reopened = true;
+            MaterialSecureTextField.SetIsSecure(other, true);
+            Assert.True(other.GetValue(TextInputOptions.IsSensitiveProperty));
+            MaterialSecureTextField.SetIsSecure(box, true);
+        };
+
+        MaterialSecureTextField.SetIsSecure(box, false);
+
+        Assert.True(reopened);
+        Assert.False(box.RevealPassword);
+        Assert.Equal('#', box.PasswordChar);
+        box.PasswordChar = 'X';
+        Assert.Equal('#', box.PasswordChar);
+        MaterialSecureTextField.SetIsSecure(box, false);
+        Assert.True(box.RevealPassword);
+        Assert.Equal('X', box.PasswordChar);
+        MaterialSecureTextField.SetIsSecure(other, false);
+        Assert.False(other.GetValue(TextInputOptions.IsSensitiveProperty));
+    }
+
     [AvaloniaFact]
     public void AttachedRestrictionsPreserveLiveBindingsAndCanBeReactivated()
     {

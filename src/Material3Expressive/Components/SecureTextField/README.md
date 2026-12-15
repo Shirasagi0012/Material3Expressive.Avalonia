@@ -74,6 +74,7 @@ RevealLastTyped 下，无选区且处于焦点的可编辑密码框可短暂显�
 旧 `<TextBox Theme="{StaticResource MaterialFilledSecureTextFieldTheme}">` 的原生自动化对象会把当前显示文字作为 Value 返回。
 因此安全策略生效期间，原生 TextBox 固定使用接入时的非空遮蔽字符（缺省为 •）并关闭 `RevealPassword`。
 遮蔽后的长度仍能读到。请在写入密码前启用保护，先清空敏感文本再移除保护。移除后原生属性恢复绑定的当前值。
+本轮授权修复了切换时的重复注册。设置遮蔽字符或恢复绑定期间，回调可再次修改 `IsSecure`。外层调用返回后以最后的选择为准。旧版请把第二次切换延后到当前回调返回之后。
 
 需要显示密码、动态切换遮蔽字符或隐藏长度时，请使用 `<m3:SecureTextField>`，保留 Theme、Text 绑定和装饰。
 将显示开关绑定到 `TextObfuscationMode`，或在事件里更新它。
