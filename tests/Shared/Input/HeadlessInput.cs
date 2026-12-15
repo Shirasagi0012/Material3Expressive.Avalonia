@@ -27,14 +27,13 @@ internal static class HeadlessInput
 internal sealed class HeadlessTouchInput(TopLevel window) : IDisposable
 {
     // One native device per session so the same pointer retains capture across events.
-    private readonly TouchDevice _device = Activator.CreateInstance<TouchDevice>();
+    private readonly TouchDevice _device = new();
 
     public void Send(ulong timestampMs, RawPointerEventType type, Point position, long pointerId = 1)
     {
         var (root, send, _) = HeadlessInput.Target(window);
-        send((RawTouchEventArgs)Activator.CreateInstance(typeof(RawTouchEventArgs), _device,
-            timestampMs, root, type, position, RawInputModifiers.None, pointerId)!);
+        send(new RawTouchEventArgs(_device, timestampMs, root, type, position, RawInputModifiers.None, pointerId));
     }
 
-    public void Dispose() => ((IDisposable)_device).Dispose();
+    public void Dispose() => _device.Dispose();
 }

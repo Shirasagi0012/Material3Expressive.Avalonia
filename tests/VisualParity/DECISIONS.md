@@ -12,6 +12,12 @@
 
 输入保留指针身份、主键状态和捕获后的越界投递，绘制和送帧由场景显式安排。[PointerTimeTests](Material3Expressive.Parity.Tests/Capture/PointerTimeTests.cs) 检查时间与路由。[pointer-velocity](Material3Expressive.Parity/Cases/PointerVelocityCases.cs) 比较真实手势的释放值，包含同时间戳、反向、暂停和拖动中内容移位。后者的产品行为见 [AppBar 的鼠标布局更新](../../src/Material3Expressive/Components/AppBar/INTERNALS.md#鼠标拖动期间的布局更新)。
 
+### Headless 平台接口（本轮授权）
+
+旧采集端靠反射构造原始输入，能使用公开引用程序集。接入原生调度器时钟后，Avalonia 12.1.5 的引用程序集禁止应用实现 `IControlledDispatcherImpl` 等接口。使用实现程序集又会触发 `AVA3001`。两个宿主现在仅通过 [HeadlessPlatform.props](../Shared/HeadlessPlatform.props) 选择同一份输入代码和平台接口，并显式禁止打包。警告在已核对的版本上继续显示。升级后先验收本节及下文的时钟回归，再更新警告的适用版本。其他项目和其他告警不变。
+
+原始鼠标、滚轮、触摸参数和设备改为直接构造，签名在编译时核对。内部 HeadlessWindowImpl 的入口仍在 [HeadlessInput](../Shared/Input/HeadlessInput.cs) 内检查。回退到公开引用程序集还需撤去采集时钟、恢复原始事件的反射创建，并重新评估光标闪烁。
+
 ## 独立用例、C# 定义与冻结配置
 
 C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/scenario 标记场景，具体用例 ID 稳定。C# 只扫描指定执行程序集，Compose 只扫描 producer 自己的 jar。校验并筛选后，将所选配置冻结为 JSON。两端用同一份配置调用实际 API，配置参与元数据哈希并写入结果。每次捕获创建独立测试实例，由场景管理资源。这样可以扩充组件用例而无需维护双份矩阵或中央注册表。
