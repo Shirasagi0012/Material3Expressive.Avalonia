@@ -44,9 +44,14 @@
           </Border>
         </ControlTemplate>
       </Setter>
+      <Style Selector="^.handleHovered:not(:disabled), ^.handlePressed:not(:disabled)">
+        <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Sys+Color.OnSurface}}" />
+      </Style>
     </ControlTheme>
     <DataTemplate x:Key="BottomSheetDefaultDragHandle">
-      <m3:BottomSheetDragHandle />
+      <m3:BottomSheetDragHandle
+          Classes.handleHovered="{Binding IsPointerOver, RelativeSource={RelativeSource AncestorType=m3:BottomSheetHandle}}"
+          Classes.handlePressed="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=m3:BottomSheetHandle}}" />
     </DataTemplate>
     <ControlTheme x:Key="{x:Type m3:BottomSheet}" TargetType="m3:BottomSheet">
       <Setter Property="Background" Value="{m3:Token {x:Static m3:MaterialTokens+Comp+BottomSheet.ContainerColor}}" />
@@ -69,10 +74,11 @@
                     <m3:BottomSheetHandle x:Name="PART_HandleButton" HorizontalAlignment="Center" Padding="0" MinWidth="0" MinHeight="0" Background="Transparent" FocusAdorner="{x:Null}" m3:MaterialInteraction.IsInteractive="True">
                       <Button.Template>
                         <ControlTemplate>
-                        <m3:MaterialSurface Background="Transparent" StateLayerBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=m3:BottomSheet}}">
-                          <ContentPresenter x:Name="PART_DragHandle" Content="{Binding DragHandle, RelativeSource={RelativeSource AncestorType=m3:BottomSheet}}"
-                            ContentTemplate="{Binding DragHandleTemplate, RelativeSource={RelativeSource AncestorType=m3:BottomSheet}}" />
-                        </m3:MaterialSurface>
+                          <m3:MaterialSurface Background="Transparent" HoverStateLayerOpacity="0" PressedStateLayerOpacity="0"
+                              StateLayerBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=m3:BottomSheet}}">
+                            <ContentPresenter x:Name="PART_DragHandle" Content="{Binding DragHandle, RelativeSource={RelativeSource AncestorType=m3:BottomSheet}}"
+                              ContentTemplate="{Binding DragHandleTemplate, RelativeSource={RelativeSource AncestorType=m3:BottomSheet}}" />
+                          </m3:MaterialSurface>
                         </ControlTemplate>
                       </Button.Template>
                     </m3:BottomSheetHandle>

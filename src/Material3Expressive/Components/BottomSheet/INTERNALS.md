@@ -38,6 +38,8 @@ Scaffold 的默认 peek，展开锚点与正文占位仍根据实际测量同步
 - 复用动画子作用域、MaterialSurface、Lsq2VelocityTracker 和 MaterialWindowInsets，不引入公共共享锚点框架。
   同一状态一次挂载一个组件；卸载或换状态取消所有任务。鼠标 slop 0.125 DIP，触屏 18 DIP；子内容先消费移动事件。
 - 手柄点击不受 GesturesEnabled 禁止，默认 TooltipBox + PlainTooltip；关闭完成后通知，调用 HideAsync 本身不产生关闭回调。
+- 按住手柄时，面板在指针移动的隧道阶段判断拖动阈值。首次移动就越出手柄时，面板可以在按钮释放捕获前接管拖动。
+  正文仍在冒泡阶段判断，让子控件先处理移动。两条路径共用原有阈值与位移计算，见 `MouseDragDismissesOnceAndDisabledGesturesKeepTheHandleClickable`。
 - 父级取消候选拖动时仅释放自己的 capture；子按钮持有的捕获不被手势开关取消，保留原来的 Click 周期。
   原生 Thumb 的移动事件不置 Handled，容器改由其 `DragStarted` 结束候选手势，保留 Slider 原生输入职责。
 
@@ -71,6 +73,10 @@ Scaffold 的默认 peek，展开锚点与正文占位仍根据实际测量同步
 
 ## 3. 已确认决定与已知差异
 
+- 手柄悬停与按压（本轮确认）。固定两端的 `DragHandleWithTooltip` 将 `clickable` 放在含留白的外层，悬停状态层和完全展开的按压波纹都会覆盖整个矩形。
+  按维护者选择，三种面板将手柄外层的悬停和按压透明度设为零。默认模板在按钮可用且 `IsPointerOver` 或 `IsPressed` 为真时
+  将横条切换为 `OnSurface`。自定义模板自行呈现这两种反馈。点击、拖动、焦点和提示仍使用原区域。
+  `BottomSheetTests.HoveringAndPressingHandlePaddingHighlightOnlyTheGrip` 检查明暗主题下的像素、提示和点击。
 - 宿主可向 BottomSheet / ModalBottomSheet 提交连续返回事件。树内 BottomSheet / BottomSheetScaffold 不包含模态行为。
 - `MaterialScrollCoordinator` 在 pre-fling 后分发正文惯性和 post-fling，见[物理滚动共享参与与异步释放](../../../../docs/DECISIONS.md#39-物理滚动共享参与与异步释放)。
   BottomSheet.Scroll.cs 的 compositor participant 仅保存 Float 像素 offset/锚点并执行同一 raw-delta clamp；

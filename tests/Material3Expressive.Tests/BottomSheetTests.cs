@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Input.Raw;
+using Avalonia.Styling;
 using Material3Expressive.Foundation.Rendering;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -81,6 +82,54 @@ public class BottomSheetTests
             sheet.DragHandle = null;
             window.UpdateLayout();
             Assert.Equal(500, sheet.State.CurrentOffset);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HoveringAndPressingHandlePaddingHighlightOnlyTheGrip(bool dark)
+    {
+        using var clock = new MotionTestClockScope();
+        var sheet = Create(SheetValue.Expanded, 100);
+        var window = DialogTests.Show(sheet, height: 600, width: 800);
+        try
+        {
+            window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            var handle = Assert.Single(sheet.GetVisualDescendants().OfType<BottomSheetHandle>());
+            var center = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), window)!.Value;
+            var padding = center - new Vector(0, 12);
+            var x = (int)center.X;
+            var y = (int)center.Y;
+            using var idle = window.CaptureRenderedFrame()!;
+            window.MouseMove(padding);
+            Advance(clock, window, 6);
+            using var hovered = window.CaptureRenderedFrame()!;
+            Assert.True(handle.IsPointerOver);
+            Assert.True(Assert.Single(sheet.GetVisualDescendants().OfType<TooltipBox>()).State.Transition.TargetState);
+            var background = RenderedPixels.PixelAt(idle, x, (int)padding.Y);
+            Assert.Equal(background, RenderedPixels.PixelAt(hovered, x, (int)padding.Y));
+            var restingColor = RenderedPixels.PixelAt(idle, x, y);
+            var highlighted = RenderedPixels.PixelAt(hovered, x, y);
+            Assert.True(dark ? highlighted.R > restingColor.R : highlighted.R < restingColor.R);
+
+            window.MouseMove(center + new Vector(60, 0));
+            Advance(clock, window, 6);
+            using var exited = window.CaptureRenderedFrame()!;
+            Assert.Equal(restingColor, RenderedPixels.PixelAt(exited, x, y));
+
+            window.MouseMove(padding);
+            window.MouseDown(padding, MouseButton.Left);
+            Advance(clock, window, 24); // Hold past the ripple's expansion.
+            Assert.True(handle.IsPressed);
+            using var held = window.CaptureRenderedFrame()!;
+            Assert.Equal(background, RenderedPixels.PixelAt(held, x, (int)padding.Y));
+            Assert.Equal(background, RenderedPixels.PixelAt(held, x, y + 12));
+            Assert.Equal(highlighted, RenderedPixels.PixelAt(held, x, y));
+            window.MouseUp(padding, MouseButton.Left);
+            Advance(clock, window, 75);
+            Assert.Equal(SheetValue.Hidden, sheet.State.CurrentValue);
         }
         finally { window.Close(); }
     }
@@ -298,21 +347,29 @@ public class BottomSheetTests
         finally { window.Close(); }
     }
 
-    [AvaloniaFact]
-    public void MouseDragDismissesOnceAndDisabledGesturesKeepTheHandleClickable()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MouseDragDismissesOnceAndDisabledGesturesKeepTheHandleClickable(bool fromHandle)
     {
         using var clock = new MotionTestClockScope();
-        var sheet = Create(SheetValue.PartiallyExpanded); var window = DialogTests.Show(sheet); var dismissals = 0;
+        var sheet = Create(SheetValue.PartiallyExpanded); var window = DialogTests.Show(sheet, height: 600, width: 800); var dismissals = 0;
         sheet.DismissRequested += (_, _) => dismissals++;
         try
         {
-            var origin = sheet.TranslatePoint(new Point(300, 370), window)!.Value;
-            window.MouseDown(origin, MouseButton.Left); window.MouseMove(origin + new Vector(0, 220));
+            var handle = Assert.Single(sheet.GetVisualDescendants().OfType<BottomSheetHandle>());
+            var origin = fromHandle
+                ? handle.TranslatePoint(new Point(handle.Bounds.Width / 2, 12), window)!.Value
+                : sheet.TranslatePoint(new Point(300, 370), window)!.Value;
+            window.MouseMove(origin);
+            window.MouseDown(origin, MouseButton.Left);
+            Assert.Equal(fromHandle, handle.IsPressed);
+            window.MouseMove(origin + new Vector(0, 220), RawInputModifiers.LeftMouseButton);
+            Assert.False(handle.IsPressed);
             Assert.InRange(sheet.State.CurrentOffset, 519, 521);
             window.MouseUp(origin + new Vector(0, 220), MouseButton.Left); Advance(clock, window, 100);
             Assert.Equal(SheetValue.Hidden, sheet.State.CurrentValue); Assert.Equal(1, dismissals);
             _ = sheet.State.ShowAsync(); Advance(clock, window, 100); sheet.GesturesEnabled = false;
-            var handle = sheet.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_HandleButton");
             handle.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Advance(clock, window, 100);
             Assert.Equal(SheetValue.Expanded, sheet.State.CurrentValue);
         }

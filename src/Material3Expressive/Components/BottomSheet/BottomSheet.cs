@@ -70,7 +70,7 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
     {
         SetCurrentValue(StateProperty, new SheetState());
         AddHandler(PointerPressedEvent, PointerDown, RoutingStrategies.Tunnel);
-        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Bubble);
+        AddHandler(PointerMovedEvent, PointerMove, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
         AddHandler(PointerReleasedEvent, PointerUp, RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, PointerLost);
         // Native Thumb reports ownership through DragStarted, not PointerMoved.Handled.
@@ -243,6 +243,11 @@ public partial class BottomSheet : ContentControl, IMaterialNestedScrollConnecti
     private void PointerMove(object? sender, PointerEventArgs e)
     {
         if (_pointer != e.Pointer || !CanDrag || _topLevel is not { } root) return;
+        // Claim a drag before the pressed handle cancels capture on leaving its bounds.
+        // Body controls still get the first chance to consume movement.
+        var fromHandle = _handle is { IsPressed: true } && e.Source is Visual source
+            && (source == _handle || _handle.IsVisualAncestorOf(source));
+        if ((e.Route == RoutingStrategies.Tunnel) != fromHandle) return;
         var point = e.GetPosition(root); var density = LayoutHelper.GetLayoutScale(this);
         _velocity.Move(e.Timestamp, (float)(point.Y * density), root.PointToScreen(default).Y);
         if (!_dragging)
