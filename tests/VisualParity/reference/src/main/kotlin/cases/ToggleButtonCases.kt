@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,6 +54,16 @@ class ToggleButtonCases {
             val center=coordinates.localToRoot(Offset(coordinates.size.width/2f,coordinates.size.height/2f))/ComposeHost.RenderScale.toFloat()
             val outside=Offset(415f,203f); sample("initial")
             when(c.action) {
+                "resize", "before-overshoot" -> {
+                    mutate(1000, "selected") { s.checked = true }
+                    times(16000, 48000)
+                    mutate(49000, "wide") { s.width = 96.0; s.height = 48.0 }
+                    times(64000, 96000)
+                    mutate(97000, "tall") { s.width = 72.0; s.height = 104.0 }
+                    // The 7 dp target throws in CornerBasedShape.createOutline at the next frame.
+                    times(112000, 128000)
+                    if (c.action == "resize") times(144000, 160000, 400000)
+                }
                 "selection","reverse","third","shape" -> {
                     mutate(1000,"selected") { s.checked=true }; times(16000,32000,64000)
                     if(c.action=="reverse") mutate(65000,"reverse") { s.checked=false }
@@ -93,6 +104,8 @@ class ToggleButtonCases {
         var enabled by mutableStateOf(c.enabled)
         var dark by mutableStateOf(c.dark)
         var customCheckedShape by mutableStateOf(false)
+        var width by mutableStateOf(c.width)
+        var height by mutableStateOf(c.height)
         var interactions by mutableStateOf<MutableInteractionSource?>(null)
         var clicks=0
         val button=Probe(); val content=Probe(); val icon=Probe(); val requester=FocusRequester()
@@ -102,9 +115,17 @@ class ToggleButtonCases {
                     Box(Modifier.fillMaxSize().background(Color.White),contentAlignment=Alignment.Center) {
                         val size=when(c.size) { "xsmall"->ToggleButtonSize.ExtraSmall; "medium"->ToggleButtonSize.Medium; "large"->ToggleButtonSize.Large; "xlarge"->ToggleButtonSize.ExtraLarge; else->ToggleButtonSize.Small }
                         var modifier=button.modifier().focusRequester(requester)
-                        if(c.width!=null) modifier=modifier.width(c.width.toFloat().dp)
-                        if(c.height!=null) modifier=modifier.height(c.height.toFloat().dp)
-                        val shapes=ToggleButtonDefaults.shapesFor(size).let { if(customCheckedShape) it.copy(checkedShape=RoundedCornerShape(18.dp)) else it }
+                        width?.let { modifier = modifier.width(it.toFloat().dp) }
+                        height?.let { modifier = modifier.height(it.toFloat().dp) }
+                        val defaults = ToggleButtonDefaults.shapesFor(size)
+                        val shapes = when {
+                            c.action == "resize" || c.action == "before-overshoot" -> defaults.copy(
+                                shape = RoundedCornerShape(CornerSize(152.dp), CornerSize(25), CornerSize(95.dp), CornerSize(3.dp)),
+                                checkedShape = RoundedCornerShape(CornerSize(if (c.action == "resize") 24.dp else 7.dp), CornerSize(120.dp), CornerSize(11.dp), CornerSize(95))
+                            )
+                            customCheckedShape -> defaults.copy(checkedShape = RoundedCornerShape(18.dp))
+                            else -> defaults
+                        }
                         val colors=if(c.custom) ToggleButtonColors(Color(0xFF126E60),Color(0xFFF0E080),Color(0x70336699),Color(0x50556677),Color(0xFF335588),Color(0xFFFFEEDD))
                             else when(c.style) { "tonal"->FilledTonalToggleButtonDefaults.colors(); "elevated"->ElevatedToggleButtonDefaults.colors(); "outlined"->OutlinedToggleButtonDefaults.colors(); else->ToggleButtonDefaults.colors() }
                         val iconContent:(@Composable ()->Unit)?=if(c.icon) ({ Box(icon.modifier().fillMaxSize().background(LocalContentColor.current)) }) else null
