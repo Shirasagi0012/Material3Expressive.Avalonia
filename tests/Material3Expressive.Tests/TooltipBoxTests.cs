@@ -532,8 +532,9 @@ public class TooltipBoxTests
         var state = new TooltipState(isPersistent: true, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
         var root = new Grid { Children = { box } };
-        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = root };
+        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160 };
         window.Styles.Add(new MaterialTheme());
+        window.Content = root;
         window.AnimationRoot.DurationScale = 0; // Ordinary hold time must still elapse.
         using var pointer = new Pointer(Pointer.GetNextFreeId(), type, true);
         try
@@ -580,12 +581,14 @@ public class TooltipBoxTests
         var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         using var state = new TooltipState(isPersistent: persistent, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
-        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = box };
+        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160 };
         window.Styles.Add(new MaterialTheme());
+        window.Content = box;
         window.AnimationRoot.DurationScale = 0;
         try
         {
             window.Show(); Flush(window);
+            Assert.Same(box.Content, box.Presenter!.Child);
             var show = state.ShowAsync(priority, TestContext.Current.CancellationToken);
             time.AdvanceBy(TimeSpan.FromMilliseconds(1499)); Flush(window);
             Assert.False(show.IsCompleted); Assert.True(state.Transition.TargetState);
@@ -629,8 +632,9 @@ public class TooltipBoxTests
         var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         using var state = new TooltipState(isPersistent: false, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
-        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = box };
+        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160 };
         window.Styles.Add(new MaterialTheme());
+        window.Content = box;
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true);
         try
         {
@@ -666,8 +670,9 @@ public class TooltipBoxTests
         var time = new ManualTimeProvider(Dispatcher.UIThread.VerifyAccess);
         using var state = new TooltipState(isPersistent: persistent, mutatorMutex: new());
         var box = Box(new PlainTooltip { Content = new Border { Width = 40, Height = 8 } }, state);
-        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160, Content = box };
+        var window = new AnimationTestWindow(frames, time) { Width = 240, Height = 160 };
         window.Styles.Add(new MaterialTheme());
+        window.Content = box;
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Touch, true);
         try
         {

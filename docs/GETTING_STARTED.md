@@ -103,6 +103,10 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 </Application>
 ```
 
+若宿主只给单个窗口加载主题，请先执行 `window.Styles.Add(new MaterialTheme())`，再设置
+`window.Content`。Avalonia 12.1.5 的 `StyledElement` 在进入逻辑树时查找隐式主题，
+后加样式不保证重新解析已挂载控件的 `ControlTheme`。切换亮暗仍使用 `RequestedThemeVariant`。
+
 ### App.axaml.cs
 
 ```csharp
