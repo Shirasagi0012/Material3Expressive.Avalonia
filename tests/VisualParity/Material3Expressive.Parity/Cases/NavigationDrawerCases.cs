@@ -85,7 +85,11 @@ public sealed class NavigationDrawerCases
     {
         var config = writer.Metadata.ReadConfig<NavigationDrawerConfig>();
         await using var host = new AvaloniaHost(writer, config.HostWidth, 320);
-        var scene = new Scene(host, config); host.Mount(scene.Root); host.Frame(-1000); host.Frame(0);
+        var scene = new Scene(host, config);
+        host.Mount(scene.Root);
+        if (config.Action == "shape-change") Sample("mounted");
+        host.Frame(-1000);
+        host.Frame(0);
         if (config.Action is "escape" or "keyboard") scene.Item.Focus(NavigationMethod.Tab);
         host.Draw();
         void Sample(string id, bool image = true) => writer.Submit(host.Snapshot(id, id, scene.Measure(), image));

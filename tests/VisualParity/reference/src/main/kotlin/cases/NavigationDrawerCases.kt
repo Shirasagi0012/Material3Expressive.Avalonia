@@ -47,7 +47,11 @@ class NavigationDrawerCases {
     suspend fun behavior(writer:CaptureWriter) {
         val c=writer.readConfig<NavigationDrawerConfig>()
         ComposeHost(writer,c.hostWidth,320).use { host ->
-            val scene=Scene(c); host.mount { scene.Content() }; host.frame(-1000); host.frame(0)
+            val scene = Scene(c)
+            host.mount { scene.Content() }
+            if (c.action == "shape-change") writer.submit(host.snapshot("mounted", "mounted", scene.measure()))
+            host.frame(-1000)
+            host.frame(0)
             if(c.action in listOf("escape","keyboard")) {
                 host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyDown)); host.scene.sendKeyEvent(KeyEvent(Key.Tab,KeyEventType.KeyUp)); host.scheduler.runCurrent()
             }
