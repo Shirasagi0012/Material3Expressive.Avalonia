@@ -14,37 +14,51 @@ public static class SuspendAnimation
     /// Runs an infinite effect through the scope policy. Returns false when the policy skips the
     /// operation or the request is canceled. The callback must use the scope for its own work.
     /// </summary>
-    public static async Task<bool> RunInfiniteOperationAsync(
+    public static Task<bool> RunInfiniteOperationAsync(
         FrameScope scope, Func<Task> operation, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(operation);
         scope.VerifyAccess();
-        if (cancellationToken.IsCancellationRequested) return false;
-        if (scope.EffectiveInfiniteAnimationPolicy is not { } policy)
-        {
-            await operation();
-            return true;
-        }
+        if (cancellationToken.IsCancellationRequested) return Task.FromResult(false);
 
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
-        var token = stop.Token;
-        var open = true;
-        var invoked = false;
-        try
+        // As in MutatorMutex, an unrequested OperationCanceledException must fault the
+        // returned task. An async Task<bool> method would silently mark it canceled.
+        var completion = new TaskCompletionSource<bool>();
+        _ = ExecuteAsync();
+        return completion.Task;
+
+        bool Stopped() => scope.Lifetime.IsCancellationRequested || cancellationToken.IsCancellationRequested;
+
+        async Task ExecuteAsync()
         {
-            await policy(() =>
+            var invoked = false;
+            try
             {
-                if (!open || invoked) throw new InvalidOperationException("An infinite operation can only run once within its policy.");
-                token.ThrowIfCancellationRequested();
-                scope.VerifyAccess();
-                invoked = true;
-                return operation();
-            }, token);
-            return invoked && !token.IsCancellationRequested;
+                if (scope.EffectiveInfiniteAnimationPolicy is { } policy)
+                {
+                    using var stop = CancellationTokenSource.CreateLinkedTokenSource(scope.Lifetime, cancellationToken);
+                    var token = stop.Token;
+                    await policy(() =>
+                    {
+                        if (invoked || completion.Task.IsCompleted)
+                            throw new InvalidOperationException("An infinite operation can only run once within its policy.");
+                        token.ThrowIfCancellationRequested();
+                        scope.VerifyAccess();
+                        invoked = true;
+                        return operation();
+                    }, token);
+                }
+                else
+                {
+                    invoked = true;
+                    await operation();
+                }
+                completion.SetResult(invoked && !Stopped());
+            }
+            catch (OperationCanceledException) when (Stopped()) { completion.SetResult(false); }
+            catch (Exception error) { completion.SetException(error); }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
-        finally { open = false; }
     }
 
     /// <summary>

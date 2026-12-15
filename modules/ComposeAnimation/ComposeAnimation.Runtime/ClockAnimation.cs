@@ -89,7 +89,6 @@ internal sealed class ClockAnimation
                 }
             } while (_requestAfterPolicy && !IsStopping && _scope.EffectiveInfiniteAnimationPolicy is not null);
         }
-        catch (OperationCanceledException) { RequestStop(); return; }
         catch (Exception error) { End(AnimationEndReason.Interrupted, error); return; }
         finally { _inPolicy = false; }
         if (_requestAfterPolicy && !IsStopping) RequestFrame();
