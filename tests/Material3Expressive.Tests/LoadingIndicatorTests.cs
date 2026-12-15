@@ -188,6 +188,41 @@ public sealed class LoadingIndicatorTests
         Assert.Equal(0, indicator.GlobalRotation);
     }
 
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void PolicyFaultIsReportedOnceAndStopsBothLoops(int failOnCall)
+    {
+        var indicator = new LoadingIndicator { IsIndeterminate = false };
+        var failure = new OperationCanceledException("policy fault without cancellation");
+        using var host = new Host(indicator, expectedFailure: failure);
+        var root = host.Window.AnimationRoot;
+        var calls = 0;
+        var reported = new List<Exception>();
+        root.AnimationFailed += (_, e) => reported.Add(e.Exception);
+        root.InfiniteAnimationPolicy = (next, _) =>
+            ++calls == failOnCall ? Task.FromException(failure) : next();
+
+        indicator.IsIndeterminate = true;
+        if (failOnCall == 3) host.Frame(0);
+        host.Draw();
+        Assert.Equal(failOnCall, calls);
+        Assert.Same(failure, Assert.Single(reported));
+        Assert.Same(failure, root.Diagnostics.LastError);
+        Assert.Equal(0, host.Time.ActiveTimerCount);
+        Assert.Equal(0, host.Clock.PendingFrameCount);
+
+        indicator.IsIndeterminate = false;
+        root.InfiniteAnimationPolicy = null;
+        indicator.IsIndeterminate = true;
+        host.Frame(0);
+        host.Advance(80);
+        Assert.True(indicator.GlobalRotation > 0);
+        Assert.True(indicator.MorphProgress > 0);
+        Assert.Single(reported);
+    }
+
     [AvaloniaFact]
     public void Delay_DoesNotAdvanceMorphWithoutAnimationFrames()
     {
@@ -282,9 +317,11 @@ public sealed class LoadingIndicatorTests
         public ManualTimeProvider Time { get; } = new(Dispatcher.UIThread.VerifyAccess);
         public AnimationTestWindow Window { get; }
         public Grid Root { get; } = new();
+        readonly Exception? expectedFailure;
         int frame;
-        public Host(Control content)
+        public Host(Control content, Exception? expectedFailure = null)
         {
+            this.expectedFailure = expectedFailure;
             Window = new(Clock, Time) { Width = 320, Height = 160 };
             Window.Styles.Add(new MaterialTheme());
             Root.Children.Add(content); Window.Content = Root; Window.Show(); Draw();
@@ -306,7 +343,9 @@ public sealed class LoadingIndicatorTests
         public void Dispose()
         {
             Window.Close(); Dispatcher.UIThread.RunJobs();
-            Assert.Equal(0, Clock.PendingFrameCount); Assert.Equal(0, Time.ActiveTimerCount); Assert.Null(Window.AnimationRoot.Diagnostics.LastError);
+            Assert.Equal(0, Clock.PendingFrameCount);
+            Assert.Equal(0, Time.ActiveTimerCount);
+            Assert.Same(expectedFailure, Window.AnimationRoot.Diagnostics.LastError);
             Clock.Dispose();
         }
     }

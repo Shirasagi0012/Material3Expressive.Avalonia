@@ -120,18 +120,25 @@ public abstract class LoadingIndicatorBase : Control
         if (!IsIndeterminate || !this.IsAttachedToVisualTree() || _attachScope is not { } motion
             || motion.Lifetime.IsCancellationRequested) return;
         var scope = effect = motion.CreateChild("Loading indicator polygon sequence");
-        _ = scope.Launch(async ct =>
+        LaunchEffect(scope, ct => SuspendAnimation.RunInfiniteOperationAsync(scope, () =>
         {
-            try
-            {
-                await SuspendAnimation.RunInfiniteOperationAsync(scope, () =>
-                {
-                    StartIndeterminateAnimations(scope);
-                    return Task.CompletedTask;
-                }, ct);
-            }
-            catch { scope.Dispose(); throw; }
-        }, "Loading indicator infinite effect");
+            StartIndeterminateAnimations(scope);
+            return Task.CompletedTask;
+        }, ct), "Loading indicator infinite effect");
+    }
+
+    // Launch must see the original task. Awaiting and rethrowing a policy fault can
+    // turn an unrequested OperationCanceledException into a silent cancellation.
+    static void LaunchEffect(AnimationChildScope scope, Func<CancellationToken, Task> start, string label)
+    {
+        var task = scope.Launch(start, label);
+        if (!task.IsCompletedSuccessfully) _ = StopOnFaultAsync();
+
+        async Task StopOnFaultAsync()
+        {
+            await task.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (task.IsFaulted) scope.Dispose();
+        }
     }
 
     void StartIndeterminateAnimations(AnimationChildScope scope)
@@ -169,16 +176,10 @@ public abstract class LoadingIndicatorBase : Control
             }
             finally { scope.Dispose(); }
         }, "Loading indicator morph loop");
-        _ = scope.Launch(async ct =>
-        {
-            try
-            {
-                await rotation.AnimateToAsync(scope, 360,
-                    new InfiniteRepeatableSpec<float>(new TweenSpec<float>(TimeSpan.FromMilliseconds(4666), easing: new Avalonia.Animation.Easings.LinearEasing())),
-                    cancellationToken: ct);
-            }
-            catch { scope.Dispose(); throw; }
-        }, "Loading indicator global rotation");
+        LaunchEffect(scope, ct => rotation.AnimateToAsync(scope, 360,
+            new InfiniteRepeatableSpec<float>(new TweenSpec<float>(TimeSpan.FromMilliseconds(4666),
+                easing: new Avalonia.Animation.Easings.LinearEasing())),
+            cancellationToken: ct), "Loading indicator global rotation");
     }
 
     void QueuePolygonUpdate()

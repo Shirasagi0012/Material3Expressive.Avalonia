@@ -67,9 +67,11 @@ DurationScale 或动画帧不能改变这段 delay；确定测试显式推进两
 ## 一致性边界与验证
 
 **本轮授权决定**　固定 `LoadingIndicator.kt` 的 `onInfiniteOperation` 在形变和旋转两个任务启动前包裹一次。
-由 effect 的 [FrameScope 策略](../../../../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画) 提供上下文，
+由当前运行上下文读取 [AnimationScope 的策略](../../../../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画) 提供上下文，
 全局旋转的无限帧请求另行经过同一策略。切换模式还要取消尚未提交的新多边形列表。实际桌面播放、辅助技术客户端、任意用户 polygon/geometry 未全面验证，
 不能把默认路径测试推广到所有输入。
+
+**本轮授权故障处理。** 原来在启动和旋转任务外再等待一次，捕获异常后关闭多边形作用域。未请求停止时策略抛出的 `OperationCanceledException` 因重复抛出被标为已取消，根收不到故障。现在直接把原任务交给 `Launch`，失败后仍结束同一轮的形变、计时与旋转。应用只想跳过时应从策略直接返回。回退时勿依赖旧版对这类异常的报告。`PolicyFaultIsReportedOnceAndStopsBothLoops` 分别验证启动、第一和第二次旋转取帧及恢复播放。
 
 [LoadingIndicatorTests](../../../../tests/Material3Expressive.Tests/LoadingIndicatorTests.cs) 覆盖尺寸、
 automation、模式/列表变更、Token、XAML、延时/帧与清理。
