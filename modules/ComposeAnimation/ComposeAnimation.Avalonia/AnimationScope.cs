@@ -170,8 +170,8 @@ public class AnimationScope : FrameScope
 
     public event EventHandler<AnimationFailureEventArgs>? AnimationFailed;
 
-    /// <inheritdoc/>
-    public override InfiniteAnimationPolicy? InfiniteAnimationPolicy
+    /// <summary>Optional policy inherited by child scopes. Set to null to inherit again.</summary>
+    public InfiniteAnimationPolicy? InfiniteAnimationPolicy
     {
         get => field ?? _parent?.InfiniteAnimationPolicy;
         set { VerifyActive(); field = value; }
@@ -441,6 +441,7 @@ public class AnimationScope : FrameScope
         }
     }
 
+    internal override InfiniteAnimationPolicy? EffectiveInfiniteAnimationPolicy => InfiniteAnimationPolicy;
     internal override double EffectiveDurationScale =>
         MotionDurationScale.Combine(DurationScale, Host.GetValue(DurationScaleProperty));
     internal override void VerifyAccess() => VerifyActive();

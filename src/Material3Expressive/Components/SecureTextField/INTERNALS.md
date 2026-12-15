@@ -78,6 +78,8 @@ TextField 标签尺寸插值、空编辑行高度和禁用状态回落的既有�
 [导出回归](../../../../tests/Material3Expressive.Tests/PasswordExportTests.cs) 验证已创建的对象、双向切换、应用绑定恢复和重新挂载。原生可见和自定义遮蔽符的交互迁移到受保护的编辑器，原生安全模板继续核对遮蔽、选区、撤销和输入限制。
 [调用方与回退](README.md#旧安全主题迁移本轮授权) 适用于两种外观。
 
+本轮授权让 [MaterialSecureTextField](MaterialSecureTextField.cs) 在设置临时值之前登记每个编辑器的保护状态。旧实现写完属性才登记，遮蔽符的变更回调若关闭策略就无法释放键盘和单行限制，立即重开还会重复登记。回调同步改变保护开关时，当前安装或解除完成后再按最终值收敛。重开会重新读取刚恢复的遮蔽符。撤销客户端先清理登记再结束预编辑，避免清掉回调取得的新客户端。不同编辑器仍独立处理。验证见 [SecureTextFieldTests](../../../../tests/Material3Expressive.Tests/SecureTextFieldTests.cs) 的激活、解除和跨框回调。
+
 ## 4. 验证入口
 
 `SecureTextFieldTests` 保留旧路径的模板、输入限制、绑定、原生 automation/IME 和 UTF-16 边界回归。

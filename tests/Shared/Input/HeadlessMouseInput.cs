@@ -23,12 +23,8 @@ internal sealed class HeadlessMouseInput(TopLevel window)
             _ => throw new ArgumentException("Expected down, up, move or cancel.", nameof(action))
         };
         var (root, input, mouse) = HeadlessInput.Target(window);
-        // RawPointerEventArgs is a version-sensitive API; keep its construction here,
-        // rather than enabling private API access across all parity component scenarios.
-        var raw = (RawInputEventArgs)Activator.CreateInstance(typeof(RawPointerEventArgs), mouse,
-            timestampMs, root, type, position,
-            action == "move" && _pressed ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None)!;
-        input(raw);
+        input(new RawPointerEventArgs(mouse, timestampMs, root, type, position,
+            action == "move" && _pressed ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None));
         if (action == "down") _pressed = true;
         else if (action is "up" or "cancel") _pressed = false;
     }
@@ -36,7 +32,6 @@ internal sealed class HeadlessMouseInput(TopLevel window)
     public void Wheel(ulong timestampMs, Point position, Vector delta)
     {
         var (root, send, mouse) = HeadlessInput.Target(window);
-        send((RawInputEventArgs)Activator.CreateInstance(typeof(RawMouseWheelEventArgs), mouse,
-            timestampMs, root, position, delta, RawInputModifiers.None)!);
+        send(new RawMouseWheelEventArgs(mouse, timestampMs, root, position, delta, RawInputModifiers.None));
     }
 }

@@ -29,6 +29,8 @@ Material 外观复用填充式文字字段和菜单 Token。建议保持原生 P
 候选生命周期、取消时序、焦点和文本选择由固定版本 Avalonia 的原生实现决定。
 桌面作用域显式启用 Compact 时，默认建议行使用 40 DIP 的最小高度。见 [Compact 布局密度预设](../../../../docs/DECISIONS.md#42-compact-布局密度预设)。
 
+**本轮授权核验。** 原建议行测试假定清空前后的单行字段等高。固定 Core 在 1 倍密度、Roboto、宽 220、无标签时实测空行高 57 DIP，输入 `De` 后高 56，原因见[单行编辑视口](../TextField/INTERNALS.md#单行编辑视口本轮授权)。比较建议行局部覆写时保持文本与密度不变。Compact 的字段键另将该非空编辑器收至 48 DIP。需要外框高度稳定时可为宿主设置容纳空行的最小高度，回退时移除即可。
+
 ## 4. 验证入口
 
 `NativeAutoCompleteBoxThemeTests` 使用 Headless Skia 驱动原生文字、键盘和鼠标输入。

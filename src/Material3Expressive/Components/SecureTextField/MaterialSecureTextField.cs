@@ -21,18 +21,69 @@ public static class MaterialSecureTextField
     public static bool GetIsSecure(TextBox owner) => owner.GetValue(IsSecureProperty);
     public static void SetIsSecure(TextBox owner, bool value) => owner.SetValue(IsSecureProperty, value);
 
-    private static readonly ConditionalWeakTable<TextBox, List<IDisposable?>> Restrictions = new();
-    private static readonly ConditionalWeakTable<TextBox, SecureTextInputMethodClient> InputClients = new();
+    private static readonly ConditionalWeakTable<TextBox, Protection> Policies = new();
 
     static MaterialSecureTextField()
     {
-        IsSecureProperty.Changed.AddClassHandler<TextBox>((owner, change) =>
+        IsSecureProperty.Changed.AddClassHandler<TextBox>((owner, _) =>
         {
-            // Revoke the surrounding-text adapter before changing the protection
-            // policy, even if the keyboard options already happen to match.
-            if (owner is StateTextField editor) editor.EndInputClient();
-            if (change.GetNewValue<bool>())
+            // A binding can change IsSecure synchronously while its mask, keyboard or
+            // line limits are being set or restored. Finish one change per editor.
+            var policy = Policies.GetOrCreateValue(owner);
+            if (policy.Updating) return;
+            policy.Updating = true;
+            try
             {
+                while (GetIsSecure(owner) != policy.Active)
+                {
+                    // Even with identical keyboard options an old client must not
+                    // keep access to surrounding text after the switch.
+                    if (owner is StateTextField editor) editor.EndInputClient();
+                    policy.Update(owner);
+                }
+            }
+            finally
+            {
+                policy.Updating = false;
+                if (!policy.Active) Policies.Remove(owner);
+            }
+            if (owner.IsFocused)
+                owner.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+        });
+    }
+
+    internal static void RefreshKeyboardOptions(SecureTextField field)
+    {
+        if (Policies.TryGetValue(field, out var policy)) policy.Client?.RefreshOptions();
+    }
+
+    internal static void ResetInputClient(SecureTextField field)
+    {
+        if (!Policies.TryGetValue(field, out var policy) || policy.Client is not { } client) return;
+        policy.ClearInputClient();
+        client.Inner.SetPreeditText(null);
+        if (field.IsFocused)
+            field.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
+    }
+
+    private sealed class Protection
+    {
+        private List<IDisposable?>? _restrictions;
+        public bool Updating { get; set; }
+        public bool Active => _restrictions is not null;
+        public SecureTextInputMethodClient? Client { get; private set; }
+
+        public void Update(TextBox owner)
+        {
+            if (GetIsSecure(owner) == Active) return;
+            if (_restrictions is null)
+            {
+                owner.CopyingToClipboard += BlockClipboardExport;
+                owner.CuttingToClipboard += BlockClipboardExport;
+                owner.AddHandler(InputElement.KeyDownEvent, BlockExportShortcut, RoutingStrategies.Tunnel);
+                owner.AddHandler(InputElement.TextInputMethodClientRequestedEvent, ProtectInputClient, RoutingStrategies.Bubble, handledEventsToo: true);
+                owner.DetachedFromVisualTree += ClearInputClientOnDetach;
+
                 // SecureTextField -> BasicSecureTextField: SingleLine and secure keyboard defaults.
                 // Temporary priority values retain the caller's bindings when restrictions are removed.
                 // A stock TextBox can have a live peer before the theme is applied.
@@ -52,12 +103,7 @@ public static class MaterialSecureTextField
                     owner.SetValue(TextInputOptions.AutoCapitalizationProperty, false, BindingPriority.Animation),
                 ];
                 TextFieldLineLimits.SingleLine.ApplyTo(owner, restrictions);
-                Restrictions.Add(owner, restrictions);
-                owner.CopyingToClipboard += BlockClipboardExport;
-                owner.CuttingToClipboard += BlockClipboardExport;
-                owner.AddHandler(InputElement.KeyDownEvent, BlockExportShortcut, RoutingStrategies.Tunnel);
-                owner.AddHandler(InputElement.TextInputMethodClientRequestedEvent, ProtectInputClient, RoutingStrategies.Bubble, handledEventsToo: true);
-                owner.DetachedFromVisualTree += ClearInputClientOnDetach;
+                _restrictions = restrictions;
             }
             else
             {
@@ -66,57 +112,35 @@ public static class MaterialSecureTextField
                 owner.RemoveHandler(InputElement.KeyDownEvent, BlockExportShortcut);
                 owner.RemoveHandler(InputElement.TextInputMethodClientRequestedEvent, ProtectInputClient);
                 owner.DetachedFromVisualTree -= ClearInputClientOnDetach;
-                ClearInputClient(owner);
-                if (Restrictions.TryGetValue(owner, out var restrictions))
-                {
-                    Restrictions.Remove(owner);
-                    foreach (var restriction in restrictions) restriction?.Dispose();
-                }
+                ClearInputClient();
+                foreach (var restriction in _restrictions) restriction?.Dispose();
+                _restrictions = null;
             }
-            if (owner.IsFocused)
-                owner.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
-        });
-    }
-
-    private static void ProtectInputClient(object? sender, TextInputMethodClientRequestedEventArgs e)
-    {
-        if (sender is not TextBox owner || e.Source != owner || e.Client is null || e.Client is SecureTextInputMethodClient) return;
-        if (owner is SecureTextField { WantsInputMethod: false })
-        {
-            e.Client = null;
-            return;
         }
-        if (!InputClients.TryGetValue(owner, out var client) || client.Inner != e.Client)
+
+        private void ProtectInputClient(object? sender, TextInputMethodClientRequestedEventArgs e)
         {
-            ClearInputClient(owner);
-            client = new(e.Client, owner as SecureTextField);
-            InputClients.Add(owner, client);
+            if (sender is not TextBox owner || e.Source != owner || e.Client is null || e.Client is SecureTextInputMethodClient) return;
+            if (owner is SecureTextField { WantsInputMethod: false })
+            {
+                e.Client = null;
+                return;
+            }
+            if (Client?.Inner != e.Client)
+            {
+                ClearInputClient();
+                Client = new(e.Client, owner as SecureTextField);
+            }
+            e.Client = Client;
         }
-        e.Client = client;
-    }
 
-    internal static void RefreshKeyboardOptions(SecureTextField field)
-    {
-        if (InputClients.TryGetValue(field, out var client)) client.RefreshOptions();
-    }
+        private void ClearInputClientOnDetach(object? sender, VisualTreeAttachmentEventArgs e) => ClearInputClient();
 
-    internal static void ResetInputClient(SecureTextField field)
-    {
-        if (!InputClients.TryGetValue(field, out var client)) return;
-        client.Inner.SetPreeditText(null);
-        ClearInputClient(field);
-        if (field.IsFocused)
-            field.RaiseEvent(new TextInputMethodClientRequeryRequestedEventArgs { RoutedEvent = InputMethod.TextInputMethodClientRequeryRequestedEvent });
-    }
-
-    private static void ClearInputClientOnDetach(object? sender, VisualTreeAttachmentEventArgs e) => ClearInputClient((TextBox)sender!);
-
-    private static void ClearInputClient(TextBox owner)
-    {
-        if (InputClients.TryGetValue(owner, out var client))
+        public void ClearInputClient()
         {
-            InputClients.Remove(owner);
-            client.Dispose();
+            var client = Client;
+            Client = null;
+            client?.Dispose();
         }
     }
 

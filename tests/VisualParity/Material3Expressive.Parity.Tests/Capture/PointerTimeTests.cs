@@ -7,10 +7,11 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Material3Expressive.Parity;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class PointerTimeTests
 {
     [AvaloniaFact]
     public async Task PointerEventsUseLogicalTimeAndPreserveCaptureWithoutSendingFrames()

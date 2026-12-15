@@ -2,7 +2,7 @@
 
 以下按领域记录已核验的修复、有意保留的差异和仍需外部证据的边界。每项结论只覆盖列出的路径。用例名可在 [VisualParity](../tests/VisualParity/README.md#运行) 的 `list` 中查找。每个组件的完整覆盖范围和已确认的平台适配仍见[组件索引](COMPONENTS.md)。
 
-[仍需外部证据的边界](#参考端与实机验证边界) · [两条独立修改路径](#两条独立修改路径)
+[仍需外部证据的边界](#参考端与实机验证边界) · [交付前回归](#交付前回归) · [两条独立修改路径](#两条独立修改路径)
 
 ## 从原清单查找结论
 
@@ -26,7 +26,7 @@
 
 ## 本轮授权下的处理记录
 
-来源包括起点 `1d9bdc0c` 的本清单、同仓库历史交付和当前检查。基线记录中的整套结果只反映起点。下列测试按方法或用例筛选，未改变比较阈值。涉及平台策略的决定及迁移见相应组件或模块文档。
+来源包括起点 `1d9bdc0c` 的本清单、同仓库历史交付和当前检查。基线记录中的整套结果只反映起点。各批按方法或用例筛选，未改变比较阈值。整套检查及其后的定向复验见[交付前回归](#交付前回归)。涉及平台策略的决定及迁移见相应组件或模块文档。
 
 ### 参考入口、窗口时钟与文本状态
 
@@ -49,6 +49,8 @@
 | 空编辑行与换行约定 | `4644e9b6` 删除搜索专用的单行视口覆盖，复用到普通、状态式和密码框。3 项先失败，修复后 28 项通过。Roboto 下 `secure-keyboard-action.{next.delegate,done.replace}` 和 `text-field-keyboard-action.next.delegate` 的 12 帧在原容差内。默认系统字体与本地 Roboto 的初始高度仍为 58.5 / 57.5 DIP，保留各自的字体选择。Windows 原生多行 Enter 沿用 `TextBox.NewLine` 的 CRLF，状态框已默认 LF。见 [迁移](../src/Material3Expressive/Components/TextField/README.md#单行高度迁移本轮授权)。 |
 | 段落与最小行数 | `3f5754ed` 使用物理字体度量和首尾行裁剪，保持 Material 角色的行距。原生模式保留旧断言，另用固定 Skiko 1 倍与 4 倍测量校验新默认值。18 项定向回归通过，`material-text-lines` 六例 12 帧均在原容差内。回调中首末基线、行数和高度相同。固定高度内首行墨迹纵坐标均为 14.25 DIP，字形边缘仍有横向子像素差异。见 [迁移](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)。 |
 | 自动字号与省略 | `3f5754ed` 修复原生折叠仍报告完整源长度时漏报溢出，4 项复验通过。`text-auto-size.custom.ellipsis` 的三档试排溢出标志一致。固定 Core `SkikoParagraph.isLineEllipsized` 恒为 false，保留本地实际省略状态及窄宽度下较小字号。[取舍](../src/Material3Expressive/Components/Text/INTERNALS.md#自定义选择策略) |
+| 平台接口与严格编译 | `67b129d8` 用 CI 的 -warnaserror 复现采集端 AVA3001 失败。公开引用程序集拒绝实现调度器。两个无头宿主共用不打包的配置，只为核验过的 12.1.5 保留可见提示。其他版本求值无豁免。采集 2 项和控件 8 项通过，另按方法核对 5 项输入、光标和调度回归。[依据](../tests/VisualParity/DECISIONS.md#headless-平台接口本轮授权) |
+| 框架回归按文件名漏选 | `03b5a7a6` 拆开同一个 ParityTests 下的 17 份套件，移出共享夹具。静态比对 69 个方法与断言未变。按两个类和一个方法筛选的 6 项通过。旧类名配合空集检查按预期失败。[迁移与核验](../tests/VisualParity/AUTHORING.md#单独验证框架改动本轮授权) |
 
 ### 组件依赖、搜索、日期与本地化
 
@@ -224,6 +226,7 @@
 | 自动化整段替换 | `38288c5a` 修复普通状态框在 MaxLength 为 1 时仍整段写入两个 UTF-16 单元的问题。复用密码框的拒绝、完整前缀与主动清空规则。1 项先失败，修复后 11 项通过。 |
 | 最大长度辅助信息 | `0a73453d` 取顺序组合中最后一个明确声明的长度，提示尊重原生截断与应用覆盖。16 项通过，双端 `state-text-field.dynamic.{filled,outlined}.filter.roboto` 共 28 个样本稳定、原门限内，语义从 4 变为未设置。[验证范围](../src/Material3Expressive/Components/TextField/INTERNALS.md#最大长度语义本轮授权) |
 | 密码显示与导出 | `ef858bd9` 用合成输入复现旧安全主题自动化读取及状态框复制、剪切问题，6 项先失败。旧安全主题固定原生遮蔽，专用编辑器控制显示。58 项定向检查、18 项含重新挂载的复查（两组有重叠）及 2 项 Catalog 检查通过。[迁移旧模板](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权) · [状态框与派生 peer](../src/Material3Expressive/Components/TextField/README.md) |
+| 设置密码时绑定又切换保护 | `028f834a` 先复现两项错误，关闭时遗留敏感键盘和单行属性，立即再开则重复登记。14 项绑定、输入法客户端、跨框和导出回归通过。用起点程序集编译的旧应用在新库上重新挂载派生密码框、解析旧主题并通过 IValueProvider 读取遮蔽值，卡片槽和滚动作用域调用也通过。[迁移](GETTING_STARTED.md#从-1d9bdc0c-升级本轮授权) |
 
 ### 排版、日期时间交互与测量
 
@@ -488,6 +491,19 @@
 | 手动分发与物理连接重复处理 | `21a7081c` 将 `NestedScrollEnabled` 延伸到物理视口。运行中接管等 16 项及启动时让出跟踪器 1 项通过。[宿主迁移](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动) |
 | 设置窗口主题后仍没有呈现器 | 首次设置 Content 早于挂载隐式主题时，刷新框的滚动视口没有 presenter。`99200584` 修正 5 处同序测试宿主，复验长按、优先级、卡片和真实锚点共 18 项。[窗口加载顺序](GETTING_STARTED.md) |
 | 顶栏与底栏各自吸附，非 spring 断开整个视口 | `a443adf9` 复用作用域的后置分发。原弹簧超出 20 轮，线性规格第 11 帧底栏为 −48 而参考为 −24 px。22 项通过。`app-bar-viewport.touch.{default,linear}` 各 15 帧数值和整图完全相同，复查搜索快滑与线性 58 帧达标。[迁移](../src/Material3Expressive/Components/AppBar/README.md) |
+
+### 交付前回归
+
+在 `bcca1994` 上于 2026-12-15 09:22:54（UTC+8）启动本轮唯一一次解决方案测试。8 个测试程序集共 6757 项，6753 项通过、4 项失败、0 项跳过。下表前四行分别对应这四项失败。修正后只做定向验证，未再次全测。两处 Headless 宿主保留 AVA3001 提示。
+
+| 问题 | 证据与处理 |
+| --- | --- |
+| 帧上下文增加公开成员 | `fd53bd86` 把策略配置收回 AnimationScope，由 SuspendAnimation 执行。保留 FrameScope 的原始公开面测试，含运行时绑定的 20 项定向检查通过。[策略入口与迁移](../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画) |
+| 父行里的只读开关 | `8884d291` 根据固定 Core 实测，分别断言 140×64 的强制外框、(44,16) 起的 52×32 轨道及普通布局。原测试把轨道与分配区等同。3 项通过，点击轨道内外都只触发行。[布局与迁移](../src/Material3Expressive/Components/Switch/INTERNALS.md) |
+| 自动补全行高 | `50205db8` 按固定 Core 在 1 倍 Roboto 下的实测区分空行 57 和输入后 56。保持同样内容验证 Compact 高 48、建议行局部覆盖独立，退出与清空各自还原。2 项通过。[测量条件](../src/Material3Expressive/Components/AutoCompleteBox/INTERNALS.md) |
+| 表盘首按与切换分钟 | `f7814c76` 复核 `fb13797f` 的固定 Core 时序。保留原来的同帧点击，另测按下已提交的手势。手动计时检查 99 和 100 ms、互斥时按键、55 分确认及延迟中卸载。7 项通过。[输入模式](../src/Material3Expressive/Components/TimePicker/INTERNALS.md#表盘输入模式本轮授权) |
+| 策略取消和异常归属 | `18a38803` 修正无策略时取消仍报告成功、非停止异常丢失。3 项先失败，含原帧契约共 12 项通过。`6005932a` 消除指示器启动和旋转取帧的二次转抛。原先 2 项漏报，现测三处故障都只报告一次，两个循环均退出且可恢复。含前三组控件回归共 22 项通过。两条 [LoadingIndicator](../src/Material3Expressive/Components/LoadingIndicator/INTERNALS.md) 双端用例 14 个采样点重复稳定并符合原阈值。 |
+| 每次重建永久保留运行文件 | `99d47f37` 由启动者释放本次进程的构建副本，旧构建和证据不变。5 项快照与引用检查通过，另验 280 字符入口、无效选择返回 2、双端退出后零残留、无缓存重比及显式持久模式。[缓存、兼容与回退](../tests/VisualParity/DECISIONS.md#可执行副本与进程寿命本轮授权) |
 
 ### 两条独立修改路径
 

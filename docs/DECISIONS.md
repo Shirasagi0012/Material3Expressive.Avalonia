@@ -546,8 +546,9 @@ GroupBox、浮动工具栏、CommandBar 主栏分隔符和导航栏位通过容�
 
 本轮授权决定。固定 UI `InfiniteAnimationPolicy.kt`、动画核心 `SuspendAnimation.kt` 及
 `InfiniteTransition.kt` 拦截无限帧，Material3 `LoadingIndicator.kt` 还拦截两条任务的启动。
-原先只用 DurationScale 无法同时跳过形变、普通延时和旋转。策略随现有 FrameScope 继承，
+原先只用 DurationScale 无法同时跳过形变、普通延时和旋转。策略在 AnimationScope 上配置和继承，FrameScope 只供运行时读取生效选项，
 可异步观察、推迟或跳过操作。有策略时才为帧使用可等待入口，默认保留 §32 的直接采样。
+初版在 FrameScope 增加了设置器与执行方法，公开成员回归暴露了这项越界。只有宿主配置策略，效果与取帧共用 SuspendAnimation 的执行入口。
 不配置策略即可沿用原行为。签名、取消和用法见[动画模块](../modules/ComposeAnimation/docs/usage/animation-scope.md#拦截无限动画)。
 
 ## 45. 默认窗口动画环境按需建立

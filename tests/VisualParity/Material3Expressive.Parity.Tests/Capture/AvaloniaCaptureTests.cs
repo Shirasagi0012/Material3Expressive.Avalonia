@@ -9,10 +9,11 @@ using ComposeAnimation.Runtime;
 using Material3Expressive.Parity;
 using MaterialTypography.Roboto;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class AvaloniaCaptureTests
 {
     [AvaloniaTheory]
     [InlineData(false)]

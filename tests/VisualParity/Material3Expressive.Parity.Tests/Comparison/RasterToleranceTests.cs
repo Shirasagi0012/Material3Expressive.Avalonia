@@ -1,10 +1,11 @@
 using Material3Expressive.Parity;
 using SkiaSharp;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class RasterToleranceTests
 {
     [Theory]
     [InlineData(20, 5, true)] // Both limits are inclusive: 20 * 5 / 100 = 1.

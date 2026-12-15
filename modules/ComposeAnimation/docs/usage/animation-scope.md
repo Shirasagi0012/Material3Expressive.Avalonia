@@ -362,9 +362,13 @@ root.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
 ```
 
 `InfiniteTransition` 和无限规格的 `Animatable` 在每次请求帧时读取策略。
-`RunInfiniteOperationAsync` 可包住由多个有限动画和普通延时构成的无限效果入口，
+`SuspendAnimation.RunInfiniteOperationAsync(scope, operation, cancellationToken)` 可包住由多个有限动画和普通延时构成的无限效果入口，
 例如 LoadingIndicator 在启动形变与旋转之前执行一次。已被跳过的效果需要重新启动。
 未安装策略时仍由共享时钟直接采样。倍率、普通延时和普通 `NextFrameAsync` 不经过拦截。
+
+**本轮授权复核**　无限效果的调用方取消、作用域结束或策略跳过均返回 `false`。旧的无策略分支只要回调返回就报告成功，换成直通策略却会返回 `false`。两个入口现在遵循同一个停止条件。没有停止请求时，抛出 `OperationCanceledException` 的策略或回调与其他故障一样使任务进入 `Faulted`，调用方可观察原异常。需要主动跳过时，直接从策略返回或取消传入的令牌。回退至本轮中间实现时，调用方须自行核对令牌和作用域状态。
+
+本轮授权保留原有 `FrameScope` 的公开成员。调度器和自定义效果都从传入的运行上下文读取生效的策略，仅 `AnimationScope` 负责覆盖与继承。曾使用本轮中间版本的应用，把 `scope.RunInfiniteOperationAsync(start, ct)` 改为上面的静态入口，在持有的 `AnimationScope` 上配置策略。升级起点版本无需修改。回退到不支持策略的版本时，在宿主中决定是否启动整个效果，单独设置播放倍率不足以阻止普通延时。
 
 ## 测试支持
 

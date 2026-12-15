@@ -12,6 +12,12 @@
 
 输入保留指针身份、主键状态和捕获后的越界投递，绘制和送帧由场景显式安排。[PointerTimeTests](Material3Expressive.Parity.Tests/Capture/PointerTimeTests.cs) 检查时间与路由。[pointer-velocity](Material3Expressive.Parity/Cases/PointerVelocityCases.cs) 比较真实手势的释放值，包含同时间戳、反向、暂停和拖动中内容移位。后者的产品行为见 [AppBar 的鼠标布局更新](../../src/Material3Expressive/Components/AppBar/INTERNALS.md#鼠标拖动期间的布局更新)。
 
+### Headless 平台接口（本轮授权）
+
+旧采集端靠反射构造原始输入，能使用公开引用程序集。接入原生调度器时钟后，Avalonia 12.1.5 的引用程序集禁止应用实现 `IControlledDispatcherImpl` 等接口。使用实现程序集又会触发 `AVA3001`。两个宿主现在仅通过 [HeadlessPlatform.props](../Shared/HeadlessPlatform.props) 选择同一份输入代码和平台接口，并显式禁止打包。警告在已核对的版本上继续显示。升级后先验收本节及下文的时钟回归，再更新警告的适用版本。其他项目和其他告警不变。
+
+原始鼠标、滚轮、触摸参数和设备改为直接构造，签名在编译时核对。内部 HeadlessWindowImpl 的入口仍在 [HeadlessInput](../Shared/Input/HeadlessInput.cs) 内检查。回退到公开引用程序集还需撤去采集时钟、恢复原始事件的反射创建，并重新评估光标闪烁。
+
 ## 独立用例、C# 定义与冻结配置
 
 C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/scenario 标记场景，具体用例 ID 稳定。C# 只扫描指定执行程序集，Compose 只扫描 producer 自己的 jar。校验并筛选后，将所选配置冻结为 JSON。两端用同一份配置调用实际 API，配置参与元数据哈希并写入结果。每次捕获创建独立测试实例，由场景管理资源。这样可以扩充组件用例而无需维护双份矩阵或中央注册表。
@@ -75,6 +81,14 @@ C# 数据源是用例定义的唯一来源。每个组件的测试类按 suite/s
 `prepare-reference` 在一个常驻 JVM 中顺序补齐参考并发布不可变清单。普通 `run` 固定该清单，重新采集 Avalonia。参考身份或配置不匹配时，在采集前报错。Avalonia 在单进程、单 UI 线程执行，每例独立创建 fixture、宿主和时钟。这样既可摊薄启动成本，也保留清晰的用例边界。
 
 构建冻结到独立目录，选中用例、配置、环境与参考身份写入运行计划。用例结果校验后逐例原子发布，追加进度日志，结束时生成完整索引。执行错误或自检不稳定时保留相应的临时证据。`recompare` 只比较已有证据，不沿用旧重复性结论。共享产物库、并行执行与断点续跑属于后续扩展，是否引入须依据分阶段计时。产物和清理范围见[缓存与完整性](README.md#缓存与完整性)。
+
+### 可执行副本与进程寿命（本轮授权）
+
+旧设计为复用固定构建保留每次重建的完整目录。一次连续开发产生 409 份 Avalonia 与 150 份 Compose 构建，文件长度之和约 252 GiB。正式结果已携带配置、环境、原始图像和哈希，离线重比无需这些可执行副本。
+
+[BuildSnapshot.ForRun](Material3Expressive.Parity/Execution/BuildSnapshot.cs) 先校验已有持久构建。未命中时各会话使用独立目录，逐个复制并核对哈希，避免源目录原地写入或另一会话退出影响当前捕获。默认在 .NET 子进程或 JVM 退出后释放本次副本。代价是相同构建多次运行可能重复复制。需要复用时见[持久缓存选项](README.md#缓存与完整性)。原 `BuildSnapshot.Create` 仍返回持久目录。持久发布遇到并发写入时复核对方的文件集合与内容。旧缓存、参考快照、失败现场与正式结果均不在清理范围内。
+
+Windows 清单键使用正斜杠，传给文件系统时恢复原生分隔符，识别冻结子进程时兼容扩展路径前缀。[定向检查](Material3Expressive.Parity.Tests/Capture/BuildSnapshotTests.cs) 覆盖两个同时持有的副本、源文件重写、长路径和旧缓存损坏。实测 280 字符入口下的 `loading-indicator.dynamic.mode.plain` 与 `loading-indicator.dynamic.detach.contained` 双端重复稳定，退出后两处临时构建都为空，再执行 `recompare --require-match` 通过。
 
 <a id="2026-11-05输入坐标与基线变更夹具的等价性修复"></a>
 <a id="2026-11-06buttongroup-自绘内容的颜色失效"></a>

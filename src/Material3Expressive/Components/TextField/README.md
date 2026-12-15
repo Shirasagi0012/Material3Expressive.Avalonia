@@ -342,13 +342,15 @@ var changes = new TextFieldInputTransformation(buffer =>
 
 遍历中要修改缓冲区时，倒序可避免后面的下标随前面的替换移动。Catalog 的 **Booking reference** 用此方式只转换新输入的部分。
 
-### 撤销和重做
+### 敏感输入与客户端迁移（本轮授权）
 
 本轮授权收紧状态框的敏感输入。非零 `PasswordChar`、密码或 PIN 键盘类型、`IsSensitive` 任一生效时，阻止复制、剪切和拖入，输入法不能读取周边文字。
 仅设置遮蔽符时自动化返回遮蔽串。敏感和密码键盘模式返回空值。解除保护后恢复普通读写。仅需提示数字键盘时，用普通数字类型。
 派生的自动化实现请重新编译，并通过 `IValueProvider` 读取和提交。`StateFieldPeer` 现在继承 `ControlAutomationPeer`，原生 `TextBoxAutomationPeer` 的非虚成员会绕过保护和过滤。回退时敏感数据改用专用 `SecureTextField`。
 
 本轮授权收紧了输入法会话的生命周期。替换 `EditingState`、切换 `MaterialSecureTextField.IsSecure` 或卸载都会结束旧预编辑。宿主应在重新查询时取得当前客户端。过滤器或 `TextChanging` 回调更新草稿时，新文字和选区优先，旧输入及等待读取的粘贴值失效。需要合并内容时，请在编辑结束后用一次 `EditingState.Edit` 明确修改当前草稿。旧版在切换账号或保护模式时可销毁并重建编辑器，避免复用先前的客户端。
+
+### 撤销和重做
 
 同一份 `EditingState` 也共享历史。在一个输入框输入，可以在另一个输入框或页面按钮上撤销。恢复的内容包含操作前后的定向选区。
 

@@ -27,12 +27,19 @@ public class SwitchDisplayTests
         var requests = 0;
         row.CheckedChangeRequested += (_, e) => { requests++; row.IsChecked = e.Value; };
         var window = DialogTests.Show(row);
-        Assert.Equal(new Size(52, 32), display.Bounds.Size);
+        // Surface propagates the slot minimum. Switch wraps its required track inside it.
+        Assert.Equal(new Size(140, 64), display.Bounds.Size);
+        var track = Assert.Single(display.GetVisualDescendants().OfType<SwitchTrack>());
+        Assert.Equal(new Size(52, 32), track.Bounds.Size);
+        Assert.Equal(new Point(44, 16), track.TranslatePoint(default, display));
         Assert.False(display.Focus()); Assert.False(display.IsHitTestVisible);
         Assert.False(ControlAutomationPeer.CreatePeerForElement(display) is IToggleProvider);
-        var center = display.TranslatePoint(new Point(26, 16), window)!.Value;
+        var center = track.TranslatePoint(new Point(26, 16), window)!.Value;
         window.MouseDown(center, MouseButton.Left); window.MouseUp(center, MouseButton.Left);
         Assert.Equal(1, requests); Assert.True(display.IsChecked);
+        var outside = display.TranslatePoint(new Point(26, 16), window)!.Value;
+        window.MouseDown(outside, MouseButton.Left); window.MouseUp(outside, MouseButton.Left);
+        Assert.Equal(2, requests); Assert.False(display.IsChecked);
         Assert.False(MaterialInteraction.GetIsInteractive(display));
     }
 
@@ -43,6 +50,7 @@ public class SwitchDisplayTests
         var first = new MaterialInteractionSource(); var second = new MaterialInteractionSource();
         var display = new SwitchDisplay { InteractionSource = first };
         var root = new Grid { Children = { display } }; var window = DialogTests.Show(root);
+        Assert.Equal(new Size(52, 32), display.Bounds.Size);
         var thumb = display.GetVisualDescendants().OfType<SwitchThumbLayout>().Single();
         void Settle() { for (var i = 0; i < 40; i++) { clock.AdvanceBy(TimeSpan.FromMilliseconds(16)); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); } }
         Settle(); Assert.Equal(16, thumb.PaintedSize);

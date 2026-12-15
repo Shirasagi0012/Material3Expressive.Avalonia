@@ -18,8 +18,9 @@
 
 当前源码的依赖准备、最小桌面应用、主题/字体/动画初始化见[接入指南](docs/GETTING_STARTED.md)。
 
+- [从旧源码升级](docs/GETTING_STARTED.md#从-1d9bdc0c-升级本轮授权)，按应用的使用方式检查兼容性
 - [全部组件](docs/COMPONENTS.md)：按用途浏览组件用法与维护说明
-- [待处理清单](docs/OPEN_ITEMS.md)：查找仍有差异的场景、待决设计和实机验证入口
+- [待处理清单](docs/OPEN_ITEMS.md)：查找已核验的修复、保留差异和实机验证入口
 - [Button](src/Material3Expressive/Components/Button/README.md)：主题、尺寸、命令与内容
 - [TextField](src/Material3Expressive/Components/TextField/README.md)：文本绑定、标签、内容槽与输入边界
 - 维护组件时先看[移植指南](docs/PORTING.md)；文档分工见[组件文档与维护规约](docs/COMPONENT_DOCS.md)
@@ -54,8 +55,8 @@ dotnet run --project src/Material3Expressive.Catalog --no-restore
 避免 `--no-restore` 复用另一配置的资源清单。
 
 PR 和 `main` 的 Windows CI 用 .NET 10 构建 Debug、Release，检查 Release 产物不含诊断工具，并运行解决方案内全部测试。
-构建将告警视为错误。控件测试通过固定 Avalonia 平台接口投递带时间戳的原始触摸事件，
-仅该测试项目保留 SDK 的 `AVA3001` 提示。CI 还使用 Node.js 24 检查 VisualParity 报告的格式、测试和构建，
+构建将告警视为错误。控件测试与 VisualParity 采集端通过[共用配置](tests/Shared/HeadlessPlatform.props)接入固定的 Avalonia 平台输入与计时接口。
+仅这两个不打包的项目在核对过的版本上保留 SDK 的 `AVA3001` 提示。CI 还使用 Node.js 24 检查 VisualParity 报告的格式、测试和构建，
 用 .NET 测试输出验证报告的 PNG 比较。双端捕获的独立运行方式见[测试文档](tests/VisualParity/README.md)。
 
 ## 版本与发布

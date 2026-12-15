@@ -58,6 +58,21 @@ MaterialShapes、Shadow、Roboto、SmoothScroll Interaction/Controls 与主库�
 新增工作流、源码构建成功或[已有 Release](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/releases)
 都不单独证明某次包发布已完成。不要从配套模块的历史版本推断主库可用版本；旧版包不保证包含当前源码的 API。
 
+## 从 1d9bdc0c 升级（本轮授权）
+
+以下按旧应用的使用方式列出需要优先检查的变化。请用同一次检出的控件库与配套模块重新编译，尤其是跨程序集派生的编辑器。旧二进制只验证了部分调用。要回退整批变更，请将这些项目一起恢复到起点，并先移除本轮新增的属性及事件订阅。各项独立回退与验证见对应链接。
+
+| 应用中已有的做法 | 升级时检查 |
+| --- | --- |
+| 原生 TextBox 上使用安全主题和显示密码开关 | 旧主题仍加载，开关会保持关闭。需显示时改用 [SecureTextField 的显示策略](../src/Material3Expressive/Components/SecureTextField/README.md#旧安全主题迁移本轮授权)。退回旧版前保持隐藏。 |
+| 自定义状态输入框的自动化或输入法客户端 | 派生的 `StateFieldPeer` 不再继承 `TextBoxAutomationPeer`。通过 [IValueProvider 读写](../src/Material3Expressive/Components/TextField/README.md#敏感输入与客户端迁移本轮授权)，切换草稿后重新请求客户端。 |
+| 为控件补偿过高度、文字起点或行距 | 用同字体、同密度检查[文本行框](../src/Material3Expressive/Components/Text/README.md#行距迁移本轮授权)、[单行输入](../src/Material3Expressive/Components/TextField/README.md#单行高度迁移本轮授权)和[月历标题](../src/Material3Expressive/Components/DatePicker/README.md#月历宽度与标题迁移)。独立文本可设 `UseNativeLineMetrics="True"`。 |
+| 手动分发滚动、处理抽屉拖动或补偿系统栏 | 为[手动视口](../src/Material3Expressive/Foundation/Input/README.md#嵌套滚动)关闭自动分发，避免重复消费。仅允许原有点击开关时设置 [IsSwipeEnabled](../src/Material3Expressive/Components/NavigationDrawer/README.md#使用边界) 为 false。已自行留白的[应用栏](../src/Material3Expressive/Components/AppBar/README.md)可显式设 `WindowInsets="0"`。 |
+| 创建自定义动画时钟或反射创建共享过渡 | 自定义时钟在[根环境](../modules/ComposeAnimation/docs/usage/animation-scope.md#建立根环境)首次解析前注入。低层 [SharedTransitionScope](../modules/ComposeAnimation/docs/usage/components/shared-transition.md#sharedtransitionscope低层) 继续用 Create 工厂。检查[共享内容的缩放](../modules/ComposeAnimation/docs/usage/components/shared-transition.md#共享内容的缩放迁移)。 |
+| 依靠弹窗限制敏感内容的显示与捕获 | [窗口捕获保护](../src/Material3Expressive/Foundation/Overlays/README.md#窗口捕获保护本轮授权)需显式启用。宿主无法确认结果时应保留拒绝路径。退回不带此能力的版本时由宿主提供保护，无法保证时不打开相关内容。 |
+
+其他变化按组件查[用法和维护说明](COMPONENTS.md)，定位依据、实测场景和平台限制可从[原问题索引](OPEN_ITEMS.md#从原清单查找结论)进入。
+
 ## 最小桌面应用
 
 以下为最小桌面应用的工程文件结构示例。

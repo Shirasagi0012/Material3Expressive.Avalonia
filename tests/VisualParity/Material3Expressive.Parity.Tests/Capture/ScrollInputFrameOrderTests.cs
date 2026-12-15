@@ -6,10 +6,11 @@ using ComposeAnimation.TestSupport;
 using Material3Expressive.Parity;
 using SmoothScroll.Avalonia.Interaction;
 using Xunit;
+using static Material3Expressive.Parity.Tests.ParityFixture;
 
 namespace Material3Expressive.Parity.Tests;
 
-public partial class ParityTests
+public sealed class ScrollInputFrameOrderTests
 {
     [AvaloniaFact]
     public async Task DrawCompletesOrderedScrollInputBeforeTheNextExplicitAnimationFrame()

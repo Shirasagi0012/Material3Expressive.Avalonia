@@ -23,6 +23,85 @@ public class InfiniteTransitionTest
     private static Task WaitForNoPendingFrame(ManualFrameSource clock) => WaitUntilAsync(() => clock.PendingFrameCount == 0);
 
     [Fact]
+    public Task InfiniteEffectsUseThePolicyOfTheExecutionScope() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            using var child = window.AnimationRoot.CreateChild();
+            FrameScope scope = ObservedFrameScope.Faulting(child);
+            var starts = 0;
+            Task Start() { starts++; return Task.CompletedTask; }
+
+            Assert.True(await SuspendAnimation.RunInfiniteOperationAsync(scope, Start));
+            window.AnimationRoot.InfiniteAnimationPolicy = (_, _) => Task.CompletedTask;
+            Assert.False(await SuspendAnimation.RunInfiniteOperationAsync(scope, Start));
+            child.InfiniteAnimationPolicy = (next, _) => next();
+            Assert.True(await SuspendAnimation.RunInfiniteOperationAsync(scope, Start));
+            child.InfiniteAnimationPolicy = null;
+            Assert.False(await SuspendAnimation.RunInfiniteOperationAsync(scope, Start));
+            Assert.Equal(2, starts);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task InfiniteEffectsDistinguishCancellationFromCallbackFailure(bool installPolicy) => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var root = window.AnimationRoot;
+            if (installPolicy) root.InfiniteAnimationPolicy = (next, _) => next();
+            using var caller = new CancellationTokenSource();
+            Assert.False(await SuspendAnimation.RunInfiniteOperationAsync(root, () =>
+            {
+                caller.Cancel();
+                return Task.CompletedTask;
+            }, caller.Token));
+            using var child = root.CreateChild();
+            Assert.False(await SuspendAnimation.RunInfiniteOperationAsync(child, async () =>
+            {
+                await Task.Yield();
+                child.Dispose();
+                child.Lifetime.ThrowIfCancellationRequested();
+            }));
+            var failure = new OperationCanceledException("callback failed without a stop request");
+            var task = SuspendAnimation.RunInfiniteOperationAsync(root, () => Task.FromException(failure));
+            Assert.Same(failure, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task));
+            Assert.True(task.IsFaulted);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task PolicyCancellationWithoutAStopRequestFaultsTheRun() => OnUi(async () =>
+    {
+        using var clock = new ManualFrameSource();
+        var window = new AnimationTestWindow(clock);
+        try
+        {
+            var failure = new OperationCanceledException("policy failed");
+            var root = window.AnimationRoot;
+            root.InfiniteAnimationPolicy = async (_, _) => { await Task.Yield(); throw failure; };
+            using var transition = new InfiniteTransition();
+            transition.AnimateDouble(0, 1, Repeat(Tween<double>()));
+            var task = transition.RunAsync(root);
+            Assert.Same(failure, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task));
+            Assert.True(task.IsFaulted);
+            Assert.False(transition.IsRunning);
+            Assert.Equal(0, clock.PendingFrameCount);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task PolicyWrapsEachInfiniteRequestAndCanEndTheLoop() => OnUi(async () =>
     {
         using var clock = new ManualFrameSource();
