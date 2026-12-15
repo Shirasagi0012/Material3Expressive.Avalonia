@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -202,8 +203,18 @@ public sealed class SliderCases
             };
             var points = new List<ProbePoint> { new("slider", "slider", null, facts.ToArray()), new("track", "track", "slider", AvaloniaMeasurements.Geometry(track, host.Window)) };
             foreach (var name in c.Kind == "range" ? new[] { "PART_StartThumb", "PART_EndThumb" } : new[] { "PART_Thumb" })
-                points.Add(new(name == "PART_EndThumb" ? "end-thumb" : "thumb", "thumb", "slider", AvaloniaMeasurements.Geometry(control is NativeSlider
-                    ? control.GetVisualDescendants().OfType<SliderThumb>().Single() : Part(name).Child!, host.Window)));
+            {
+                var bounds = AvaloniaMeasurements.Geometry(control is NativeSlider
+                    ? control.GetVisualDescendants().OfType<SliderThumb>().Single() : Part(name).Child!, host.Window).ToList();
+                if (control is RangeSlider && c.FocusRing)
+                {
+                    var rect = ControlAutomationPeer.CreatePeerForElement(Part(name))!.GetBoundingRectangle();
+                    bounds.Add(Measurement.Vector("semanticsBox", "rect", [rect.X, rect.Y, rect.Width, rect.Height],
+                        "dip", "scene", "geometry", "slider.thumb-semantics.unclipped",
+                        source: "AutomationPeer.GetBoundingRectangle"));
+                }
+                points.Add(new(name == "PART_EndThumb" ? "end-thumb" : "thumb", "thumb", "slider", bounds.ToArray()));
+            }
             writer.Submit(host.Snapshot(id, id, points.ToArray()));
         }
         void Event(long time, string action, Point p) { host.AdvanceTo(time); host.Input(action, p); host.Draw(); host.Frame(time); }
