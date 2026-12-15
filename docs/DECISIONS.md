@@ -499,7 +499,7 @@ Chip 的旧枚举改为 Foundation 中的同名共享成员，原有六种 XAML 
 - 同一轮释放贯穿 pre-fling、正文惯性和 post-fling。先在 UI 上按序送达之前的位移，再等待 pre 消费速度，正文以余量启动惯性。碰边或自然衰减后排空最后的位移，再由内向外发出 `postFling(consumed, available, cancellationToken)`。consumed 只累计正文和更内层 post 的速度，各层完成后才进入 idle/settling。合成线程不等待 UI。新输入、取消、重配或卸载使旧事务失效；非法消费或异常由 UI 的 `ScrollReleaseFailed` 报告，无订阅者时重新抛出。原两参数重载及无消费者的直接路径继续可用。[SmoothScroll 的接口、来源及包迁移](../modules/SmoothScroll.Avalonia/README.md)
 - PullToRefresh 只自动接入唯一纵向物理视口，也支持显式策略。两种入口共用固定 `PullToRefresh.kt` 的 Float 像素距离、0.5 倍率、张力和严格越阈值规则。协议边界以 Double 钳制舍入误差，整笔消费返回原 Double 值。状态替换保留累积距离，取消旧本地操作；旧代次回调不能写入新状态。BottomSheet 用 post-fling 的实际余速吸附。FloatingToolbar 在与正文最近的共同视觉祖先处观察累计消费，用可用速度吸附，自身不消费位移。[释放生命周期](../tests/Material3Expressive.Tests/PullToRefreshReleaseLifetimeTests.cs) · [面板与正文滚动](../tests/Material3Expressive.Tests/BottomSheetScrollTests.cs)
 - 纵向 touch/pen 采用固定 Core 的 18 DIP slop，首笔越阈值后投递剩余位移。本轮授权将原由刷新、面板及工具栏各自设置的阈值交给共享正文连接。单独连接应用栏时旧策略漏掉 24 DIP 初次移动的 6 DIP 余量。显式本地值优先，需恢复平台阈值可在 presenter 上设置本地值 `VerticalTouchSlop = null`。最后一个连接断开时恢复原属性来源。已开始的拖动丢失捕获时，有异步释放消费者的视口按零速度释放，对应 Core `processDragCancel`。普通滚轮按固定 Core 的默认行为跳过 pre-fling，原生滚轮惯性沿用 §18 的桌面适配。
-- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；速度仍由 SmoothScroll 估计。正文惯性原先沿用 SmoothScroll 指数衰减，纵向拖动范围由 [§50](#50-嵌套正文的纵向释放) 修订。
+- 视口可能随面板移动。模块保留根坐标，每笔输入把前后位置投影到同一当前局部空间，再以实际输入位移累计速度。依照固定 Core 的释放边界，UP 不入样本，末次 MOVE 距释放超过 40 ms 时速度清零；使用共享正文时的估速见 [§78](#78-绝对位置的速度估算本轮授权)。正文惯性原先沿用 SmoothScroll 指数衰减，纵向拖动范围由 [§50](#50-嵌套正文的纵向释放) 修订。
 
 ## 40. 应用默认排版使用自动行高
 
@@ -986,7 +986,11 @@ Avalonia 12.1.5 的 MultiBindingExpression 创建子表达式时传入空目标�
 [测试](../modules/ComposeAnimation/ComposeAnimation.Test/Lsq2VelocityTrackerTest.cs)的样本取自
 `VelocityTracker1D(false, Strategy.Lsq2)` 的实测结果。指针抬起时额外检查最后移动到松手
 是否超过 40 ms。仅采样位置的动效没有这条检查。差分滚轮仍由 Input 的 Impulse 实现处理。
-若撤销共享，先迁移动画交接，再把原类型与十处手势字段迁回 Foundation。
+本轮授权将连接的纵向触摸与笔手势也接入该算法。原 SmoothScroll 以累计位移做双精度拟合，并把非零速度限制在 50–8000 DIP/s。
+固定 `PlatformVelocityTracker.kt` 以 `originalEventPosition` 的物理像素做 Float 拟合。实测 250→82 DIP、密度 4 时应为 5999.9946 px/s，
+从零累计得到 6000.009 px/s。相同栅格下，搜索栏的内容偏移末值已能区分两者。
+[模块接口](../modules/SmoothScroll.Avalonia/README.md#仓内扩展)只负责提供输入样本，避免滚动引擎反向依赖 Runtime。
+移除协调器工厂的 `VerticalTouchVelocity` 可恢复原估算。若撤销共享，先迁移动画交接与滚动估速，再把原类型与各手势字段迁回 Foundation。
 
 ## 79. 令牌别名与派生深度（本轮授权）
 

@@ -123,6 +123,12 @@ Avalonia 12.1.5 的 `StyledPropertyMetadata.GenerateTypeSafeMetadata` 会移除�
 如果 pre-fling 已经在当前帧中恢复则沿用默认值。需要整数物理滚动时设 `BodyPixelScale`（每 DIP 像素数），
 引擎只对正文可见位移取整，保留小数余量，pre/post 仍接收原始消费量。旧构造方式和默认值不变。
 从已取整的采样迁移时同时去掉自定义采样中的取整。回退可省略这两个属性并恢复原采样。
+
+需要对齐桌面手势速度时可实现 `IScrollMovementParticipantFactory.VerticalTouchVelocity`。
+本轮授权加入的可选回调由 UI 线程读取，只有使用 `VerticalTouchSlop` 的单轴 touch/pen 手势才会使用。
+参数为按时间排列的最近 20 个窗口位置（毫秒与 DIP，含按下及已识别的移动）、释放时刻和按下时的密度。
+回调负责停顿阈值、速度限幅与异常样本，返回向下为正的 DIP/s，非有限值按零处理。
+未实现或返回 null 时保留模块原生拟合和限速。双轴、缩放及鼠标无需迁移。
 普通滚轮、缩放、双轴释放和无参与者路径保持不变。提供自定义采样的应用若需回退，只需恢复 null。
 
 `ScrollReleaseFailed` 在 UI 线程报告非取消异常或非法消费量；无订阅者时异常通过 UI

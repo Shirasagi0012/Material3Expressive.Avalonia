@@ -51,10 +51,20 @@ public sealed record VerticalScrollFling(TimeProvider Clock, TimeSpan Duration, 
     }
 }
 
-/// <summary>Creates the participant on the compositor thread, in tracker request order.</summary>
+/// <summary>Estimates vertical pointer velocity in DIP/s. Samples are chronological window
+/// coordinates in DIP, from down through recognized moves, without the release event.
+/// Timestamps are monotonic milliseconds. Positive velocity points down.</summary>
+public delegate double VerticalTouchVelocityEstimator(
+    ReadOnlySpan<(ulong Timestamp, double RootY)> samples, ulong releaseTime, double density);
+
 public interface IScrollMovementParticipantFactory
 {
+    /// <summary>Creates the participant on the compositor thread, in tracker request order.</summary>
     IScrollMovementParticipant Create();
+
+    /// <summary>Optional estimator for single-axis touch/pen drags using VerticalTouchSlop.
+    /// Read on the UI thread during configuration. Null retains the native estimator.</summary>
+    VerticalTouchVelocityEstimator? VerticalTouchVelocity => null;
 }
 
 /// <summary>

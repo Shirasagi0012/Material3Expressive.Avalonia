@@ -149,13 +149,13 @@ internal sealed class AppBarScrollParticipant : IScrollMovementParticipant
             if (_config.ReverseSearch && context.Delta < 0)
             {
                 _top = Math.Clamp(_top + context.Delta, 0, _config.TopRange);
-                _topContent -= context.Delta;
+                _topContent = (float)_topContent - (float)context.Delta;
                 return context.Delta;
             }
             if (!_config.ReverseSearch)
             {
                 _top = Math.Clamp(_top + selfConsumed, 0, _config.TopRange);
-                _topContent -= selfConsumed;
+                _topContent = (float)_topContent - (float)selfConsumed;
             }
             return 0;
         }

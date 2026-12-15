@@ -340,8 +340,10 @@ public sealed class InputElementInteractionSource : IDisposable
         _translationRoot = _inputElement.GetVisualRoot() as Visual;
         _firstRootPosition = _pressedRootPosition = e.GetPosition(_translationRoot);
         _trackedTranslation = default;
-        _velocityTracker = new VelocityTracker();
-        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(e.Timestamp), default);
+        var estimator = UsesVerticalTouchSlop(e.Pointer.Type) ? _tracker.VerticalTouchVelocity : null;
+        _velocityTracker = estimator is null ? new VelocityTracker()
+            : new VelocityTracker(estimator, LayoutHelper.GetLayoutScale(_inputElement));
+        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(e.Timestamp), default, _pressedRootPosition.Y);
     }
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
@@ -424,7 +426,7 @@ public sealed class InputElementInteractionSource : IDisposable
                 var accumulated = _trackedTranslation;
                 var overSlop = accumulated.Y - Math.Sign(accumulated.Y) * VerticalTouchSlop!.Value;
                 ApplyTranslation(new Vector(0, overSlop));
-                TrackVelocity(e.Timestamp, accumulated);
+                TrackVelocity(e.Timestamp, accumulated, _firstRootPosition.Y);
             }
             return;
         }
@@ -446,13 +448,13 @@ public sealed class InputElementInteractionSource : IDisposable
         {
             if (!ApplyTranslation(delta))
                 return;
-            // Core's velocity tracker accumulates pointer-change deltas for moving targets.
             _trackedTranslation += delta;
-            TrackVelocity(e.Timestamp, _trackedTranslation);
         }
 
         _firstPosition = position;
         _firstRootPosition = e.GetPosition(_translationRoot);
+        if (_activeDragAction != ScrollGestureAction.Zoom)
+            TrackVelocity(e.Timestamp, _trackedTranslation, _firstRootPosition.Y);
         e.Handled = true;
     }
 
@@ -490,12 +492,12 @@ public sealed class InputElementInteractionSource : IDisposable
             PositionXSourceMode == mode ? translation.X : 0,
             PositionYSourceMode == mode ? translation.Y : 0);
 
-    private void TrackVelocity(ulong timestamp, Vector position)
+    private void TrackVelocity(ulong timestamp, Vector position, double rootY = 0)
     {
         if (_velocityTracker is null)
             return;
 
-        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(timestamp), position);
+        _velocityTracker.AddPosition(TimeSpan.FromMilliseconds(timestamp), position, rootY);
     }
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)

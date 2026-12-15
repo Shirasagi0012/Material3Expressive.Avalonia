@@ -193,6 +193,18 @@ internal sealed class MaterialScrollCoordinator
     private sealed class Factory : IScrollMovementParticipantFactory
     {
         public IScrollMovementParticipant Create() => new Participants();
+        public VerticalTouchVelocityEstimator VerticalTouchVelocity => EstimateVelocity;
+
+        // Desktop PlatformVelocityTracker reads originalEventPosition. Subtracting
+        // the press or the moving viewport changes the Float least-squares fit.
+        private static double EstimateVelocity(ReadOnlySpan<(ulong Timestamp, double RootY)> samples,
+            ulong releaseTime, double density)
+        {
+            var velocity = new Lsq2VelocityTracker();
+            foreach (var (timestamp, rootY) in samples)
+                velocity.Add(timestamp, (float)(rootY * density));
+            return velocity.Calculate(releaseTime) / density;
+        }
     }
 
     // Ordered compositor-only list. Per-connection updates retain the other connections'

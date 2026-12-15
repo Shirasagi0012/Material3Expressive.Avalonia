@@ -114,6 +114,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
         QueueRequest(new ConfigureVerticalScrollRequest(NextRequestId(), factory,
             factory is null ? null : preFling, factory is null ? null : postFling));
         HasVerticalScrollParticipant = factory is not null;
+        VerticalTouchVelocity = factory?.VerticalTouchVelocity;
         _canConsumeAtBoundary = factory is null ? null : canConsumeAtBoundary;
         _configuredPreFling = factory is null ? null : preFling;
         _configuredPostFling = factory is null ? null : postFling;
@@ -178,6 +179,7 @@ public partial class InteractionTracker : CompositionObject, IDisposable
     }
 
     internal bool HasVerticalScrollParticipant { get; private set; }
+    internal VerticalTouchVelocityEstimator? VerticalTouchVelocity { get; private set; }
     internal bool HasVerticalScrollRelease => _configuredPreFling is not null || _configuredPostFling is not null;
 
     internal void BeginScrollRelease(int id, double velocity,

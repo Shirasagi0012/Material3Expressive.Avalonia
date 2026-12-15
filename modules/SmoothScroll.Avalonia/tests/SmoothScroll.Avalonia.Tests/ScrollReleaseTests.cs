@@ -323,19 +323,32 @@ public sealed class ScrollReleaseTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void RealPointerSourceUsesReleaseCallbackWithAndWithoutInertia(bool inertia)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void RealPointerSourceUsesReleaseCallbackWithAndWithoutInertia(bool inertia, bool customEstimator)
     {
         using var host = new Host();
         using var source = new InputElementInteractionSource(host.Window, host.Tracker)
         {
             PositionXSourceMode = InteractionSourceMode.Disabled,
             PositionYSourceMode = inertia ? InteractionSourceMode.EnabledWithInertia : InteractionSourceMode.EnabledWithoutInertia,
+            VerticalTouchSlop = customEstimator ? 18 : null
         };
         var gate = new TaskCompletionSource<double>();
         var offered = new List<double>();
-        host.Tracker.ConfigureVerticalScroll(new Factory(new()), canConsumeAtBoundary: null, preFling: (velocity, _) =>
+        var factory = new Factory(new())
+        {
+            VerticalTouchVelocity = customEstimator ? (samples, release, scale) =>
+            {
+                Dispatcher.UIThread.VerifyAccess();
+                Assert.Equal([(100UL, 120d), (116UL, 100d), (132UL, 70d), (148UL, 40d)], samples.ToArray());
+                Assert.Equal(164UL, release);
+                Assert.Equal(1, scale);
+                return -27d;
+            } : null
+        };
+        host.Tracker.ConfigureVerticalScroll(factory, canConsumeAtBoundary: null, preFling: (velocity, _) =>
         {
             offered.Add(velocity);
             return gate.Task;
@@ -361,6 +374,7 @@ public sealed class ScrollReleaseTests
             Assert.Empty(host.Owner.InertiaVelocities);
             var velocity = Assert.Single(offered);
             Assert.Equal(inertia, velocity > 0);
+            if (customEstimator) Assert.Equal(27d, velocity);
             gate.SetResult(velocity);
             host.Render();
             Assert.Equal(before, host.Tracker.Position.Y);
@@ -574,6 +588,7 @@ public sealed class ScrollReleaseTests
     private sealed class Factory(Participant participant) : IScrollMovementParticipantFactory
     {
         internal int CreateCount;
+        public VerticalTouchVelocityEstimator? VerticalTouchVelocity { get; init; }
         public IScrollMovementParticipant Create() { CreateCount++; return participant; }
     }
 
