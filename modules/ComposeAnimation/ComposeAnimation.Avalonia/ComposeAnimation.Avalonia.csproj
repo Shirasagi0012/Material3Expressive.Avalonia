@@ -6,7 +6,7 @@
         <Nullable>enable</Nullable>
         <RootNamespace>ComposeAnimation</RootNamespace>
         <PackageId>Shirasagi0012.ComposeAnimation.Avalonia</PackageId>
-        <Version>0.5.0</Version>
+        <Version>0.6.0</Version>
         <Description>Compose animations for Avalonia, including native layout motion, animated visibility, content transitions and property animations.</Description>
     </PropertyGroup>
 
