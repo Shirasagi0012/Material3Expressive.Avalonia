@@ -109,18 +109,6 @@ public class TransitionPreparationTest
     }
 
     [Fact]
-    public void SeekingRevokesSharedRetentionWithoutAnOrdinaryPreparation()
-    {
-        using var root = new Transition<bool>(false);
-        var child = root.CreateChildTransition(s => s);
-        using var retention = child.BeginRuntimeRetention();
-        Assert.True(retention.IsActive);
-        Assert.False(child.IsPreparing);
-        root.SetPlaytimeAfterInitialAndTargetStateEstablished(false, true, Ms(5));
-        Assert.False(retention.IsActive);
-    }
-
-    [Fact]
     public void ManualSeek_RevokesPendingPreparation_AndSamplesNormally()
     {
         using var root = new Transition<bool>(false);

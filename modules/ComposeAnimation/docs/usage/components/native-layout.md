@@ -1,62 +1,8 @@
 # Animate native layout
 
-Use a slot when the same child stays under the same parent. The parent chooses the destination with ordinary Avalonia layout. Only the child inside the slot moves and remeasures. The parent can be a `Grid`, `StackPanel`, `WrapPanel` or a custom panel.
+Use `BoundsMotion` or `BoundsTracker` to animate rectangles computed in a custom panel, and `ConstraintBox` / `ConstrainedMeasure` to pass four-bound minimum and maximum constraints in native Avalonia layout.
 
-[Initialize the window](../README.md#set-up-the-window) once. The examples use `xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"`.
-
-## Move a card between columns
-
-Wrap the moving control in `MotionSlot`. Put the parent's placement properties on the wrapper. Bind `LayoutState` to the same state that selects the layout.
-
-```xml
-<Grid ColumnDefinitions="144,*" Height="120">
-    <ca:MotionSlot Grid.Column="{Binding Column}" LayoutState="{Binding Column}">
-        <Border Background="#364963" CornerRadius="12" Padding="12">
-            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
-        </Border>
-    </ca:MotionSlot>
-</Grid>
-```
-
-Change `Column` from 0 to 1 and back. The parent reserves the new column immediately. The border travels from its displayed position and the text wraps at the displayed width. A new destination retains the current position and velocity.
-
-For several slots, put `ca:MotionSlot.LayoutState="{Binding Expanded}"` on a common ancestor. Change the state in the same UI turn as the layout inputs. A Boolean, enum or immutable ID works well. Each slot compares it with the value at its previous placement. The first placement and ordinary changes with equal state take effect immediately. A resize or scroll alone does not start a run.
-
-Set `Spec` on the slot to choose the next run's curve. For example, use `<ca:MotionSlot.Spec><ca:RectTweenSpec Duration="0:0:0.3" /></ca:MotionSlot.Spec>`. The default is a spring. Replacing the child or detaching the slot discards its previous origin.
-
-[Open the card example](../../../Catalog/Demos/Motion/SlotDemo.axaml).
-
-### What is measured
-
-The slot stores the parent's offer and the child's destination request. A natural-size transition can measure once for the destination and again at the first displayed size. While the offer is stable, subsequent frames reuse the destination request and measure live content at the displayed size. Changes to the child's natural size during a run are reconciled at rest. Change `LayoutState` as well to retarget immediately.
-
-A child with explicit `Width` or `Height` can keep that size even when its slot is smaller. Use stretch alignment and let the panel assign the dimension that should reflow. For a cell with both dimensions determined by the parent, `Container.Sizing="WidthAndHeight"` on the slot lets the body follow the sample without probing a second container-query width. This setting changes the sizing contract. Leave it unset for natural content.
-
-Native clipping, z-order and coordinates still apply. The child can extend beyond its destination slot while moving. Clipping the slot can hide the trajectory. Put a clip on the moving child to crop its own contents. Moving an ancestor also moves the local coordinate system. Independent slots do not predict each other's final positions.
-
-- For siblings that should move with the changing size of one child, use [AnimatedContentSize](animated-content-size.md).
-- For different views, use [Sheet](sheet.md) or [SharedTransition](shared-transition.md).
-- For synchronized nested destinations or a move between predictive parents, see [AnimatedBounds](animated-bounds.md).
-
-## Reorder items
-
-Use `MotionItemsControl` for a non-virtualized collection of data items. Keep the existing data template. Each generated container owns a slot, so it sees the change of position assigned by the items panel.
-
-```xml
-<ca:MotionItemsControl ItemsSource="{Binding Songs}">
-    <ItemsControl.ItemTemplate>
-        <DataTemplate>
-            <TextBlock Text="{ReflectionBinding Title}" Margin="12,6" />
-        </DataTemplate>
-    </ItemsControl.ItemTemplate>
-</ca:MotionItemsControl>
-```
-
-A surviving container animates when its index changes. A newly constructed container starts at its destination. Avalonia can recreate the item passed to a collection move while retaining the neighbors that shift to fill its place. There is no match by data equality, item key or recycled visual. An item supplied as a `Control` keeps its own container behavior.
-
-Use a `ControlTheme` targeting `ca:MotionSlot` as the `ItemContainerTheme` to set the animation spec. A slot inside the data template alone cannot observe an ancestor container moving. For a list whose panel handles virtualization, keep that panel's own placement logic.
-
-[Open the wrap panel example](../../../Catalog/Demos/Motion/ItemsDemo.axaml).
+[Initialize the window](../README.md#set-up-the-window) once.
 
 ## Animate a computed rectangle
 
@@ -86,6 +32,9 @@ The first call returns the destination. Passing the same destination on later fr
 
 For a renderer or a control that must also remeasure, supply the appropriate callback, for example `new BoundsMotion(this, InvalidateMeasure)`. The callback can run synchronously. Use it to request work and avoid forcing layout inside it.
 
+- For siblings that should move with the changing size of one child, use [AnimatedContentSize](animated-content-size.md).
+- For enter/exit visibility or replacing content, use [AnimatedVisibility](animated-visibility.md) or [AnimatedContent](animated-content.md).
+
 ### Drive the timeline yourself
 
 `ComposeAnimation.Runtime.BoundsTracker` requests no frames. Supply a fraction in the closed interval from 0 to 1. This suits playback, a navigation gesture or several panes sharing one clock.
@@ -103,6 +52,6 @@ The fraction samples the chosen animation's duration. Use a linear tween for a l
 
 ## Pass minimum constraints
 
-Use `ConstraintBox` to stack children in a shared slot. Its default behavior consumes the box's minima and offers maximum sizes to children. Set `PropagateMinConstraints` to pass a positive minimum through controls that implement `IConstrainedLayout`. This works in native layout without a predictive root.
+Use `ConstraintBox` to stack children in a shared slot. Its default behavior consumes the box's minima and offers maximum sizes to children. Set `PropagateMinConstraints` to pass a positive minimum through controls that implement `IConstrainedLayout`.
 
-In a custom parent, `ConstrainedMeasure.MeasureChild(child, constraints)` preserves all four bounds. Use `ConstrainedMeasure.Measure(child, availableSize)` to return to ordinary maximum-size measurement, including when the maximum is unchanged. A native control that cannot accept a minimum requires an explicit decision to loosen it. See the [custom layout guide](../advanced/custom-lookahead-containers.md) for the full protocol.
+In a custom parent, `ConstrainedMeasure.MeasureChild(child, constraints)` preserves all four bounds. Use `ConstrainedMeasure.Measure(child, availableSize)` to return to ordinary maximum-size measurement, including when the maximum is unchanged. A native control that cannot accept a minimum requires an explicit decision to loosen it. Controls implementing `IConstrainedLayout` forward `MeasureCore`, `ArrangeCore`, and `OnDetachedFromVisualTree` to `ConstrainedMeasure.TryMeasureCore`, `TryArrangeCore`, and `Forget`.

@@ -36,7 +36,6 @@ public abstract class Transition : ObservableObject, IDisposable
     private readonly List<ITransitionAnimationNode> _animations = [];
     private readonly List<Transition> _transitions = [];
     private readonly HashSet<TransitionPreparationLease> _preparations = [];
-    private readonly HashSet<TransitionPreparationLease> _runtimeRetentions = [];
     // Static callback plus state, so the per-frame path queues work without allocating closures.
     private readonly Queue<Deferred> _mutations = new();
     private readonly Queue<Deferred> _notifications = new();
@@ -140,7 +139,7 @@ public abstract class Transition : ObservableObject, IDisposable
     private protected abstract void CompleteState();
     private protected abstract void RemoveState();
 
-    private bool HasWork => !IsSeeking && (_preparations.Count > 0 || _runtimeRetentions.Count > 0 || _updateChildrenNeeded || HasStateChange ||
+    private bool HasWork => !IsSeeking && (_preparations.Count > 0 || _updateChildrenNeeded || HasStateChange ||
         _animations.Any(a => !a.IsFinished) || _transitions.Any(t => t.HasWork));
 
     /// <summary>
@@ -173,14 +172,6 @@ public abstract class Transition : ObservableObject, IDisposable
         return lease;
     }
 
-    internal TransitionPreparationLease BeginRuntimeRetention()
-    {
-        VerifyAccess();
-        var lease = new TransitionPreparationLease(this, requiresFrames: true);
-        Mutate(() => { if (!lease.IsActive || IsSeeking) { lease.Revoke(); return; } _runtimeRetentions.Add(lease); });
-        return lease;
-    }
-
     internal void ReleasePreparation(TransitionPreparationLease lease)
     {
         VerifyThreadAccess();
@@ -189,7 +180,6 @@ public abstract class Transition : ObservableObject, IDisposable
         Root.Execute(() =>
         {
             if (_preparations.Remove(lease)) PreparationChanged();
-            else _runtimeRetentions.Remove(lease);
         });
     }
 
@@ -217,8 +207,6 @@ public abstract class Transition : ObservableObject, IDisposable
     {
         foreach (var lease in _preparations) lease.Revoke();
         _preparations.Clear();
-        foreach (var lease in _runtimeRetentions) lease.Revoke();
-        _runtimeRetentions.Clear();
     }
 
     // Only the host that owns this loop can carry a time origin across a same-clock rebuild.
@@ -333,7 +321,7 @@ public abstract class Transition : ObservableObject, IDisposable
     // A state difference still visible after Pulse can be held solely by a layout lease.
     // State mutations set _updateChildrenNeeded. Live siblings and caller-owned preparations
     // must continue even if another branch is waiting for its first measure.
-    private bool NeedsAnotherFrame => !IsSeeking && (_updateChildrenNeeded || _runtimeRetentions.Count != 0 ||
+    private bool NeedsAnotherFrame => !IsSeeking && (_updateChildrenNeeded ||
         !AllAnimationsFinished() || _preparations.Any(lease => lease.RequiresFrames) ||
         _transitions.Any(child => child.NeedsAnotherFrame));
 

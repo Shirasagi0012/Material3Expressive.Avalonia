@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 namespace ComposeAnimation;
 
 /// <summary>Measures full content and applies a persistent Motion to this particular visual tree.</summary>
-internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
+internal sealed class EnterExitLayout : Control
 {
     private VeilLayer? _veil;
     private Size _layoutSize;
@@ -73,34 +73,28 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
         InvalidateMeasure();
     }
 
-    IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => [Surface];
-
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
+    protected override Size MeasureOverride(Size availableSize)
     {
-        LookaheadPlaceable content = context.Measure(Surface, constraints);
-        if (context.Phase == LookaheadLayoutPhase.Target)
-        {
-            return context.Layout(content.DesiredSize,
-                placement => placement.Arrange(content, new Rect(placement.FinalSize)));
-        }
-
-        MeasuredContentSize = content.DesiredSize;
+        Surface.Measure(availableSize);
+        MeasuredContentSize = Surface.DesiredSize;
 
         Motion?.ConfigureAnimations(
             MeasuredContentSize,
-            targetContentSize: context.TryGetTarget(Surface, out LookaheadLayoutResult target) ? target.DesiredSize : null,
+            targetContentSize: null,
             LayoutHelper.GetLayoutScale(this), UseLayoutRounding);
 
-        return context.Layout(
-            size: constraints.Constrain(Motion?.GetAnimatedSize(MeasuredContentSize) ?? MeasuredContentSize),
-            placement => {
-                Size size = Motion?.ChangesSize == true ? MeasuredContentSize : placement.FinalSize;
-                Point offset = Motion?.GetContentOffset(placement.FinalSize) ?? default;
-                _layoutSize = placement.FinalSize;
-                placement.Arrange(content, new Rect(offset, size));
-                Motion?.CapturePlacement();
-                ApplyVisuals();
-            });
+        return (Motion?.GetAnimatedSize(MeasuredContentSize) ?? MeasuredContentSize).Constrain(availableSize);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        Size size = Motion?.ChangesSize == true ? MeasuredContentSize : finalSize;
+        Point offset = Motion?.GetContentOffset(finalSize) ?? default;
+        _layoutSize = finalSize;
+        Surface.Arrange(new Rect(offset, size));
+        Motion?.CapturePlacement();
+        ApplyVisuals();
+        return finalSize;
     }
 
     private void ApplyOpacity(double opacity)
@@ -213,32 +207,5 @@ internal sealed class EnterExitLayout : Control, ILookaheadLayoutPolicy
         }
 
         public override void Render(DrawingContext context) => context.FillRectangle(_brush, new Rect(Bounds.Size));
-    }
-
-    protected override Size MeasureOverride(Size availableSize)
-        => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LayoutConstraints.AtMost(availableSize));
-
-    protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
-
-    protected override Size MeasureCore(Size availableSize)
-        => LookaheadLayout.TryMeasureCore(this, availableSize, out Size desired) ? desired : base.MeasureCore(availableSize);
-
-    protected override void ArrangeCore(Rect finalRect)
-    {
-        if (LookaheadLayout.TryArrangeCore(this, finalRect, out Rect bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == VisualParentProperty) LookaheadLayout.VisualParentChanged(this);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        LookaheadLayout.Forget(this);
-        base.OnDetachedFromVisualTree(e);
     }
 }

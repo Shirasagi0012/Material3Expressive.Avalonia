@@ -536,24 +536,7 @@ public class AnimationScopeTest
         var content = new AnimatedContent { Content = "first" };
         var sizeChild = new Border { Width = 40, Height = 40 };
         var size = new AnimatedContentSize { Content = sizeChild };
-        var bounds = new AnimatedBounds
-        {
-            Child = new LookaheadTextBlock { Text = "Bounds" },
-            HorizontalAlignment = HorizontalAlignment.Left,
-            TargetSize = new Size(40, 40)
-        };
-        var approach = new LookaheadSize
-        {
-            Child = new LookaheadTextBlock { Text = "Approach" },
-            HorizontalAlignment = HorizontalAlignment.Left,
-            TargetSize = new Size(40, 40)
-        };
-        var prediction = new LookaheadRoot
-        {
-            Height = 140,
-            Child = new LookaheadStackPanel { Children = { bounds, approach } }
-        };
-        var panel = new StackPanel { Children = { visible, content, size, prediction } };
+        var panel = new StackPanel { Children = { visible, content, size } };
         var window = new AnimationTestWindow(clock) { Content = panel, Width = 300, Height = 300 };
         try
         {
@@ -563,15 +546,12 @@ public class AnimationScopeTest
             visible.Visible = false;
             content.Content = "second";
             sizeChild.Height = 100;
-            bounds.TargetSize = new Size(100, 60);
-            approach.TargetSize = new Size(100, 60);
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             Send(clock, 0);
             Send(clock, 25);
             window.UpdateLayout();
-            Assert.True(bounds.IsRunning);
-            Assert.InRange(approach.DesiredSize.Width, 40.01, 99.99);
+            Assert.InRange(size.DesiredSize.Height, 40.01, 99.99);
 
             var failures = new List<Exception>();
             window.AnimationRoot.AnimationFailed += (_, e) => failures.Add(e.Exception);
@@ -584,7 +564,6 @@ public class AnimationScopeTest
             Assert.Equal(0, window.AnimationRoot.Diagnostics.ActiveChildCount);
             Assert.True(visible.IsIdle);
             Assert.True(content.IsIdle);
-            Assert.False(bounds.IsRunning);
         }
         finally
         {

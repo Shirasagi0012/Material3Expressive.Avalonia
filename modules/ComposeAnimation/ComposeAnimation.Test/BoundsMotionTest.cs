@@ -12,7 +12,7 @@ public class BoundsMotionTest
 
     private sealed class OwnerPanel : Panel
     {
-        private readonly TweenSpec<Rect> spec = MotionSlotFixture.Linear();
+        private readonly TweenSpec<Rect> spec = BoundsMotionFixture.Linear();
 
         internal BoundsMotion Motion { get; }
         internal Rect Target { get; set; } = Start;
@@ -35,7 +35,7 @@ public class BoundsMotionTest
     {
         var panel = new OwnerPanel();
         using var motion = panel.Motion;
-        using var scene = new MotionSlotFixture(panel);
+        using var scene = new BoundsMotionFixture(panel);
         Assert.Equal(Start, panel.Children[0].Bounds);
         Assert.False(motion.IsRunning);
         scene.AssertIdle();
@@ -59,9 +59,9 @@ public class BoundsMotionTest
     public Task RetargetingContinuesFromTheDisplayedValueAndOnlyTheNewDestinationWins() => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         using var motion = new BoundsMotion(owner);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
         var redirected = new Rect(310, 52, 80, 60);
 
         Assert.Equal(Start, motion.Approach(Start, spec));
@@ -81,10 +81,10 @@ public class BoundsMotionTest
     public Task ResetAndDisposeCancelPendingInvalidations() => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         var invalidated = false;
         using var motion = new BoundsMotion(owner, () => invalidated = true);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
 
         motion.Approach(Start, spec);
         motion.Approach(End, spec);
@@ -111,9 +111,9 @@ public class BoundsMotionTest
     public Task SnapToTheInFlightTargetFinishesImmediatelyAndSeedsTheNextRun() => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         using var motion = new BoundsMotion(owner);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
         motion.Approach(Start, spec);
         motion.Approach(End, spec);
         scene.Step(16);
@@ -139,9 +139,9 @@ public class BoundsMotionTest
     public Task SnappingToADifferentDestinationStopsTheOldTrajectory() => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         using var motion = new BoundsMotion(owner);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
         motion.Approach(Start, spec);
         motion.Approach(End, spec);
         scene.Step(16);
@@ -164,9 +164,9 @@ public class BoundsMotionTest
     {
         var owner = new Border();
         var panel = new Grid { Children = { owner } };
-        using var scene = new MotionSlotFixture(panel);
+        using var scene = new BoundsMotionFixture(panel);
         using var motion = new BoundsMotion(owner);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
         motion.Approach(Start, spec);
         motion.Approach(End, spec);
         scene.Step(16);
@@ -197,8 +197,8 @@ public class BoundsMotionTest
     {
         var owner = new Border();
         var sibling = new Border();
-        var parent = new MotionSlotFixture.LogicalHost { Children = { owner } };
-        using var scene = new MotionSlotFixture(new Grid { Children = { parent, sibling } });
+        var parent = new BoundsMotionFixture.LogicalHost { Children = { owner } };
+        using var scene = new BoundsMotionFixture(new Grid { Children = { parent, sibling } });
         using var motion = new BoundsMotion(owner);
         using var uninterrupted = new BoundsMotion(sibling);
         var detached = false;
@@ -234,11 +234,11 @@ public class BoundsMotionTest
     public Task LogicalOnlyRemovalCanSettleBeforeReattachmentWithoutAnotherScopeRequest() => OnUi(() =>
     {
         var owner = new Border();
-        var parent = new MotionSlotFixture.LogicalHost { Children = { owner } };
-        using var scene = new MotionSlotFixture(parent);
+        var parent = new BoundsMotionFixture.LogicalHost { Children = { owner } };
+        using var scene = new BoundsMotionFixture(parent);
         AnimationScope.Get(parent);
         using var motion = new BoundsMotion(owner);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
         motion.Approach(Start, spec);
         motion.Approach(End, spec);
         scene.Step(16);
@@ -270,7 +270,7 @@ public class BoundsMotionTest
     public Task InvalidTargetsLeaveTheLastValidPlacementIntact(double x, double width) => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         using var motion = new BoundsMotion(owner);
         Assert.Equal(Start, motion.Approach(Start));
         var invalid = new Rect(x, 0, width, 20);

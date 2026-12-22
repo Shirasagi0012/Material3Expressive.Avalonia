@@ -103,7 +103,7 @@ private void Animate(float target) => _ = _alpha.AnimateToAsync(AnimationScope.G
 
 ## 9. 迁移后会注意到的行为差异 · Behaviour differences
 
-- **D17 恢复而非重启：** 控件换父级导致 Scope 重建时，内置宿主（`AnimatedVisibility`、`AnimatedContent`、`AnimatedContentSize`、`AnimatedBounds`、`LookaheadSize`、`LookaheadPosition`、`Animated.Properties`）带着当前值与速度在新 Scope 中继续。自己写的运行（第 2 节）在 `ScopeChanged` 中以原状态对象重新运行时同样连续：`Animatable` 保留值与速度。
+- **D17 恢复而非重启：** 控件换父级导致 Scope 重建时，内置宿主（`AnimatedVisibility`、`AnimatedContent`、`AnimatedContentSize`、`BoundsMotion`、`Animated.Properties`）带着当前值与速度在新 Scope 中继续。自己写的运行（第 2 节）在 `ScopeChanged` 中以原状态对象重新运行时同样连续：`Animatable` 保留值与速度。
 - **`RunAsync` 第二次调用：** 在已有运行的状态上再次 `RunAsync` 会取消前一个运行，不再抛出“already has a frame loop”。
 - **脱离时在排空时释放：** 控件脱离树时 Scope 不同步结束，在下一次排空（下一帧前或一次合并的分发器回调）结束；在此之前其运行仍在继续。
 - **`DelayAsync` 负值：** 负的延迟（`Timeout.InfiniteTimeSpan` 除外）在调用处同步抛出 `ArgumentOutOfRangeException`。

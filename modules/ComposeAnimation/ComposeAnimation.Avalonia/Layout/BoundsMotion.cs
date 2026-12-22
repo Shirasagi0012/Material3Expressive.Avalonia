@@ -11,8 +11,7 @@ namespace ComposeAnimation;
 /// Detaching the owner forgets the coordinate system.
 /// </summary>
 /// <remarks>
-/// For a caller-driven timeline use <see cref="BoundsTracker"/>. For movement
-/// between slots assigned by an existing panel use <see cref="MotionSlot"/>.
+/// For a caller-driven timeline use <see cref="BoundsTracker"/>.
 /// </remarks>
 public sealed class BoundsMotion : IDisposable
 {

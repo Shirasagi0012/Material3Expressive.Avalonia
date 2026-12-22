@@ -4,12 +4,12 @@ using Avalonia.Controls;
 namespace ComposeAnimation;
 
 /// <summary>
-/// A stacking panel that consumes or forwards minimum constraints during native and predicted layout.
+/// A stacking panel that consumes or forwards minimum constraints during native layout.
 /// Children share the same available constraints and content slot; desired size is the
-/// per-axis maximum. Child Margin and Alignment are applied by the builder and placement helper.
+/// per-axis maximum. Child Margin and Alignment are applied by native layout.
 /// Layout follows Avalonia Panel stacking, not Compose Box contentAlignment.
 /// </summary>
-public class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlacementHost
+public class ConstraintBox : Panel, IConstrainedLayout
 {
     /// <summary>
     /// Pass the box's minimum or fixed size and any incoming minima to its children.
@@ -24,17 +24,12 @@ public class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlacementHos
         set => SetValue(PropagateMinConstraintsProperty, value);
     }
     static ConstraintBox() => AffectsMeasure<ConstraintBox>(PropagateMinConstraintsProperty);
-    IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Children;
-    IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [PropagateMinConstraintsProperty];
 
     protected override Size MeasureOverride(Size availableSize)
         => MeasureBox(LayoutConstraints.AtMost(availableSize).ApplyTo(this),
             static (child, range) => range.HasMinimum
                 ? ConstrainedMeasure.MeasureChild(child, range)
                 : ConstrainedMeasure.Measure(child, range.MaxSize));
-
-    Size ILookaheadLayoutNode.MeasureLookahead(LookaheadLayoutBuilder builder, LayoutConstraints constraints)
-        => MeasureBox(constraints, builder.MeasureChild);
 
     Size IConstrainedLayout.MeasureConstrained(LayoutConstraints constraints)
         => MeasureBox(constraints, ConstrainedMeasure.MeasureChild);
@@ -81,12 +76,9 @@ public class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlacementHos
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        PlaceBox(new Rect(finalSize), (child, rect) => LookaheadPlacement.ArrangeChild(this, child, rect));
+        PlaceBox(new Rect(finalSize), static (child, rect) => child.Arrange(rect));
         return finalSize;
     }
-
-    void ILookaheadLayoutNode.ArrangeLookahead(LookaheadLayoutBuilder builder, Rect bounds)
-        => PlaceBox(bounds, builder.Place);
 
     private void PlaceBox(Rect slot, Action<Control, Rect> place)
     {
@@ -99,16 +91,4 @@ public class ConstraintBox : Panel, ILookaheadLayoutNode, ILookaheadPlacementHos
             place(child, slot);
         }
     }
-}
-
-/// <summary>
-/// Compatibility name for existing markup. Like <see cref="ConstraintBox"/>, this
-/// participates in prediction only under an explicit <see cref="LookaheadRoot"/>.
-/// </summary>
-[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-public sealed class LookaheadBox : ConstraintBox
-{
-    // Precompiled callers resolve the static field against its declaring type.
-    public new static readonly StyledProperty<bool> PropagateMinConstraintsProperty =
-        ConstraintBox.PropagateMinConstraintsProperty;
 }

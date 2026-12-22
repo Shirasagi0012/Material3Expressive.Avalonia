@@ -10,6 +10,5 @@ Avalonia windows create their default clock on demand. For a custom frame source
 
 ## Choose a layout animation
 
-- [Native layout motion](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/main/modules/ComposeAnimation/docs/usage/components/native-layout.md) moves and resizes live content inside an existing panel.
-- [Sheet](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/main/modules/ComposeAnimation/docs/usage/components/sheet.md) connects compact and expanded views with a draggable transition.
-- [Predictive layout](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/main/modules/ComposeAnimation/docs/usage/advanced/custom-lookahead-containers.md) lets a custom container compute a shared destination before placing its children.
+- [Native layout motion](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/main/modules/ComposeAnimation/docs/usage/components/native-layout.md) animates computed rectangles in a custom panel (`BoundsMotion`, `BoundsTracker`) and passes four-bound layout constraints (`ConstraintBox`, `ConstrainedMeasure`).
+- [AnimatedContentSize](https://github.com/Shirasagi0012/Material3Expressive.Avalonia/blob/main/modules/ComposeAnimation/docs/usage/components/animated-content-size.md) changes the space a parent reserves as content grows or shrinks.

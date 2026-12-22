@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Catalog.Demos.Flight.ShelfFlipFlightDemo">
+    <StackPanel Classes="demo-root">
+        <Border Classes="demo-stage" Height="360">
+            <Grid x:Name="Stage" Width="564" Height="320" ClipToBounds="True">
+                <!-- Scrollable album shelf -->
+                <ScrollViewer x:Name="ShelfScroll"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"
+                              Margin="24,0,0,0"
+                              Width="188"
+                              Height="260"
+                              ClipToBounds="True">
+                    <StackPanel x:Name="Shelf" Spacing="14" Margin="8">
+                        <Border Width="148" Height="96" CornerRadius="12" Background="#2E3B4E">
+                            <TextBlock Text="Album 01" Foreground="#A0FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border x:Name="Jacket" Width="148" Height="148" CornerRadius="14" Background="#D96B43">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4">
+                                <TextBlock Text="AURORA" FontSize="18" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Snapshot -> Live" FontSize="11" Foreground="#DDFFFFFF" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Width="148" Height="96" CornerRadius="12" Background="#2E3B4E">
+                            <TextBlock Text="Album 03" Foreground="#A0FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Backdrop scrim -->
+                <Border x:Name="Scrim" Background="#000000" Opacity="0" IsHitTestVisible="False"/>
+
+                <!-- Live detail spread (pre-hidden outer wrapper) -->
+                <Grid x:Name="SpreadHost" Opacity="0" IsHitTestVisible="False">
+                    <Border x:Name="Spread"
+                            Width="396" Height="256"
+                            CornerRadius="18"
+                            Background="#1C2331"
+                            BorderBrush="#394867"
+                            BorderThickness="1"
+                            ClipToBounds="True">
+                        <Grid ColumnDefinitions="188,*">
+                            <Border x:Name="Overview" Grid.Column="1" Background="#2F3D57" Padding="18">
+                                <StackPanel Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="Overview" FontSize="15" FontWeight="SemiBold" Foreground="#F4C97A"/>
+                                    <TextBlock Text="255 ms 起从列表背后滑出，原位封面末段渐显，支持中途 Esc 倒放。"
+                                               TextWrapping="Wrap"
+                                               Foreground="#DDFFFFFF"
+                                               FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="0" Background="#242E42" Padding="18">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="AURORA · 曲目" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="01. First Light" Foreground="#CCFFFFFF" FontSize="12"/>
+                                    <TextBlock Text="02. Glass Horizon" Foreground="#CCFFFFFF" FontSize="12"/>
+                                    <TextBlock Text="03. Polar Drift" Foreground="#CCFFFFFF" FontSize="12"/>
+                                    <TextBlock Text="04. Still Water" Foreground="#CCFFFFFF" FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <StackPanel Classes="demo-controls">
+            <Button x:Name="OpenClose" Click="OnOpenCloseClick">打开 / 关闭专辑</Button>
+            <Button x:Name="ReverseMid" Click="OnReverseClick" Margin="8,0,0,0">中途反向 (Esc)</Button>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

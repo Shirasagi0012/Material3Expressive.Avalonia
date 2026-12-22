@@ -218,36 +218,11 @@ host.Source = VisibilitySource.From(state);
 host.Source = VisibilitySource.From(pageTransition, page => page == Page.Details);
 ```
 
-设置 `Source` 后 `Visible` 不再写回状态， resolved 目标从 `TargetVisible` 读取。共享父 `Transition` 是跨控件协调（如共享元素过渡）的基础，应用示例见[共享元素过渡](./shared-transition.md)。
+设置 `Source` 后 `Visible` 不再写回状态， resolved 目标从 `TargetVisible` 读取。
 
 ## 注意事项
 
-### Visibility in a predictive layout
-
-The ordinary `AnimatedVisibility` and `AnimateEnterExit` paths work with native Avalonia panels and templates. They do not require a layout protocol. For movement between ordinary layout slots, see [MotionSlot](native-layout.md).
-
-Use an explicit [LookaheadRoot](animated-bounds.md) if another participant needs the final visibility layout while an exit is still running. Give the root a finite viewport. The default visibility presentation participates in the prediction.
-
-```xml
-<ca:LookaheadRoot Width="360" Height="320">
-    <ca:LookaheadStackPanel>
-        <ca:AnimatedVisibility Visible="{Binding IsExpanded}">
-            <ca:LookaheadBoundary>
-                <Border Padding="12">
-                    <TextBlock Text="More details" />
-                </Border>
-            </ca:LookaheadBoundary>
-        </ca:AnimatedVisibility>
-        <ca:LookaheadPosition>
-            <ca:LookaheadTextBlock Text="Next section" />
-        </ca:LookaheadPosition>
-    </ca:LookaheadStackPanel>
-</ca:LookaheadRoot>
-```
-
-At exit, the host immediately gives up its destination footprint, including its margin and minimum size. The next section can start moving toward its final position. The real host continues the exit and retains the content geometry while the presentation is alive. To reserve space, put a size on a participating container outside the host.
-
-Put a `LookaheadBoundary` **inside** the visibility host to keep an ordinary content subtree. Wrapping the entire visibility host in a boundary excludes it from the outer prediction. For independent prediction of descendants, use participating children such as `LookaheadTextBlock` or a [custom predictive container](../advanced/custom-lookahead-containers.md).
+`AnimatedVisibility` and `AnimateEnterExit` work with native Avalonia panels and templates. They do not require a layout protocol.
 
 Replacing the control template reconnects the presentation while preserving the current scope, channels and velocity. Replacing `Content`, `ContentTemplate` or `Source` rebuilds the presentation. A pending visible target on an external `DeferredTransition` can prepare the content before commit. Commit and cancellation follow the same state mapping.
 

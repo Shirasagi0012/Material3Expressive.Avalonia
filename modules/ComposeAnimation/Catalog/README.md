@@ -4,36 +4,29 @@ Run the Avalonia desktop catalog from `modules/ComposeAnimation` with the .NET 1
 
 ```powershell
 dotnet run --project Catalog/Catalog.csproj
-dotnet run --project Catalog/Catalog.csproj -- --demo sheet/music
+dotnet run --project Catalog/Catalog.csproj -- --demo motion/tracks
 ```
 
 ## Choosing a layout sample
 
-Use `--demo <id>` to open one sample. The first five rows below use ordinary Avalonia layout.
+Use `--demo <id>` to open one sample.
 
 | ID | What to try | Source |
 | --- | --- | --- |
-| `motion/slot` | Change a grid column and expand a label together. Toggle again mid-flight. The marker shows the parent's reserved width. | [MotionSlot](Demos/Motion/SlotDemo.axaml) |
-| `motion/items` | Move the first item to the end of a nonvirtualized wrap panel. New containers appear in place. Retained containers slide into their new slots. | [MotionItemsControl](Demos/Motion/ItemsDemo.axaml) |
 | `motion/tracks` | Start the upper animation and scrub the lower rectangle with the slider. Compare clock-driven `BoundsMotion` with fraction-driven `BoundsTracker`. | [TrackPanel](Demos/Motion/TrackPanel.cs) |
-| `sheet/music` | Pick a song, drag the cover down, then pull up from the mini player. At 0.25× speed, grab a moving cover to reverse the opening. | [Sheet XAML](Demos/Player/MusicPlayerView.axaml) and [view model](Demos/Player/PlayerViewModel.cs) |
-| `shared/reflow` | Watch a paragraph wrap at the flying card's current width. Compare it with the scaled contents of `shared/list-detail`. | [RemeasureToBounds](Demos/Shared/SharedReflowDemo.axaml) and [ScaleToBounds](Demos/Shared/SharedListDetailDemo.axaml) |
-| `lookahead/prediction` | The outline marks the nested tag's final position before its parent expands. The parent and tag have independent timelines. | [LookaheadRoot](Demos/Lookahead/PredictionDemo.axaml) and [MeasureApproach](Demos/Lookahead/ForecastPanel.cs) |
-| `bounds/boundary` | Toggle reflow as the card expands. The editor normally keeps its target width and clips the overflow. With reflow the text wraps at the current width. | [LookaheadBoundary.Reflow](Demos/Bounds/BoundsBoundaryDemo.axaml) |
+| `content-size/text` | Toggle details to watch the container resize smoothly around wrapping text. | [TextGrowthDemo](Demos/ContentSize/TextGrowthDemo.axaml) |
+| `content-size/reflow` | Resize an item in a wrap layout and watch sibling items reflow. | [ReflowDemo](Demos/ContentSize/ReflowDemo.axaml) |
 
-The [native layout guide](../docs/usage/components/native-layout.md) covers local bounds animation and item movement. The [sheet guide](../docs/usage/components/sheet.md) covers gesture ownership and matching parts across templates. The music demo uses fictional tracks and simulated playback. The player is a standalone `UserControl`. Its view model only handles selection, playback state and the open flag. [MusicSheetDemo](Demos/Player/MusicSheetDemo.axaml.cs) supplies that data context and the catalog diagnostics.
-
-The **预测布局** group contains the expert samples. Each uses an explicit `LookaheadRoot` with finite constraints. Explore `lookahead/size-position` for independent size and placement, `bounds/scroll-frame` for scrolling coordinates and `reparent/live` for changing parents during an active animation.
+The [native layout guide](../docs/usage/components/native-layout.md) covers `BoundsMotion`, `BoundsTracker`, and four-bound constraint propagation.
 
 ## Controls and automation
 
 The speed selector offers 0.25×, 0.5× and 1×. Reset recreates the current demo at 1×. Expand **调试数据** to sample live and target values every 100 ms without resizing the stage. The sidebar offers theme selection and **开发工具** for running individual actions. Each action starts with a fresh demo. Navigating away cancels it.
 
 ```powershell
-dotnet run --project Catalog/Catalog.csproj -- --list-actions sheet/music
-dotnet run --project Catalog/Catalog.csproj -- --run sheet/music --action LaunchAndReverse --out artifacts/catalog-actions
-dotnet run --project Catalog/Catalog.csproj -- --run lookahead/prediction --out artifacts/catalog-actions
-dotnet run --project Catalog/Catalog.csproj -- --verify-ui artifacts/catalog-ui
+dotnet run --project Catalog/Catalog.csproj -- --list-actions motion/tracks
+dotnet run --project Catalog/Catalog.csproj -- --run motion/tracks --action CompareClocks --out /tmp/catalog-actions
+dotnet run --project Catalog/Catalog.csproj -- --verify-ui /tmp/catalog-ui
 ```
 
 - `--list-actions` prints the action names without opening a window.
@@ -60,5 +53,4 @@ Use a fresh output directory for each run. The exit codes are 0 for success, 1 f
 ## 弹层与新增页面
 
 - `popup/flyout`（显隐过渡）：`Flyout` 中的 `AnimatedVisibility`。`--run` 使用真实桌面平台，弹层是真实的 `PopupRoot`，与窗口共用 `ProbeFrameSource`，因此动作是确定性的。页面只做公开可见的检查（推进、途中关闭后重新打开、所有者上的 `DurationScale` 继承到弹层内容）；内容 Scope 的父级身份与 `AnimationFailed` 计数需要内部 API，由单元测试覆盖（`AnimationScopeRebuildTest.FlyoutContent_ParentsToTheOwnerControlsScope` 等）。
-- `lookahead/size-position`（预测布局）：`LookaheadSize` 与 `LookaheadPosition` 的重排、途中改尺寸与运行中换栏。蓝色块内的富文本显示目标宽高，外框按当前动画样本扣除底部间距。
 - `engine/infinite-transition`（时间控制）：`InfiniteTransition` 与 `Transition` 在 0.5×/1×/3× 速度下；改速时 `InfiniteTransition` 从初值重新开始，`Transition` 按新缩放从起点重算播放时间（与上游一致）。

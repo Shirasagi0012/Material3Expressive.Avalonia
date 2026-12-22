@@ -9,7 +9,7 @@ public class BoundsMotionFailureTest
     public Task ResetFromAnInvalidationRetiresTheCurrentRequestImmediately() => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         var calls = 0;
         BoundsMotion motion = null!;
         motion = new BoundsMotion(owner, () =>
@@ -20,7 +20,7 @@ public class BoundsMotionFailureTest
         using (motion)
         {
             motion.Approach(new Rect(0, 0, 20, 20));
-            motion.Approach(new Rect(100, 0, 20, 20), MotionSlotFixture.Linear());
+            motion.Approach(new Rect(100, 0, 20, 20), BoundsMotionFixture.Linear());
             scene.Step(16);
             scene.Step(100);
             Assert.Null(motion.Value);
@@ -44,7 +44,7 @@ public class BoundsMotionFailureTest
         var error = new InvalidOperationException("Invalidation failed");
         var start = new Rect(0, 0, 20, 20);
         var end = new Rect(100, 0, 20, 20);
-        var spec = MotionSlotFixture.Linear();
+        var spec = BoundsMotionFixture.Linear();
         var failures = 0;
         var recovered = false;
         BoundsMotion motion = null!;

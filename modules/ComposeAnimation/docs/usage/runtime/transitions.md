@@ -401,7 +401,7 @@ transition.UpdateTarget(true);
 - 多个租约相互独立；`Dispose` 释放且幂等；释放后不会同步完成——还需要一帧来评估新注册的工作。
 - 手动 seek、`SnapToAsync`、过渡 `Dispose` 都会撤销未释放的租约；seeking 期间不允许获取（抛 `InvalidOperationException`）。
 - 取消 `RunAsync` **不会**替你释放租约——务必用 `using`/`finally`，否则过渡会一直停留在 `IsPreparing`。
-- 控件层的可见性/共享元素过渡正是用它在内容测量前保留呈现，见 [AnimatedVisibility](../components/animated-visibility.md) 与 [SharedTransition](../components/shared-transition.md)。
+- 控件层的可见性过渡正是用它在内容测量前保留呈现，见 [AnimatedVisibility](../components/animated-visibility.md)。
 
 #### 只等待测量时的帧请求（本轮授权）
 
@@ -443,7 +443,7 @@ transition.SetPlaytimeAfterInitialAndTargetStateEstablished(false, true, TimeSpa
 - **`Dispose` 语义**：幂等；撤销租约、分离全部子动画与子过渡；之后的成员访问抛 `ObjectDisposedException`；当前值保持不动（不吸附）。
 - **闭包不求值快照**：外部数据变化后需要 `RefreshAnimations()` 或动画的 `Update(...)`；`Transition` 与 `InfiniteTransition` 的 `Update` 在"同值同规格"时是 no-op。
 - **`SeekableTransitionState`**：一个实例只能配置给一个 `Transition`；它自己驱动帧，不要再 `RunAsync`。
-- **控件层优先**：`AnimatedVisibility`、`AnimatedContent`、`SharedTransition` 都建立在 `Transition` 之上。应用代码优先使用控件层；只有需要自定义协调（共享父时间线、准备租约、手动 seek）时才直接操作 `Transition`。
+- **控件层优先**：`AnimatedVisibility` 和 `AnimatedContent` 都建立在 `Transition` 之上。应用代码优先使用控件层；只有需要自定义协调（共享父时间线、准备租约、手动 seek）时才直接操作 `Transition`。
 
 ## 延伸阅读
 
@@ -453,7 +453,6 @@ transition.SetPlaytimeAfterInitialAndTargetStateEstablished(false, true, TimeSpa
 - [转换器与缓动](./converters-and-easing.md)
 - [自定义动画规格（扩展作者）](../advanced/custom-specs.md)
 - [AnimatedVisibility 控件](../components/animated-visibility.md)
-- [SharedTransition 共享元素过渡](../components/shared-transition.md)
 - [返回文档入口](../README.md)
 
 停止原因区分 `Canceled`（调用方）、`ScopeEnded`（作用域结束）和 `Interrupted`（替换/Dispose）；停止不吸附到目标。Seekable 的 Snap/Seek/Animate 返回 `bool`，中断或拒绝时为 false。空闲 Transition 保留状态和停止注册，不请求帧，也不创建逐帧 Task。

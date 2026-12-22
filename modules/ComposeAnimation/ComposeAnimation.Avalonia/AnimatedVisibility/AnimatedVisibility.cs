@@ -15,8 +15,7 @@ namespace ComposeAnimation;
 /// Presents live content until every animation in its visibility scope finishes exiting.
 /// Bind Visible for animated visibility; native IsVisible still hides immediately.
 /// </summary>
-public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, IAnimationScopeHost,
-    ILookaheadLayoutPolicy, ILookaheadPreparationParticipant
+public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, IAnimationScopeHost
 {
     public static readonly StyledProperty<bool> VisibleProperty =
         AvaloniaProperty.Register<AnimatedVisibility, bool>(nameof(Visible), true);
@@ -181,7 +180,6 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
         _attached = false;
         _targetCommit?.Cancel();
         SynchronizePresentation();
-        LookaheadLayout.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -200,9 +198,6 @@ public partial class AnimatedVisibility : ContentControl, IEnterExitScopeHost, I
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-
-        if (change.Property == VisualParentProperty)
-            LookaheadLayout.VisualParentChanged(this);
 
         if (change.Property == EnterProperty || change.Property == ExitProperty)
             _enterExitMotion?.UpdateTransitions(Enter, Exit);

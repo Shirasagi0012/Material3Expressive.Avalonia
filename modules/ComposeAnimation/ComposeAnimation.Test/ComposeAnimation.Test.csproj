@@ -13,6 +13,7 @@
         <PackageReference Include="xunit"/>
         <PackageReference Include="xunit.runner.visualstudio" VersionOverride="3.1.4"/>
         <PackageReference Include="Avalonia.Headless"/>
+        <PackageReference Include="Avalonia.Skia"/>
         <PackageReference Include="Avalonia.Markup.Xaml.Loader"/>
         <PackageReference Include="Avalonia.Themes.Fluent"/>
     </ItemGroup>

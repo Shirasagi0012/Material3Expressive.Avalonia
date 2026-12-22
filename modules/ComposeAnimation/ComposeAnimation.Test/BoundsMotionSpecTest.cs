@@ -28,7 +28,7 @@ public class BoundsMotionSpecTest
     public Task CancellationDuringSetupLeavesNoOrphanFrames(Cancellation action, bool duringDuration) => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         var invalidated = false;
         using var motion = new BoundsMotion(owner, () => invalidated = true);
         motion.Approach(Start);
@@ -67,14 +67,14 @@ public class BoundsMotionSpecTest
     public Task ANewRequestDuringSetupOnlySupersedesItsOwnMotion(bool redirect, bool duringDuration) => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         using var motion = new BoundsMotion(owner);
         using var other = new BoundsMotion(owner);
         var nested = redirect ? motion : other;
         motion.Approach(Start);
         other.Approach(Start);
         motion.Approach(End, new ReentrantTween<Rect>(
-            () => nested.Approach(Redirected, MotionSlotFixture.Linear()), duringDuration));
+            () => nested.Approach(Redirected, BoundsMotionFixture.Linear()), duringDuration));
         scene.Step(16);
         scene.Step(100);
         Assert.True(motion.IsRunning);
@@ -116,7 +116,7 @@ public class BoundsMotionSpecTest
     private static Task CheckFailure(IFiniteAnimationSpec<Rect> spec) => OnUi(() =>
     {
         var owner = new Border();
-        using var scene = new MotionSlotFixture(owner);
+        using var scene = new BoundsMotionFixture(owner);
         using var motion = new BoundsMotion(owner);
         motion.Approach(Start);
         motion.Approach(End, spec);
@@ -129,7 +129,7 @@ public class BoundsMotionSpecTest
         Assert.Equal(End, motion.Approach(End, spec));
         scene.AssertIdle();
 
-        motion.Approach(Start, MotionSlotFixture.Linear());
+        motion.Approach(Start, BoundsMotionFixture.Linear());
         scene.Step(16);
         scene.Step(100);
         Assert.Equal(50, motion.Value!.Value.X);

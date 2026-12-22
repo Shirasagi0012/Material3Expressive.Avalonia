@@ -182,7 +182,7 @@ protected override Size MeasureOverride(Size availableSize)
 
 保证的是“采样截止点之前的最新请求”，不保证某次 Measure 是最终呈现约束，也不自动识别探测、intrinsic 或被父级放弃的测量分支。
 
-组件决定哪些测量结果可以成为目标。需要独立目标测量或 placement 选择时，使用已有 Lookahead 协议；AnimatedState 不建立第二套目标布局。
+组件决定哪些测量结果可以成为目标；AnimatedState 不建立单独的目标布局协议。
 
 目标与消费应避免无意反馈：用动画中的约束测量子内容，再把该测量结果当作新的终点，可能导致目标追逐或振荡。调度合并不承诺使这种关系收敛。
 

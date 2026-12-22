@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Catalog.Demos.Flight.MiniPlayerFlightDemo">
+    <StackPanel Classes="demo-root">
+        <Border Classes="demo-stage" Height="360">
+            <Grid x:Name="Stage" Width="564" Height="320" ClipToBounds="True">
+                <!-- Full player (pre-hidden outer layer keeps Live controls laid out and measurable) -->
+                <Canvas x:Name="FullHost" Opacity="0" IsHitTestVisible="False">
+                    <Border x:Name="FullSurface"
+                            Canvas.Left="92" Canvas.Top="16"
+                            Width="380" Height="288"
+                            CornerRadius="28"
+                            Background="#15223B"
+                            BorderBrush="#3B5B8C"
+                            BorderThickness="1"/>
+
+                    <Border x:Name="FullCover"
+                            Canvas.Left="192" Canvas.Top="36"
+                            Width="180" Height="180"
+                            CornerRadius="16"
+                            Background="#E05A47">
+                        <Grid>
+                            <Ellipse Width="120" Height="120" Stroke="#40FFFFFF" StrokeThickness="2"/>
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="6"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Bottom"
+                                        Margin="0,0,0,18">
+                                <Border x:Name="EqBar1" Width="8" Height="32" CornerRadius="4" Background="#FFF6D6" VerticalAlignment="Bottom"/>
+                                <Border x:Name="EqBar2" Width="8" Height="44" CornerRadius="4" Background="#FFF6D6" VerticalAlignment="Bottom"/>
+                                <Border x:Name="EqBar3" Width="8" Height="26" CornerRadius="4" Background="#FFF6D6" VerticalAlignment="Bottom"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock x:Name="FullTitle"
+                               Canvas.Left="162" Canvas.Top="234"
+                               Width="240"
+                               Text="Midnight Vinyl · Live"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               TextAlignment="Center"/>
+                </Canvas>
+
+                <!-- Mini player at bottom (sibling subtrees for independent tracks) -->
+                <Canvas x:Name="MiniHost">
+                    <Border x:Name="MiniSurface"
+                            Canvas.Left="92" Canvas.Top="246"
+                            Width="380" Height="60"
+                            CornerRadius="14"
+                            Background="#2B3A4E"
+                            BorderBrush="#4D6480"
+                            BorderThickness="1"/>
+
+                    <Border x:Name="MiniCover"
+                            Canvas.Left="104" Canvas.Top="254"
+                            Width="44" Height="44"
+                            CornerRadius="8"
+                            Background="#E05A47">
+                        <Ellipse Width="22" Height="22" Stroke="#70FFFFFF" StrokeThickness="2"/>
+                    </Border>
+
+                    <TextBlock x:Name="MiniTitle"
+                               Canvas.Left="162" Canvas.Top="266"
+                               Width="220"
+                               Text="Midnight Vinyl"
+                               FontSize="15"
+                               FontWeight="Medium"
+                               Foreground="White"/>
+                </Canvas>
+
+                <!-- Explicit overlay sandwiched inside Stage -->
+                <Panel x:Name="FlightOverlay" IsHitTestVisible="False"/>
+            </Grid>
+        </Border>
+
+        <StackPanel Classes="demo-controls">
+            <Button x:Name="Toggle" Click="OnToggleClick">展开 / 收起</Button>
+            <TextBlock Text="手动定位" VerticalAlignment="Center" Margin="20,0,0,0"/>
+            <Slider x:Name="Scrub" Width="220" Minimum="0" Maximum="1" Value="0"
+                    VerticalAlignment="Center" PropertyChanged="OnScrubPropertyChanged"/>
+            <TextBlock x:Name="ProgressLabel" Text="0%" Width="48" VerticalAlignment="Center"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

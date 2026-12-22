@@ -23,24 +23,13 @@ and `EnterExitTransition.kt`. The selected Compose Multiplatform Core has the sa
   Like the graphics layer in EnterExitTransition.kt, fade the subtree once. Avalonia pushes a visual's
   opacity before its own render options. EnterExitLayout requests full opacity handling on behalf of
   its immediate child EnterExitSurface only while translucent. At endpoints it inherits again.
-- `EnterExitContentPresenter` keeps native content/template creation and rendering, and supplies
-  independent decoration geometry for the cooperative target/actual policies.
+- `EnterExitContentPresenter` keeps native content/template creation and rendering, and prepares content styling synchronously before measure.
 
 ## Layout and preparation
 
-All visibility nodes join an ancestor domain using `RegisterInherited`; they never create a local
-domain themselves. Outside a domain they keep native visibility animation. Cooperative content
-can be used directly; ordinary content still requires an explicit `LookaheadBoundary` in a target tree.
+All visibility nodes operate directly in native Avalonia layout. Presented content and its data template are withheld while absent, even if the control template has not yet been applied. Only the first actual measure releases the scope's initial layout preparation.
 
-`ILookaheadPreparationParticipant` realizes templates before observing/building the target tree.
-Target callbacks neither realize templates nor create/sample animation channels. Presented content
-and its data template are withheld while absent, even if a containing domain applies the host template.
-Only the first actual measure releases the scope's initial layout preparation.
-
-Target measurement retains full content geometry. Approach measures with current incoming
-constraints and uses the committed target content size as the animation reference; native layout
-uses its actual full measurement. Frame samples invalidate only actual measure/arrange/visuals.
-Ordinary expand/shrink clips/aligns full-sized content; it does not measure children at the animated width.
+Measure retains full content geometry (`MeasuredContentSize`) and uses it as the animation reference. Frame samples invalidate measure/arrange/visuals. Ordinary expand/shrink clips/aligns full-sized content; it does not measure children at the animated width.
 
 `Transition.AnimationsReconfiguring` is an internal synchronization point after state/segment updates
 and before channel endpoint selection. It makes active definitions coherent for every channel without
@@ -51,10 +40,7 @@ while layout-dependent channels are being configured; seek previews do not acqui
 
 The maintainer approved the implementation structure in the AnimatedVisibility design conversation.
 
-- A hidden target has no outer footprint, including its own Margin/minimum/fixed size preferences,
-  while retained descendants remain measurable/placeable. `LayoutWithoutFootprint` and the internal
-  `HasLayoutFootprint` result flag express this in both target and actual bridges. Parent-owned space
-  is unaffected. This preserves the local absent-content contract; it is not Compose Modifier-order parity.
+- A hidden target has no outer footprint, including its own Margin/minimum/fixed size preferences. Parent-owned space is unaffected. This preserves the local absent-content contract; it is not Compose Modifier-order parity.
 - Layout and effects use DIP at the API boundary. Under the current refactoring authorization,
   rounded visibility layouts project each sampled size to IntSize and each slide or alignment
   offset to signed IntOffset. The built-in layout springs resolve a one-pixel threshold at
@@ -108,8 +94,7 @@ The maintainer approved the implementation structure in the AnimatedVisibility d
 
 ## Checks
 
-`AnimatedVisibilityLookaheadTest` covers stable final header geometry during animated collapse,
-zero footprint with retained descendants, hidden templates, reentry, template replacement, pending
-target commit/cancellation, preparation retention at zero duration, and active effect replacement.
-Existing visibility/content/Crossfade/shared-transition/scope-resume tests cover the shared callers.
-Headless results do not certify desktop GPU rendering or Compose visual parity.
+`AnimatedVisibilityTest` and `AnimatedVisibilityTargetCommitTest` cover zero footprint when hidden,
+reentry, template replacement, pending target commit/cancellation, preparation retention at zero
+duration, and active effect replacement. Existing visibility/content/Crossfade/scope-resume tests
+cover the shared callers. Headless results do not certify desktop GPU rendering or Compose visual parity.

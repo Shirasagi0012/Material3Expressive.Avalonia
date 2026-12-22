@@ -135,7 +135,7 @@ public class AnimatedContentSizeBehaviorTest
     });
 
     [Fact]
-    public Task DataTemplate_AndEmptyContent_WorkWithoutLookaheadOptIn() => OnUi(() =>
+    public Task DataTemplate_AndEmptyContent_WorkInNativeLayout() => OnUi(() =>
     {
         using var f = new Fixture(host =>
         {
@@ -193,29 +193,6 @@ public class AnimatedContentSizeBehaviorTest
         Assert.Equal(0, f.Frames.PendingFrameCount);
         Assert.Empty(f.Completions);
     });
-
-    [Fact]
-    public Task ReparentOutOfLookahead_DropsOldTargetConstraints() => OnUi(() =>
-    {
-        using var f = new Fixture();
-        f.Surface.Children.Remove(f.Host);
-        f.Leaf.Width = 300;
-        f.Host.ResetAnimation();
-        var root = new LookaheadRoot { Width = 200, Height = 250, Child = f.Host };
-        f.Surface.Children.Add(root); f.Layout();
-        Assert.Equal(200, f.Host.Bounds.Width);
-        f.Leaf.Width = 140; f.Layout(); f.Step(16); f.Step(50);
-        Assert.Equal(170, f.Host.Bounds.Width);
-        root.Child = null;
-        f.Surface.Children.Remove(root);
-        f.Leaf.Width = 300;
-        f.Surface.Children.Add(f.Host); f.Layout();
-        Assert.Equal(170, f.Host.Bounds.Width);
-        f.Step(16); f.Step(100);
-        Assert.Equal(300, f.Host.Bounds.Width);
-        Assert.Equal(300, f.Completions.Single().TargetSize.Width);
-    });
-
 
     [Fact]
     public Task RetargetCompletion_IsCurrentRunOnly_AndAllowsReentrantContentChanges() => OnUi(() =>

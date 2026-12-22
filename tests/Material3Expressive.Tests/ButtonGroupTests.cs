@@ -151,7 +151,6 @@ public class ButtonGroupTests
             Assert.Equal(18, nested.Height);
             Assert.Equal(64, native.Bounds.Height);
             Assert.Equal(64d, native.Minimum);
-            Assert.Null(Lookahead.GetSnapshot(aware));
             group.MinHeight = 0;
             Flush(window);
             Assert.Equal((18d, natural, 18d), (stretch.Bounds.Height, painted.Bounds.Height, nested.Bounds.Height));

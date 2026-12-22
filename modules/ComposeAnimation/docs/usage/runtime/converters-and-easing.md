@@ -12,7 +12,7 @@ using Avalonia.Animation.Easings;    // CubicEaseIn
 using ComposeAnimation;
 using ComposeAnimation.Runtime;
 
-// 为值类型挑选对应的转换器与类型化阈值（取自 LookaheadPosition.cs 的生产用法）
+// 为值类型挑选对应的转换器与类型化阈值
 var position = new Animatable<Point>(
     new PointConverter(), new Point(0, 0),
     visibilityThreshold: VisibilityThresholds.Point);

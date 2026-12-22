@@ -4,7 +4,7 @@ using Avalonia.Controls;
 namespace ComposeAnimation;
 
 /// <summary>A private visual bridge; effects never replace the user's transform or opacity.</summary>
-internal sealed class EnterExitSurface : Control, ILookaheadLayoutPolicy
+internal sealed class EnterExitSurface : Control
 {
     internal bool OwnsLogicalChild { get; set; } = true;
     private Control? _child;
@@ -38,40 +38,16 @@ internal sealed class EnterExitSurface : Control, ILookaheadLayoutPolicy
         else VisualChildren.Remove(layer);
     }
 
-    IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => Child is { } child ? [child] : [];
-
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
-    {
-        if (Child is not { } child) return context.Layout(default);
-        LookaheadPlaceable measured = context.Measure(child, constraints);
-        return context.Layout(measured.DesiredSize,
-            placement => placement.Arrange(measured, new Rect(placement.FinalSize)));
-    }
-
     protected override Size MeasureOverride(Size availableSize)
-        => LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LayoutConstraints.AtMost(availableSize));
-
-    protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
-
-    protected override Size MeasureCore(Size availableSize)
-        => LookaheadLayout.TryMeasureCore(this, availableSize, out Size desired) ? desired : base.MeasureCore(availableSize);
-
-    protected override void ArrangeCore(Rect finalRect)
     {
-        if (LookaheadLayout.TryArrangeCore(this, finalRect, out Rect bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        if (Child is not { } child) return default;
+        child.Measure(availableSize);
+        return child.DesiredSize;
     }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    protected override Size ArrangeOverride(Size finalSize)
     {
-        base.OnPropertyChanged(change);
-        if (change.Property == VisualParentProperty) LookaheadLayout.VisualParentChanged(this);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        LookaheadLayout.Forget(this);
-        base.OnDetachedFromVisualTree(e);
+        Child?.Arrange(new Rect(finalSize));
+        return finalSize;
     }
 }

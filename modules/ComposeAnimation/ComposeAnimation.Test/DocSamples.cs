@@ -67,3 +67,66 @@ internal sealed class AnimatedStateSamples : Avalonia.Controls.Primitives.Templa
     public void Update(bool active) => _opacity.UpdateTarget(active ? 1 : .4,
         new TweenSpec<double>(TimeSpan.FromMilliseconds(150)));
 }
+
+/// <summary>docs/usage/components/flight.md: basic and stateful shuttle samples.</summary>
+internal static class FlightSamples
+{
+    public static async Task PlayOnce(Control stage, Control miniPlayer, Control fullPlayer, Action showFull)
+    {
+        using var flight = Flight.Create(stage);
+        flight.Connect(miniPlayer, fullPlayer, Shuttles.MoveB(
+            new SpringSpec<double>(dampingRatio: 0.82, stiffness: 260)));
+
+        var end = await flight.AnimateToAsync(1, TimeSpan.FromMilliseconds(600));
+        if (end == AnimationEndReason.Finished)
+            showFull();
+    }
+
+    public static async Task CloseOnce(Control stage, Panel plane, Control jacket, Control spread,
+        FlightShuttle albumFlip, TimeSpan closeDuration, Action showShelf)
+    {
+        using var flight = Flight.Create(stage, initialProgress: 1, overlay: plane);
+        flight.Connect(Flight.Snapshot(jacket), spread, albumFlip);
+        var end = await flight.AnimateToAsync(0, closeDuration);
+        if (end == AnimationEndReason.Finished)
+            showShelf();
+    }
+
+    public static async Task ScrubWithOverlay(Control stage, Panel overlay, Control jacket, Border spread, Control shelf, Control scrim)
+    {
+        using var flight = Flight.Create(stage, overlay);
+        flight.Alongside(ctx =>
+        {
+            var dim = ctx.Opacity(scrim);
+            var shift = ctx.RelativeTransform(shelf);
+            return progress =>
+            {
+                dim.Value = 0.45 * Math.Min(progress / 0.6, 1);
+                shift.Value = Avalonia.Matrix.CreateTranslation(-36 * ComposeEasings.FastOutSlowIn.Ease(progress), 0);
+            };
+        });
+        flight.Connect(Flight.Snapshot(jacket), spread, Shuttles.Create(ctx =>
+        {
+            var badge = ctx.AddOverlay(new Border(), ctx.A.Bounds.Size);
+            var radius = ctx.B.Property(Border.CornerRadiusProperty);
+            var curve = new TargetBasedAnimation<Avalonia.CornerRadius>(
+                new TweenSpec<Avalonia.CornerRadius>(TimeSpan.FromMilliseconds(300)),
+                new CornerRadiusConverter(), new Avalonia.CornerRadius(12), spread.CornerRadius);
+            return f =>
+            {
+                var t = f.Progress;
+                var rect = Flight.Lerp(f.A.Bounds, f.B.Bounds, t);
+                radius.Value = curve.GetValue(curve.Duration * t);
+                f.A.Place(rect);
+                f.B.Place(rect);
+                f.A.Opacity = 1 - t;
+                f.B.Opacity = t;
+                if (t > 0.75) f.A.OriginalOpacity = (t - 0.75) / 0.25;
+                badge.Place(rect);
+            };
+        }));
+
+        await flight.PrepareAsync();
+        flight.Seek(0.43);
+    }
+}

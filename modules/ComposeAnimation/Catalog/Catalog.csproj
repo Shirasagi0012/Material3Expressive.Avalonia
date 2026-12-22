@@ -8,7 +8,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="Demos/Player/Assets/Covers.jpg"/>
         <PackageReference Include="CommunityToolkit.Mvvm"/>
         <PackageReference Include="Avalonia"/>
         <PackageReference Include="Avalonia.Desktop"/>

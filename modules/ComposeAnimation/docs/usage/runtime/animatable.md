@@ -27,7 +27,7 @@ if (result.EndReason == AnimationEndReason.Finished)
 }
 ```
 
-例子取自 `ComposeAnimation.Test/AnimatableTest.cs` 的 `AnimateTo_CompletesWithFinishedAndReachesTarget`（测试中改用 `ManualFrameSource` 逐帧步进；应用里时钟由 UI 帧自动驱动，无需手动步进）。生产环境的完整用法——创建、接续动画、监听 `PropertyChanged`——见控件层 [LookaheadPosition.cs](../../../ComposeAnimation.Avalonia/Lookahead/LookaheadPosition.cs)。
+例子取自 `ComposeAnimation.Test/AnimatableTest.cs` 的 `AnimateTo_CompletesWithFinishedAndReachesTarget`（测试中改用 `ManualFrameSource` 逐帧步进；应用里时钟由 UI 帧自动驱动，无需手动步进）。
 
 ## API 要点
 
@@ -92,7 +92,7 @@ if (result.EndReason != AnimationEndReason.Finished) return;
 
 ### 用 PropertyChanged 观察值
 
-`Value`、`Velocity`、`IsRunning`、`TargetValue` 等都会触发 `PropertyChanged`。控件层 `LookaheadPosition` 就是这样驱动布局失效的：
+`Value`、`Velocity`、`IsRunning`、`TargetValue` 等都会触发 `PropertyChanged`。控件层可通过监听 `PropertyChanged` 驱动布局失效：
 
 ```csharp
 animatable.PropertyChanged += (_, e) =>

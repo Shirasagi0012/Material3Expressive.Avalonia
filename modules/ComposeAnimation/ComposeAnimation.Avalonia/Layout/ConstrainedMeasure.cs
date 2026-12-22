@@ -31,8 +31,6 @@ public static class ConstrainedMeasure
         public LayoutConstraints Requested;
         public LayoutConstraints Effective;
         public Visual? Parent;
-        public LookaheadContext? Context;
-        public long MembershipEpoch;
         public bool Applied;
     }
     private static readonly ConditionalWeakTable<Control, State> States = new();
@@ -46,18 +44,14 @@ public static class ConstrainedMeasure
         {
             throw new NotSupportedException($"{control.GetType().Name} does not implement IConstrainedLayout.");
         }
-        var root = LookaheadScope.FindParticipatingContext(control);
-        root?.VerifyLayoutAllowed();
         var parent = control.GetVisualParent();
         if (!States.TryGetValue(control, out var state) || state.Requested != constraints ||
-            state.Parent != parent || state.Context != root || state.MembershipEpoch != (root?.MembershipEpoch ?? 0))
+            state.Parent != parent)
         {
             state = new State
             {
                 Requested = constraints,
-                Parent = parent,
-                Context = root,
-                MembershipEpoch = root?.MembershipEpoch ?? 0
+                Parent = parent
             };
             States.Remove(control);
             States.Add(control, state);
@@ -89,7 +83,6 @@ public static class ConstrainedMeasure
     {
         ArgumentNullException.ThrowIfNull(control);
         control.VerifyAccess();
-        LookaheadScope.FindParticipatingContext(control)?.VerifyLayoutAllowed();
         Forget(control);
         control.Measure(available);
         return control.DesiredSize;
@@ -117,10 +110,8 @@ public static class ConstrainedMeasure
     /// <summary>Call at the start of an opted-in control's MeasureCore; false means call base.</summary>
     public static bool TryMeasureCore(Control control, Size available, out Size desired)
     {
-        var root = LookaheadScope.FindParticipatingContext(control);
-        root?.VerifyLayoutAllowed();
         desired = default;
-        if (!TryState(control, root, out var state))
+        if (!TryState(control, out var state))
         {
             return false;
         }
@@ -136,15 +127,6 @@ public static class ConstrainedMeasure
             state.Applied = true;
             return true;
         }
-        if (root?.TryPreparationMeasure(control, out var unplaced) == true)
-        {
-            state.Effective = unplaced.Constraints;
-            state.Applied = true;
-            desired = unplaced.DesiredSize;
-            return true;
-        }
-        var direct = root?.BeginDirectApproach();
-        Exception? failure = null;
         try
         {
             control.ApplyStyling();
@@ -156,15 +138,10 @@ public static class ConstrainedMeasure
             state.Applied = true;
             return true;
         }
-        catch (Exception error)
+        catch
         {
             Forget(control);
-            failure = error;
             throw;
-        }
-        finally
-        {
-            direct?.EndDirectApproach(failure);
         }
     }
 
@@ -174,10 +151,8 @@ public static class ConstrainedMeasure
     /// </summary>
     public static bool TryArrangeCore(Control control, Rect slot, Func<Size, Size> arrange, out Rect bounds)
     {
-        var root = LookaheadScope.FindParticipatingContext(control);
-        root?.VerifyLayoutAllowed();
         bounds = control.Bounds;
-        if (!TryState(control, root, out var state) || !state.Applied)
+        if (!TryState(control, out var state) || !state.Applied)
         {
             return false;
         }
@@ -186,8 +161,6 @@ public static class ConstrainedMeasure
             return true;
         }
         bounds = ResolveBounds(control, slot, control.DesiredSize, default, state.Effective);
-        var direct = root?.BeginDirectApproach();
-        Exception? failure = null;
         try
         {
             var actual = arrange(bounds.Size);
@@ -197,15 +170,10 @@ public static class ConstrainedMeasure
             }
             return true;
         }
-        catch (Exception error)
+        catch
         {
             control.InvalidateArrange();
-            failure = error;
             throw;
-        }
-        finally
-        {
-            direct?.EndDirectApproach(failure);
         }
     }
 
@@ -222,17 +190,9 @@ public static class ConstrainedMeasure
         control.InvalidateArrange();
     }
 
-    internal static LayoutConstraints? ActualConstraints(Control control)
-        => TryState(control, LookaheadScope.FindParticipatingContext(control), out var state) && state.Applied
-            ? state.Effective : null;
-
     internal static Size Desired(Control control, Size measured, LayoutConstraints effective,
-        LayoutConstraints incoming, Thickness margin, bool? hasLayoutFootprint = null)
+        LayoutConstraints incoming, Thickness margin)
     {
-        if (!(hasLayoutFootprint ?? LookaheadPolicyRuntime.HasLayoutFootprint(control)))
-        {
-            return default;
-        }
         if (!double.IsFinite(measured.Width) || !double.IsFinite(measured.Height) || measured.Width < 0 || measured.Height < 0)
         {
             throw new InvalidOperationException("A full-constraint policy must return a finite non-negative size.");
@@ -295,15 +255,9 @@ public static class ConstrainedMeasure
         ? LayoutHelper.RoundLayoutThickness(control.Margin, LayoutHelper.GetLayoutScale(control)) : control.Margin;
 
     // Shared geometry for policies whose ArrangeOverride returns its supplied size.
-    // Actual placement passes use the real DesiredSize; target passes use independent results.
     internal static Rect ResolveBounds(Control control, Rect slot, Size desiredSize, Point parentOrigin,
-        LayoutConstraints? constraints, bool? hasLayoutFootprint = null)
+        LayoutConstraints? constraints)
     {
-        if (!(hasLayoutFootprint ?? LookaheadPolicyRuntime.HasLayoutFootprint(control)))
-        {
-            // The slot already includes the parent origin in the target pass.
-            return new Rect(slot.TopLeft, default(Size));
-        }
         var margin = Margin(control);
         var available = slot.Size.Deflate(margin);
         var size = available;
@@ -351,14 +305,13 @@ public static class ConstrainedMeasure
         return new Rect(position, size);
     }
 
-    private static bool TryState(Control control, LookaheadContext? root, out State state)
+    private static bool TryState(Control control, out State state)
     {
         if (!States.TryGetValue(control, out state!))
         {
             return false;
         }
-        if (state.Parent == control.GetVisualParent() && state.Context == root &&
-            state.MembershipEpoch == (root?.MembershipEpoch ?? 0))
+        if (state.Parent == control.GetVisualParent())
         {
             return true;
         }

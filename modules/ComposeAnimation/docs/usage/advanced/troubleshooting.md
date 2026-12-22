@@ -1,6 +1,6 @@
 # 常见问题与限制
 
-按问题组织：症状 → 原因 → 解决。涉及 Lookahead 家族与 SharedTransition 家族的条目均为**实验性**功能。
+按问题组织：症状 → 原因 → 解决。
 
 ## 动画停止与异常诊断
 
@@ -43,17 +43,9 @@ root.AnimationFailed += (_, failure) => Log(failure.Host, failure.OperationLabel
 
 循环启动后，可以使用 `RunJobs(DispatcherPriority.Render)` 处理动画续体；但这不表示控件或应用的其他功能都不需要较低优先级任务。推进手动时钟只表示帧已送达，仍需处理 Dispatcher 队列；确定性测试还应等待循环订阅下一帧，避免与异步唤醒竞争。外部父 `Transition` 自行管理的循环，其启动上下文由调用方决定。
 
-## A native transition jumps to its destination
+## AnimatedContentSize reuse and completion
 
-A [MotionSlot](../components/native-layout.md) starts motion when `LayoutState` changes in the same UI turn as its layout inputs. Move the parent's placement properties, such as `Grid.Column`, onto the slot. Keep the same child and visual parent. A new container placed after a collection change has no previous position. Check whether an ancestor clip hides the moving child.
-
-For [Sheet](../components/sheet.md), keep the bar and the expanded view in one visual tree. Bind `Sheet.IsOpen` on the expanded view and let the sheet manage its visibility. A synchronous button command can launch from the backdrop. Give each part a unique name within its row, the bar and the expanded region. Use `Sheet.OpenFrom` for an explicit source after asynchronous work.
-
-## AnimatedContentSize rejects a template in a predictive tree
-
-[AnimatedContentSize](../components/animated-content-size.md) accepts ordinary templates in native layout. In a predictive tree use its default template with a direct control. Host [padding, borders and alignment](../components/animated-content-size.md#在预布局中使用装饰本轮授权) are supported. To use a data template, put a regular `ContentControl` inside a `LookaheadBoundary`.
-
-Call `ResetAnimation()` when reusing the host for unrelated data. The next measurement initializes the size silently. `AnimationCompleted` reports the initial and target sizes only after a natural completion.
+Call `ResetAnimation()` when reusing [AnimatedContentSize](../components/animated-content-size.md) for unrelated data. The next measurement initializes the size silently. `AnimationCompleted` reports the initial and target sizes only after a natural completion.
 
 ## `AnimatedContent` 报模板错误
 
@@ -65,45 +57,6 @@ Call `ResetAnimation()` when reusing the host for unrelated data. The next measu
 
 另外：不想要容器尺寸动画时，把 `ContentTransform.SizeTransform` 设为 `null`（例如 C# 里的 `transform.Using(null)`）；省略 `SizeTransform` 则会使用默认的裁剪弹簧尺寸动画，二者含义不同。
 
-## AnimatedBounds needs a predictive parent
-
-For an existing `Grid` or `StackPanel`, use [MotionSlot](../components/native-layout.md) to animate a child's assigned rectangle. [AnimatedBounds](../components/animated-bounds.md) requires a finite `LookaheadRoot` and a participating chain of parents. It can sit directly under the root. For a stack of predictive children use `LookaheadStackPanel`, or use `ConstraintBox` for overlapping slots.
-
-A `LookaheadBoundary` closes the predictive tree. Put it **inside** `AnimatedBounds` to host a native panel. With `Reflow="True"`, provide a fixed target width and height, for example via `AnimatedBounds.TargetSize`. For a natural size, use the default mode so the boundary can measure the final content. To clear the current trajectory, call `ResetAnimation()` on the animated host.
-
-## SharedTransition 不配对或不播放（实验性）
-
-**症状**：共享元素没有起飞/落位动画，或准备阶段一直不结束。
-
-**排查**：`SharedTransitionHost` 暴露了一组诊断成员，先看它们：
-
-| 成员 | 含义 |
-| --- | --- |
-| `Diagnostics`（`IReadOnlyList<string>`） | 最近一次解析的诊断信息（含未配对端点及原因） |
-| `LastPreparationError` / `LastSessionError` | 最近一次准备 / 运行期 session 的异常 |
-| `IsPreparing` / `IsOverlayActive` | 是否在准备 / 覆盖层是否在绘制 |
-| `RegisteredEndpointCount` / `ActiveSessionCount` | 已注册端点数 / 未关闭 session 数 |
-| `EndpointStates` | 各端点可见性状态摘要字符串 |
-| `LastPreparationParticipants` | 最近一次准备请求的参与者摘要 |
-
-**常见原因与解决**：
-
-- **不在同一坐标空间**：覆盖层绘制在 `SharedTransitionHost` 内，不同 host 里的端点永远不会配对——确认两个端点在同一个 `SharedTransitionHost` 下。
-- **缺少共同的父 `Transition`**：共享内容需要共同的父 `Transition<TState>`；先设置 host 的 `Transition` 再调用 `BeginUpdate()`（顺序反了会抛 `InvalidOperationException`）。`BeginUpdate()` 返回的 `SharedTransitionUpdate` 用于把多处内容变更批处理成一次过渡。
-- **准备超时**：准备阶段由 `PreparationTimeout` 兜底，默认 1200ms，超时后自动放弃该次准备；设为负值可禁用超时：
-
-```xml
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ca="https://github.com/Shirasagi0012/ComposeAnimation"
-        x:Class="Demo.MainWindow">
-    <!-- 默认 1200ms；负值禁用超时兜底 -->
-    <ca:SharedTransitionHost x:Name="Host" PreparationTimeout="0:0:2">
-        <!-- ... -->
-    </ca:SharedTransitionHost>
-</Window>
-```
-
 ## 动画瞬间跳到终值
 
 **症状**：所有动画"啪"地一下直接到终点，看不到过程。
@@ -111,17 +64,6 @@ A `LookaheadBoundary` closes the predictive tree. Put it **inside** `AnimatedBou
 **原因**：时长缩放被设为 0。`MotionDurationScale.ScaleFactor = 0` 会让有限动画在下一帧直接吸附到终值（无限规格保持播放时间为 0）；`Transition.DurationScale = 0` 对 `Transition` 树同理。
 
 **解决**：把 `MotionDurationScale.ScaleFactor` 恢复为 `1`（或调用 `MotionDurationScale.Reset()` 恢复当前异步上下文的默认值），`Transition.DurationScale` 恢复为 `1`。注意 `MotionDurationScale` 基于 `AsyncLocal`——在某个异步上下文里设置后没有恢复，会顺着 `await` 流影响同上下文的其他动画。
-
-## `MoveContent failed: {reason}. Tree edits are not rolled back.`
-
-`Lookahead.MoveContent` 是同步事务。原因文本是以下之一：
-
-- `layout ran inside the move callback; …`：回调内运行了布局或分发器；
-- `the Lookahead domain was detached during the move`：移动期间 Lookahead 域脱离了树；
-- `the Lookahead domain moved to another window during the move`：域被移到另一个窗口；
-- `the content ended outside this Lookahead domain`：内容最终不在该 Lookahead 域内。
-
-抛出时已经执行的树编辑**不会回滚**，调用方需要自行恢复或重建该子树。不要在事务回调里 `await`、调用 `UpdateLayout` 或推进帧。
 
 ## 在 Scope 上启动运行抛 `ObjectDisposedException`
 
@@ -135,11 +77,10 @@ Scope 已结束（控件脱离、窗口关闭、父 Scope 结束或子 Scope 已
 
 按顺序检查：
 
-1. 是否调用了 `ResetAnimation`，或进入了另一个 Lookahead 根（真正的上下文变化会重置）。
-2. `AnimatedBounds`：坐标参考祖先或运动帧是否变了（Q-H，基准改变时释放）。
-3. 控件是否在本次排空前挂回；先移除、过一帧再添加会在排空时释放。
-4. 自建运行：是否在 `ScopeChanged` 处理程序里重新启动，并让状态对象从当前值继续，而不是新建对象。
-5. 检查处理程序是否反复让宿主过期。每帧至多重建一次（D18），同一时钟内的过渡继续推进。见[连续重建](../animation-scope.md#连续重建中的播放时间本轮授权o3)。
+1. 是否调用了 `ResetAnimation`。
+2. 控件是否在本次排空前挂回；先移除、过一帧再添加会在排空时释放。
+3. 自建运行：是否在 `ScopeChanged` 处理程序里重新启动，并让状态对象从当前值继续，而不是新建对象。
+4. 检查处理程序是否反复让宿主过期。每帧至多重建一次（D18），同一时钟内的过渡继续推进。见[连续重建](../animation-scope.md#连续重建中的播放时间本轮授权o3)。
 
 ## 测试中的帧与等待
 

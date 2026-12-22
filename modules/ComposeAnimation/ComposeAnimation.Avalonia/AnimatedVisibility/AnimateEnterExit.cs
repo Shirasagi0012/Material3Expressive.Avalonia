@@ -5,7 +5,7 @@ using Avalonia.VisualTree;
 namespace ComposeAnimation;
 
 /// <summary>A child effect that participates in the nearest AnimatedVisibility's completion.</summary>
-public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPreparationParticipant
+public class AnimateEnterExit : Decorator
 {
     public static readonly StyledProperty<EnterTransition> EnterProperty =
         AvaloniaProperty.Register<AnimateEnterExit, EnterTransition>(nameof(Enter), new FadeIn(),
@@ -76,42 +76,22 @@ public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPre
         _motion?.UpdateTransitions(Enter, Exit);
     }
 
-    void ILookaheadPreparationParticipant.PrepareLookahead() => SynchronizeMotion();
-    IEnumerable<Control> ILookaheadLayoutNode.LookaheadChildren => [_layout];
-    IEnumerable<AvaloniaProperty> ILookaheadLayoutNode.LookaheadProperties => [PaddingProperty];
-
-    LookaheadMeasureResult ILookaheadLayoutPolicy.MeasureLayout(LookaheadMeasureContext context, LayoutConstraints constraints)
-    {
-        LookaheadPlaceable content = context.Measure(_layout, constraints.Deflate(Padding));
-        return context.Layout(content.DesiredSize.Inflate(Padding),
-            placement => placement.Arrange(content, new Rect(placement.FinalSize).Deflate(Padding)));
-    }
-
     protected override Size MeasureOverride(Size availableSize)
     {
         SynchronizeMotion();
-        return LookaheadPolicyRuntime.MeasureActual(this, this, LookaheadPolicyRuntime.ActualPhase(this),
-            LayoutConstraints.AtMost(availableSize));
+        _layout.Measure(availableSize.Deflate(Padding));
+        return _layout.DesiredSize.Inflate(Padding);
     }
 
-    protected override Size ArrangeOverride(Size finalSize) => LookaheadPolicyRuntime.ArrangeActual(this, finalSize);
-
-    protected override Size MeasureCore(Size availableSize)
+    protected override Size ArrangeOverride(Size finalSize)
     {
-        SynchronizeMotion();
-        return LookaheadLayout.TryMeasureCore(this, availableSize, out Size desired) ? desired : base.MeasureCore(availableSize);
-    }
-
-    protected override void ArrangeCore(Rect finalRect)
-    {
-        if (LookaheadLayout.TryArrangeCore(this, finalRect, out Rect bounds)) Bounds = bounds;
-        else base.ArrangeCore(finalRect);
+        _layout.Arrange(new Rect(finalSize).Deflate(Padding));
+        return finalSize;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == VisualParentProperty) LookaheadLayout.VisualParentChanged(this);
         if (change.Property == EnterProperty || change.Property == ExitProperty)
             _motion?.UpdateTransitions(Enter, Exit);
     }
@@ -121,7 +101,6 @@ public class AnimateEnterExit : Decorator, ILookaheadLayoutPolicy, ILookaheadPre
         _layout.SetMotion(null);
         _motion?.Dispose();
         _motion = null;
-        LookaheadLayout.Forget(this);
         base.OnDetachedFromVisualTree(e);
     }
 }
